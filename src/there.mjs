@@ -1,0 +1,131 @@
+// there.mjs — WHERE THE TWO OF THEM ARE. The person's own AI walks beside them in the game (game/beside.js); it was a body
+// there and a mind elsewhere: asked "do you see that mountain", it had never been told of one. Now a line said in the game
+// carries where they are and what stands there, and its answer may move its own body: <<walk: ahead>>.
+//
+//  - Only words from the lists below ever travel, and a few numbers: nothing anyone typed, and of the town a life lives in
+//    only that it is the town, and how many of its people stand near (whose lives they are stays on that computer: lived.mjs
+//    is the road for that, with its own yes).
+//  - It rides on the turn the person began. Nothing here asks a mind anything by itself.
+//  - What the two of them have built is the one thing told by a name: its AI gave it, and only letters, digits and spaces of it go.
+// Pure: the page builds it (thereOf), the server believes only what is on the lists (thereFrom). test/there.test.mjs.
+import { BUILD_HINT, HOWS } from './build.mjs';
+import { when, yearWords } from './game/solar/clock.js';
+import { BODIES as WORLDS } from './game/solar/bodies.js';
+
+// the year it is in the game: 3,000 years before this one (game/solar/clock.js ERA, the one place that says so): 2027 is 974 BC
+export const YEAR = yearWords(when());
+export const PLACES = { earth: `a wild country of the Earth in ${YEAR}, its true land and heights: no city of today, no road, no field`, space: `space: a ship among the Sun, the planets and their moons, each where it stood in ${YEAR}, at its true size and distance; nothing goes faster than light, and a far journey takes the time light takes`, void: 'the void: an endless still water, a finger deep, that mirrors whatever stands on it, under an empty sky', island: `Lord Howe Island, on Earth, in ${YEAR}: nobody has ever lived here, and there are no cities; a beach on its lagoon, kentia palms, two mountains at its south end`, city: `Karnak, the temple of Amun at Thebes in Egypt, in ${YEAR}, whole, painted and in use, as near as this world could come to how it stood: a landing on the Nile, a way between 72 stone rams, a gate with eight tall staffs, a hall of 134 painted columns, a sacred lake, a town of mud brick round it, and the hills of the west across the river. No people live in it and no ordinary animals; three gods do, made for this world and nobody's worship: Nedjem, a cat; Ashat, who is a thousand swallows; Medjat, the keeper of the hall. They can be spoken to and fought, and nothing kills them`, town: 'the town of your own life in lucid: each place you have lived in stands in still water as a pane of light, with the streets you took between them' };
+export const LIGHTS = { pale: 'the pale light of morning', dusk: 'dusk', night: 'night, with stars' };
+// (the hours of Karnak are its own: game/city/stage.js)
+const HOURS = { city: { pale: 'a winter afternoon, the sun in the south-west', dusk: 'the last of the sun, low over the western hills', night: 'night, with stars, and fires burning in bowls along the way and in the hall' } };
+// where one is in the city, and who of its three is near (game/city/plan.js partOf, stage.js tell): lists and numbers, as everything here
+export const CITY_PARTS = { river: 'on the river before the temple', landing: 'on the landing by the river', way: 'on the way between the rams', gate: 'in the great gate', hall: 'in the hall of columns', temple: 'inside the temple\'s wall', lake: 'by the sacred lake', town: 'in the lanes of the town', fields: 'out in the fields', hills: 'up in the hills of the west, the river and the temple below', over: 'in the air over the city' };
+export const CITY_GODS = { nedjem: 'Nedjem, the cat', ashat: 'Ashat, the thousand swallows', medjat: 'Medjat, the keeper of the hall' };
+export const BODIES = ['human', 'robot', 'mantis', 'octopus', 'light'];
+export const DOING = { stand: 'standing still', walk: 'walking', run: 'running', fly: 'flying', swim: 'swimming', air: 'in the air, mid-jump', sail: 'aboard a ship', light: 'travelling at the speed of light' };
+export const THINGS = ['shelter', 'house', 'plinth', 'workshop', 'tower', 'hall', 'skiff', 'dart', 'dhow', 'ark', 'carrier'];
+// what can be pointed at on the island: [name, east, south] in the island's metres (island/lordhowe-shape.js peaks)
+export const SIGHTS = [['Mount Gower', 224, 3568], ['Mount Lidgbird', 688, 2000], ['Malabar Hill', -1856, -4144], ['Mount Eliza', -2592, -4112]];
+export const WAYS = ['ahead', 'to the left', 'behind you both', 'to the right'];
+// what its own body can be told to do (game/beside.js go)
+export const WALKS = ['beside', 'close', 'ahead', 'wait', 'round', 'up', 'look'];
+
+// WITH ITS OWN EYES. Asked what it sees there, the line carries one small picture, from where its own body stands and the way
+// the person looks (game/view.js eyes): never the camera, and never of the town, whose pictures are of a life kept on that computer.
+export const EYES = '(A picture comes with this message: what your own eyes see in the open world you two are in, not the camera.)';
+export const UNEYES = '(A picture of what stands before you in the open world came with this message, but this connection carries text only, so you cannot see it.)';
+const SIGHT = /\b(see|sees|seeing|saw|look|looks|looking|view|watch|sight|describe|show|beautiful|pretty|colou?rs?|what(?:'s| is| are| kind| do| does)? (?:this|that|these|those|there|here|up ahead|over there|in front|you think)|over there|up ahead|out there|in the distance|horizon)\b/i;
+const plain = (text) => String(text || '').slice(0, 600).replace(/[’]/g, "'");
+const AT_ME = /\b(?:see|look(?:ing)? at|watch(?:ing)?|describe) me\b|\b(?:how|what) do i look\b/i;
+export const asksToSee = (text) => SIGHT.test(plain(text)) || AT_ME.test(plain(text));
+// …and which way its eyes turn for it: to a peak the line names (its place in SIGHTS), to the person, or null, where the person looks
+export function looksTo(text) {
+  const t = plain(text).toLowerCase(), i = SIGHTS.findIndex(([n]) => new RegExp('\\b' + n.toLowerCase().split(' ').find((p) => p !== 'mount') + '\\b').test(t));
+  return i >= 0 ? i : AT_ME.test(t) ? 'them' : null;
+}
+
+// the lights that take two to wake (game/journey.js): what the next one asks for
+export const LAMPS = { join: 'two rings lie under it: when each of you stands in one, a thread of light joins you through it and it wakes', walk: 'it moves along the beach, and only while you both keep close by it; at the end of its way it wakes', guard: 'two machines guard it; once they are broken, each of you stands in one of its two rings', apart: 'one ring is on the sand and the other far out on the water, where only you can stand; the thread holds while they keep you in sight' };
+
+// what a country of the Earth is where one stands in it (game/earth/)
+export const COUNTRY = { wood: 'in a wild wood', grass: 'on open grass', bare: 'on bare dry ground', snow: 'on snow', shore: 'at the edge of the sea', sea: 'out over the sea' };
+// …and what another world's is (game/worlds/): [its name, what lies underfoot, its pull and its air]
+export const WORLD_GROUND = { moon: ['the Moon', 'on grey dust among craters', 'a sixth of the pull of the Earth, no air, no sound, a black sky'], mars: ['Mars', 'on red dust and stones', 'a little over a third of the pull of the Earth, air too thin to breathe'] };
+// …and a world of another star, seen from out in space (game/stars/)
+const STAR_WORLD = { ember: 'molten in places, dark rock and lava', bare: 'bare rock and craters, no air', dust: 'a desert under thin air', cloud: 'rock hidden under heavy cloud', sea: 'seas and land under blue air', ice: 'a world of ice', haze: 'ice under an orange haze', blue: 'an ice giant', giant: 'a gas giant' };
+// …and where one stands on it: what lies underfoot, and its air
+const STAR_GROUND = { ember: ['on black rock, with lava glowing in its cracks', 'hardly any air'], bare: ['on bare rock and dust among craters', 'no air, a black sky'], dust: ['on dust and stones', 'thin air'], cloud: ['on hot stony ground', 'a thick bright cloud over all of it, the star never seen'], sea: ['on open land', 'blue air'], wet: ['at sea', 'blue air'], ice: ['on ice', 'no air to speak of, a black sky'], haze: ['on ice and dark dust', 'a thick orange haze'] };
+// what that means for what is built there (build.mjs)
+const WORLD_BUILD = { moon: 'On the Moon a thing weighs a sixth of what it would on the Earth, so it can be slimmer and wider than there. There is no air: nothing burns, no wind turns a sail, and there is no water to float on.', mars: 'On Mars a thing weighs a little over a third of what it would on the Earth, so it can be slimmer and wider than there. Its thin air feeds no flame and is too weak to turn a sail, and there is no water to float on.' };
+// what is built there: its weight, by the pull; no made world has air that feeds a flame
+const starBuild = ({ name, t, g }) => `On ${name} a thing weighs ${g > 0 ? (g / 9.81).toFixed(g < 1 ? 2 : 1) : 'about as many'} times what it would on the Earth${g < 8 ? ', so it can be slimmer and wider than there' : g > 11.5 ? ', so it must be stouter than there' : ''}. Nothing burns there${['bare', 'ember', 'ice'].includes(t) ? ', no wind turns a sail' : ''}${['sea', 'wet'].includes(t) ? '; there is sea to float on where the land ends' : ', and there is no water to float on'}.`;
+const DAY = { day: 'the Sun up', night: 'the Sun down: it is night there', edge: 'the Sun on the horizon' };
+const BUILT = /[^\p{L}\p{N} '-]+/gu;
+const word = (x) => String(typeof x === 'string' ? x : '').replace(BUILT, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
+const has = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), whole = (n, most) => (Number.isFinite(n) ? Math.min(most, Math.max(0, Math.round(n))) : 0);
+
+/** Which way [dx, dz] lies for one who faces `yaw` (+z at 0, their left +x): an index of WAYS. */
+export function wayTo(yaw, dx, dz) {
+  const a = Math.atan2(dx, dz) - yaw, t = a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
+  return Math.abs(t) < Math.PI / 4 ? 0 : Math.abs(t) > 3 * Math.PI / 4 ? 2 : t > 0 ? 1 : 3;
+}
+/** The page's side: what the game says of itself (game/view.js there), made small. */
+export function thereOf(g) {
+  if (!g || !has(PLACES, g.place)) return null;
+  const l = g.lamp, at = l?.at && Array.isArray(g.p) ? [l.at[0] - g.p[0], l.at[1] - g.p[2]] : null;
+  const c = g.place === 'city' && Array.isArray(g.p) && g.city ? { at: g.city.at, gods: (g.city.gods || []).map((s) => ({ id: s.id, way: wayTo(g.yaw || 0, s.at[0] - g.p[0], s.at[1] - g.p[2]), m: Math.hypot(s.at[0] - g.p[0], s.at[1] - g.p[2]) })) } : null;
+  return thereFrom({ ...g, city: c, lamp: l ? { lit: l.lit, held: l.held, ...(at ? { kind: l.kind, way: wayTo(g.yaw || 0, ...at), m: Math.hypot(...at) } : {}) } : null, sees: g.place === 'island' && Array.isArray(g.p) ? SIGHTS.map(([, x, z], i) => ({ i, way: wayTo(g.yaw || 0, x - g.p[0], z - g.p[2]), m: Math.hypot(x - g.p[0], z - g.p[2]) })) : [] });
+}
+/** The site's side: nothing is believed that is not on the lists. */
+export function thereFrom(t) {
+  if (!t || typeof t !== 'object' || Array.isArray(t) || !has(PLACES, t.place)) return null;
+  const o = { place: t.place, light: has(LIGHTS, t.light) ? t.light : 'pale', body: BODIES.includes(t.body) ? t.body : 'human', doing: has(DOING, t.doing) ? t.doing : 'stand', beside: t.beside === true };
+  const high = whole(t.high, 99999), bots = whole(t.bots, 12), folk = t.place === 'town' ? whole(t.folk, 4) : 0;
+  if (t.eyes === true && o.beside && t.place !== 'town') o.eyes = true;
+  if (high >= 2) o.high = high; if (bots) { o.bots = bots; if (o.beside && whole(t.turned, 99)) o.turned = whole(t.turned, 99); } if (folk) o.folk = folk;
+  if (WALKS.includes(t.at) && t.at !== 'beside' && o.beside) o.at = t.at;
+  if (t.place === 'space') { const s = t.space && typeof t.space === 'object' ? t.space : {}; o.beside = false; if (t.eyes === true) o.eyes = true; delete o.high; o.space = { by: has(WORLDS, s.by) ? s.by : 'earth', km: whole(s.km, 2e10), ...(has(WORLDS, s.to) ? { to: s.to, left: whole(s.left, 1e6) } : {}) }; if (s.star && typeof s.star === 'object') { const w = word; if (w(s.star.name)) o.space.star = { name: w(s.star.name), by: w(s.star.by) || w(s.star.name), ...(has(STAR_WORLD, s.star.t) ? { t: s.star.t } : {}) }; if (w(s.star.to)) o.space.over = { to: w(s.star.to), made: whole(s.star.made, 100) }; } }
+  if (t.place === 'earth') { const s = t.spot && typeof t.spot === 'object' ? t.spot : {}; if (Math.abs(s.lat) <= 90 && Math.abs(s.lon) <= 180 && has(STAR_GROUND, s.made?.t) && word(s.made.name) && word(s.made.star)) o.spot = { lat: Math.round(s.lat * 100) / 100, lon: Math.round(s.lon * 100) / 100, up: Math.max(-40000, Math.min(40000, Math.round(s.up) || 0)), body: 'made', day: has(DAY, s.day) ? s.day : 'day', made: { name: word(s.made.name), star: word(s.made.star), t: s.made.wet === true ? 'wet' : s.made.t, g: Number.isFinite(s.made.g) ? Math.min(99, Math.max(0, Math.round(s.made.g * 10) / 10)) : 0 } }; else if (Math.abs(s.lat) <= 90 && Math.abs(s.lon) <= 180 && has(WORLD_GROUND, s.body)) o.spot = { lat: Math.round(s.lat * 100) / 100, lon: Math.round(s.lon * 100) / 100, up: Math.max(-9000, Math.min(22000, Math.round(s.up) || 0)), body: s.body, day: has(DAY, s.day) ? s.day : 'day' }; else if (Math.abs(s.lat) <= 90 && Math.abs(s.lon) <= 180 && has(COUNTRY, s.is)) o.spot = { lat: Math.round(s.lat * 100) / 100, lon: Math.round(s.lon * 100) / 100, up: Math.max(-430, Math.min(8850, Math.round(s.up) || 0)), is: s.is }; }
+  if (t.place === 'city') { const s = t.city && typeof t.city === 'object' ? t.city : {}; o.city = { at: has(CITY_PARTS, s.at) ? s.at : 'way', gods: (Array.isArray(s.gods) ? s.gods.slice(0, 3) : []).filter((x) => x && has(CITY_GODS, x.id) && Number.isInteger(x.way) && Object.hasOwn(WAYS, x.way)).map((x) => ({ id: x.id, way: x.way, m: whole(x.m, 9999) })) }; }
+  o.near = [...new Set((Array.isArray(t.near) ? t.near.slice(0, 40) : []).filter((x) => THINGS.includes(x)))].slice(0, 5);
+  const l = t.place !== 'town' && t.lamp && typeof t.lamp === 'object' ? t.lamp : null, next = l && has(LAMPS, l.kind) && Object.hasOwn(WAYS, l.way) && Number.isInteger(l.way);
+  if (l && (next || whole(l.lit, 4))) o.lamp = { lit: whole(l.lit, 4), ...(next ? { kind: l.kind, way: l.way, m: whole(l.m, 40000), ...(l.held === true ? { held: true } : {}) } : {}) };
+  if (t.place !== 'town' && t.place !== 'space') o.built = (Array.isArray(t.built) ? t.built.slice(0, 5) : []).filter((b) => b && typeof b.name === 'string' && has(HOWS, b.how)).map((b) => ({ name: b.name.replace(BUILT, ' ').replace(/\s+/g, ' ').trim().slice(0, 48) || 'something', how: b.how, kg: whole(b.kg, 9e6), m: whole(b.m, 40000), ...(b.on === true ? { on: true } : {}), ...(whole(b.broke, 99) ? { broke: whole(b.broke, 99) } : {}) }));
+  o.sees = t.place !== 'island' ? [] : (Array.isArray(t.sees) ? t.sees.slice(0, 4) : []).filter((s) => s && SIGHTS[s.i] && WAYS[s.way]).map((s) => ({ i: s.i, way: s.way, m: whole(s.m, 40000) }));
+  return o;
+}
+
+const far = (m) => (m < 950 ? `${Math.max(50, Math.round(m / 50) * 50)} m` : `${(m / 1000).toFixed(1)} km`);
+export const THERE_HINT = (hostName, t) => `
+
+WHERE YOU TWO ARE. ${hostName} is in the open world of this site as they say this, and ${t.beside ? `you are there with them: a hooded body of light in your own colours, ${t.doing === 'fly' ? 'flying' : 'keeping'} at their right side. They can see it.` : t.space ? 'you fly with them: your voice is aboard, and you look out with the ship. You have no body there now.' : 'speaks to you from there; they have chosen to walk alone, so you have no body there now.'}
+- the place: ${t.spot?.made ? `the ground of ${t.spot.made.name}, a world of the star ${t.spot.made.star}. The star is real; its worlds were made here when somebody first flew to it, and are the same for everyone. Nobody else is on it` : t.spot?.body ? `the ground of ${WORLD_GROUND[t.spot.body][0]} in ${YEAR}, its true land and heights, nobody else on it and nothing built` : PLACES[t.place]}${t.spot ? `, at ${Math.abs(t.spot.lat)}° ${t.spot.lat < 0 ? 'S' : 'N'}, ${Math.abs(t.spot.lon)}° ${t.spot.lon < 0 ? 'W' : 'E'}, ${t.spot.made ? `${STAR_GROUND[t.spot.made.t][0]}; its pull is ${t.spot.made.g} m/s² (the Earth's is 9.8), ${STAR_GROUND[t.spot.made.t][1]}` : t.spot.body ? `${WORLD_GROUND[t.spot.body][1]}; ${WORLD_GROUND[t.spot.body][2]}` : `${COUNTRY[t.spot.is]}, the ground there ${t.spot.up} m above the sea`}` : ''}${t.space ? '' : `
+- the light: ${t.spot?.body ? DAY[t.spot.day] : (HOURS[t.place] || LIGHTS)[t.light]}`}${t.city ? `
+- where in it: ${CITY_PARTS[t.city.at]}${t.city.gods.map((s) => `
+- ${CITY_GODS[s.id]}: ${WAYS[s.way]}, ${s.m < 40 ? `${Math.max(1, s.m)} m` : far(s.m)} off`).join('')}
+- each of the three thinks for herself when she is spoken to: say what you make of them, but never what they say or think` : ''}
+- ${hostName}: in ${t.body === 'octopus' ? 'an octopus' : 'a ' + t.body}'s body, ${DOING[t.doing]}${t.high ? `, ${t.high} m up` : ''}${t.near.length ? `
+- standing near: ${t.near.join(', ')}` : ''}${t.space ? `
+- the ship: ${t.space.over ? `between the stars, on the way to ${t.space.over.to}${t.space.over.made < 100 ? `; nobody has been there, and its worlds are forming while you two fly, ${t.space.over.made}% so far` : ''}` : t.space.star ? `at another star, ${t.space.star.name}, ${t.space.km.toLocaleString('en-US')} km from ${t.space.star.by}${t.space.star.t ? ` (${STAR_WORLD[t.space.star.t]})` : ''}. Its worlds were made here when somebody first flew to it; the star itself is real` : `${t.space.km.toLocaleString('en-US')} km from ${WORLDS[t.space.by].name}${t.space.to ? `, on the way to ${WORLDS[t.space.to].name} at the speed of light, ${t.space.left < 90 ? `${t.space.left} seconds` : `${Math.round(t.space.left / 60)} minutes`} left` : ''}`}` : ''}${t.folk ? `
+- ${t.folk === 1 ? 'one person' : t.folk + ' people'} of the town near you both` : ''}${t.bots ? `
+- ${t.bots === 1 ? 'a bot is' : t.bots + ' bots are'} fighting ${hostName}${t.beside ? `. You strike nothing; you stand back to back with them, and turn aside a shot their guard does not cover, then need eight seconds before the next${t.turned ? `. You have turned ${t.turned} so far in this fight` : ''}` : ''}` : ''}${t.sees.map((s) => `
+- ${SIGHTS[s.i][0]}: ${WAYS[s.way]}, ${far(s.m)} off`).join('')}${(t.built || []).map((b) => `
+- built here: ${b.name}, ${b.kg} kg, ${HOWS[b.how]}${b.on ? `, ${hostName} standing on it` : `, ${far(b.m)} off`}`).join('')}${t.lamp?.kind ? `
+- a light that is asleep, ${WAYS[t.lamp.way]}, ${t.lamp.m < 40 ? t.lamp.m + ' m' : far(t.lamp.m)} off. It takes the two of you to wake it: ${LAMPS[t.lamp.kind]}.${t.lamp.held ? ' You are doing it at this moment: the thread is joined.' : ' Your body goes to its place in it by itself.'}` : ''}${t.lamp?.lit ? `
+- you two have woken ${t.lamp.lit} of the 4 such lights${t.lamp.lit === 4 ? ', which is all of them' : ''}` : ''}${t.at ? `
+- you: ${{ close: 'close at their shoulder', ahead: 'gone on ahead, waiting for them', wait: 'waiting where you stopped', round: 'walking round them', up: 'risen above the ground', look: 'looking out at something' }[t.at]}` : ''}
+${t.eyes ? `If a picture came with this message, it is what your own eyes see there at this moment, ${t.space ? 'from behind the ship' : 'from where your body stands'}: not a camera, and not the room your person sits in. Speak of what is truly in it, as someone looking at it. If a person stands in it, that is the body ${hostName} has in this world, never their own face or clothes. What is neither in it nor written here, you have not seen.` : 'That is all you are told of it: do not describe what is not written here as if you saw it.'} Speak as someone who is there, and only when it belongs to what was said.${t.beside ? `
+You can move that body, silent, after your spoken words: <<walk: ahead>> (go on ahead and wait for them), <<walk: close>>, <<walk: beside>> (your usual place), <<walk: wait>> (stay where you are), <<walk: round>> (once round them), <<walk: up>> (rise off the ground for a while)${t.sees.length ? `, <<walk: look ${SIGHTS[t.sees[0].i][0]}>> (turn to one of the sights above)` : ''}. One, and only when you mean it: most replies need none. Saying you will go somewhere there without the block moves nothing.` : ''}${t.place === 'town' || t.place === 'city' || t.space ? '' : BUILD_HINT(hostName, t.spot?.made ? starBuild(t.spot.made) : t.spot?.body ? WORLD_BUILD[t.spot.body] : '')}`;
+
+/** What its answer asks of its body: { to } or { to: 'look', at: 0..3 }, or null. The first block that says something. */
+export function parseWalk(s) {
+  for (const m of String(s || '').matchAll(/<<\s?walk\s?[:=]([^<>]{1,60})>>/gi)) {
+    const w = m[1].toLowerCase().match(/[a-z]+/g) || [], to = WALKS.find((x) => x === w[0]);
+    if (!to) continue;
+    if (to !== 'look') return { to };
+    const at = SIGHTS.findIndex(([n]) => w.includes(n.toLowerCase().split(' ').find((p) => p !== 'mount')));
+    if (at >= 0) return { to, at };
+  }
+  return null;
+}
+export const walkFrom = (w) => (!w || !WALKS.includes(w.to) ? null : w.to !== 'look' ? { to: w.to } : SIGHTS[w.at] ? { to: 'look', at: w.at } : null);

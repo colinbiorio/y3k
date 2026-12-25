@@ -28,7 +28,7 @@ import { readdirSync, statSync, writeFileSync, readFileSync } from 'node:fs';
 import { isIP } from 'node:net';
 import { resolve as resolvePath, isAbsolute, join, dirname } from 'node:path';
 import { homedir, platform as osPlatform, networkInterfaces } from 'node:os';
-import { spawnChild, killTree, stopChild, childEnv, ndjson, resolveBin, run, tempFile } from '../proc.mjs';
+import { spawnChild, killTree, stopChild, childEnv, ndjson, resolveBin, run, versionOf, tempFile } from '../proc.mjs';
 import { editPreview, writePreview, fromStructuredPatch, countChanges, parseUnified, previewable } from '../diff.mjs';
 import { toolKind, riskOf, resultText, capOutput, toolTitle } from './base.mjs';
 import { ORB_TOOL_ID, SELF_TOOL_IDS, EARLIER_TOOL_ID, LOOK_TOOL_ID, PUSH_TOOL_ID } from '../orb.mjs';
@@ -64,8 +64,7 @@ export const FORBIDDEN_ARGS = ['--safe-mode', '--bare', '--restricted', '--stric
 export async function detect({ override, env } = {}) {
   const bin = resolveBin('claude', { override, env });
   if (!bin) return { installed: false };
-  const v = await run(bin, ['--version'], { timeout: 10000 });
-  return { installed: v.code === 0, bin, version: (v.stdout.match(/\d+\.\d+\.\d+/) || [null])[0] };
+  return versionOf(bin, { timeout: 10000 });
 }
 
 // WHAT `claude auth status --json` SAYS, READ STRICTLY (2026-11-27). Only a
@@ -143,7 +142,7 @@ export function openLogin(bin, env, { ms = LOGIN_MS } = {}) {
 // are not loaded for the hands at all, buildArgs noFolderSetup, so this is a second hold and no longer the only one).
 // `compact` (0.3.29): { command, args } runs the hook that says what to keep when Claude Code makes room by itself
 // (COMPACT_KEEP above), for a kode conversation and a hands one alike; without it the settings are the rules alone.
-export function denyRules(configDir, { hands = null, compact = null, platform = osPlatform(), home = homedir(), env = process.env, site = SITE_ORIGINS } = {}) {
+export function denyRules(configDir, { hands = null, compact = null, look = null, platform = osPlatform(), home = homedir(), env = process.env, site = SITE_ORIGINS } = {}) {
   const dirs = ['.ssh', '.aws', '.gnupg', '.config/gcloud', '.kube', '.docker'].map((d) => join(home, d));
   if (configDir) dirs.push(configDir);
   const rules = [];
@@ -158,7 +157,8 @@ export function denyRules(configDir, { hands = null, compact = null, platform = 
   // (and kode's look at this conversation's own record, 0.3.53: it only reads what y3kode wrote of it)
   const allow = [ORB_TOOL_ID, ...SELF_TOOL_IDS, ...(hands ? [] : [EARLIER_TOOL_ID])];
   const keeping = keepHook(compact);
-  if (!hands) return { permissions: { deny: rules, allow }, ...(keeping ? { hooks: { PreCompact: keeping } } : {}) };
+  const looking = lookHook(look);
+  if (!hands) return { permissions: { deny: rules, allow }, ...(keeping || looking ? { hooks: { ...(keeping ? { PreCompact: keeping } : {}), ...(looking ? { SessionStart: looking } : {}) } } : {}) };
   // (on Windows Claude Code may run a command as PowerShell: the same words ask there too)
   const ask = platform === 'win32' ? [...HANDS_ASK, ...HANDS_ASK.map((r) => r.replace(/^Bash\(/, 'PowerShell('))] : [...HANDS_ASK];
   const kept = [];
@@ -557,6 +557,14 @@ export const KEEP_HOOK_TIMEOUT_S = 10;
 export const KEEP_HOOK_MIN = HANDS_HOOK_MIN;
 // the hook as a session's settings name it: { command, args } (hookCommand) → the PreCompact entry, or null
 export const keepHook = (run) => (run?.command ? [{ matcher: 'auto', hooks: [{ type: 'command', command: run.command, args: run.args || [], timeout: KEEP_HOOK_TIMEOUT_S }] }] : null);
+// WHERE TO LOOK AFTERWARDS (0.3.58). Claude Code ends its summary by naming its own transcript file as the place for an
+// exact detail, so that is where a coder went, with scripts of its own, tens of thousands of tokens at a time. What a
+// SessionStart hook prints after a compaction (`compact`: automatic, or asked for) is given to the model beside that
+// summary, and this names the shorter way. Not for the hands, who do not have the tool.
+export const LOOK_BACK = `For an exact thing from before this summary (a number, an error, a command, what someone said), use the ${EARLIER_TOOL_ID} tool: a few words that stood together there bring back short passages in about a second, and a passage's mark opens it whole. It holds the same conversation as the transcript file the summary names. Reading that file yourself takes many times more of your room; keep it for what the tool does not find. Look before you guess, and before you run something again only to learn what it said.`;
+export const LOOK_HOOK_FILE = 'compact-look.mjs';
+export const LOOK_HOOK_SOURCE = `// y3kode: where to look for what a summary lost (written by the engine; gone with the session).\nprocess.stdout.write(${JSON.stringify(LOOK_BACK)});\n`;
+export const lookHook = (run) => (run?.command ? [{ matcher: 'compact', hooks: [{ type: 'command', command: run.command, args: run.args || [], timeout: KEEP_HOOK_TIMEOUT_S }] }] : null);
 // THE LIST OF SKILLS, IN PROPORTION TO THE ROOM (0.3.51). Claude Code describes the person's skills to the model at the
 // start and again each time it makes room, in up to 1% of the context window; but it measures that against the model's
 // window (a million), not the room it was given, so 65 skills took 9,472 tokens of a room of 200,000. Given its own
@@ -719,6 +727,14 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
   const calls = new Map();         // tool_use_id → {name, input, kind, parentCallId, preview}
   const streaming = new Map();     // parent call id ('' for the main agent) → message id streaming now
   let turnNo = 0;
+  // A STOP BEFORE IT HAS BEGUN (0.3.57). Claude Code reads nothing until it has finished starting (its connections,
+  // on a busy computer: 13 seconds once), so a stop pressed in a conversation's first seconds went unheard, with
+  // "Working" on the screen. What it does with one that waited, measured on 2.1.332: the line before the stop is never
+  // run, it ends with one aborted result, and a line sent after the stop runs as it should. So with nothing heard of
+  // the turn (`heard`) and the stop not answered in STOP_SAID_MS, the turn is said to be over there and then, and the
+  // aborted result it still owes (`owed`) is taken in without a word when it comes.
+  const STOP_SAID_MS = 300;
+  let heard = false, owed = 0;
   let signedOutSaid = false;   // said once per failing stretch; a good turn resets it
   // THE PLAN'S METER, KEPT CURRENT. Claude Code reports the 5-hour and weekly
   // windows of its own accord only now and then (a rate_limit_event), so the
@@ -937,6 +953,7 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
   // Subagents stream alongside the main agent (--forward-subagent-text), so the
   // message being streamed is tracked per parent.
   function onStream(e) {
+    heard = true;
     const ev = e.event || {};
     const parentCallId = e.parent_tool_use_id || null;
     const key = parentCallId || '';
@@ -970,6 +987,7 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
   }
 
   function onAssistant(e) {
+    heard = true;
     const msg = e.message || {};
     // Claude Code reports an API failure as a message of its own (model
     // '<synthetic>'); a sign-in failure is said in words instead
@@ -1010,6 +1028,7 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     if (main) lastMain = e.uuid;
     const blocks = Array.isArray(e.message?.content) ? e.message.content : [];
     const tur = e.tool_use_result;
+    let edited = false;
     for (const b of blocks) {
       if (b.type !== 'tool_result') continue;
       const call = calls.get(b.tool_use_id) || {};
@@ -1033,7 +1052,7 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
           diff = parseUnified(`diff --git a/x b/${tur.gitDiff.filename}\n${tur.gitDiff.patch}`);
         }
       }
-      if (diff) for (const d of diff) if (d.path) changed.add(d.path);
+      if (diff) for (const d of diff) if (d.path) { changed.add(d.path); edited = true; }
       const status = b.is_error ? (/denied|rejected|permission/i.test(text) ? 'denied' : 'error') : 'ok';
       emit({
         type: 'tool.result', callId: b.tool_use_id, status, output: capOutput(text), diff,
@@ -1041,7 +1060,9 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
       });
       if (call.kind === 'task') emit({ type: 'subagent.ended', taskId: b.tool_use_id, status: status === 'ok' ? 'completed' : status, summary: text.slice(0, 500) });
     }
-    if (changed.size) emit({ type: 'files.changed', paths: [...changed].slice(-50) });
+    // (0.3.61) only when a step changed one: said after every step, it told the page that a turn which only answered a
+    // question had changed files, and was a sixth of a long conversation's file
+    if (edited) emit({ type: 'files.changed', paths: [...changed].slice(-50) });
   }
 
   // Text streamed but never finished (the turn was stopped) is written down as a
@@ -1075,7 +1096,12 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     fastTurnRefused = false;
     emit({ type: 'usage.turn', inputTokens: u.input_tokens | 0, outputTokens: u.output_tokens | 0, cacheRead: u.cache_read_input_tokens | 0, cacheWrite: u.cache_creation_input_tokens | 0, costUsd: e.total_cost_usd ?? null, durationMs: e.duration_ms | 0, apiMs, model: mu ? mu[0] : model, ...(ranFast ? { fast: true } : {}) });
     if (e.total_cost_usd != null) emit({ type: 'usage.cost', totalUsd: e.total_cost_usd, apiEquivalent: true });
-    const status = e.is_error ? (e.terminal_reason === 'aborted' || /interrupt/i.test(e.subtype || '') ? 'interrupted' : 'error') : 'success';
+    // (0.3.56: a stop is `aborted_streaming` or `aborted_tools`, heard from 2.1.332; the word was looked for alone, so
+    // every Esc said "Something went wrong: error_during_execution", and a turn of keep going's was taken for a failure)
+    const status = e.is_error ? (/^aborted(_|$)/.test(e.terminal_reason || '') || /interrupt/i.test(e.subtype || '') ? 'interrupted' : 'error') : 'success';
+    // (the end of a turn already said to be over: the state is the next line's now. Any other end means nothing is owed.)
+    if (owed && status === 'interrupted') { owed--; return; }
+    owed = 0;
     const auth = !!e.is_error && AUTH_FAIL.test(String(e.result || ''));
     if (auth) signedOut();
     else if (status === 'success') signedOutSaid = false;
@@ -1208,11 +1234,16 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     // is refused before this, engine.mjs handsReady). The hook is a private file beside the settings, in a folder of
     // their own, gone with the session like the rest.
     // (and what to keep when Claude Code makes room by itself, 0.3.29: a file of its own, run as the hands' hook is)
-    let compact = null;
+    let compact = null, look = null;
     if (versionAtLeast(opts.version, KEEP_HOOK_MIN)) {
       const keepFile = tempFile(tmpDir, KEEP_HOOK_FILE, KEEP_HOOK_SOURCE);
       files.push(keepFile);
       compact = hookCommand(keepFile.path, { env });
+      if (!opts.hands) {
+        const lookFile = tempFile(tmpDir, LOOK_HOOK_FILE, LOOK_HOOK_SOURCE);
+        files.push(lookFile);
+        look = hookCommand(lookFile.path, { env });
+      }
     }
     let settings;
     if (opts.hands) {
@@ -1224,7 +1255,7 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
         settings: join(transcriptHome(env), 'settings.json') }, compact })), { mode: 0o600 });
       settings = { path };
     } else {
-      settings = tempFile(tmpDir, 'settings.json', JSON.stringify(denyRules(configDir, { compact })));
+      settings = tempFile(tmpDir, 'settings.json', JSON.stringify(denyRules(configDir, { compact, look })));
       files.push(settings);
     }
     // its presence's memory, as its own (engine.mjs selfBlock): a private file (0600, its own folder), named on the
@@ -1288,6 +1319,7 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
         // "/" menu. Names and lines only; sending one is sending its text, as
         // typing it in the terminal is. Internal ones (__…) are left out.
         commands: commandsOf(r.response.commands) });
+      if (r.ok && !chosen) sayModel(r.response?.models);
     });
     launch();
     emit({ type: 'session.started', provider: 'claude', cwd, model, effort, mode, providerSessionId: sessionId, resumeOf: opts.resumeId || null, forkOf: opts.fork ? opts.resumeId : null, title: opts.title || null });
@@ -1334,6 +1366,7 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     }
     content.push({ type: 'text', text });
     turnNo++;
+    if (state === 'idle') heard = false;   // (a line sent into a turn at work joins it)
     toldWhileIdle = false;   // this message's turn is the next to start, not one of the CLI's own
     emit({ type: 'turn.started', turnId: turnNo });
     setState('running');
@@ -1341,8 +1374,20 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
   }
 
   async function interrupt() {
-    const r = await control({ subtype: 'interrupt' }, 8000);
-    audit?.write('session.interrupt', { sid, ok: r.ok });
+    if (owed && state === 'idle') return { ok: true };   // (stopped already, and Claude Code still to hear of it)
+    const turn = turnNo;
+    let answered = false;
+    const asked = control({ subtype: 'interrupt' }, 60_000).then((r) => { answered = true; audit?.write('session.interrupt', { sid, ok: r.ok }); return r; });
+    let t = 0;
+    const r = await Promise.race([asked, new Promise((res) => { t = setTimeout(res, heard ? 8000 : STOP_SAID_MS); })]) || { ok: false, error: 'timeout' };
+    clearTimeout(t);
+    if (!answered && !heard && !ended && turn === turnNo && state === 'running') {
+      owed++;
+      audit?.write('session.interrupt', { sid, ok: true, early: true });
+      emit({ type: 'turn.ended', turnId: turn, status: 'interrupted', error: null });
+      setState('idle');
+      return { ok: true };
+    }
     return r.ok ? { ok: true } : { ok: false, error: r.error };
   }
 
@@ -1362,6 +1407,18 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     return r.ok ? { ok: true } : { ok: false, error: r.error };
   }
 
+  // THE MODEL NOBODY CHOSE (0.3.56). Its list calls the plan's own default "default", whatever the person's settings.json
+  // says, and the first turn's start is the first to name the real one: so the bar said Opus 5.5 until the first line
+  // had gone, to Fable 5.2 with a million-token window, the dearer of the two. Its settings say it before a line is sent,
+  // at no cost. The settings' own name is kept when it is that model's ("fable[1m]" says the window too).
+  async function sayModel(list) {
+    const g = await control({ subtype: 'get_settings' });
+    const on = g.ok ? g.response?.applied?.model : null;
+    if (typeof on !== 'string' || !isModel(on) || chosen || turnNo) return;
+    const own = g.response?.effective?.model;
+    const same = typeof own === 'string' && isModel(own) && (list || []).some((m) => m.value === own && m.resolvedModel === on);
+    emit({ type: 'model.is', model: same ? own : on });
+  }
   async function setModel(mdl) {
     if (mdl && !isModel(mdl)) return { ok: false, error: 'unknown model' };
     const r = await control({ subtype: 'set_model', model: mdl || 'default' });

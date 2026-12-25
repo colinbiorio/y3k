@@ -12,6 +12,7 @@
 // the service's own words, the page tells it once per service and reason (rate
 // and down only after three in a row), Settings → Voice keeps the last one
 // until that service speaks again.
+import { rowsOf } from './fakes/rows.mjs';
 import assert from 'node:assert';
 import { spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, existsSync, rmSync, writeFileSync } from 'node:fs';
@@ -155,8 +156,8 @@ await ok('refusalOf: each service\'s refusal is one of five reasons', () => {
     ['openai', 418, '', 'down'],
     ['toString', 401, quota, 'credits'],
   ];
-  for (const [p, status, body, want] of table) assert.equal(refusalOf(p, status, body), want, `${p} ${status} ${body}`);
-  assert.deepEqual(REFUSALS, ['key', 'credits', 'voice', 'rate', 'down']);
+  for (const [p, status, body, want] of table) assert.equal(refusalOf(p, status, body, 0), want, `${p} ${status} ${body}`);
+  assert.deepEqual(REFUSALS, ['key', 'credits', 'voice', 'rate', 'down', 'ended']);
 });
 
 await ok('the route\'s sentence for each reason is fixed, and is always about the visitor\'s own key', () => {
@@ -363,7 +364,7 @@ await ok('Voice: a row from the old service\'s list, and a key pasted just befor
 console.log('\nthe voice, on your own key only:');
 {
   const realFetch = globalThis.fetch, realWarn = console.warn, realNow = Date.now;
-  const spoken = [], asked = [], store = {};
+  const spoken = [], asked = [], store = { 'y3k.voice.ending': 'last' };   // (its closing told already: voice-ends.test.mjs)
   let answer = null;
   // A sentence the service does speak is decoded and played at once.
   const played = [];
@@ -677,7 +678,7 @@ async function boot() {
   return child;
 }
 const server = await boot();
-const sent = () => (existsSync(LOG) ? readFileSync(LOG, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+const sent = () => rowsOf(LOG);
 // everything that ever went out, kept across each clearing, for the last check
 const everSent = [];
 const clearLog = () => { everSent.push(...sent()); writeFileSync(LOG, ''); };
@@ -1208,7 +1209,7 @@ console.log('\na microphone that cannot listen, and one that went away:');
   });
   await ok('voice.js speaks a Kokoro voice through the same queue and analyser as a service, never through the server; Settings downloads it only on a press', () => {
     const src = readFileSync(join(ROOT, 'src', 'voice.js'), 'utf8');
-    assert.match(src, /export const browserVoice = \(\{ voiceId, provider \} = \{\}\) => !voiceId \|\| voiceId === 'browser' \|\| \(!kokoroVoiceOf\(voiceId\) && !getVoiceKey\(provider\)\);/);
+    assert.match(src, /export const browserVoice = \(\{ voiceId, provider \} = \{\}\) => !voiceId \|\| voiceId === 'browser' \|\| \(!kokoroVoiceOf\(voiceId\) && \(!getVoiceKey\(provider\) \|\| closed\.has\(provider\)\)\);/);
     assert.match(src, /if \(!k\.downloaded\(\) && !k\.ready\(\)\) throw new Error\('kokoro not downloaded'\);/, 'a voice never downloaded here is not downloaded by a reply');
     assert.match(src, /audioBuf = ctx\.createBuffer\(1, audio\.length, rate\);\n\s+audioBuf\.copyToChannel\(audio, 0\);/);
     assert.match(src, /if \(kokoroVoiceOf\(voiceId\)\) return false; \/\/ Kokoro speaks on this device/);

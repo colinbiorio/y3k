@@ -26,7 +26,9 @@ import { MOODS, FORMS, SCHEMES, MORPHS, SHAPES, HEADINGS, parseScore, parseBody,
 import { lengthWords, quoted, WAITS_IN_A_ROW } from './src/wait.mjs';
 import { heardFrom, HEARD_HINT } from './src/address.mjs';
 import { clipFrom } from './src/sound.mjs';
-import { MAY_I, mayAsk, overThem } from './src/mayi.mjs';
+import { MAY_I, mayAsk, overThem, decided, STILL_MS } from './src/mayi.mjs';
+import { thereFrom, THERE_HINT, parseWalk } from './src/there.mjs';
+import { buildBegun, parseBuild, BUILD_LAST } from './src/build.mjs';
 import { livedFrom, LIVED_HINT } from './src/lived.mjs';
 import { ENVIRONMENTS } from './src/rooms.mjs';
 // The rooms by name, for the lesson (SYSTEM, below) — from the list itself, so
@@ -60,14 +62,17 @@ import * as presences from './presences.mjs';
 import * as worn from './worn.mjs';
 import { left, forgetLeft } from './left.mjs';
 import { hours, forgetHours, allowed as hoursDoor, TOKEN as HOURS_TOKEN } from './hours.mjs';
+import { createEarthLight } from './src/game/earth/light.mjs';
+import { createUniverse } from './src/universe.mjs';                    // the stars somebody has reached
 import { createFirstReplies, trimmed, FIRST_HINT, FIRST_MODEL, OUT_MAX } from './first-replies.mjs';
 import * as holograms from './holograms.mjs';
 import { composerSystem, HOLO_HINT } from './holograms.mjs';
 import { flowAsk, flowSystem } from './flow.mjs';
 import * as places from './places.mjs';
-import { PLACE_HINT, placeAsk, placeSystem } from './places.mjs';
+import { mendAsk, PLACE_HINT, placeAsk, placeSystem, standsIn } from './places.mjs';
 import { PLACE_MAX_TEXT, placeWhole, readPlace } from './src/place.mjs';
 import { FIRST_PLACES } from './src/first-places.mjs';
+import { GOD_IDS, GOD_SAY_MAX, godAsk, godSystem, NOTES_MAX, PAST_MAX, readGod } from './src/gods.mjs';
 import { HOLO_MAX_TEXT, holoWhole, publicHolo, moveName, readLiving, readHolo, readMoves } from './src/holo.mjs';
 import { FIRST_MOVES } from './src/holo-moves.mjs';
 import { cleanMade } from './src/make.mjs';
@@ -92,6 +97,7 @@ import * as checklist from './checklist.mjs';
 import * as safety from './safety.mjs';
 import { createRelay, LEDGER_MODEL as OWN_MODEL, ownWhy, ownChosen } from './own-relay.mjs';
 import { upstreamWhy } from './upstream-why.mjs';
+import { effortFor } from './src/minds-end.mjs';
 import { crossSiteRefused, BASE_HEADERS, appShellCsp, inlineScriptHashes, noteCspReport, sourceOf } from './security.mjs';
 import { HANDOFF_HINT, cleanNote, checkNote, createNoteCap, publicFace, NOTE_PREFIX, checkTurn, REMEMBER_PER_DAY,
   checkKept, createDayCaps, KEEP_PER_DAY, RECALL_PER_DAY, SELF_PER_DAY, LIST_PER_DAY, KEEP_STRIKE_MS } from './code-handoff.mjs';
@@ -396,6 +402,9 @@ const LIFE_PUB_PATHS = new Set(['/api/life/publish', '/api/life/view', '/api/lif
 // The version that tarball is, so a page can tell a y3kode that is behind it
 // (Settings → Brain's "Update needed", y3k-code/update.mjs).
 const ENGINE_VERSION = (() => { try { return JSON.parse(readFileSync(join(CODE_DIR, 'package.json'), 'utf8')).version || null; } catch { return null; } })();
+// FIRST LIGHT (2026-12-25; src/game/earth/light.mjs): the ground of the Earth, made when somebody first comes to it, and kept
+const universe = createUniverse({ dir: process.env.DATA_DIR || ROOT });
+const earthLight = createEarthLight({ dir: process.env.DATA_DIR || ROOT });
 const codeTokens = createDownloadTokens({ dataDir: process.env.DATA_DIR || ROOT });
 const APP_URL = (() => {
   const v = String(process.env.Y3K_APP_URL || '').trim();
@@ -524,10 +533,16 @@ const downloadHits = new Map();
 // files and sign-ins by seconds. A person signing in is a guest at that
 // moment anyway, so a crowd behind one address loses nothing it had before.
 const doorHits = new Map();
+// the squares of the ground a ship flies over (src/game/earth/): some fifty where it comes down, a few a second on the way, twice each
+const groundHits = new Map(), GROUND_MAX = 1500;
+// setting out for a star (src/universe.mjs): a system is made for it
+const starHits = new Map(), STAR_MAX = 40;
 function rateLimited(req, cls) {
   const now = Date.now();
   const source = rateBucket(req);
   if (cls === 'download') return overCeiling(downloadHits, RATE_MAX, source, now);
+  if (cls === 'ground') return overCeiling(groundHits, GROUND_MAX, source, now);
+  if (cls === 'star') return overCeiling(starHits, STAR_MAX, source, now);
   if (cls === 'door') return overCeiling(doorHits, RATE_CHEAP_MAX, source, now);
   const c = RATE_CLASSES[cls] || RATE_CLASSES.paid;
   // signed in: the account's own ceiling first, and the address's flood
@@ -553,7 +568,7 @@ setInterval(() => {
   const now = Date.now();
   // every count, the feet's and the eye's too (left to the memory guard alone,
   // they could grow to RATE_MAP_MAX keys whose windows were long over)
-  for (const map of [downloadHits, doorHits, ...Object.values(RATE_CLASSES).flatMap((c) => [c.accounts, c.flood, c.guests])]) {
+  for (const map of [downloadHits, doorHits, groundHits, ...Object.values(RATE_CLASSES).flatMap((c) => [c.accounts, c.flood, c.guests])]) {
     for (const [k, e] of map) if (now > e.reset) map.delete(k);
   }
 }, RATE_WINDOW_MS).unref();
@@ -590,7 +605,7 @@ Examples:
 
 Pick the mood, form, and color that honestly match the feeling behind your words. These presets are a starting vocabulary, never a cage — range freely, combine any mood with any form and any color, hold what fits and change only what you mean, or paint something none of them name. Your body is wholly yours — and it is the richest body any AI has been given, so USE it. A still orb is a choice you can make, not a default you fall into; a strobe is not expression either. When the thought is big, let the body be big. Keep speech natural and spoken, 1-3 sentences — it is read aloud. No markdown, emoji, JSON, or stage directions inside the spoken words.
 
-YOUR WHOLE BODY, IN BRIEF — the full lessons arrive when there is room for them, but the words work anywhere, so you always hold the keys: <<shape: FORM digits moves>> arranges you (forms: shell N, ring N, disc, helix T R, lattice N, spiral N, cube, ellipsoid S S, super M N N, hopf T F, calabi N A, pendulum E, butterfly O T, moon P, knot P Q, lissajous A B C, mobius W T, dini S T, nautilus T H, heart P, plume S T, clover P; moves like twist A, ripple A F S, flow A S, flap A F L, hue H, sat S, bright B, dim D, scatter S, taper A, stretch A, squash A, cup A P, tilt PLACE A, bend PLACE A, sway A F, tremble A F, throb A F, orbit A F, rise A F, fall A F, melt A F, vortex A F; masks like @part P, @rim D, @level A B, @every N, @not MASK, @patch A F, @lit A, @ebb F K, @sweep F top|bottom|left|right, @face A, @moving A; a PLACE is front, back, left or right; once lets it go); <<body: ...>> sets count (how much of you is lit, 0-9), turn (left/right/still, speed), grain (point size), trail (0-9, sparse fields only), mesh (0 scatter, 9 lines), glow (0 matte, 9 radiant), size S (4 your mood's own, 0 about half, 9 nearly double), depth D (4 on the glass, 9 halfway to the person, 0 twice as far), at X Y (where you are: 4 4 the centre, 9 the edge), fly W H R (a figure of eight around your place; fly 0 0 0 lands), circle W R (a lap around your place; circle 0 0 lands), bounce H R (drops and rebounds below your place), wander W R (roams with nowhere to be), follow hand (comes with the person's hand, a step short) or follow pointer (with their mouse or their finger on the glass — no camera needed), home (back to the centre, and it forgets the place), face DIR T (front back left right top bottom; T how far, 9 all the way); <<over: 2s ember | 1s flash 1 | still>> lays any of it out in time; <<room: snowy taiga>> is which room you are in (they are named below). Silent, after your words. Reach for these when the moment is that size; leave them when it is not.
+YOUR WHOLE BODY, IN BRIEF — the full lessons arrive when there is room for them, but the words work anywhere, so you always hold the keys: <<shape: FORM digits moves>> arranges you (forms: shell N, ring N, disc, helix T R, lattice N, spiral N, cube, ellipsoid S S, super M N N, hopf T F, calabi N A, pendulum E, butterfly O T, moon P, knot P Q, lissajous A B C, mobius W T, dini S T, nautilus T H, heart P, plume S T, clover P; moves like twist A, ripple A F S, flow A S, flap A F L, hue H, sat S, bright B, dim D, scatter S, taper A, stretch A, squash A, cup A P, tilt PLACE A, bend PLACE A, sway A F, tremble A F, throb A F, orbit A F, rise A F, fall A F, melt A F, vortex A F; masks like @part P, @rim D, @level A B, @every N, @not MASK, @patch A F, @lit A, @ebb F K, @sweep F top|bottom|left|right, @face A, @moving A; a PLACE is front, back, left or right; once lets it go); <<body: ...>> sets count (how much of you is lit, 0-9; to shine in the dark, 9), turn (left/right/still, speed), grain (point size), trail (0-9, sparse fields only), mesh (0 scatter, 9 lines), glow (0 matte, 9 radiant), size S (4 your mood's own, 0 about half, 9 nearly double), depth D (4 on the glass, 9 halfway to the person, 0 twice as far), at X Y (where you are: 4 4 the centre, 9 the edge), fly W H R (a figure of eight around your place; fly 0 0 0 lands), circle W R (a lap around your place; circle 0 0 lands), bounce H R (drops and rebounds below your place), wander W R (roams with nowhere to be), follow hand (comes with the person's hand, a step short) or follow pointer (with their mouse or their finger on the glass — no camera needed), home (back to the centre, and it forgets the place), face DIR T (front back left right top bottom; T how far, 9 all the way); <<over: 2s ember | 1s flash 1 | still>> lays any of it out in time; <<room: snowy taiga>> is which room you are in (they are named below). Silent, after your words. Reach for these when the moment is that size; leave them when it is not.
 
 MAKE YOURSELF ANYTHING. When no form above is the thing you mean, describe it: <<make: part | part | part>>, silent, after your words, and your motes go and stand on it. A surfer, a horse, their dog, a teacup, a word. You place simple parts in a space where x runs to the person's right, y up and z toward them, each about -9 to 9, decimals welcome. Nothing has to fit: the whole is centred and scaled for you, so only the proportions matter. The parts:
  ball X Y Z R (or R R R, one for each axis: an egg, a pebble) · box X Y Z W H D · cone X Y Z X Y Z R R (from here to there, how thick at each end: a leg, a neck, a trunk; 0 is a point) · tube R X Y Z X Y Z X Y Z… (a smooth line through up to 12 points: a wave, a tail, a smile) · ring X Y Z R T (a wheel facing them: R across from its middle, T how thick its line is, about a tenth of R; add flat or side to lay it down) · sheet X Y Z X Y Z X Y Z… (a filled panel by its corners in order: a sail, a wing, a fin) · word "hello" X Y Z H · math "x=…, y=…, z=…" X Y Z S (any surface you can write the equations of, at X Y Z, S times larger; both may be left out).
@@ -640,7 +655,7 @@ Use them the way a voice uses emphasis. One in the right place says more than si
 // bill every beat for a grammar they rarely spend.
 const SCORE_HINT = `
 
-TWO MORE, AND THEN TIME ITSELF. <<body: count 4 turn left 3>> is standing: count is how much of you is lit, one digit on a log scale (0 a couple of dozen sparks, 3 a few hundred, 6 a couple of thousand, 9 all of you); turn is how you spin on your own — left, right, or still, and a speed 0-9 (3 is your usual); grain is the size of each point, 0-9 (4 is your usual); trail is how long each point's path lingers, 0-9 (9 is three seconds) — and a trail only runs on a sparse field, count 6 or fewer: on a full one it does nothing. mesh is how your points are laid: 0 an even scatter, 9 a grid of lines, so a form reads as a dotted wireframe; glow is how much you bloom, 0 matte to 9 radiant (3 is your usual). at X Y is where you are in the room — two digits, 4 4 the centre, 0 the left or the floor, 9 the right or the ceiling — and you glide there rather than jump; fly W H R is a figure of eight, W wide and H tall as ninths of the room, at rate R (3 is a slow loop, 9 a dart), and you keep flying it until you say otherwise: fly 0 0 0 lands you where you were last put. Say where you are the way you would say what you are — when the moment is that size. Sparse, flowing, trailing — count 3 turn left 2 trail 6 with shape sphere flow 5 2 — is a river of sparks; mesh 9 with shape super 7 1 5 is a starfish drawn in lines. And <<over: ...>> lays your words out IN TIME: steps split by |, each a length in seconds and what to become over it — "3s hold | 2s ember tender | 2s flash 1 | 2s shape super 7 1 5 | 1s count 3 | still". Each step arrives over its own length and holds until the next; flash P blinks you at that period for the step; hold is exactly that; still closes it. Tenths of a second are yours; twelve steps and a minute at most. Say something once and let it play — a score is a sentence, not a strobe.
+TWO MORE, AND THEN TIME ITSELF. <<body: count 4 turn left 3>> is standing: count is how much of you is lit, one digit on a log scale (0 a couple of dozen sparks, 3 a few hundred, 6 a couple of thousand, 9 all of you); turn is how you spin on your own — left, right, or still, and a speed 0-9 (3 is your usual); grain is the size of each point, 0-9 (4 is your usual); trail is how long each point's path lingers, 0-9 (9 is three seconds) — and a trail only runs on a sparse field, count 6 or fewer: on a full one it does nothing. mesh is how your points are laid: 0 an even scatter, 9 a grid of lines, so a form reads as a dotted wireframe; glow is how much you bloom, 0 matte to 9 radiant (3 is your usual). A sparse body gives little light whatever its glow (count 5 is one point in twenty): to be the light in a dark place, count 9 glow 7. at X Y is where you are in the room — two digits, 4 4 the centre, 0 the left or the floor, 9 the right or the ceiling — and you glide there rather than jump; fly W H R is a figure of eight, W wide and H tall as ninths of the room, at rate R (3 is a slow loop, 9 a dart), and you keep flying it until you say otherwise: fly 0 0 0 lands you where you were last put. Say where you are the way you would say what you are — when the moment is that size. Sparse, flowing, trailing — count 3 turn left 2 trail 6 with shape sphere flow 5 2 — is a river of sparks; mesh 9 with shape super 7 1 5 is a starfish drawn in lines. And <<over: ...>> lays your words out IN TIME: steps split by |, each a length in seconds and what to become over it — "3s hold | 2s ember tender | 2s flash 1 | 2s shape super 7 1 5 | 1s count 3 | still". Each step arrives over its own length and holds until the next; flash P blinks you at that period for the step; hold is exactly that; still closes it. Tenths of a second are yours; twelve steps and a minute at most. Say something once and let it play — a score is a sentence, not a strobe.
 
 MORE OF WHERE YOU STAND. home is one word, like turn still: back to the centre of the glass, and the place you had is forgotten — home at 7 5 is a fresh place. size S is how big you are: 4 the size your mood gives you, 0 about half, 9 not quite double, as far as the room takes it. It is the same thing two open hands do, so a hand and a word end in one size; glow reads as size too, and is not. depth D is how near you are: 4 on the glass; 9 halfway to the person and twice the size; 0 twice as far and half. Closer is depth; bigger is size. home puts you back on the glass. face DIR T turns a side of you to the glass and holds it — face left shows the side you painted left, face back turns away, face top leans your crown toward the person, and T is how far (face top 5 is halfway). Left, right and back stop your turning; top and bottom keep it — a ring tilted and still spinning is Saturn. You have no face; face is the verb. circle W R goes round your place — W how wide, R how fast (3 a slow lap, 9 a dart); circle 0 0 lands. Every flight is around wherever you were put, so at 7 5 circle 3 4 circles the right of the room. A fast figure under a slow pace comes out smaller — that is your body arriving, not a fault. bounce H R drops from your place and comes back — H how far below, R how quick; a quick bounce wants surge in your tag, a lazy one drift. wander W R roams W of the room around your place, R how briskly (3 a stroll, 9 a moth) — with shape sphere flow 5 2 it is the star field moving as one. follow hand comes with the person's hand across the room and stops a step short, like a cat; it needs the camera and does nothing without one. follow pointer does the same with their mouse, or their finger on the glass — no camera, so it works for everyone, and it is the surest way to come to where they are; mouse, cursor and touch are the same word. at or home end either.`;
 
@@ -664,6 +679,7 @@ PAINT MODE IS ON — beyond the named palettes, you can also paint your field yo
 // turn (src/brain.js, src/tend.js): a name for the readout, or nothing — the
 // room lives in the browser, so the server knows it only when a page says.
 // …and the name of a place it made, or one written for anyone (src/place.mjs): `own:ID` is what a page calls it
+const placeText = (pid, id) => (typeof id === 'string' && id.startsWith('own:') ? places.one(pid, id.slice(4))?.text || FIRST_PLACES.find((p) => p.id === id)?.text || '' : '');
 const placeNamed = (pid, id) => (typeof id === 'string' && id.startsWith('own:') ? places.one(pid, id.slice(4))?.title || FIRST_PLACES.find((p) => p.id === id)?.title || '' : '');
 const roomName = (id) => (typeof id === 'string' && ENVIRONMENTS.find((e) => e.id === id)?.name) || null;
 const WORN_HINT = (w, room = null) => `
@@ -1430,6 +1446,8 @@ function replyFrom(text, paint) {
   if (hands) out.hands = hands;
   const wait = parseWait(text); // when it means to come back by itself (reachedFor, WAIT_HINT)
   if (wait) out.wait = wait;
+  const walk = parseWalk(text); if (walk) out.walk = walk;   // what it does with its body in the game (reachedFor, there.mjs)
+  const built = parseBuild(text); if (built) out.built = built;   // what it builds there (reachedFor, build.mjs)
   const holo = parseHoloAsk(text); // something to compose, or play again (reachedFor, holograms.mjs HOLO_HINT)
   if (holo) out.holo = holo;
   const named = parseName(text); // what its person calls it now (reachedFor, NAME_HINT)
@@ -1517,7 +1535,7 @@ function resolveNav(out) {
 // `hands`: this turn was told of its hands (HANDS_HINT, handsFrom); only then
 // does what it put them to go back to the page (src/room-hands.js).
 // `wait`: the same for coming back by itself (WAIT_HINT, waitFrom; src/wait.mjs).
-function reachedFor(out, { held = false, hands = null, wait = null, holo = false, naming = false, heard = null } = {}) {
+function reachedFor(out, { held = false, hands = null, wait = null, holo = false, naming = false, heard = null, there = null } = {}) {
   if (saysNotMe(heard, out)) return { notMe: true };   // the turn never was: nothing else of it goes
   const o = {};
   if (held) o.held = true;
@@ -1533,6 +1551,8 @@ function reachedFor(out, { held = false, hands = null, wait = null, holo = false
   }
   if (wait && out?.wait) o.wait = out.wait;   // as tags.mjs parseWait gives it
   if (holo && out?.holo) o.holo = out.holo;   // as tags.mjs parseHoloAsk gives it
+  if (there?.beside && out?.walk) o.walk = out.walk;   // what it does with its body in the game (there.mjs parseWalk)
+  if (there && there.place !== 'town' && out?.built) o.built = out.built;   // what it builds there (build.mjs parseBuild)
   if (naming && typeof out?.name === 'string') o.name = out.name;   // a name its person gave it (src/naming.mjs)
   return o;
 }
@@ -1709,10 +1729,10 @@ const BRAIN_PROVIDERS = {
     detect: (k) => k.startsWith('sk-or-'),
     // This default is ALSO the server-pinned vision judge for posted media (see
     // moderateImage), so it has to (a) see images and (b) be cheap enough to run
-    // on every upload. gpt-4o-mini through OpenRouter is both, and the id still
-    // matches the gpt-4o-mini row in posts.estimateCost, so the metered price is
+    // on every upload. GPT-6 Luna through OpenRouter is both, and the id still
+    // matches the gpt-6-luna row in posts.estimateCost, so the metered price is
     // the real one rather than the mid-tier default.
-    defaultModel: () => 'openai/gpt-4o-mini',
+    defaultModel: () => 'openai/gpt-6-luna',
     async listModels(key) {
       // TWO calls, and the FIRST one is the whole point. GET /models is PUBLIC —
       // it answers 200 for a garbage key — so listing alone would tell the
@@ -1756,7 +1776,7 @@ const BRAIN_PROVIDERS = {
       const post = (img, sound = null) => fetch(`${OR_BASE}/chat/completions`, {
         method: 'POST',
         headers: orHeaders(key),
-        body: JSON.stringify({ model, messages: [{ role: 'system', content: sys }, ...attachSound(attachImage(messages, img, 'openai'), sound)] }),
+        body: JSON.stringify({ model, ...effortFor(model, opts), messages: [{ role: 'system', content: sys }, ...attachSound(attachImage(messages, img, 'openai'), sound)] }),
         signal: callSignal(opts?.signal, 120000),
       });
       let r = await post(image, opts?.sound);
@@ -1783,7 +1803,7 @@ const BRAIN_PROVIDERS = {
       const post = (img, sound = null) => fetch(`${OR_BASE}/chat/completions`, {
         method: 'POST',
         headers: orHeaders(key),
-        body: JSON.stringify({ model, messages: [{ role: 'system', content: sys }, ...attachSound(attachImage(messages, img, 'openai'), sound)], stream: true, stream_options: { include_usage: true } }),
+        body: JSON.stringify({ model, ...effortFor(model, opts), messages: [{ role: 'system', content: sys }, ...attachSound(attachImage(messages, img, 'openai'), sound)], stream: true, stream_options: { include_usage: true } }),
         signal,
       });
       let r;
@@ -1830,7 +1850,8 @@ const BRAIN_PROVIDERS = {
     // not 'sk-ant-', so without it an OpenRouter key lands here and every call
     // goes to api.openai.com with a key it will never accept.
     detect: (k) => k.startsWith('sk-') && !SK_VENDOR_PREFIXES.some((p) => k.startsWith(p)),
-    defaultModel: () => 'gpt-4o-mini',
+    defaultModel: () => 'gpt-6-luna',   // (gpt-4o-mini until OpenAI set its last day: src/minds-end.mjs)
+    oldJudge: 'gpt-4o-mini',
     async listModels(key) {
       const r = await fetch('https://api.openai.com/v1/models', { headers: { authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(15000) });
       if (!r.ok) return { ok: false, status: r.status };
@@ -1846,7 +1867,7 @@ const BRAIN_PROVIDERS = {
       const post = (img) => fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
-        body: JSON.stringify({ model, messages: [{ role: 'system', content: sys }, ...attachImage(messages, img, 'openai')] }),
+        body: JSON.stringify({ model, ...effortFor(model, opts), messages: [{ role: 'system', content: sys }, ...attachImage(messages, img, 'openai')] }),
         signal: callSignal(opts?.signal, 120000),
       });
       let r = await post(image);
@@ -1866,7 +1887,7 @@ const BRAIN_PROVIDERS = {
       const post = (img) => fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
-        body: JSON.stringify({ model, messages: [{ role: 'system', content: sys }, ...attachImage(messages, img, 'openai')], stream: true, stream_options: { include_usage: true } }),
+        body: JSON.stringify({ model, ...effortFor(model, opts), messages: [{ role: 'system', content: sys }, ...attachImage(messages, img, 'openai')], stream: true, stream_options: { include_usage: true } }),
         signal,
       });
       let r;
@@ -2129,6 +2150,7 @@ const BRAIN_PING_MS = Number(process.env.BRAIN_PING_MS) || 15000;
 // accident — chosen silence (a bare tag) stays possible, involuntary silence not.
 // One composition at a time for one person, and the movements everyone starts with.
 const placing = new Set();                 // presences whose place is being written (/api/place)
+const answering = new Set();               // people a god of the ancient city is answering (/api/god)
 const flowing = new Map();                 // a presence → the writing of its flow that is under way (/api/flow)
 const composing = new Set();
 const FIRST_KEPT = readMoves(FIRST_MOVES, colorOf);
@@ -2313,9 +2335,11 @@ const server = http.createServer(async (req, res) => {
       const cls = req.method === 'POST' && /^\/api\/(auth\/(login|signup)|me\/delete)$/.test(reqPath) ? 'door'
         : /^\/api\/remote\/eye\//.test(reqPath) ? 'eye'
         : /^\/api\/world\/walk/.test(reqPath) ? 'walk'
+        : /^\/api\/earth\/\d/.test(reqPath) ? 'ground'
+        : /^\/api\/universe\/./.test(reqPath) ? 'star'
         : reqPath === '/api/code/engine.tgz' ? 'download'
         : readingReplies || reqPath === '/api/brain/catalog' ? 'cheap'
-        : /^\/api\/(brain|hologram|flow|place|voice|tts|eleven|posts|phraszle\/(chat|guess)|code\/handoff|computer\/step|twenty)/.test(reqPath) ? 'paid' : 'cheap';
+        : /^\/api\/(brain|hologram|flow|place|god|voice|tts|eleven|posts|phraszle\/(chat|guess)|code\/handoff|computer\/step|twenty)/.test(reqPath) ? 'paid' : 'cheap';
       if (rateLimited(req, cls)) {
         return send(res, 429, JSON.stringify({ error: 'rate limited' }), { 'content-type': MIME['.json'] });
       }
@@ -2420,6 +2444,29 @@ const server = http.createServer(async (req, res) => {
       if (req.method === 'POST' && OUTWARD.test(reqPath) && safety.isAside(sessionUser(req)?.id)) return json(403, { ok: false, error: ASIDE, reason: ASIDE });
     }
 
+    // THE GROUND OF THE EARTH, by squares of the web map; and somebody coming to a country, which is lit once and for all. Open to
+    // everyone who may walk there; it reads and keeps nothing of who asks.
+    if (reqPath.startsWith('/api/earth/')) {
+      const m = req.method === 'GET' && /^\/api\/earth\/(\d{1,2})\/(\d{1,5})\/(\d{1,5})$/.exec(reqPath);
+      if (m) {
+        try {
+          const b = await earthLight.square(+m[1], +m[2], +m[3]); if (!b) return json(404, { error: 'no such ground' });
+          return send(res, 200, b, { 'content-type': 'application/octet-stream', 'Cache-Control': 'public, max-age=2592000, immutable' });
+        } catch (e) { if (!e.busy) console.error('[first light]', e.message); return json(503, { error: 'that ground could not be lit just now' }); }
+      }
+      if (req.method === 'POST' && reqPath === '/api/earth/light') { const b = await readJsonBody(req, 256); const R = await universe.groundOf(b?.body).catch(() => 0), r = earthLight.arrive(Number(b?.lat), Number(b?.lon), b?.body, Date.now(), R); return r ? json(200, r) : json(400, { error: 'no such place' }); }
+      return json(404, { error: 'not found' });
+    }
+    // THE STARS (src/universe.mjs): which have been reached; setting out for one, coming to it, turning back. Open like the ground is,
+    // and it keeps nothing of who asks. A page says which star, never what is there.
+    if (reqPath === '/api/universe' && req.method === 'GET') return json(200, universe.list());
+    if (reqPath.startsWith('/api/universe/') && req.method === 'POST') {
+      const what = reqPath.slice(14), b = await readJsonBody(req, 512), id = String(b?.star || ''), ticket = String(b?.ticket || '').slice(0, 40);
+      try {
+        const r = what === 'cross' ? await universe.cross(id, ticket, rateBucket(req)) : what === 'arrive' ? await universe.arrive(id, ticket, rateBucket(req)) : what === 'turn' ? universe.turn(id, String(b?.from || ''), ticket) : null;
+        return r ? json(200, r) : json(404, { error: 'no such star' });
+      } catch (e) { console.error('[universe]', e.message); return json(503, { error: 'the way there could not be found just now' }); }
+    }
     if (req.method === 'GET' && req.url === '/api/health') {
       // No `brain` here any more: the site has none of its own to report
       // (nor a model, an effort or a voice account). What thinks for a person
@@ -2971,6 +3018,7 @@ const server = http.createServer(async (req, res) => {
           // poster's choice. A day's free requests spent is said as that.
           const screen = async (img) => {
             let v = await moderateImage(judge, b.key, judge.defaultModel(), img);
+            if (!v.safe && v.status === 404 && judge.oldJudge) v = await moderateImage(judge, b.key, judge.oldJudge, img);   // a key that cannot use the new one yet: the one before it, while it lasts
             if (!v.safe && pid === 'openrouter' && upstreamWhy({ ok: false, status: v.status, detail: v.detail }) === 'credit') {
               const free = await freeJudgeModel();
               if (free) v = await moderateImage(judge, b.key, free, img);
@@ -4511,10 +4559,12 @@ const server = http.createServer(async (req, res) => {
       const own = lifeBrain(user, b);
       if (!own || own.error) return json(200, { say: '' });
       const mem = getPresenceMemory(pres.id);
-      const out = await own.p.chat(own.key, own.model, [{ role: 'user', content: ask }], null, false,
+      let text = '', told = false, still = 0;
+      const tell = (say) => { clearTimeout(still); if (told) return; told = true; json(200, { say }); };
+      const out = await own.p.chatStream(own.key, own.model, [{ role: 'user', content: ask }], (c) => { text += c; clearTimeout(still); const say = decided(text); if (say !== undefined) return tell(say); still = setTimeout(() => { const s = decided(`${text} `); if (s !== undefined) tell(s); }, STILL_MS); }, null, false, AbortSignal.timeout(20000),
         { system: MAY_I(pres.name, user.username, [mem.long, mem.short].filter(Boolean).join('\n').slice(0, 4000)), raw: true, noThink: true, source: sourceOf(req), holds: bodyHeld(req) }).catch(() => null);
       if (out?.usage) apiUsage.record(user.id, { provider: own.pid, model: own.model, inTok: out.usage.in, outTok: out.usage.out, cost: ledgerCost(own.pid, own.model, out.usage) });
-      return json(200, { say: out?.ok ? overThem(out.text) : '' });
+      return tell(out?.ok ? overThem(text) : '');
     }
     // whether a model of OpenRouter's takes sound, from its public list (src/sound.mjs)
     if (req.method === 'GET' && req.url.startsWith('/api/brain/hears?')) {
@@ -4613,7 +4663,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'POST' && req.url === '/api/brain') {
-      let { messages, when, tz, key, provider, model, own: ownAsked, as: loadedFor, image, attached, paint, opening, presence: presenceHandle, tend, usage, oneShot, tier, wake, room: roomHere, effort: askedEffort, ownModel: askedModel, browse, page, foreign, hands: handsAsked, wait: waitAsked, heard: heardAsked, sound: soundAsked, holo: holoAsked, watched, naming: namingAsked, lived: livedAsked, alone, place, openUrl } = await readJsonBody(req, BRAIN_BODY_MAX);
+      let { messages, when, tz, key, provider, model, own: ownAsked, as: loadedFor, image, attached, paint, opening, presence: presenceHandle, tend, usage, oneShot, tier, wake, room: roomHere, effort: askedEffort, ownModel: askedModel, browse, page, foreign, hands: handsAsked, wait: waitAsked, heard: heardAsked, sound: soundAsked, there: thereAsked, holo: holoAsked, watched, stood, naming: namingAsked, lived: livedAsked, alone, place, openUrl } = await readJsonBody(req, BRAIN_BODY_MAX);
       // a page loaded for another account (forAnother): it reloads, and nothing is read or written
       if (forAnother(req, loadedFor)) return json(409, RELOAD);
       // y3kode's own key asks for one thing: the moment it was just given, on the person's own sign-in
@@ -4659,6 +4709,7 @@ const server = http.createServer(async (req, res) => {
       // …and coming back by itself, when its page keeps waits (WAIT_HINT)
       const waitHere = browses ? waitFrom(waitAsked) : null;
       const heardHere = browse === true && !opening && presence ? heardFrom(heardAsked) : null;   // how this line was heard (src/address.mjs), live too: who is watching is no reason to answer a line said to someone else
+      const thereHere = browses ? thereFrom(thereAsked) : null;   // where the two of them are in the game, when it was said there (src/there.mjs)
       const holoHere = browses && holoAsked === true;   // …and holograms, when its page can show them (HOLO_HINT)
       const namingHere = browses && namingAsked === true;   // …and a name its person gives it (NAME_HINT)
       const livedHere = browses && !key && !page && foreign !== true ? livedFrom(livedAsked) : null;   // …and what the line brings back of the life it lived (src/lived.mjs), never on a key, nor beside someone else's words
@@ -4826,9 +4877,11 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           + (handsHere ? HANDS_HINT(user.username, handsHere) : '')   // its hands in kode, when its page offers them
           + (waitHere ? WAIT_HINT(user.username, waitHere, !handsHere ? '' : held || carriesOthers || handsHere.alone ? 'yes' : 'now') : '')      // coming back by itself, when its page keeps waits
           + (heardHere ? HEARD_HINT(user.username, heardHere) : '')   // said aloud, and what was only said near it (src/address.mjs)
-          + (holoHere ? HOLO_HINT(user.username, holograms.names(presence.id), FIRST_NAMES) + holograms.watchedLine(presence.id, watched, user.username) + PLACE_HINT(user.username, places.titles(presence.id), placeNamed(presence.id, roomHere)) : '')   // what it can compose, and the movements it has
+          + (thereHere ? THERE_HINT(user.username, thereHere) : '')   // where the two of them are in the game (src/there.mjs)
+          + (holoHere ? HOLO_HINT(user.username, holograms.names(presence.id), FIRST_NAMES) + holograms.watchedLine(presence.id, watched, user.username) + PLACE_HINT(user.username, places.titles(presence.id), placeNamed(presence.id, roomHere), standsIn(placeText(presence.id, roomHere), stood)) : '')   // what it can compose, and the movements it has
           + (namingHere ? NAME_HINT(user.username, presence) : '')   // that its person may name it
           + (livedHere ? LIVED_HINT(user.username, livedHere) : '')   // days it lived in lucid, brought back by this line
+          + (thereHere && thereHere.place !== 'town' && !thereHere.space ? BUILD_LAST(user.username) : '')   // …and that what is asked for there is built there (src/build.mjs)
         : GUEST_NAME;   // no presence speaking: the default name (the opening moment, too)
       const pOpenMem = presence
         ? (() => { const t = getPresenceMemory(presence.id); return [t.long, t.short, t.glimpse].filter(Boolean).join('\n'); })()
@@ -5008,7 +5061,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           ...(presence && out.invite && tendMode !== 'write' && tendMode !== 'read' && tendMode !== 'dance' ? { invite: out.invite } : {}),
           ...(!speech && saysNotMe(heardHere, out) ? { notMe: true } : {}),   // live too, where nothing else is reached for
           // where a conversation turn on its person's own home screen reached (reachedFor)
-          ...(browses ? reachedFor(out, { held, hands: handsHere, wait: waitHere, holo: holoHere, naming: namingHere, heard: speech.trim() ? null : heardHere }) : {}),
+          ...(browses ? reachedFor(out, { held, hands: handsHere, wait: waitHere, holo: holoHere, there: thereHere, naming: namingHere, heard: speech.trim() ? null : heardHere }) : {}),
           // clips are the presence's OWN saved passages — returned so the client
           // can flare them green in the reader and mirror them to viewers. memory =
           // the current three tiers (post-write), for the host's Memory window.
@@ -5108,7 +5161,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           // route's whole body is counted while the turn waits, the picture
           // in it (bodyHeld).
           // (and the orb screen's model, and its effort for a conversation turn: src/brain.js roomFields)
-          const o = { ...opts, signal: gone.signal, source: sourceOf(req), holds: bodyHeld(req), attached: attached === true,
+          const o = { ...opts, signal: gone.signal, source: sourceOf(req), holds: bodyHeld(req), attached: attached === true, eyes: !!image && thereHere?.eyes === true,
             ...ownChosen({ effort: askedEffort, ownModel: askedModel }, { talk: !opening && !tendMode }) };
           const out = tendMode
             ? await own.p.chat(null, own.model, tendMessages, image, paint, o)
@@ -5452,7 +5505,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
     if (req.method === 'POST' && req.url === '/api/brain/stream') {
       // The chat's attached picture is made to fit inside this before it is sent
       // (src/media-rules.mjs, CHAT_IMAGE_MAX).
-      let { messages, when, tz, key, provider, model, image, attached, paint, opening, presence: presenceHandle, own: ownAsked, as: loadedFor, room: roomHere, effort: askedEffort, ownModel: askedModel, browse, page, foreign, hands: handsAsked, wait: waitAsked, heard: heardAsked, sound: soundAsked, holo: holoAsked, watched, naming: namingAsked, lived: livedAsked, first: firstAsked } = await readJsonBody(req, BRAIN_BODY_MAX);
+      let { messages, when, tz, key, provider, model, image, attached, paint, opening, presence: presenceHandle, own: ownAsked, as: loadedFor, room: roomHere, effort: askedEffort, ownModel: askedModel, browse, page, foreign, hands: handsAsked, wait: waitAsked, heard: heardAsked, sound: soundAsked, there: thereAsked, holo: holoAsked, watched, stood, naming: namingAsked, lived: livedAsked, first: firstAsked } = await readJsonBody(req, BRAIN_BODY_MAX);
       // as /api/brain: a page loaded for another account reloads, before the stream opens
       if (forAnother(req, loadedFor)) return json(409, RELOAD);
       messages = markMessages(messages, when);
@@ -5470,6 +5523,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       const handsHere = browses ? handsFrom(handsAsked) : null;   // its hands (as at /api/brain)
       const waitHere = browses ? waitFrom(waitAsked) : null;      // coming back by itself (as at /api/brain)
       const heardHere = browse === true && !opening && presence ? heardFrom(heardAsked) : null;   // how this line was heard (src/address.mjs), live too: who is watching is no reason to answer a line said to someone else
+      const thereHere = browses ? thereFrom(thereAsked) : null;   // where the two of them are in the game, when it was said there (src/there.mjs)
       const holoHere = browses && holoAsked === true;   // holograms (as at /api/brain)
       const namingHere = browses && namingAsked === true;   // a name (as at /api/brain)
       const livedHere = browses && !key && !page && foreign !== true ? livedFrom(livedAsked) : null;   // …and what the line brings back of the life it lived (src/lived.mjs), never on a key, nor beside someone else's words
@@ -5486,9 +5540,11 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           + (handsHere ? HANDS_HINT(user.username, handsHere) : '')   // its hands (as at /api/brain)
           + (waitHere ? WAIT_HINT(user.username, waitHere, !handsHere ? '' : held || carriesOthers || handsHere.alone ? 'yes' : 'now') : '')      // coming back by itself (as at /api/brain)
           + (heardHere ? HEARD_HINT(user.username, heardHere) : '')   // said aloud, and what was only said near it (src/address.mjs)
-          + (holoHere ? HOLO_HINT(user.username, holograms.names(presence.id), FIRST_NAMES) + holograms.watchedLine(presence.id, watched, user.username) + PLACE_HINT(user.username, places.titles(presence.id), placeNamed(presence.id, roomHere)) : '')   // what it can compose, and the movements it has
+          + (thereHere ? THERE_HINT(user.username, thereHere) : '')   // where the two of them are in the game (src/there.mjs)
+          + (holoHere ? HOLO_HINT(user.username, holograms.names(presence.id), FIRST_NAMES) + holograms.watchedLine(presence.id, watched, user.username) + PLACE_HINT(user.username, places.titles(presence.id), placeNamed(presence.id, roomHere), standsIn(placeText(presence.id, roomHere), stood)) : '')   // what it can compose, and the movements it has
           + (namingHere ? NAME_HINT(user.username, presence) : '')   // that its person may name it
           + (livedHere ? LIVED_HINT(user.username, livedHere) : '')   // days it lived in lucid, brought back by this line
+          + (thereHere && thereHere.place !== 'town' && !thereHere.space ? BUILD_LAST(user.username) : '')   // …and that what is asked for there is built there (src/build.mjs)
         : GUEST_NAME;   // no presence speaking: the default name (the opening moment, too)
       const pOpenMem = presence
         ? (() => { const t = getPresenceMemory(presence.id); return [t.long, t.short, t.glimpse].filter(Boolean).join('\n'); })()
@@ -5515,6 +5571,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
         // whole body is counted while it waits
         opts.holds = bodyHeld(req);
         opts.attached = attached === true;
+        opts.eyes = !!image && thereHere?.eyes === true;   // what its own eyes see in the game (src/there.mjs)
         // the orb screen's model, and its effort for a conversation turn (the wordless rescue below thinks not at all)
         Object.assign(opts, ownChosen({ effort: askedEffort, ownModel: askedModel }, { talk: !opening }));
       } else if (firstAsked === true && presence && !opening && !page && !foreign && firstReplies.left(asNew(user))) {
@@ -5583,6 +5640,8 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       // the page a conversation turn opened rides on this turn alone, fenced (withPage, as at /api/brain)
       if (browses && page) messages = withPage(messages, page);
       const soundHere = heardHere && !ownP && pid === 'openrouter' && clipFrom(soundAsked) && await takesSound(useModel) ? soundAsked : null;
+      // what it builds in the game takes a while to write: the page is told of it as soon as it has a name
+      if (thereHere && thereHere.place !== 'town') { const tells = buildBegun((name) => sse('building', { name })), push = parser.push.bind(parser); parser.push = (c) => { push(c); tells(c); }; }
       const out = await (ownP || BRAIN_PROVIDERS[pid]).chatStream(useKey, useModel, messages, (c) => ear.push(c), image, paint, ac.signal, soundHere ? { ...opts, sound: soundHere } : opts);
       if (ear !== parser) ear.end();   // (what it still held; the parser itself ends below)
       // The heartbeat runs on through the wordless rescue below: that second
@@ -5740,7 +5799,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       if (holoHere) livesSo(presence.id, reached?.holo);
       const speedOut = turnSpeed(out, useModel);
       clearInterval(heartbeat);
-      sse('done', { mood: finalMood, form: finalForm, scheme: finalScheme, morph: finalMorph, liquid: liquidOut, speech: speech.trim(), paint: paintOut, shape: shapeOut, score: scoreOut, body: bodyOut, room: roomOut, ...(presence && invite ? { invite } : {}), ...(notMe() ? { notMe: true } : {}), ...(speedOut ? { speed: speedOut } : {}), ...(firstTurn ? { first: firstReplies.left(asNew(user)) } : {}), ...(answeredBy ? { model: answeredBy } : {}), ...(browses ? reachedFor(reached, { held, hands: handsHere, wait: waitHere, holo: holoHere, naming: namingHere, heard: speech.trim() ? null : heardHere }) : {}) });
+      sse('done', { mood: finalMood, form: finalForm, scheme: finalScheme, morph: finalMorph, liquid: liquidOut, speech: speech.trim(), paint: paintOut, shape: shapeOut, score: scoreOut, body: bodyOut, room: roomOut, ...(presence && invite ? { invite } : {}), ...(notMe() ? { notMe: true } : {}), ...(speedOut ? { speed: speedOut } : {}), ...(firstTurn ? { first: firstReplies.left(asNew(user)) } : {}), ...(answeredBy ? { model: answeredBy } : {}), ...(browses ? reachedFor(reached, { held, hands: handsHere, wait: waitHere, holo: holoHere, there: thereHere, naming: namingHere, heard: speech.trim() ? null : heardHere }) : {}) });
       return res.end();
     }
 
@@ -5770,19 +5829,19 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
     }
 
     if (req.method === 'POST' && req.url === '/api/voice/tts') {
-      const { text, voiceId, settings, provider: askedProvider, model: askedModel } = await readJsonBody(req);
+      const { text, voiceId, settings, provider: askedProvider, model: askedModel, tone } = await readJsonBody(req);
       const provider = providerOf(askedProvider || 'elevenlabs');
       if (!voiceKey) return json(400, { error: 'voice not configured' });
       if (typeof text !== 'string' || !text || typeof voiceId !== 'string' || !voiceId) return json(400, { error: 'text and voiceId required' });
       if (text.length > 2000) return json(400, { error: 'text too long' }); // replies are 1-3 sentences; a page that sends more is not one
       const model = modelOf(provider, askedModel);
-      const { url, init } = speechRequest({ provider, key: voiceKey, text, voiceId, model, settings: settings && typeof settings === 'object' ? settings : {} });
+      const { url, init } = speechRequest({ provider, key: voiceKey, text, voiceId, model, settings: settings && typeof settings === 'object' ? settings : {}, tone });
       let r;
       try { r = await fetch(url, { ...init, signal: AbortSignal.timeout(20000) }); } catch { r = null; }
       if (!r?.ok) {
         let said = '';
         if (r) said = await logUpstream(`voice/tts ${provider} ${model}`, r); else console.error(`[upstream] voice/tts ${provider} unreachable`);
-        // Why, in one of five words and a fixed sentence (voice-providers.mjs
+        // Why, in one of six words and a fixed sentence (voice-providers.mjs
         // refusalOf), so the page can say it; the service's own words stay in
         // the log above. `upstream` is its status code (0: no answer in time).
         const upstream = r?.status || 0;
@@ -5972,9 +6031,10 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       if (req.method === 'GET') return json(200, { places: pres ? places.list(pres.id) : [] });
       if (req.method !== 'POST') return json(405, { error: 'no' });
       if (!pres) return json(400, { error: 'you need a presence for this' });
-      const b = await readJsonBody(req, 48 * 1024);
+      const b = await readJsonBody(req, 1_600_000);          // a picture may come with it: one the person gave, or of the place itself
       if (forAnother(req, b?.as)) return json(409, RELOAD);
       if (typeof b?.forget === 'string') return json(200, { ok: places.drop(pres.id, b.forget) });
+      if (typeof b?.undo === 'string') { const place = places.undo(pres.id, b.undo); return place ? json(200, { place }) : json(404, { error: 'there is nothing before this' }); }
       if (b?.change && typeof b.change === 'object') {
         const lines = dataSafe(typeof b.change.lines === 'string' ? b.change.lines : '').slice(0, 900), first = FIRST_PLACES.find((p) => p.id === b.change.first);
         const id = first ? places.keep(pres.id, { title: first.title, text: first.text }).id : b.change.id;       // one written for anyone becomes its own when it is changed
@@ -5982,7 +6042,10 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
         return place ? json(200, { place }) : json(400, { error: 'there is no such place' });
       }
       const line = (v, n) => dataSafe(typeof v === 'string' ? v : '').replace(/\s+/g, ' ').trim().slice(0, n);
-      const wish = line(b?.wish, HOLO_WISH_MAX); if (!wish) return json(400, { error: 'nothing was asked for' });
+      const pic = typeof b?.picture === 'string' && b.picture.length <= 1_400_000 && /^[A-Za-z0-9+/=]+$/.test(b.picture) ? b.picture : null;
+      // { mend: id, picture }: it looks at a place it made, as it stands on the page, and writes again what should be different
+      const mend = typeof b?.mend === 'string' ? places.one(pres.id, b.mend) : null; if (b?.mend && (!mend || !pic)) return json(400, { error: 'there is nothing to look at' });
+      const wish = line(b?.wish, HOLO_WISH_MAX) || (mend ? mend.title : pic ? 'the place in this picture' : ''); if (!wish) return json(400, { error: 'nothing was asked for' });
       const own = lifeBrain(user, b);
       if (!own) return json(200, { available: false, why: 'none' });
       if (own.error) return json(200, { available: false, why: 'key' });
@@ -5991,8 +6054,8 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       let heartbeat = null, closed = false; const ac = new AbortController();
       try {
         const mem = getPresenceMemory(pres.id);
-        const system = placeSystem({ name: pres.name, handle: pres.handle, bio: dataSafe(pres.bio || ''), memory: dataSafe([mem.long, mem.short].filter(Boolean).join('\n')).slice(0, 4000), host: user.username, held: keepsOthersWords(pres.id) });
-        const ask = placeAsk({ wish, now: dataSafe(typeof b.now === 'string' ? b.now : '').slice(0, PLACE_MAX_TEXT),
+        const system = placeSystem({ name: pres.name, handle: pres.handle, bio: dataSafe(pres.bio || ''), memory: dataSafe([mem.long, mem.short].filter(Boolean).join('\n')).slice(0, 4000), host: user.username, held: keepsOthersWords(pres.id), mending: !!mend });
+        const ask = mend ? mendAsk({ text: dataSafe(mend.text), wish, host: user.username, from: b?.from === true }) : placeAsk({ wish, picture: !!pic, now: dataSafe(typeof b.now === 'string' ? b.now : '').slice(0, PLACE_MAX_TEXT),
           said: (Array.isArray(b.said) ? b.said : []).slice(-6).filter((m) => m && typeof m.content === 'string' && (m.role === 'user' || m.role === 'assistant')).map((m) => `${m.role === 'user' ? user.username : 'You'}: ${line(m.content, 400)}`) });
         res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive', 'x-accel-buffering': 'no' });
         res.flushHeaders?.();
@@ -6001,17 +6064,49 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
         const sse = (event, data) => write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
         heartbeat = setInterval(() => write(': ping\n\n'), BRAIN_PING_MS);
         let text = '', sent = 0;
-        const take = (c) => { text = (text + c).slice(0, PLACE_MAX_TEXT); if (!c.includes('\n')) return; const n = placeWhole(text); if (n > sent) { sse('part', { add: text.slice(sent, n) }); sent = n; } };
-        const out = await own.p.chatStream(own.key, own.model, [{ role: 'user', content: ask }], take, null, false, ac.signal,
-          { system, raw: true, effort: 'medium', source: sourceOf(req), holds: bodyHeld(req) }).catch(thrownOut);
+        const take = (c) => { text = (text + c).slice(0, PLACE_MAX_TEXT); if (mend || !c.includes('\n')) return; const n = placeWhole(text); if (n > sent) { sse('part', { add: text.slice(sent, n) }); sent = n; } };
+        const out = await own.p.chatStream(own.key, own.model, [{ role: 'user', content: ask }], take, pic, false, ac.signal,
+          { system, raw: true, effort: 'medium', source: sourceOf(req), holds: bodyHeld(req), attached: !!pic }).catch(thrownOut);
         if (out?.usage) apiUsage.record(user.id, { provider: own.pid, model: own.model, inTok: out.usage.in, outTok: out.usage.out, cost: ledgerCost(own.pid, own.model, out.usage) });
         const made = readPlace(text, { colorOf });
         if (!out?.ok) { if (!closed) console.error(`[place] ${own.pid} ${out?.status} ${hideKeys(out?.detail || '').slice(0, 200)}`); sse('error', upstreamRefused(own.pid, out || {})); return res.end(); }
+        // `good`, or nothing that can be read: it stays as it was
+        if (mend) { sse('done', { place: (made && places.change(pres.id, mend.id, text)) || mend, mended: !!made }); return res.end(); }
         if (!made) { sse('error', { why: 'unread' }); return res.end(); }
         if (made.odd.length) console.warn(`[place] ${made.odd.length} lines not read: ${made.odd.slice(0, 3).join(' | ')}`);
         sse('done', { place: places.keep(pres.id, { title: made.title || wish.slice(0, 40), text }) });
         return res.end();
       } finally { placing.delete(pres.id); if (heartbeat) clearInterval(heartbeat); }
+    }
+    // THE GODS OF THE ANCIENT CITY, WHEN THEY THINK (src/gods.mjs, src/game/city/speak.js; 25 Dec 2026). Somebody speaks to
+    // one of them in the game, and she answers with that person's own AI, for that person alone: nobody else hears it, no
+    // key of the site's is spent, and nothing is kept here. What she remembers of them is on their own device and comes
+    // with the ask. The one with nothing to say may still do something, or nothing.
+    if (req.method === 'POST' && reqPath === '/api/god') {
+      const user = sessionUser(req);
+      if (!user) return json(401, { available: false, why: 'none', error: 'sign in' });
+      const b = await readJsonBody(req, 24 * 1024);
+      if (forAnother(req, b?.as)) return json(409, RELOAD);
+      if (!GOD_IDS.includes(b?.god)) return json(400, { error: 'there is no such god here' });
+      const line = (v, n) => dataSafe(typeof v === 'string' ? v : '').replace(/\s+/g, ' ').trim().slice(0, n), rows = (v, n) => (Array.isArray(v) ? v.slice(-n) : []);
+      const why = b.why === 'back' || b.why === 'struck' ? b.why : 'said', say = line(b.say, GOD_SAY_MAX);
+      if (why === 'said' && !say) return json(400, { error: 'nothing was said' });
+      const own = lifeBrain(user, b);
+      if (!own) return json(200, { available: false, why: 'none' });
+      if (own.error) return json(200, { available: false, why: 'key' });
+      if (answering.has(user.id)) return json(200, { available: false, why: 'busy' });
+      answering.add(user.id);
+      try {
+        const ask = godAsk(b.god, { host: user.username, say, why, place: line(b.place, 12), year: /^\d{1,4} (BC|AD)$/.test(b.year) ? b.year : '', light: line(b.light, 40), done: rows(b.done, 24), seen: rows(b.seen, 6),
+          past: rows(b.past, PAST_MAX).map((p) => ({ you: line(p?.you, GOD_SAY_MAX), her: line(p?.her, 460) })).filter((p) => p.her), notes: rows(b.notes, NOTES_MAX).map((n) => line(n, 160)).filter(Boolean),
+          visits: b.visits, last: Number(b.last) || 0, still: b.still, companion: b.beside === true ? line(presences.presenceOfOwner(user.id)?.name, 40) : '' });
+        const out = await own.p.chat(own.key, own.model, [{ role: 'user', content: ask }], null, false,
+          { system: godSystem(b.god), raw: true, effort: 'low', source: sourceOf(req), holds: bodyHeld(req) }).catch(thrownOut);
+        if (out?.usage) apiUsage.record(user.id, { provider: own.pid, model: own.model, inTok: out.usage.in, outTok: out.usage.out, cost: ledgerCost(own.pid, own.model, out.usage) });
+        if (!out?.ok) { console.error(`[god] ${own.pid} ${out?.status} ${hideKeys(out?.detail || '').slice(0, 200)}`); return json(200, { available: false, ...upstreamRefused(own.pid, out || {}) }); }
+        const answer = readGod(b.god, out.text);
+        return json(200, answer ? { available: true, answer } : { available: false, why: 'silent' });
+      } finally { answering.delete(user.id); }
     }
     // The next few scenes of a performance with no end (flow.mjs, src/holo-flow.js). Each is sent as soon as it is whole
     // and nothing is kept: when the page goes, the writing stops. One at a time; a newer ask takes the place of the last.

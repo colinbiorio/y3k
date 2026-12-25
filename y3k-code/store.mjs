@@ -88,6 +88,9 @@ export function createStore(dir = configDir()) {
     setSecret: (provider, key) => { const s = { ...get('secrets.json', {}) }; if (key) s[provider] = key; else delete s[provider]; put('secrets.json', s); },
     tokens: () => get('tokens.json', {}),
     setTokens: (t) => put('tokens.json', t),
+    // what the coder's own tools could not send while no y3k window was open (orb.mjs, 0.3.62): kept here until one is
+    waiting: () => get('waiting.json', {}),
+    setWaiting: (w) => put('waiting.json', w),
     mcp: () => get('mcp.json', { mcpServers: {} }),
     setMcp: (m) => put('mcp.json', m),
     exists: (name) => existsSync(file(name)),

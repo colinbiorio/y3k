@@ -24,7 +24,8 @@ part you are touching. `CHANGELOG.md`, `GAME.md` and `SOLAR.md` are very long: s
 
 ## Shipping it
 
-- Run the whole `npm test` on the exact commit and read its own exit code. Then a pull request. Merging to `main` puts it
+- Run the whole `npm test` on the exact commit and read its own exit code. (Or push the commit to `cloud/<name>`:
+  GitHub runs it all in two minutes, `gh run list`; on a Mac, also run the y3kode tests your change touches.) Then a pull request. Merging to `main` puts it
   live by itself, with a minute or three of 502s; `/api/health` says which commit is live.
 - Merge only when Colin has said so. He decides money, public posts, what is promised to people, and anything that
   cannot be undone.

@@ -12,7 +12,9 @@
 import * as THREE from 'three';
 import { EXPR_LIB } from './holo.mjs';
 import { eyeAt, landUp, WEATHERS } from './place.mjs';
+import { bearingTo, createWalk, footing, headed, readWalk, shorter, standBefore } from './walk.mjs';
 
+const HOUSE = 0.8;      // how far a place's light goes down for a film
 const SKY_R = 92, FAR = 88, D = Math.PI / 180;
 const COARSE = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
 const rgb = (hex) => new THREE.Vector3(...[1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16) / 255));
@@ -24,8 +26,9 @@ const vec = (hex) => `vec3(${rgb(hex).toArray().map(num).join(',')})`;
 const COMMON = /* glsl */`
 precision highp float; precision highp int;
 uniform float uT, uBright, uVoice, uTap, uFogN, uCloudN, uCloudT, uFlash, uSeaY, uSwell, uOctCap;
-uniform vec3 uTop, uMid, uLow, uUnder, uSun, uSunC, uMoon, uMoonC, uFogC, uCloudC, uSeaC, uOrb, uEye;
-uniform vec2 uGo, uSunS, uMoonS; uniform float uGlare;   // glareOf(): a bright place may be brighter, since the glow leaves it alone
+uniform vec2 uMist; uniform vec3 uTop, uMid, uLow, uUnder, uSun, uSunC, uMoon, uMoonC, uMistC, uFogC, uCloudC, uSeaC, uOrb, uEye;
+uniform vec2 uGo, uWalk, uSunS, uMoonS;   // uGo: all the ground that has gone by. uWalk: the part of it that somebody walked
+ uniform float uGlare, uHouse;   // glareOf(): a bright place may be brighter, since the glow leaves it alone
 uniform vec4 uLamp[4]; uniform vec3 uLampC[4];
 ${EXPR_LIB}
 float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);ivec3 c=ivec3(i);
@@ -48,9 +51,22 @@ vec4 cloudAt(vec3 d,int oct){
   float s=max(dot(d,uSun),0.0);
   vec3 c=mix(mix(uMid,uCloudC,0.35)*0.62,uCloudC,lit)+uSunC*uSunS.y*(0.10*lit+0.45*pow(s,10.0)*(1.0-cov*0.6)); c+=uFlash*0.5;
   return vec4(c,cov*smoothstep(0.005,0.16,d.y)*0.95);}
+// Mist that lies: everything under a height, thinner and thicker as it drifts, with the light coming through it. How much
+// of the way from the eye is inside it is worked out, so it fills a valley, spills over a ridge and is a sea from above.
+vec3 misted(vec3 c,vec3 v){
+  if(uMist.x<0.01) return c; float r=length(v),y0=uEye.y,y1=y0+v.y,cross=y0>uMist.y?clamp((y0-uMist.y)/max(y0-y1,1e-3),0.0,1.0):0.0;
+  vec3 at=uEye+v*cross; float far=r*cross; vec2 q=(at.xz+uGo)*0.17+vec2(uT*0.02,uT*0.008); float z=uT*0.03;
+  float w=n3(vec3(q*0.7,z+5.0)); q+=vec2(w,1.0-w)*0.9; float f=fb(vec3(q,z),5),b=1.0-abs(2.0*fb(vec3(q*1.9+7.0,z*1.5),3)-1.0);
+  vec2 to=normalize(uSun.xz+vec2(1e-3,0.0))*0.35; float g=clamp((f-fb(vec3(q+to,z),3))*3.2+0.5,0.0,1.0);
+  float soft=1.0-smoothstep(12.0,60.0,far),top=uMist.y+(f-0.45)*3.4*soft;
+  float in0=max(top-y0,0.0),in1=max(top-y1,0.0),path=r*((in0>0.0&&in1>0.0)?1.0:max(in0,in1)/max(abs(y1-y0),1e-3)); if(path<=0.0) return c;
+  float k=1.0-exp(-min(path,60.0)*uMist.x*uMist.x*0.9*mix(0.7,0.1+2.0*f*f*2.0,soft)),s=max(dot(v/r,uSun),0.0),up=clamp(uSunS.y*smoothstep(-0.25,0.15,uSun.y)+uMoonS.y*0.5+0.35,0.0,1.0);
+  vec3 m=uMistC*mix(0.86,0.50+0.34*b+0.30*g,soft*0.9)*(0.55+0.45*up)+uSunC*uSunS.y*(pow(s,5.0)*0.22+0.10*g*soft*up);
+  m=mix(m,skyBase(normalize(vec3(v.x,0.02*r,v.z))),0.75*smoothstep(25.0,85.0,far));
+  return mix(c,m,k*0.97);}
 vec3 fogged(vec3 c,vec3 v,float extra){
   float r=length(v); vec3 d=v/max(r,1e-3); float k=1.0-exp(-pow(r*(0.006+0.075*uFogN*uFogN),1.4)); k=max(k,smoothstep(${num(FAR * 0.55)},${num(FAR)},r)); k=clamp(k+extra,0.0,1.0);
-  vec3 to=skyBase(normalize(vec3(d.x,max(d.y,0.0)*0.6,d.z))); to=mix(to,uFogC,smoothstep(0.0,0.6,uFogN)*0.75); return mix(c,to,k);}
+  vec3 to=skyBase(normalize(vec3(d.x,max(d.y,0.0)*0.6,d.z))); to=mix(to,uFogC,smoothstep(0.0,0.6,uFogN)*0.75); return mix(misted(c,v),to,k);}
 vec3 lit(vec3 base,vec3 N,vec3 P,float sh){
   float sunUp=uSunS.y*smoothstep(-0.10,0.12,uSun.y); vec3 L=sunUp>0.02?uSun:uMoon,Lc=sunUp>0.02?uSunC*sunUp:uMoonC*uMoonS.y*0.55;
   vec3 amb=mix(mix(uUnder,uLow,0.6),mix(uMid,uTop,0.35),N.y*0.5+0.5)*0.85+0.05;
@@ -60,7 +76,7 @@ vec3 lit(vec3 base,vec3 N,vec3 P,float sh){
   return c;}
 float dith(vec2 p){return hHash(uint(p.x)*1973u+uint(p.y)*9277u);}
 // Light that would burn out bends over instead, and keeps its colour: past here the glow (body.js bloom) does the rest.
-vec4 done(vec3 c,float a){ c=max(c,0.0); float m=max(c.r,max(c.g,c.b)); float n=0.58+0.07*uGlare; if(m>n){ float k=n+(0.27-0.04*uGlare)*(1.0-exp(-(m-n)/0.6)); c=mix(c*(k/m),vec3(k),0.45*smoothstep(1.0,3.0,m)); } return vec4(pow(max(c,0.0),vec3(2.2))*uBright,a);}`;
+vec4 done(vec3 c,float a){ c=max(c,0.0); float m=max(c.r,max(c.g,c.b)); float n=0.58+0.07*uGlare; if(m>n){ float k=n+(0.27-0.04*uGlare)*(1.0-exp(-(m-n)/0.6)); c=mix(c*(k/m),vec3(k),0.45*smoothstep(1.0,3.0,m)); } return vec4(pow(max(c,0.0),vec3(2.2))*uBright*(1.0-uHouse),a);}`;
 const END = '\n  #include <colorspace_fragment>\n}';
 const FADE = 'if(uFade<0.999&&dith(gl_FragCoord.xy)>uFade) discard;';
 
@@ -87,7 +103,7 @@ void main(){
       c=mix(c,uMoonC*(0.62+0.45*fb(n*7.0,3)-0.28*seas)*(0.06+day),smoothstep(1.03,0.97,l)*clamp(uMoonS.y,0.0,1.0)*up); } }
   c=mix(c,cl.rgb,cl.a); c+=uFlash*(0.10+0.25*smoothstep(0.6,0.0,abs(d.y-0.2)));
   c=mix(c,uFogC,smoothstep(0.0,0.7,uFogN)*0.75*exp(-max(d.y,0.0)*mix(9.0,1.6,uFogN)));
-  c+=(dith(gl_FragCoord.xy)-0.5)/160.0;
+  c=misted(c,d*90.0); c+=(dith(gl_FragCoord.xy)-0.5)/160.0;
   gl_FragColor=done(c,uFade);${END}`;
 const SKY_VERT = 'varying vec3 vDir; void main(){ vDir=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }';
 
@@ -133,20 +149,22 @@ void main(){ ${FADE}
 // ---- a thing --------------------------------------------------------------------------
 const thingVert = (o, l) => `${COMMON}
 ${l ? landAt(l) : ''}
-attribute vec3 aColor; attribute float aGlow; attribute vec4 iAt; attribute vec3 iHow; uniform float uFade,uWrap,uNear;
-varying vec3 vP,vN,vC; varying float vG,vFoot;
+attribute vec3 aColor; attribute float aGlow; attribute vec4 iAt; attribute vec3 iHow; uniform float uFade,uWrap,uNear,uSolid;
+varying vec3 vP,vN,vC; varying float vG,vFoot,vIn;
 void main(){ float iId=iHow.z,bad=0.0; vec3 P=position,N=normal; vFoot=position.y;
   ${o.moves.map((m) => (m.set ? `${m.set}=${m.code};` : `{float w=${m.code}*1.0; P=hTurn${m.turn}(P,w,vec3(${m.at.map(num).join(',')})); N=hTurn${m.turn}(N,w,vec3(0.0));}`)).join('\n  ')}
   if(!(dot(P,P)<1e5)) P=position;
-  vec3 at=iAt.xyz; float size=iAt.w; ${o.kind === 'many' ? 'if(uWrap>0.0){ at.xz=mod(at.xz-uGo+uWrap,2.0*uWrap)-uWrap; float r=length(at.xz); size*=smoothstep(uWrap,uWrap*0.86,r)*smoothstep(uNear*0.6,uNear,r); }' : 'if(uWrap>0.0) at.xz=mod(at.xz-uGo+uWrap,2.0*uWrap)-uWrap;'}
+  vec3 at=iAt.xyz; float size=iAt.w; ${o.kind === 'many' ? 'if(uWrap>0.0){ at.xz=mod(at.xz-uGo+uWrap,2.0*uWrap)-uWrap; float r=length(at.xz); size*=smoothstep(uWrap,uWrap*0.86,r)*smoothstep(uNear*0.6,uNear,r); }' : 'if(uWrap>0.0) at.xz=mod(at.xz-uGo+uWrap,2.0*uWrap)-uWrap;'} if(uWrap<=0.0) at.xz-=uWalk;
   ${o.on === 1 ? (l ? 'at.y+=landH(at.xz+uGo,bad)-0.12;' : 'at.y-=2.0;') : o.on === 2 ? 'at.y+=uSeaY+uSwell*(0.42*sin((at.x+uGo.x)*0.21+(at.z+uGo.y)*0.34+uT*0.8)+0.26*sin((at.x+uGo.x)*-0.42+(at.z+uGo.y)*0.27+uT*1.05+1.7));' : ''}
   ${o.on === 1 && o.kind === 'many' ? 'if(uSwell>=0.0&&at.y<uSeaY) size=0.0;' : ''}
+  vIn=uSolid>0.0?smoothstep(uSolid*size*1.25,uSolid*size*0.8,length(uEye.xz-at.xz))*smoothstep(0.5,2.0,length(uWalk)):0.0;   // walked into: it lets them see out
   float c=cos(iHow.x),s=sin(iHow.x),grow=mix(0.55,1.0,smoothstep(0.0,1.0,uFade)); P*=size*vec3(1.0,grow,1.0);
   vP=at+vec3(c*P.x+s*P.z,P.y,c*P.z-s*P.x); vN=vec3(c*N.x+s*N.z,N.y,c*N.z-s*N.x); vC=aColor*(1.0+(iHow.y-0.5)*0.35); vG=aGlow; gl_Position=projectionMatrix*modelViewMatrix*vec4(vP,1.0); }`;
 const THING_FRAG = `${COMMON}
-varying vec3 vP,vN,vC; varying float vG,vFoot; uniform float uFade;
-void main(){ ${FADE}
-  vec3 v=vP-uEye,N=normalize(vN); if(!gl_FrontFacing) N=-N; float near=1.0-smoothstep(6.0,30.0,length(v));
+varying vec3 vP,vN,vC; varying float vG,vFoot,vIn; uniform float uFade;
+void main(){ ${FADE} if(vIn>0.0&&dith(gl_FragCoord.xy+17.0)<vIn) discard;
+  vec3 v=vP-uEye,N=normalize(vN); if(length(v)<0.5+1.3*dith(gl_FragCoord.xy)) discard; if(!gl_FrontFacing) N=-N;   // walked up to, a wall opens before the eye is in it
+  float near=1.0-smoothstep(6.0,30.0,length(v));
   vec3 c=vC*(0.93+0.14*mix(0.5,n3(vP*5.0+vec3(uGo.x,0.0,uGo.y)*5.0),near)); c=lit(c,N,vP,0.55+0.45*smoothstep(-0.1,1.2,vFoot));
   c+=skyBase(normalize(reflect(v,N)))*0.16*pow(1.0-max(dot(-normalize(v),N),0.0),3.0);
   c=mix(c,vC*1.45+0.10,vG); gl_FragColor=done(fogged(c,v,-0.35*vG),1.0);${END}`;
@@ -156,11 +174,11 @@ const W = {   // how it falls: speed · sway · size of one · how bright · how
   snow: [-0.9, 0.35, 0.075, 0.9, 1, 0.1], rain: [-15, 0, 0.42, 0.34, 2, 1.6], embers: [0.9, 0.5, 0.055, 1.5, 0, 0.3], petals: [-0.5, 0.6, 0.12, 0.95, 3, 0.5], leaves: [-0.7, 0.9, 0.18, 0.95, 3, 0.7],
   dust: [0.04, 0.25, 0.035, 0.6, 1, 0.15], fireflies: [0.03, 0.9, 0.075, 1.5, 0, 0], bubbles: [0.7, 0.35, 0.10, 0.75, 4, 0], ash: [-0.35, 0.4, 0.06, 0.8, 1, 0.2] };
 const WEATHER_VERT = `${COMMON}
-attribute vec4 aSeed; uniform vec4 uHow; uniform float uSizeW,uAmount,uPx,uLowW; varying float vK,vS;
-void main(){ const float R=13.0; vec3 p=(aSeed.xyz*2.0-1.0)*R; float ph=aSeed.w*40.0; p.y+=uT*uHow.x*(0.7+0.6*aSeed.w); p.x+=uT*uHow.w*(0.6+0.8*aSeed.w)-uGo.x; p.z-=uGo.y;
+attribute vec4 aSeed; uniform vec2 uAhead; uniform vec4 uHow; uniform float uSizeW,uAmount,uPx,uLowW; varying float vK,vS;
+void main(){ const float R=13.0; vec3 p=(aSeed.xyz*2.0-1.0)*R; float ph=aSeed.w*40.0; p.y+=uT*uHow.x*(0.7+0.6*aSeed.w); p.x+=uT*uHow.w*(0.6+0.8*aSeed.w)-uGo.x-uAhead.x; p.z-=uGo.y+uAhead.y;
   p.x+=uHow.y*sin(uT*(0.5+aSeed.w)+ph); p.z+=uHow.y*cos(uT*(0.4+aSeed.y)+ph*1.3); if(uLowW>0.5) p.y+=0.5*sin(uT*0.7+ph);
-  p=mod(p+R,2.0*R)-R; if(uLowW>0.5) p.y=-2.6+(p.y+R)*0.16; p.z-=5.0; vec4 q=modelViewMatrix*vec4(p,1.0); gl_Position=projectionMatrix*q;
-  float edge=1.0-smoothstep(9.0,13.0,max(abs(p.x),abs(p.y))); vS=aSeed.w; vK=edge*step(aSeed.w,uAmount)*smoothstep(0.6,2.0,-q.z)*(uLowW>0.5?pow(0.5+0.5*sin(uT*(0.9+aSeed.y)+ph),3.0):1.0);
+  p=mod(p+R,2.0*R)-R; if(uLowW>0.5) p.y=-2.6+(p.y+R)*0.16; vec2 mid=abs(p.xz); p.xz+=uAhead; vec4 q=modelViewMatrix*vec4(p,1.0); gl_Position=projectionMatrix*q;
+  float edge=1.0-smoothstep(9.0,13.0,max(max(mid.x,mid.y),abs(p.y))); vS=aSeed.w; vK=edge*step(aSeed.w,uAmount)*smoothstep(0.6,2.0,-q.z)*(uLowW>0.5?pow(0.5+0.5*sin(uT*(0.9+aSeed.y)+ph),3.0):1.0);
   gl_PointSize=min(uPx*uSizeW*(0.6+0.9*aSeed.y)/max(-q.z,0.4),90.0); if(vK<0.01) gl_Position=vec4(2.0,2.0,2.0,1.0); }`;
 const weatherFrag = (kind) => `${COMMON}
 varying float vK,vS; uniform vec3 uC; uniform float uLit,uFade;
@@ -201,6 +219,8 @@ function solid(parts) {
   }
   return { pos, nor, col, glow, index };
 }
+/** Is there something in the very middle of it, near the ground, as in a tree and not in an arch? An arch is walked under. */
+const middled = (parts) => parts.some(({ k, n }) => (k === 'box' ? Math.abs(n[0]) < n[3] / 2 && Math.abs(n[2]) < n[5] / 2 && n[1] - n[4] / 2 < 1.5 : k === 'ball' ? Math.hypot(n[0], n[2]) < Math.max(n[3], n[5]) && n[1] - n[4] < 1.5 : k === 'cone' ? Math.min(n[1], n[4]) < 1.5 && Math.min(Math.hypot(n[0], n[2]) - n[6], Math.hypot(n[3], n[5]) - n[7]) < 0 : false));
 // Rings of points round the middle, close together near and far apart far away.
 function sheet(rings, turns) {
   const pos = [], index = [];
@@ -224,11 +244,12 @@ export function createPlaceStage({ octCap, still = () => false, warm = null }) {
   const group = new THREE.Group(), V = () => new THREE.Vector3();
   // Every number a place slides between, and what the one that is on wants of it.
   const u = { uT: { value: 0 }, uBright: { value: 1 }, uVoice: { value: 0 }, uTap: { value: 0 }, uFogN: { value: 0 }, uCloudN: { value: 0 }, uCloudT: { value: 0 }, uFlash: { value: 0 }, uSeaY: { value: -2 }, uSwell: { value: -1 }, uOctCap: octCap || { value: 99 },
-    uTop: { value: V() }, uMid: { value: V() }, uLow: { value: V() }, uUnder: { value: V() }, uSun: { value: bearing(0, 20) }, uSunC: { value: V() }, uMoon: { value: bearing(30, 40) }, uMoonC: { value: V() }, uFogC: { value: V() }, uCloudC: { value: V() }, uSeaC: { value: V() }, uOrb: { value: new THREE.Vector3(0.3, 0.3, 0.32) }, uEye: { value: new THREE.Vector3(0, 0, 5) },
-    uGo: { value: new THREE.Vector2() }, uGlare: { value: 0 }, uSunS: { value: new THREE.Vector2(1, 0) }, uMoonS: { value: new THREE.Vector2(1, 0) }, uLamp: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)) }, uLampC: { value: [0, 1, 2, 3].map(V) },
+    uTop: { value: V() }, uMid: { value: V() }, uLow: { value: V() }, uUnder: { value: V() }, uSun: { value: bearing(0, 20) }, uSunC: { value: V() }, uMoon: { value: bearing(30, 40) }, uMoonC: { value: V() }, uFogC: { value: V() }, uMistC: { value: V() }, uMist: { value: new THREE.Vector2(0, -3) }, uCloudC: { value: V() }, uSeaC: { value: V() }, uOrb: { value: new THREE.Vector3(0.3, 0.3, 0.32) }, uEye: { value: new THREE.Vector3(0, 0, 5) },
+    uGo: { value: new THREE.Vector2() }, uWalk: { value: new THREE.Vector2() }, uAhead: { value: new THREE.Vector2(0, -5) }, uGlare: { value: 0 }, uHouse: { value: 0 }, uSunS: { value: new THREE.Vector2(1, 0) }, uMoonS: { value: new THREE.Vector2(1, 0) }, uLamp: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)) }, uLampC: { value: [0, 1, 2, 3].map(V) },
     uStars: { value: 0 }, uAur: { value: new THREE.Vector2() }, uAurC: { value: V() }, uAurD: { value: V() } };
   let want = null, place = null, first = true, order = 0, tapAt = -100, level = 0, nextFlash = 0, flashAt = -100, cloudV = 0.3, amountAt = {};
   const parts = new Map(), leaving = new Set();      // what stands here, by what it was made from; and what is fading away
+  const walk = createWalk(), flown = new THREE.Vector2(), lampS = [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)), stands = new Map(), under = new THREE.Vector3(); let round = false;   // where they have walked; what stands there, by name
   const goV = new THREE.Vector2(), local = new THREE.Vector3(), inv = new THREE.Matrix4();
 
   function material(vertex, fragment, more = {}, opts = {}) {
@@ -240,20 +261,23 @@ export function createPlaceStage({ octCap, still = () => false, warm = null }) {
   const landPart = (l) => mesh(sheet(COARSE ? 70 : 110, COARSE ? 130 : 220), material(landVert(l), landFrag(l), {}, { side: THREE.DoubleSide }));
   const seaPart = (l) => mesh(sheet(COARSE ? 50 : 80, COARSE ? 90 : 150), material(seaVert, seaFrag(l), {}, { side: THREE.DoubleSide }));
   function thingPart(o, l) {
-    const s = solid(o.parts), g = new THREE.InstancedBufferGeometry();
+    const s = solid(o.parts), g = new THREE.InstancedBufferGeometry(); let wide = 0, tall = 0; for (let i = 0; i < s.pos.length; i += 3) { wide = Math.max(wide, Math.hypot(s.pos[i], s.pos[i + 2])); tall = Math.max(tall, s.pos[i + 1]); }
     for (const [name, a, k] of [['position', s.pos, 3], ['normal', s.nor, 3], ['aColor', s.col, 3], ['aGlow', s.glow, 1]]) g.setAttribute(name, new THREE.Float32BufferAttribute(a, k));
     g.setIndex(s.index);
     const at = [], how = [], R = seeded(hashOf(o.name)), many = o.kind === 'many', n = many ? Math.round(o.n * (COARSE ? 0.6 : 1)) : 1;
-    for (let i = 0; i < n; i++) {
+    // a place was seen one way, so what is scattered was put where the eye looks. The rest of the round is there for whoever turns.
+    const all = many && !want?.go ? Math.round(n * 360 / 164) : n;
+    for (let i = 0; i < all; i++) {
       if (!many) { at.push(...o.at, o.size[0]); how.push((o.turn ?? 0) * D, 0.5, 0); continue; }
       const size = o.size[0] + (o.size[1] - o.size[0]) * Math.pow(R(), 1.3), y = o.up ? o.up[0] + (o.up[1] - o.up[0]) * R() : 0;
       // where the eye looks, and evenly over the ground there; for a place that goes by, everywhere
       if (want?.go) at.push((R() * 2 - 1) * o.to, y, (R() * 2 - 1) * o.to, size);
-      else { const a = (R() * 2 - 1) * 82 * D, r = Math.sqrt(o.from * o.from + (o.to * o.to - o.from * o.from) * R()); at.push(Math.sin(a) * r, y, -Math.cos(a) * r, size); }
-      how.push(o.turn === null ? R() * Math.PI * 2 : o.turn * D, R(), (i + 0.5) / n);
+      else { const a = (i < n ? (R() * 2 - 1) * 82 : 82 + R() * 196) * D, r = Math.sqrt(o.from * o.from + (o.to * o.to - o.from * o.from) * R()); at.push(Math.sin(a) * r, y, -Math.cos(a) * r, size); }
+      how.push(o.turn === null ? R() * Math.PI * 2 : o.turn * D, R(), i < n ? (i + 0.5) / n : R());
     }
-    g.setAttribute('iAt', new THREE.InstancedBufferAttribute(new Float32Array(at), 4)); g.setAttribute('iHow', new THREE.InstancedBufferAttribute(new Float32Array(how), 3)); g.instanceCount = n;
-    return mesh(g, material(thingVert(o, l), THING_FRAG, { uWrap: { value: want?.go ? (many ? o.to : FAR) : 0 }, uNear: { value: many ? o.from : 0 } }, { side: THREE.DoubleSide }));
+    stands.set(o.name, { at, wide: Math.min(14, wide), tall: Math.min(40, tall), many, to: o.to });
+    g.setAttribute('iAt', new THREE.InstancedBufferAttribute(new Float32Array(at), 4)); g.setAttribute('iHow', new THREE.InstancedBufferAttribute(new Float32Array(how), 3)); g.instanceCount = round ? all : n; g.userData.all = all;
+    return mesh(g, material(thingVert(o, l), THING_FRAG, { uWrap: { value: want?.go ? (many ? o.to : FAR) : 0 }, uNear: { value: many ? o.from : 0 }, uSolid: { value: many && middled(o.parts) ? Math.min(14, wide) : 0 } }, { side: THREE.DoubleSide }));
   }
   function weatherPart(kind) {
     const n = Math.round((kind === 'rain' ? 2600 : /fireflies|bubbles/.test(kind) ? 260 : /petals|leaves/.test(kind) ? 700 : 1700) * (COARSE ? 0.45 : 1)), w = W[kind], seeds = new Float32Array(n * 4), R = seeded(hashOf(kind));
@@ -287,14 +311,14 @@ export function createPlaceStage({ octCap, still = () => false, warm = null }) {
   // thrown away has no program to ask about, which is an error on every frame after.
   function free(it) { group.remove(it.obj); const away = () => { it.obj.geometry.dispose(); it.obj.material.dispose(); }; if (it.warming) Promise.resolve(it.warming).then(away, away); else away(); }
 
-  const goal = (p) => ({ uGlare: glareOf(p), uTop: rgb(p.sky[0]), uMid: rgb(p.sky[1]), uLow: rgb(p.sky[2]), uUnder: rgb(p.sky[3]), uSunC: rgb(p.sun?.c || '#fff0d0'), uMoonC: rgb(p.moon?.c || '#dfe6f5'), uFogC: rgb(p.fog?.c || p.sky[2]), uCloudC: rgb(p.clouds?.c || '#c8ccd8'), uSeaC: rgb(p.sea?.c || '#12384a'),
+  const goal = (p) => ({ uGlare: glareOf(p), uTop: rgb(p.sky[0]), uMid: rgb(p.sky[1]), uLow: rgb(p.sky[2]), uUnder: rgb(p.sky[3]), uSunC: rgb(p.sun?.c || '#fff0d0'), uMoonC: rgb(p.moon?.c || '#dfe6f5'), uFogC: rgb(p.fog?.c || p.sky[2]), uMistC: rgb(p.mist?.c || p.sky[2]), uMist: new THREE.Vector2(p.mist?.n || 0, p.mist?.y ?? -3), uCloudC: rgb(p.clouds?.c || '#c8ccd8'), uSeaC: rgb(p.sea?.c || '#12384a'),
     uSun: bearing(p.sun?.a ?? 0, p.sun?.h ?? -20), uMoon: bearing(p.moon?.a ?? 30, p.moon?.h ?? 40), uSunS: new THREE.Vector2(p.sun?.size || 1, p.sun ? 1 : 0), uMoonS: new THREE.Vector2(p.moon?.size || 1, p.moon ? 1 : 0),
     uFogN: p.fog?.n || 0, uCloudN: p.clouds?.n || 0, uSeaY: p.sea?.y ?? -2, uSwell: p.sea ? p.sea.swell : -1, uStars: p.stars, uAur: new THREE.Vector2(p.aurora?.n || 0, 0), uAurC: rgb(p.aurora?.c || '#6dffb8'), uAurD: rgb(p.aurora?.c2 || '#8a6dff') });
-  let aim = null, lift = null, over = 0, since = 0; const ROUND = [[0, 0], [1.2, 0], [-1.2, 0], [0, -2], [0, 1.2]];
+  let film = false, aim = null, lift = null, over = 0, since = 0; const ROUND = [[0, 0], [1.2, 0], [-1.2, 0], [0, -2], [0, 1.2]];
   /** This place is to be here now. at once: as it is, for a page that has just opened or a room that has just been entered. */
   function show(p, now = false) {
     // somewhere else begins where it was written from: what the last one had flown (`go`) is not carried into its hills
-    if (!place || place.title !== p.title) { u.uGo.value.set(0, 0); lift = null; } since = 0;
+    if (!place || place.title !== p.title) { flown.set(0, 0); u.uGo.value.set(0, 0); walk.reset(); lift = null; } since = 0; for (const k of [...stands.keys()]) if (!p.things.some((o) => o.name === k)) stands.delete(k);
     place = p; want = p; aim = goal(p);
     // a light that was not there comes up where it is, and does not travel from wherever the last one was
     if (u.uSunS.value.y < 0.02) u.uSun.value.copy(aim.uSun); if (u.uMoonS.value.y < 0.02) u.uMoon.value.copy(aim.uMoon);
@@ -303,20 +327,24 @@ export function createPlaceStage({ octCap, still = () => false, warm = null }) {
     for (const [key, it] of parts) if (!next.has(key)) { parts.delete(key); it.gone = true; if (now || !it.ready) free(it); else leaving.add(it); }
     for (const [key, make] of next) if (!parts.has(key)) come(key, make, now);
     cloudV = p.clouds?.v ?? cloudV; goV.set(...(p.go || [0, 0]));
-    for (let i = 0; i < 4; i++) { const l = p.lamps[i], at = u.uLamp.value[i]; if (l) { if (at.w <= 0) at.set(...l.at, 0.01); u.uLampC.value[i].copy(rgb(l.c)); } }
+    for (let i = 0; i < 4; i++) { const l = p.lamps[i], at = lampS[i]; if (l) { if (at.w <= 0) at.set(...l.at, 0.01); u.uLampC.value[i].copy(rgb(l.c)); } }
     if (now || first) { settle(1); amountAt = Object.fromEntries(Object.entries(p.weather).map(([k, w]) => [k, w.n])); }
     first = false;
   }
   function settle(k) {
     for (const [name, to] of Object.entries(aim)) { const v = u[name]; if (typeof to === 'number') v.value += (to - v.value) * k; else v.value.lerp(to, k); }
     u.uSun.value.normalize(); u.uMoon.value.normalize();
-    for (let i = 0; i < 4; i++) { const l = place.lamps[i], at = u.uLamp.value[i], w = l ? l.reach : 0; if (l) { at.x += (l.at[0] - at.x) * k; at.y += (l.at[1] - at.y) * k; at.z += (l.at[2] - at.z) * k; } at.w += (w - at.w) * k; if (at.w < 0.02) at.w = 0; }
+    for (let i = 0; i < 4; i++) { const l = place.lamps[i], at = lampS[i], w = l ? l.reach : 0; if (l) { at.x += (l.at[0] - at.x) * k; at.y += (l.at[1] - at.y) * k; at.z += (l.at[2] - at.z) * k; } at.w += (w - at.w) * k; if (at.w < 0.02) at.w = 0; }
   }
   function tick(dt, t, camera, px) {
     if (!place) return;
     u.uT.value = t; u.uCloudT.value += dt * cloudV * 0.05;
     settle(1 - Math.exp(-dt * 1.1));
-    if (!still()) { u.uGo.value.x += goV.x * dt; u.uGo.value.y += goV.y * dt; }
+    u.uHouse.value += ((film ? HOUSE * glareOf(place) : 0) - u.uHouse.value) * (1 - Math.exp(-dt * 1.4));
+    if (!still()) { flown.x += goV.x * dt; flown.y += goV.y * dt; }
+    walk.tick(dt); u.uWalk.value.set(walk.x, walk.z); u.uGo.value.copy(flown).add(u.uWalk.value);
+    for (let i = 0; i < 4; i++) u.uLamp.value[i].set(lampS[i].x - walk.x, lampS[i].y, lampS[i].z - walk.z, lampS[i].w);
+    if (walk.out && !round) { round = true; for (const it of [...parts.values(), ...leaving]) { const g = it.obj.geometry; if (g.userData.all) g.instanceCount = g.userData.all; } }
     level += (0 - level) * Math.min(1, dt * 3); u.uVoice.value += (level - u.uVoice.value) * Math.min(1, dt * 8);
     u.uTap.value = Math.max(0, 1 - (t - tapAt) / 2.4);
     // Lightning: one soft swell of light, and never another within five seconds.
@@ -332,21 +360,68 @@ export function createPlaceStage({ octCap, still = () => false, warm = null }) {
       if (it.gone && it.fade <= 0) { leaving.delete(it); free(it); }
     }
     const e = still() ? { turn: 0, tilt: 0, rise: 0, x: 0, z: 0 } : eyeAt(place.eye, t, u.uVoice.value, u.uTap.value);
-    const stand = (up) => { group.rotation.set(e.tilt * D, e.turn * D, 0, 'XYZ'); group.position.set(-e.x, -e.rise - up, -e.z).applyEuler(group.rotation); group.updateMatrixWorld(); };
-    stand(0);
+    const stand = (up) => { group.rotation.set((e.tilt + walk.pitch) * D, (e.turn + walk.yaw) * D, 0, 'XYZ'); group.position.set(-e.x, -e.rise - up, -e.z).applyEuler(group.rotation); group.updateMatrixWorld(); };
+    const h = headed(e.turn + walk.yaw); u.uAhead.value.set(h.x * 5, h.z * 5); stand(0);
     // THE EYE IS NEVER IN THE GROUND (24 Dec 2026: a road from a photo stood over us, and its sky under). Where the land is
     // higher than it, here or a little ahead of a way flown, the eye goes up over it, as a hand holds a bird over a hill.
-    if (camera && place.land && (lift === null || t - since > 0.1 || t < since)) {
+    if (camera && (place.land || walk.out) && (lift === null || t - since > (walk.going ? 0.03 : 0.1) || t < since)) {
       since = t; inv.copy(group.matrixWorld).invert(); local.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(inv); let top = -40;
       for (const [ax, az] of ROUND) for (const s of goV.lengthSq() > 0 ? [0, 0.8] : [0]) top = Math.max(top, landUp(place.land, local.x + u.uGo.value.x + ax + goV.x * s, local.z + u.uGo.value.y + az + goV.y * s, t));
-      over = Math.max(0, Math.min(60, top + 0.9 - local.y)); if (lift === null) lift = over;
-    } else if (!place.land) over = 0;
-    lift += (over - (lift || 0)) * (1 - Math.exp(-dt * (over > lift ? 3 : 0.8)));
-    if (lift > 0.001) stand(lift);
+      over = Math.max(0, Math.min(60, top + 0.9 - local.y));
+      // and somebody who walks goes over the ground as the place was written to be stood in: up a hill, and down again
+      if (walk.far > 0.05 && !goV.lengthSq()) { const g = (a, b) => Math.max(place.land ? landUp(place.land, a, b, t) : -40, place.sea ? place.sea.y : -40), here = Math.max(g(walk.x, walk.z), g(walk.x + h.x * 1.3, walk.z + h.z * 1.3)); if (here > -40) over = Math.max(-34, Math.min(60, Math.max(footing(g(0, 0), here), top + 0.9 - local.y))); }
+      if (lift === null) lift = over;
+    } else if (!place.land && !walk.out) over = 0;
+    lift += (over - (lift || 0)) * (1 - Math.exp(-dt * (over > lift ? 3 : walk.far > 0.05 ? 2 : 0.8)));
+    if (Math.abs(lift) > 0.001) stand(lift);
     if (camera) { inv.copy(group.matrixWorld).invert(); local.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(inv); u.uEye.value.copy(local); for (const it of [...parts.values(), ...leaving]) if (it.key.startsWith('sky')) it.obj.position.copy(local); }
   }
+  // ---- going about in it (walk.mjs) -----------------------------------------------------------------------------------
+  /** Where a line from the eye through that point meets the ground or the water, in the place's own numbers; or null for the sky. */
+  function groundAt(ray) {
+    if (!place) return null; inv.copy(group.matrixWorld).invert(); const o = ray.origin.clone().applyMatrix4(inv), d = ray.direction.clone().transformDirection(inv);
+    for (let r = 1, was = 0; r < 76; was = r, r += 0.35 + r * 0.05) {
+      const a = o.x + d.x * r, b = o.z + d.z * r, y = o.y + d.y * r, g = Math.max(place.land ? landUp(place.land, a + u.uGo.value.x, b + u.uGo.value.y, u.uT.value) : -40, place.sea ? place.sea.y : -40);
+      if (y <= g) { const m = (r + was) / 2; return { x: o.x + d.x * m + walk.x, z: o.z + d.z * m + walk.z }; }
+    }
+    return null;
+  }
+  /** What is called that, the nearest of them, or null. */
+  function find(name) {
+    const w = String(name).toLowerCase(), key = [...stands.keys()].find((k) => k.toLowerCase() === w) || [...stands.keys()].find((k) => k.toLowerCase().replace(/s$/, '') === w.replace(/s$/, '')) || w.split('-').map((v) => [...stands.keys()].find((k) => k.toLowerCase() === v)).find(Boolean);
+    const s = key && stands.get(key); if (!s) return null; let best = null;
+    // in a place that goes by, a thing comes round again: where it is now, as the card has it
+    const goes = !!place.go, w2 = s.many && s.to ? s.to : FAR, by = (v, gone, on) => (goes ? ((((v - gone + w2) % (2 * w2)) + 2 * w2) % (2 * w2)) - w2 + on : v);
+    for (let i = 0; i < s.at.length; i += 4) { const x = by(s.at[i], u.uGo.value.x, walk.x), z = by(s.at[i + 2], u.uGo.value.y, walk.z), r = Math.hypot(x - walk.x, z - walk.z); if ((goes || Math.hypot(x, z) < 76) && (!best || r < best.away)) best = { name: key, x, z, r: s.wide * s.at[i + 3], tall: s.tall * s.at[i + 3], away: r }; }
+    return best;
+  }
+  const roam = {
+    get out() { return !!place && walk.out; }, get going() { return walk.out && walk.going; }, look: (a, b) => walk.look(a, b), step: (n) => walk.step(n), hold: (a, b) => walk.hold(a, b),
+    /** A double tap: there, stopping a little short of it. On the sky, a way off in that direction. */
+    toward(ray) {
+      if (!place) return false; const at = groundAt(ray); let gx, gz;
+      if (at) { const dx = at.x - walk.x, dz = at.z - walk.z, d = Math.hypot(dx, dz) || 1, k = Math.max(0, d - 2.5) / d; gx = walk.x + dx * k; gz = walk.z + dz * k; walk.to(gx, gz, d > 4 ? bearingTo(dx, dz) : null, still()); }
+      else { inv.copy(group.matrixWorld).invert(); const d = ray.direction.clone().transformDirection(inv), l = Math.hypot(d.x, d.z) || 1; walk.to(walk.x + d.x / l * 14, walk.z + d.z / l * 14, bearingTo(d.x, d.z), still()); }
+      return true;
+    },
+    /** A line of its AI's, or a person's: `walk lighthouse`. → was there anywhere to go? */
+    say(line, wide = 30) {
+      const w = place && readWalk(line); if (!w) return false;
+      if (w.back) { walk.to(0, 0, 0, still()); return true; } if (w.turn) { walk.look(w.turn, 0); return true; } if (w.on) { const n = headed(walk.yaw); walk.to(walk.x + n.x * w.on, walk.z + n.z * w.on, walk.yaw, still()); return true; }
+      const s = find(w.to); if (!s) return false;
+      if (goV.length() > 2.5) { walk.look(shorter(walk.yaw, bearingTo(s.x - walk.x, s.z - walk.z)), 0); return true; }    // too fast to be walked to: they turn to it
+      s.x -= goV.x * 3; s.z -= goV.y * 3; const p = standBefore(walk, s, wide); walk.to(p.x, p.z, p.look, still()); return true;
+    },
+    /** Where they stand, in few words from the place itself: what is near, and how far they have come. null: where it was written from. */
+    get where() {
+      if (!place || !walk.out) return null; let near = null; for (const [name, s] of stands) if (!s.many) { const f = find(name); if (f && f.away < f.r + 16 && (!near || f.away - f.r < near.away - near.r)) near = f; }
+      return { far: Math.round(walk.far), near: near ? near.name : null };
+    },
+  };
   return {
-    group, u, show, tick, get place() { return place; }, get moving() { return leaving.size > 0 || [...parts.values()].some((o) => !o.ready || o.fade < 1); },
+    group, u, show, tick, roam, asWritten: (camera, see) => { if (!place || !walk.out) return see(); const was = lift, o = over; return walk.asWritten(() => { lift = null; tick(0, u.uT.value, camera, 900); try { return see(); } finally { lift = was; over = o; } }); }, get place() { return place; }, get moving() { return leaving.size > 0 || [...parts.values()].some((o) => !o.ready || o.fade < 1); },
+    /** A hologram is on: a bright place goes down as a theatre does, and comes back up after it. */
+    house(on) { film = on; }, get glare() { return glareOf(place) * (1 - u.uHouse.value / HOUSE); },
     tap(t) { tapAt = t; }, hear(v) { if (Number.isFinite(v)) level = Math.max(level, Math.min(1, v)); }, glow(c) { u.uOrb.value.set(c.r, c.g, c.b); },
     clear() { for (const it of [...parts.values(), ...leaving]) { it.gone = true; if (it.ready) free(it); } parts.clear(); leaving.clear(); first = true; place = null; },
   };

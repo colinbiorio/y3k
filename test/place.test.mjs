@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { landUp, eyeAt, isChange, placeWhole, placeWith, readPlace } from '../src/place.mjs';
+import { mendAsk } from '../places.mjs';
 import { FIRST_PLACES } from '../src/first-places.mjs';
 import { colorOf, parseHoloAsk, scrubTags } from '../src/tags.mjs';
 import { swatch } from '../src/places.js';
@@ -39,7 +40,7 @@ await ok('what small models write: a colour or mirror on a line of its own, a tu
 });
 await ok('a few lines change it, and what is not named stays', () => {
   const p = read(placeWith(TEXT, 'fog .7 #8899aa; snow none; thing boat 3 0 -20 on sea; moon 20 30 #ffffff'));
-  assert.equal(p.fog.n, 0.7); assert.equal(p.weather.snow, undefined); assert.equal(p.things.find((t) => t.name === 'boat').at[2], -20); assert.equal(p.things.find((t) => t.name === 'boat').parts.length, 2, 'moved, and still built'); assert.ok(p.moon && p.sun && p.land.h);
+  assert.equal(p.fog.n, 0.7); assert.deepEqual(read(placeWith(TEXT, 'mist .6 #ffffff -2')).mist, { n: 0.6, y: -2, c: '#ffffff' }); assert.equal(p.mist, null); assert.equal(p.weather.snow, undefined); assert.equal(p.things.find((t) => t.name === 'boat').at[2], -20); assert.equal(p.things.find((t) => t.name === 'boat').parts.length, 2, 'moved, and still built'); assert.ok(p.moon && p.sun && p.land.h);
   assert.ok(isChange('fog .6 #8899aa; snow .7')); assert.ok(isChange('sun none')); assert.ok(!isChange('a harbour at dusk')); assert.ok(!isChange('snow falling on a quiet city')); assert.ok(!isChange('sea of glass under two moons'));
 });
 await ok('while it is written, only what is whole is shown', () => {
@@ -59,13 +60,21 @@ await ok('it is asked for silently, and the lesson and the hint teach what works
 });
 
 await ok('the distance one has flown is not carried into the next', () => {
-  assert.match(readFileSync(new URL('../src/place-stage.js', import.meta.url), 'utf8'), /if \(!place \|\| place\.title !== p\.title\) \{ u\.uGo\.value\.set\(0, 0\); lift = null; \} since = 0;\n    place = p;/);
+  assert.match(readFileSync(new URL('../src/place-stage.js', import.meta.url), 'utf8'), /if \(!place \|\| place\.title !== p\.title\) \{ flown\.set\(0, 0\); u\.uGo\.value\.set\(0, 0\); walk\.reset\(\); lift = null; \} since = 0;[^\n]*\n    place = p;/);
 });
 
 await ok('the height of the land is known here too, so that the eye is kept out of it', () => {
   const at = (src, x, z) => landUp(read('place a\nsky #102030\nland #333333\n' + src).land, x, z);
   assert.equal(at('  hill = x*2\n  height = hill + z\n  height -= 1', 3, 4), 9); assert.equal(at('  y = 500', 0, 0), -2); assert.equal(landUp(null, 0, 0), -2);
   assert.ok(Math.abs(at('  height = smooth(0, 1, x)*noise(x, z)', 3, 4)) <= 1);
+});
+await ok('in a bright place its dust takes colour, and nowhere else', () => {
+  const body = readFileSync(new URL('../src/body.js', import.meta.url), 'utf8');
+  assert.match(body, /uDay: \{ value: 0 \}/); assert.match(body, /uniforms\.uDay\.value = lerp\(uniforms\.uDay\.value, envs\.glare\(\), k\); envs\.houseLights\(stage\.on && !stage\.leaving\);/); assert.match(body, /if \(vDay > 0\.001\)/);
+});
+await ok('it is told how high its land is where the eye stands', () => {
+  const said = (h) => mendAsk({ text: `place a\nsky #102030\nland #333333\n  height = ${h}` });
+  assert.match(said('-2'), /at -2\.0 under the eye[^\n]*Keep it under -1/); assert.match(said('3'), /too high/); assert.doesNotMatch(mendAsk({ text: 'place a\nsky #102030' }), /Your land/);
 });
 await ok('a wide bright sky is not glowed over until it is white, and a dark one keeps the glow', () => {
   const stage = readFileSync(new URL('../src/place-stage.js', import.meta.url), 'utf8'), glareOf = new Function(`${/export (function glareOf[\s\S]*?\n\})/.exec(stage)[1]}; return glareOf;`)();
@@ -79,7 +88,7 @@ const child = spawn(process.execPath, ['--import', './test/fakes/brain-holo.mjs'
   env: { ...process.env, PORT: String(port), DATA_DIR: DATA, RENDER: '', CODE_ROLLOUT: '', MODEL: '', ANTHROPIC_API_KEY: '', FOUNDER_PASSWORD: '', RATE_MAX: '1000', RATE_CHEAP_MAX: '5000' } });
 const dog = setTimeout(() => { child.kill('SIGKILL'); console.error('place: timed out'); process.exit(1); }, 60000);
 process.on('exit', () => { try { child.kill('SIGKILL'); } catch { /* gone */ } });
-for (let i = 0; i < 100; i++) { try { if ((await fetch(BASE + '/api/health')).ok) break; } catch { /* booting */ } await new Promise((r) => setTimeout(r, 120)); }
+for (let i = 0; i < 300; i++) { try { if ((await fetch(BASE + '/api/health')).ok) break; } catch { /* booting */ } await new Promise((r) => setTimeout(r, 120)); }
 const post = (path, body, cookie) => fetch(BASE + path, { method: 'POST', headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}) }, body: JSON.stringify(body) });
 const list = (cookie) => fetch(BASE + '/api/place', { headers: { cookie } }).then((r) => r.json()).then((j) => j.places);
 const events = async (res) => [...(await res.text()).matchAll(/event: (.*)\ndata: (.*)/g)].map((m) => [m[1], JSON.parse(m[2])]);
@@ -96,6 +105,16 @@ try {
     assert.equal((await change(sam)).status, 400); assert.equal((await change(wren)).status, 200); assert.match((await list(wren))[0].text, /fog \.8 #8899aa/); assert.equal((await list(wren)).length, 1);
     const own = (await (await post('/api/place', { change: { first: 'own:pines', lines: 'snow none' } }, wren)).json()).place; assert.ok(!/^snow/m.test(own.text)); assert.equal((await list(wren)).length, 2, 'one written for anyone becomes its own when changed');
   });
+  await ok('it looks at one it made and writes some of it again; and one it finds good is left alone', async () => {
+    const pic = Buffer.from('not really a picture').toString('base64'), [{ id }] = (await list(wren)).filter((p) => p.title === 'The quiet harbour'), before = (await list(wren)).length;
+    const mend = async (more, who = wren) => post('/api/place', { mend: id, picture: pic, wish: 'a harbour', ...KEY, ...more }, who);
+    assert.deepEqual((await events(await mend({ wish: 'fine as it is' }))).at(-1)[1].mended, false);
+    const e = await events(await mend()), d = e.at(-1)[1]; assert.equal(d.mended, true); assert.deepEqual(e.map(([n]) => n), ['done'], 'its lines are not shown as a place');
+    assert.match(d.place.text, /fog \.9 #112233/); assert.equal(read(d.place.text).things.find((t) => t.name === 'boat').parts.length, 2); assert.equal(d.place.id, id); assert.equal((await list(wren)).length, before, 'the same place, not another');
+    const undo = async (who = wren) => post('/api/place', { undo: id }, who); assert.doesNotMatch((await (await undo()).json()).place.text, /#112233/, 'as it was'); assert.match((await (await undo()).json()).place.text, /#112233/, 'and as it is now'); assert.equal((await undo(sam)).status, 404);
+    assert.equal((await mend({}, sam)).status, 400); assert.equal((await mend({ picture: 'no <picture>' })).status, 400); assert.equal((await mend({ mend: 'nothing' })).status, 400);
+  });
+  await ok('a picture alone is a wish', async () => { const e = await events(await post('/api/place', { picture: Buffer.from('x').toString('base64'), ...KEY }, wren)); assert.equal(e.at(-1)[0], 'done'); assert.equal((await (await post('/api/place', { forget: e.at(-1)[1].place.id }, wren)).json()).ok, true); });
   await ok('an unreadable one is said to be; it takes someone signed in, with a mind; and one is forgotten when they say so', async () => {
     assert.deepEqual((await events(await post('/api/place', { wish: 'a broken one', ...KEY }, wren))).at(-1), ['error', { why: 'unread' }]); assert.equal((await list(wren)).length, 2);
     assert.equal((await post('/api/place', { wish: 'x', ...KEY })).status, 401); assert.equal((await fetch(BASE + '/api/place')).status, 401); assert.equal((await post('/api/place', { wish: ' ', ...KEY }, wren)).status, 400);

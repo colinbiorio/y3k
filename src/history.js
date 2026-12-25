@@ -714,6 +714,7 @@ export function createHistory() {
   window.addEventListener('wheel', (e) => {
     if (quiet(e) || !live() || !inColumn(e.clientX, e.clientY, R())) return;
     stopScrollAnim();
+    if (maxScroll() > 0) e.taken = true;     // the past has this wheel, also at its end: it does not walk them on in a place (main.js)
     // wheel UP looks back (the past sits above) — chat-log convention
     const next = Math.max(0, Math.min(maxScroll(), scroll - e.deltaY));
     if (next === scroll) return;
