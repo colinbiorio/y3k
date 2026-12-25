@@ -1,5 +1,6 @@
 // A new account's first ten replies on the site (first-replies.mjs): off unless its key is set, ten and no more, and
 // never past the month's or the day's limit, whatever happens to a reply, the disk or the server.
+import { rowsOf } from './fakes/rows.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -59,7 +60,7 @@ async function site(env) {
   const r = await post('/api/auth/signup', { email: 'wren@example.com', username: 'wren', password: 'a-long-password-1', age17: true, terms: true });
   const cookie = r.headers.get('set-cookie').split(';')[0], get = (path, c = cookie) => fetch(B + path, { headers: { cookie: c } }).then((x) => x.json());
   const mine = (await get('/api/presences/mine').catch(() => null));
-  return { post, cookie, get, mine, LOG, B, asked: () => (existsSync(LOG) ? readFileSync(LOG, 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : []), stop: () => new Promise((d) => { p.once('exit', d); p.kill(); }) };
+  return { post, cookie, get, mine, LOG, B, asked: () => rowsOf(LOG), stop: () => new Promise((d) => { p.once('exit', d); p.kill(); }) };
 }
 const turn = (more = {}) => ({ messages: [{ role: 'user', content: 'hello there' }], presence: 'wren', first: true, ...more });
 

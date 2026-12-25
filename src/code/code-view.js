@@ -251,7 +251,13 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   async function doHello() {
     // what this page held as running when it asked (see below)
     const before = liveSessions(S).map((x) => x.sid);
-    const r = await cmd({ cmd: 'engine.hello' });
+    // THE FIRST HELLO SAYS WHOSE IT IS TOO (0.3.56). A page just loaded does not know the engine's version until it is
+    // answered, so withSelf leaves the account's tag off it (an older engine refuses a field it does not know), and the
+    // engine then lists no conversation of the account's: a page reloaded over a running conversation showed the
+    // folders, and their "Continue" began a new one beside it. Answered by an engine that knows the tag, it is asked again.
+    const knew = engineHasSelf();
+    let r = await cmd({ cmd: 'engine.hello' });
+    if (r?.ok && !knew && selfBind && versionAtLeast(r.version, SELF_ENGINE)) { hello = r; r = await cmd({ cmd: 'engine.hello' }); }
     if (!r?.ok) { if (reloadLive) retryHello(); return; }
     // anything asked for while this one was on its way, it answers
     helloAgain = false;
@@ -351,15 +357,22 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   // said Continue was the one sure way to lose the thread (2026-11-01).
   function continueIn(cwd, provider) {
     if (continuing) return continuing;
-    return pickUp(async () => ((await cmd({ cmd: 'session.list', cwd }))?.sessions || []).filter((x) => x && (!provider || x.provider === provider)));
+    return pickUp(async () => ((await cmd({ cmd: 'session.list', cwd }))?.sessions || []).filter((x) => x && (!provider || x.provider === provider)), { live: true });
   }
-  function pickUp(list) {
+  // live: one still running in the engine and not on this page is that conversation too, and is shown, not begun anew
+  function pickUp(list, { live = false } = {}) {
     home.continuing = true;   // (the folders are not shown while it is picked up: renderHome)
     if (ui) redrawHome();
     continuing = (async () => {
       // (a second opinion: marked by the engine since 0.3.12, known by the title /compare gave it before;
       // the presence's hands, marked since 0.3.27, are never the conversation picked up here)
-      const rows = ((await list()) || []).filter((x) => x && x.providerSessionId && !x.live && !x.aside && !x.hands && !(x.aside == null && !x.named && /^Compare: /.test(String(x.title || ''))) && x.provider && x.cwd);
+      const all = (await list()) || [];
+      const up = live && all.find((x) => x && x.live && !x.aside && !x.hands && x.sid);
+      if (up) {
+        if (!have.has(up.sid) || !S.sessions.has(up.sid)) await loadInto(up.sid);
+        if (S.sessions.has(up.sid)) { showSession(up.sid); return true; }
+      }
+      const rows = all.filter((x) => x && x.providerSessionId && !x.live && !x.aside && !x.hands && !(x.aside == null && !x.named && /^Compare: /.test(String(x.title || ''))) && x.provider && x.cwd);
       // newest first; one the coder has no transcript of is passed over for
       // the one before it (LOST, below) — each tried once, a few at most. An
       // engine that knows already (0.3.9: the row marked `lost`, or a resume
@@ -747,7 +760,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     let st = needsYou(S) ? 'waiting' : liveSessions(S).some((x) => x.state === 'running') ? 'running' : 'idle';
     if (e.type === 'turn.ended') {
       const x = S.sessions.get(e.sid);
-      if (e.status === 'success' && x?.changedThisTurn) st = 'done';
+      if (e.status === 'success' && x?.turnFiles?.size) st = 'done';
       else if (e.status === 'error') st = 'error';
     }
     if (st === lastReact || (st === 'idle' && lastReact === 'done')) return;
@@ -1593,7 +1606,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   function resetAt(ms) {
     const t = at(ms).replace(/[\s\u202f]*([AaPp])\.?\s?[Mm]\.?$/, (m, x) => ` ${x.toLowerCase()}m`);
     if (!t || ms - Date.now() < 20 * 3600e3) return t;
-    try { return `${new Date(ms).toLocaleDateString([], { weekday: 'long' })} at ${t}`; } catch { return t; }
+    try { return `${new Date(ms).toLocaleDateString('en', { weekday: 'long' })} at ${t}`; } catch { return t; }
   }
   async function readWake() {
     const r = await cmd({ cmd: 'wake.status' }).catch(() => null);
@@ -3129,7 +3142,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     });
     // the coder's tasks at work, as Claude Code lists them: how many, and for
     // each what it is doing and how far it has come (a press finds its card)
-    const agents = runningTasks(s);
+    const agents = besideTasks(s);
     const ag = keyed(d.agents, agents.length ? s.sid + agents.map((a) => `|${a.taskId}:${a.description}:${taskName(a)}`).join('') : null,
       () => h('div.cv-agents', h('div.ag-count', { role: 'status' }),
         agents.map((a) => h('button.ag-row', { type: 'button', onclick: () => revealTask(s, a) },
@@ -3253,7 +3266,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   function clockTick() {
     workLine();
     const s = currentSession();
-    if (s && dockUi?.agents.el) agentRows(dockUi.agents.el, runningTasks(s));
+    if (s && dockUi?.agents.el) agentRows(dockUi.agents.el, besideTasks(s));
     // and each running tool's own clock, on its card (items.js statusDot): it counts on while the tool runs
     if (s) for (const it of s.byKey.values()) {
       if (it.kind !== 'tool' || it.status !== 'running') continue;
@@ -3262,6 +3275,9 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     }
   }
   function runningTasks(s) { return [...s.agents.values()].filter((a) => a.status === 'running'); }
+  // The strip names what runs BESIDE the turn. A command the turn itself waits on is on its own card, counting, and in
+  // the working line: Claude Code lists it as a task too after a few seconds, and it was said three times at once.
+  function besideTasks(s) { return runningTasks(s).filter((a) => { const t = s.byKey.get('t:' + a.callId); return taskName(a) !== 'shell' || a.background !== false || t?.status !== 'running' || t.background; }); }
   // The strip's words, rewritten where they changed: the count, and each
   // task's doing and numbers (its rows are in the order runningTasks gives).
   function agentRows(el, agents, now = Date.now()) {
@@ -5019,16 +5035,37 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     }
     const list = h('div.cv-folders.cv-browse');
     if (b.parent) { const up = h('button.cv-folderrow', { type: 'button' }, icon('chevron', 'flip'), h('span.cv-fname', '..')); up.addEventListener('click', () => loadBrowse(b.parent)); list.appendChild(up); }
+    const rows = [];
     for (const e of b.entries || []) {
       const row = h('button.cv-folderrow', { type: 'button' }, icon('folder'), h('span.cv-fname', e.name), e.git ? h('span.cv-branch', icon('branch'), 'git') : null);
       row.addEventListener('click', () => loadBrowse(e.path));
       list.appendChild(row);
+      rows.push([String(e.name).toLowerCase(), row, e.path]);
+    }
+    // Type to find (24 Dec 2026: a hundred folders side by side was a long scroll the first time). Rows
+    // that do not hold what is typed are hidden where they stand, and Enter opens the one that is left (or the one
+    // named exactly, while longer names still hold it). What is typed lives on this listing, so a redraw keeps it
+    // and the folder stepped into begins empty.
+    const find = rows.length ? h('input.cv-keyin', { type: 'search', placeholder: 'type to find a folder', value: b.find || '', autocomplete: 'off', spellcheck: false, 'aria-label': 'Find a folder' }) : null;
+    const left = () => { const q = find.value.trim().toLowerCase(); return q ? rows.filter(([name]) => name.includes(q)) : rows; };
+    const sift = () => { const keep = new Set(left()); for (const r of rows) r[1].hidden = !keep.has(r); };
+    if (find) {
+      find.addEventListener('input', () => { b.find = find.value; sift(); });
+      find.addEventListener('keydown', (ev) => {
+        if (ev.key !== 'Enter') return;
+        const q = find.value.trim().toLowerCase(), l = left();
+        const one = !q ? null : l.find(([name]) => name === q) || (l.length === 1 ? l[0] : null);
+        if (one) loadBrowse(one[2]);
+      });
+      sift();
+      // the keys go to it without a click, where there is a keyboard (on a phone it would raise one over the list)
+      if (typeof matchMedia === 'function' && matchMedia('(pointer: fine)').matches) setTimeout(() => { if (find.isConnected && !document.activeElement?.closest?.('input, textarea, select, [contenteditable]')) find.focus({ preventScroll: true }); }, 50);
     }
     const use = h('button.btn.btn-allow', { type: 'button', disabled: !b.path || b.path === b.home }, 'Use this folder');
     use.addEventListener('click', () => chooseFolder(b.path));
     const back = h('button.btn', { type: 'button' }, 'Back');
     back.addEventListener('click', () => { home.screen = 'folders'; redrawHome(); });
-    return h('div.cv-center.cv-wide', h('div.cv-card', crumbs, b.error ? h('div.cv-note.err', b.error) : null, list, h('div.cv-acts', back, use)));
+    return h('div.cv-center.cv-wide', h('div.cv-card', crumbs, find ? h('div.cv-keyrow', find) : null, b.error ? h('div.cv-note.err', b.error) : null, list, h('div.cv-acts', back, use)));
   }
 
   // `provider`: the tool this folder should open with — "Continue" passes the
