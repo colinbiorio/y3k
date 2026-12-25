@@ -61,6 +61,7 @@
 // open the way src/own-brain.js does, and answers each job the way y3kode
 // would. A second, tiny server, with an old RATE_GLOBAL_MAX of three still
 // set, shows that nothing counts everyone together any more.
+import { rowsOf } from './fakes/rows.mjs';
 import assert from 'node:assert';
 import { spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, readdirSync, existsSync, rmSync, writeFileSync, chmodSync } from 'node:fs';
@@ -160,8 +161,8 @@ await ok('chess, matches, airden, the translator, the voice it designs, its step
   const calls = SERVER.match(/lifeBrain\([^)]*\)/g).filter((c) => !c.startsWith('lifeBrain(user, { key, provider, model, own: asked } = {}'));
   // (the whole body: its key and its own: false, if the page declined the sign-in;
   // the fifth whole body is twenty questions', 2026-10-19)
-  // (24 Dec 2026: one more is the flow's, /api/flow, and one a place's, /api/place)
-  assert.deepEqual(calls.sort(), ['lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, { key: b.key, provider: b.provider, model: b.model, own: b.own })',
+  // (24 Dec 2026: one more is the flow's, /api/flow, and one a place's, /api/place; 25 Dec: one the gods' of the ancient city, /api/god)
+  assert.deepEqual(calls.sort(), ['lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, { key: b.key, provider: b.provider, model: b.model, own: b.own })',
     'lifeBrain(user, { key: body.key, provider: body.provider, own: body.own })'].sort(), calls.join(', '));
   // the translator: whose brain is decided before the day's count is taken, so
   // a page with nothing to think with spends none of it; and its model is a
@@ -353,7 +354,9 @@ await ok('every door that thinks, or keeps a game, refuses a body from a page lo
     // a performance with no end: its next few scenes (2026-12-24)
     flow: route("reqPath === '/api/flow'", "reqPath === '/api/voice/self'"),
     // the places it makes (2026-12-24): one written, changed or forgotten
-    place: route("reqPath === '/api/place'", "reqPath === '/api/flow'"),
+    place: route("reqPath === '/api/place'", "reqPath === '/api/god'"),
+    // a god of the ancient city, spoken to in the game (2026-12-25)
+    god: route("reqPath === '/api/god'", "reqPath === '/api/flow'"),
     // a finished game becomes a clipping on the presence's shelf
     finished,
     // the dreamed life (2026-10-21): a moment lived in lucid becomes a line of
@@ -382,7 +385,7 @@ await ok('every door that thinks, or keeps a game, refuses a body from a page lo
   assert.ok(kept.indexOf('presenceOfOwner(') > kept.indexOf('json(409, RELOAD)'), 'the finished game finds a presence before it refuses');
   // kode's own-memory door says it three times: another account's page, a page that does not say whose it is, and a
   // presence named that is not its own; the checklist's says the first two
-  assert.equal(codeOf(SERVER).split('json(409, RELOAD)').length - 1, 24, 'a door refuses for another account that is not one of the twenty-four, or one does not');
+  assert.equal(codeOf(SERVER).split('json(409, RELOAD)').length - 1, 25, 'a door refuses for another account that is not one of the twenty-five, or one does not');
 });
 
 await ok('every door that may think on the sign-in tells the relay whose machine asked, as the rate limiter counts it, and what it holds while the turn waits', () => {
@@ -402,12 +405,13 @@ await ok('every door that may think on the sign-in tells the relay whose machine
     // a picture goes with the turn on the sign-in (2026-11-21: it was let go here, and only noted), so the
     // whole body is counted, and the relay is told when it is one the person attached
     // (and, since 6 Dec 2026, the orb screen's model and its effort for a conversation turn: test/room-turn.test.mjs)
-    brain: [brainRoute, /const o = \{ \.\.\.opts, signal: gone\.signal, source: sourceOf\(req\), holds: bodyHeld\(req\), attached: attached === true,\n\s*\.\.\.ownChosen\(\{ effort: askedEffort, ownModel: askedModel \}, \{ talk: !opening && !tendMode \}\) \};\n\s*const out = tendMode\n\s*\? await own\.p\.chat\(null, own\.model, tendMessages, image, paint, o\)\n\s*: await chatWithRescue\(own\.p, null, own\.model, messages, image, paint, o, waitHere, heardHere\);/],
+    brain: [brainRoute, /const o = \{ \.\.\.opts, signal: gone\.signal, source: sourceOf\(req\), holds: bodyHeld\(req\), attached: attached === true, eyes: !!image && thereHere\?\.eyes === true,\n\s*\.\.\.ownChosen\(\{ effort: askedEffort, ownModel: askedModel \}, \{ talk: !opening && !tendMode \}\) \};\n\s*const out = tendMode\n\s*\? await own\.p\.chat\(null, own\.model, tendMessages, image, paint, o\)\n\s*: await chatWithRescue\(own\.p, null, own\.model, messages, image, paint, o, waitHere, heardHere\);/],
     handoff: [handoffRoute, /\} else if \(own\) \{\n\s*out = await chatWithRescue\(own\.p, null, own\.model, messages, null, false, \{ \.\.\.opts, source: sourceOf\(req\), holds: bodyHeld\(req\) \}\);/],
     voice: [voiceRoute, /const o = \{ system, noThink: true, raw: true, source: sourceOf\(req\), holds: bodyHeld\(req\) \};[\s\S]*await brain\.p\.chat\(brain\.key, model, \[\{ role: 'user', content: text \}\], null, false, o\);/],
     computer: [route("reqPath === '/api/computer/step'", "reqPath === '/api/voice/self'"), /own\.p\.chat\(own\.key, own\.model, \[\{ role: 'user', content: userMsg \}\], image, false,\n\s*\{ system: sys, raw: true, effort: 'medium', screen: true, source: sourceOf\(req\), holds: bodyHeld\(req\) \}\);/],
     selfVoice: [route("reqPath === '/api/voice/self'", "req.url === '/api/voice/design'"), /own\.p\.chat\(own\.key, own\.model, \[\{ role: 'user', content: 'Design your own voice\.' \}\], null, false,\n\s*\{ system: sys, raw: true, effort: 'medium', source: sourceOf\(req\), holds: bodyHeld\(req\) \}\);/],
     twenty: [route("reqPath === '/api/twenty'", '// ===== THE WORLD'), /own\.p\.chat\(own\.key, own\.model, \[\{ role: 'user', content: userMsg \}\], null, false,\n\s*\{ system: sys, raw: true, effort, source: sourceOf\(req\), holds: bodyHeld\(req\) \}\);/],
+    god: [route("reqPath === '/api/god'", "reqPath === '/api/flow'"), /own\.p\.chat\(own\.key, own\.model, \[\{ role: 'user', content: ask \}\], null, false,\n\s*\{ system: godSystem\(b\.god\), raw: true, effort: 'low', source: sourceOf\(req\), holds: bodyHeld\(req\) \}\)\.catch\(thrownOut\);/],
     stream: [streamRoute, /pid = own\.pid; useKey = null; useModel = own\.model; ownP = own\.p;\n\s*opts\.source = sourceOf\(req\);\n(\s*\/\/.*\n)*\s*opts\.holds = bodyHeld\(req\);\n\s*opts\.attached = attached === true;\n/],
   };
   for (const [name, [src, call]] of Object.entries(doors)) assert.match(src, call, `${name} does not tell the relay whose machine asked, and what it holds`);
@@ -593,8 +597,8 @@ await sleep(1500);
 await stop(server);
 server = await bootSite(port, ENV, FAKES);
 const S = site(BASE);
-const calls = () => (existsSync(LOG) ? readFileSync(LOG, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
-const lines = (f) => (existsSync(f) ? readFileSync(f, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+const calls = () => rowsOf(LOG);
+const lines = (f) => rowsOf(f);
 
 try {
   const login = await S.post('/api/auth/login', { identifier: 'colinbiorio@gmail.com', password: PASSWORD });
@@ -838,6 +842,8 @@ try {
       // twenty questions (2026-10-19): a game begun, and one ended
       ['/api/twenty', { op: 'start', mode: 'it' }],
       ['/api/twenty', { op: 'end', id: 'abcdefghijkl' }],
+      // a god of the ancient city, spoken to in the game (2026-12-25)
+      ['/api/god', { god: 'nedjem', say: 'hello', place: 'way' }],
       // a game finished in that tab: a clipping on the shelf, let through
       ['/api/chess/finished', { result: 'won', status: 'mate', color: 'white', opponent: 'kit', moves: 'e2e4 e7e5', arena: 'here' }],
       // a moment of the dreamed life lived in that tab (2026-10-21): a line

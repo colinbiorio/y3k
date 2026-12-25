@@ -1,4 +1,4 @@
-// NAMED BY TALKING (24 Dec 2026). Colin: "users get to name their own AI". They could since 5 December, in one field
+// NAMED BY TALKING (24 Dec 2026). People name their own AI. They could since 5 December, in one field
 // under Settings > Brain, and nobody was told. Now it is said the way a name is given: "I'll call you Nova", and the
 // presence takes it with a silent <<name: Nova>> (tags.mjs parseName, server.mjs NAME_HINT). `/name Nova` does it too,
 // with no brain at all.

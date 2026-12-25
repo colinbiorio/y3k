@@ -13,6 +13,10 @@
 // has been. It does not touch the water, so the water does not ring under it
 // unless rings are its wake.
 //
+// Its body is ../figures/presence.js: the same person the others are, face and
+// fingers, with nothing in it but light (25 Dec 2026; until then it was an
+// outline with neither).
+//
 // The picture it was drawn from is ../art/v2/light.webp. Ancient: a veiled
 // figure. Now: the cut of the veil. To come: a body with nothing in it but
 // light.
@@ -22,15 +26,16 @@ import { WATER } from '../body.js';
 import { stateOf } from '../gait.js';
 import { loft, limb, ball, hoop, placed, kit, tube, pipe, on, cloth, stuff, shade } from '../shape.js';
 import { bodyOf, node, capsules, carried, holdArm } from './common.js';
+import { createPresence, AT } from '../figures/presence.js';
+import { hairOf, tress } from '../figures/hair.js';
 
 const PI = Math.PI, TAU = 2 * PI, sat = (x) => Math.min(1, Math.max(0, x)), smooth = (a, b, x) => { const t = sat((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 // how high its hips hang (its toes a hand's width over the water), and its lengths
-const HIP = 1.04, THIGH = 0.42, SHIN = 0.4, FOOT = 0.15, UPPER = 0.27, FORE = 0.25, NECK = 0.565;
-// its sections, from the hips up: [y, w, d | [front, back], z]
+const HIP = 1.04, UPPER = 0.245, FORE = 0.24, NECK = AT.head[1];
+// its sections, from the hips up: [y, w, d | [front, back], z] (where its cloths are hung)
 const TORSO = [[0, 0.126, [0.086, 0.098]], [0.1, 0.114, [0.08, 0.084]], [0.2, 0.096, [0.07, 0.068]], [0.33, 0.132, [0.094, 0.082]], [0.44, 0.156, [0.084, 0.08], -0.006], [0.49, 0.09, [0.06, 0.064], -0.008], [0.53, 0.046, 0.046, -0.008], [0.6, 0.04, 0.04, -0.004]];
-const HEAD = [[0, 0.04, [0.05, 0.045], 0.008], [0.05, 0.072, [0.084, 0.078], 0.006], [0.11, 0.083, [0.093, 0.092]], [0.17, 0.078, [0.088, 0.092], -0.004], [0.21, 0.05, [0.06, 0.066], -0.006]];
 // the hood of its shroud: from the shoulders up over the head, open in front
-const HOOD = [[0.455, 0.19, [0.1, 0.118], -0.006], [0.54, 0.12, [0.1, 0.108], -0.004], [0.64, 0.108, [0.122, 0.128]], [0.74, 0.102, [0.118, 0.126], -0.004], [0.8, 0.066, [0.08, 0.09], -0.012]];
+const HOOD = [[0.455, 0.192, [0.105, 0.118], -0.006], [0.54, 0.128, [0.108, 0.112], 0], [0.63, 0.108, [0.13, 0.122], 0.012], [0.72, 0.112, [0.142, 0.13], 0.014], [0.785, 0.099, [0.128, 0.12], 0.01], [0.835, 0.066, [0.086, 0.084], 0.004]];
 
 // How each mood is held and how its light beats: `pulse` in beats a second; `bob` [how far, beats a
 // second]; `gain` how bright; `head` [bowed, cocked]; its arms `out` from its sides and `fwd`, its elbows
@@ -48,23 +53,28 @@ const MOODS = {
 // `lines` are the bright threads that run down its cloth.
 const VERT = `varying vec3 vN; varying vec3 vW; varying vec2 vUv;
 void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = mat3(modelMatrix) * normal; vUv = uv; gl_Position = projectionMatrix * viewMatrix * w; }`;
-const FRAG = `uniform vec3 inner; uniform vec3 rim; uniform float base; uniform float power; uniform float gain; uniform float prism; uniform float sweep; uniform float foot; uniform float lines;
+const FRAG = `uniform vec3 inner; uniform vec3 rim; uniform float base; uniform float power; uniform float gain; uniform float prism; uniform float sweep; uniform float foot; uniform float lines; uniform float hem; uniform float uT;
 varying vec3 vN; varying vec3 vW; varying vec2 vUv;
 void main() {
   float f = pow(1.0 - abs(dot(normalize(vN), normalize(cameraPosition - vW))), power);
   vec3 c = mix(inner, rim, f) + prism * f * 0.5 * cos(6.2832 * (1.4 * f + 0.9 * vW.y + vec3(0.0, 0.33, 0.67)));
   float band = sweep < 0.0 ? 0.0 : exp(-pow((vW.y - foot - 2.0 * sweep) / 0.09, 2.0));
-  float line = lines * pow(0.5 + 0.5 * cos(31.416 * vUv.x), 14.0);
-  float a = (base + (1.0 - base) * f) * gain + 0.35 * band + 0.45 * line;
+  // the threads of it, each its own; light goes along them, and they are all that is left of it at its hem
+  float q = vUv.x * 11.0, id = floor(q), w = fwidth(q), h = fract(sin(id * 91.7) * 4375.5), line = lines * (1.0 - smoothstep(0.03, 0.09 + 1.2 * w, abs(fract(q) - 0.5))) * (1.0 - smoothstep(0.4, 0.9, w));
+  float run = pow(0.5 + 0.5 * sin(vUv.y * 2.2 + uT * (0.9 + 0.7 * h) + 6.2832 * h), 4.0), end = vUv.y < 0.0 ? 1.0 - smoothstep(0.35 * hem, 0.96 * hem, -vUv.y) : 1.0, tail = vUv.y < 0.0 ? 1.0 - smoothstep(0.6 * hem, hem, -vUv.y + 0.9 * h) : 1.0; line *= 0.3 + 0.9 * run;
+  float a = (base + (1.0 - base) * f) * gain * end + 0.35 * band * end + 0.5 * line * tail;
+  #ifdef ROBE
+  a *= smoothstep(0.0, 0.75, -vUv.y);                                 // the body goes over into it
+  #endif
   #ifdef FADE
   a *= smoothstep(0.0, 0.3, vUv.y) * (1.0 - smoothstep(0.55, 1.0, vUv.y));
   #endif
   gl_FragColor = vec4(mix(c, rim, max(0.6 * line, 0.5 * band)), clamp(a, 0.0, 1.0));
   #include <colorspace_fragment>
 }`;
-const lumen = (inner, rim, { base = 0.3, power = 2.2, prism = 0.1, lines = 0, fade = false } = {}) => new THREE.ShaderMaterial({
-  uniforms: { inner: { value: new THREE.Color(inner) }, rim: { value: new THREE.Color(rim) }, base: { value: base }, power: { value: power }, gain: { value: 1 }, prism: { value: prism }, sweep: { value: -1 }, foot: { value: 0 }, lines: { value: lines } },
-  vertexShader: VERT, fragmentShader: FRAG, defines: fade ? { FADE: 1 } : {}, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+const lumen = (inner, rim, { base = 0.3, power = 2.2, prism = 0.1, lines = 0, hem = 4.2, fade = false, robe = false } = {}) => new THREE.ShaderMaterial({
+  uniforms: { inner: { value: new THREE.Color(inner) }, rim: { value: new THREE.Color(rim) }, base: { value: base }, power: { value: power }, gain: { value: 1 }, prism: { value: prism }, sweep: { value: -1 }, foot: { value: 0 }, lines: { value: lines }, hem: { value: hem }, uT: { value: 0 } },
+  vertexShader: VERT, fragmentShader: FRAG, defines: fade ? { FADE: 1 } : robe ? { ROBE: 1 } : {}, transparent: true, depthWrite: false, side: robe ? THREE.FrontSide : THREE.DoubleSide,
 });
 // the air round what glows in it: thick in the middle and gone at its edge (it is seen on a pale sky too)
 const GLOW = `uniform vec3 rim; uniform float base; uniform float power; uniform float gain;
@@ -77,6 +87,19 @@ const aura = (color, base = 0.55, power = 2.4) => new THREE.ShaderMaterial({
   uniforms: { rim: { value: new THREE.Color(color) }, base: { value: base }, power: { value: power }, gain: { value: 1 } },
   vertexShader: VERT, fragmentShader: GLOW, transparent: true, depthWrite: false, side: THREE.DoubleSide,
 });
+// hair of it: bright where it leaves the head, gone at its ends
+const strands = (inner, rim) => new THREE.ShaderMaterial({
+  uniforms: { inner: { value: new THREE.Color(inner) }, rim: { value: new THREE.Color(rim) }, gain: { value: 1 }, sweep: { value: -1 }, foot: { value: 0 } },
+  vertexShader: 'attribute vec4 aHair; varying vec4 vH; varying vec3 vN; void main() { vH = aHair; vN = normalMatrix * normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform vec3 inner; uniform vec3 rim; uniform float gain; varying vec4 vH; varying vec3 vN;
+void main() { float u = (vH.x - 0.35) / 0.65, e = 1.0 - pow(abs(2.0 * vH.w - 1.0), 2.0); gl_FragColor = vec4(mix(inner, rim, 0.25 + 0.6 * u + 0.3 * (vH.y - 0.5)), clamp(0.75 * e * gain * pow(1.0 - u, 0.8) * vH.z, 0.0, 1.0));
+#include <colorspace_fragment>
+}`, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+// its heart: white where it faces the eye, a ring of its deeper colour round that
+const ember = (inner, rim) => new THREE.ShaderMaterial({ uniforms: { inner: { value: new THREE.Color(inner) }, rim: { value: new THREE.Color(rim) } }, vertexShader: VERT, fragmentShader: `uniform vec3 inner; uniform vec3 rim; varying vec3 vN; varying vec3 vW; varying vec2 vUv;
+void main() { float d = abs(dot(normalize(vN), normalize(cameraPosition - vW))); gl_FragColor = vec4(mix(mix(inner, rim, 0.75 * smoothstep(0.75, 0.45, d)), vec3(1.0), 0.85 * smoothstep(0.7, 0.98, d)), 1.0);
+#include <colorspace_fragment>
+}` });
 // a soft round dot, for its motes
 function spark() {
   const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 64;
@@ -86,35 +109,26 @@ function spark() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
-export function createLight(look, { lite = false } = {}) {
-  const S = stuff(lite), K = kit(), felt = capsules(1), held = carried(), cloths = [], mine = [];
-  const [inner, second] = AURA[look.colour] || AURA.stardust, mood = MOODS[look.mood] || MOODS.calm, veil = look.veil, wake = look.wake;
-  const group = new THREE.Group(), rig = node(group), tilt = node(rig, [0, HIP, 0]), form = node(tilt), head = node(form, [0, NECK, 0]);
-  const M = { body: lumen(inner, second), veil: lumen(inner, second, { base: 0.16, power: 1.6, prism: 0.22, lines: 1 }), core: S.glow(shade(inner, 0.6)), bright: S.glow(second), air: aura(second, 0.42, 1.8) };
-  const lit = [M.body, M.veil], c0 = new THREE.Color(inner), c1 = new THREE.Color(second);
+// `live`: its mood can change (../beside.js: it is somebody's own, walking with them); `tints`: colours of its own
+export function createLight(look, { lite = false, live = false, tints = null } = {}) {
+  const S = stuff(lite), K = kit(), felt = capsules(1), held = carried(), cloths = [], mine = [], lays = [], front = [0, 0, 1];
+  const [inner, second] = tints || AURA[look.colour] || AURA.stardust, of = MOODS[look.mood] || MOODS.calm, mood = { ...of, bob: [...of.bob], head: [...of.head] }, veil = look.veil, wake = look.wake;
+  const group = new THREE.Group(), rig = node(group), tilt = node(rig, [0, HIP, 0]), form = node(tilt);
+  const M = { veil: lumen(inner, second, { base: live ? 0.22 : 0.16, power: 1.6, prism: 0.22, lines: 1 }), core: ember(shade(inner, 0.6), second), bright: S.glow(second), air: aura(second, 0.42, 1.8) };
+  const lit = [M.veil], c0 = new THREE.Color(inner), c1 = new THREE.Color(second);
   let seed = 7;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
-  // ── the outline of a person
-  K.put(form, M.body, loft(TORSO, { seg: 20, sub: 3, cap: [0, 1] }));
-  K.put(head, M.body, loft(HEAD, { seg: 18, sub: 3 }));
-  const arms = [1, -1].map((sd) => {
-    const sh = node(form, [sd * 0.168, 0.452, -0.004]), el = node(sh, [0, -UPPER, 0]);
-    K.put(sh, M.body, limb(UPPER, [[0, 0.047], [0.5, 0.04], [1, 0.033]], { cap: [0, 1] }));              // open where two meet: no joint shows in it
-    K.put(el, M.body, limb(FORE + 0.09, [[0, 0.033], [0.4, 0.03], [0.72, 0.021], [0.86, 0.027, 0.015], [1, 0.01, 0.007]], { cap: [1, 0] }));
-    felt.capsule(sh, [0, 0, 0], el, [0, 0, 0], 0.056); felt.capsule(el, [0, 0, 0], el, [0, -FORE - 0.06, 0], 0.045);
-    return { sd, sh, el };
-  });
-  const legs = [1, -1].map((sd) => {
-    const hip = node(form, [sd * 0.064, 0, 0]), knee = node(hip, [0, -THIGH, 0]), ankle = node(knee, [0, -SHIN, 0]);
-    K.put(hip, M.body, limb(THIGH, [[0, 0.072], [0.5, 0.062], [1, 0.045]], { cap: [0, 0] }));
-    K.put(knee, M.body, limb(SHIN, [[0, 0.045], [0.3, 0.048], [1, 0.027]], { cap: [0, 0] }));
-    K.put(ankle, M.body, limb(FOOT, [[0, 0.027, 0.03], [0.5, 0.03, 0.021], [1, 0.011, 0.009]], { cap: [1, 0] }));
-    ankle.rotation.x = -0.35;                                          // its toes point down, and a little ahead
-    felt.capsule(hip, [0, 0, 0], knee, [0, 0, 0], 0.085); felt.capsule(knee, [0, 0, 0], ankle, [0, 0, 0], 0.06);
-    return { sd, hip, knee, ankle };
-  });
-  felt.capsule(form, [0, 0.04, 0], form, [0, 0.4, 0], 0.125); felt.capsule(arms[0].sh, [0, 0, 0], arms[1].sh, [0, 0, 0], 0.07); felt.capsule(head, [0, 0.1, 0], head, [0, 0.11, 0], 0.105);
+  // ── a person, of light
+  const P = createPresence(form, K, { inner, rim: second }), { head, arms, legs } = P; lit.push({ uniforms: P.U });
+  for (const a of arms) { felt.capsule(a.sh, [0, 0, 0], a.el, [0, 0, 0], 0.056); felt.capsule(a.el, [0, 0, 0], a.el, [0, -FORE - 0.06, 0], 0.045); }
+  for (const l of legs) { l.ankle.rotation.x = 0.75; felt.capsule(l.hip, [0, 0, 0], l.knee, [0, 0, 0], 0.085); felt.capsule(l.knee, [0, 0, 0], l.ankle, [0, 0, 0], 0.06); }       // its toes point down, and a little ahead
+  felt.capsule(form, [0, 0.04, 0], form, [0, 0.4, 0], 0.125); felt.capsule(arms[0].sh, [0, 0, 0], arms[1].sh, [0, 0, 0], 0.07); felt.capsule(head, [0, 0.08, 0.02], head, [0, 0.1, 0.02], 0.105);
+
+  // its robe: from the waist, of the same light, longer than it is tall enough to need
+  { const n = lite ? 12 : 16, rows = lite ? 7 : 9, len = 1.12 / rows, waist = on(TORSO), robe = lumen(inner, second, { base: 0.4, power: 1.3, prism: 0.16, lines: 1, hem: 3.7, robe: true }); lit.push(robe);
+    const c = cloth({ anchor: form, cols: n, rows, len, closed: true, gravity: 4, top: Array.from({ length: n }, (_, i) => waist(0.2, (i / n) * TAU, 0.008)), dir: (i, q) => { const th = (i / n) * TAU, k = q < 3 ? 0.34 : 0.07 + 0.07 * Math.sin(3 * th); return [k * Math.cos(th), -1, k * Math.sin(th)]; } });
+    K.own(group, c.geo, robe, { cull: false }).renderOrder = 3; cloths.push({ cloth: c, stiff: 0.09 }); }
 
   // ── its core: what the orb is, in its chest
   const core = node(form, [0, 0.36, 0.03]), turns = !['sphere', 'heart'].includes(look.core);
@@ -129,12 +143,12 @@ export function createLight(look, { lite = false } = {}) {
   K.put(core, M.air, ball([0.09, 0.09, 0.09], 16));
 
   // ── its veil
-  const hang = (c, stiff, free = false, mat = M.veil) => { K.own(group, c.geo, mat, { cull: false }); cloths.push({ cloth: c, stiff, free }); };
+  const hang = (c, stiff, free = false, mat = M.veil) => { K.own(group, c.geo, mat, { cull: false }).renderOrder = 4; cloths.push({ cloth: c, stiff, free }); };
   if (veil === 'shroud') {
     // a hood, a mantle from it over the shoulders and down the back to the calves, open in front, and a
     // panel at each side cut to a point
     const g = 0.78, g2 = 0.95, n = 17, hood = on(HOOD), y0 = HOOD[0][0], ths = Array.from({ length: n }, (_, c) => PI / 2 + g2 + (TAU - 2 * g2) * c / (n - 1));
-    K.put(form, M.veil, loft(HOOD, { seg: 22, sub: 3, cap: [0, 0.7], arc: [PI / 2 + g, 2.5 * PI - g] }));
+    K.put(form, M.veil, loft(HOOD, { seg: 22, sub: 3, cap: [0, 0.35], arc: [PI / 2 + g, 2.5 * PI - g] }));
     hang(cloth({ anchor: form, cols: n, rows: 12, len: 0.105, gravity: 5, top: ths.map((th) => hood(y0, th)), dir: (c, r) => { const th = ths[c], k = r <= 3 ? 0.3 : 0.08; return [k * Math.cos(th), -1, k * Math.sin(th) - 0.05]; } }), 0.1);
     for (const sd of [1, -1]) {
       const m = 7, rows = 13, len = 0.105, top = Array.from({ length: m }, (_, i) => hood(y0, (sd > 0 ? 0 : PI) + (i - 3) * 0.3, 0.012)), w = Math.hypot(top[1][0] - top[0][0], top[1][2] - top[0][2]);
@@ -152,7 +166,7 @@ export function createLight(look, { lite = false } = {}) {
     // one from each arm, which it holds out: cut to fan
     for (const a of arms) {
       const m = 6;
-      hang(cloth({ anchor: a.sh, cols: m, rows: 10, len: 0.085, gravity: 4, top: Array.from({ length: m }, (_, i) => [0, -UPPER * i / (m - 1), -0.03]), dir: (i) => [-a.sd * 0.78, -0.62 - 0.5 * i / (m - 1), -0.2] }), 0.1);
+      hang(cloth({ anchor: a.sh, cols: m, rows: 12, len: 0.085, gravity: 4, top: Array.from({ length: m }, (_, i) => [0, -UPPER * i / (m - 1), -0.03]), dir: (i) => [-a.sd * 0.78, -0.62 - 0.5 * i / (m - 1), -0.2] }), 0.1);
     }
   } else if (veil === 'pillar') {
     // no cloth: it stands in a column of its own light, which does not lean with it
@@ -160,11 +174,21 @@ export function createLight(look, { lite = false } = {}) {
     g.translate(0, 1.08, 0); K.own(rig, g, m); lit.push(m);
   } else if (veil === 'halo') {
     // bare, with a ring standing behind its head
-    K.put(head, M.bright, placed(hoop(0.17, 0.0055, [1, 1], 40), [0, 0.11, -0.07], [PI / 2, 0, 0]));
-    K.put(head, M.air, placed(new THREE.CircleGeometry(0.17, 32), [0, 0.11, -0.072]));
+    K.put(head, M.bright, placed(hoop(0.17, 0.0055, [1, 1], 40), [0, 0.09, -0.07], [PI / 2, 0, 0]));
+    K.put(head, M.air, placed(new THREE.CircleGeometry(0.17, 32), [0, 0.09, -0.072]));
+  }
+  // no hood: its hair is light too, let down, and it floats as hair does in still water
+  if (veil !== 'shroud') {
+    const sm = K.mat(strands(inner, second)); lit.push(sm);
+    const hr = hairOf(P.shape, 'long', { lite, volume: 1.15 }).geo, H = P.shape.at('head'); hr.translate(-H[0], -H[1], -H[2]); K.own(head, hr, sm).renderOrder = 4;
+    for (let i = 0, n = lite ? 3 : 5; i < n; i++) {
+      const u = i / (n - 1) - 0.5, th = -PI / 2 + u * 2.4, rows = 10, c = cloth({ anchor: head, cols: 1, rows, top: [[0.07 * Math.cos(th), 0.03, 0.086 * Math.sin(th)]], len: 0.05 + 0.014 * Math.cos(i * 2.3), gravity: 2.2, damp: 0.95, dir: (_, q) => [0.15 * Math.cos(th), -1, q < 5 ? -0.35 : -0.15] });
+      const tr = tress({ rows, seg: lite ? 2 : 3, count: lite ? 6 : 10, len: rows * 0.05, thick: (q) => 0.026 * Math.sin(PI * Math.min(1, 0.12 + 0.8 * q)) + 0.002, wide: 0.0042 });
+      c.geo.dispose(); K.own(group, tr.geo, sm, { cull: false }).renderOrder = 4; cloths.push({ cloth: c, stiff: 0.05 }); lays.push((f) => tr.set(c.points, f));
+    }
   }
   // thinking: three motes go round its head
-  const orbit = mood.motes ? node(form, [0, NECK + 0.14, 0]) : null;
+  const orbit = mood.motes || live ? node(form, [0, NECK + 0.14, 0]) : null;
   if (orbit) for (let i = 0; i < 3; i++) { const a = i * TAU / 3; K.put(orbit, M.bright, placed(ball([0.012, 0.012, 0.012], 8), [0.16 * Math.cos(a), 0.03 * Math.sin(2 * a + 1), 0.16 * Math.sin(a)])); }
 
   // ── what it leaves where it has been. All of it is in the world's numbers, and goes with the origin.
@@ -211,10 +235,17 @@ export function createLight(look, { lite = false } = {}) {
     };
   }
   // echo: three fainter selves where it was a moment ago (made once it is built: they are made of it)
+  // (a skin follows its own bones: a self that was is given the copies of them it was made with)
+  function ghostOf(tl, gain) {
+    const by = {}, skins = [], gone = []; tl.traverse((o) => { if (o.isBone) by[o.name] = o; else if (o.isSkinnedMesh) (o.userData.depth ? gone : skins).push(o); else if (o.userData.eye) gone.push(o); });
+    for (const o of gone) o.removeFromParent();
+    for (const o of skins) { const mt = K.mat(o.material.clone()); mt.uniforms = { ...P.U, uGhost: { value: 0.6 * gain } }; o.material = mt; o.bind(new THREE.Skeleton(P.bones.skeleton.bones.map((b) => by[b.name]), P.bones.skeleton.boneInverses), new THREE.Matrix4()); mine.push(o.skeleton); }
+  }
   function echoes() {
     const past = [], ghosts = [0.55, 0.36, 0.2].map((gain, i) => {
       const m = K.mat(lumen(inner, second, { base: 0.04, power: 2.4, prism: 0.14 })), r = node(group), tl = tilt.clone(true);
-      m.uniforms.gain.value = gain; r.add(tl); r.visible = false; tl.traverse((o) => { if (o.isMesh) o.material = m; });
+      m.uniforms.gain.value = gain; r.add(tl); r.visible = false; tl.traverse((o) => { if (o.isMesh && !o.isSkinnedMesh) o.material = m; });
+      ghostOf(tl, gain);
       return { r, tl, wait: 0.1 * (i + 1) };
     });
     held.world.push({ shift(dx, dy, dz) { for (const h of past) { h[1] += dx; h[2] += dy; h[3] += dz; } } });
@@ -234,7 +265,7 @@ export function createLight(look, { lite = false } = {}) {
   function carry(fl, fall, lf) {
     const out = (veil === 'wings' ? Math.max(mood.out, 0.95) : mood.out) + 0.45 * fall, back = 0.5 * fl * Math.cos(out);
     for (const a of arms) {
-      const hand = mood.hand && a.sd > 0 ? 1 : 0;                      // listening: one hand a little raised
+      const hand = a.sd > 0 ? +mood.hand || 0 : 0;                      // listening: one hand a little raised
       a.sh.rotation.set(mood.fwd - 0.3 * hand + back, 0, a.sd * out);
       a.el.rotation.set(-(mood.bend + 1.15 * hand) * (1 - 0.5 * fl), 0, -a.sd * mood.inw);
     }
@@ -246,8 +277,17 @@ export function createLight(look, { lite = false } = {}) {
     }
     head.rotation.set(mood.head[0] - 0.55 * lf, 0, mood.head[1]);
   }
+  // what it feels, changing (`live`): each number goes over to the new mood's; `voice` is how loud it speaks
+  let voice = 0, feels = '';
+  function feel(name, level, dt) {
+    const to = MOODS[name] || MOODS.calm, k = 1 - Math.exp(-2.6 * dt);
+    voice += (Math.min(1, Math.max(0, level || 0)) - voice) * (1 - Math.exp(-14 * dt));
+    for (const n of ['pulse', 'gain', 'out', 'fwd', 'bend', 'inw', 'warm', 'hand']) mood[n] = (+mood[n] || 0) + ((+to[n] || 0) - (+mood[n] || 0)) * k;
+    for (const n of ['bob', 'head']) for (const i of [0, 1]) mood[n][i] += (to[n][i] - mood[n][i]) * k;
+    if (feels !== name) { feels = name; mood.band = to.band; mood.spin = to.spin; if (orbit) orbit.visible = !!to.motes; }
+  }
   const pose = { falls: [], speed: 0, state: 'ground' }, tq = new THREE.Quaternion();
-  let lean = 0, bank = 0, dip = 0, flow = 0, was = null, beat = 0, gone = 0, fw = 1, sw = 0;
+  let lean = 0, bank = 0, dip = 0, flow = 0, was = null, beat = 0, sway = 0, gone = 0, fw = 1, sw = 0;
   const self = {
     group, scale: 1, shade: 0.3, world: held.world, capsule: felt.capsule, shapes: felt.shapes,
     // a landing: it dips, and comes back up
@@ -256,7 +296,7 @@ export function createLight(look, { lite = false } = {}) {
     // `falls`: where the water should ring under it ([x, z]), which is nowhere unless rings are its wake.
     step(b, dt, at) {
       held.moved(at, dt);
-      t += dt; beat += dt * TAU * mood.pulse;
+      t += dt; beat += dt * TAU * mood.pulse; sway += dt * TAU * mood.bob[1];
       const st = stateOf(b), hv = Math.hypot(b.v[0], b.v[2]), k = (r) => 1 - Math.exp(-r * dt), cs = Math.cos(b.yaw), sn = Math.sin(b.yaw);
       if (hv > 0.05) { fw = (b.v[0] * sn + b.v[2] * cs) / hv; sw = (b.v[0] * cs - b.v[2] * sn) / hv; }
       dip *= Math.exp(-8 * dt);
@@ -266,14 +306,15 @@ export function createLight(look, { lite = false } = {}) {
       was = b.yaw;
       const pulse = Math.sin(beat), fall = st === 'air' ? sat(-b.v[1] / 7) : 0;
       rig.position.set(at[0], at[1], at[2]); rig.rotation.y = b.yaw;
-      tilt.position.y = HIP - dip + mood.bob[0] * Math.sin(TAU * mood.bob[1] * t) * (1 - 0.6 * flow);
+      tilt.position.y = HIP - dip + mood.bob[0] * Math.sin(sway) * (1 - 0.6 * flow);
       tilt.rotation.set(lean * fw, 0, -bank - lean * sw);                 // it leans the way it goes, whichever way it faces
       carry(flow, fall, lean * Math.max(0, fw));
-      core.scale.setScalar(1 + 0.1 * pulse); if (turns) core.rotation.y = (mood.spin || 1.1) * t;
+      core.scale.setScalar(1 + 0.1 * pulse + 0.7 * voice); if (turns) core.rotation.y = (mood.spin || 1.1) * t;
       if (orbit) orbit.rotation.y = 1.6 * t;
-      const gain = mood.gain * (1 + 0.07 * pulse), sweep = mood.band ? (0.4 * t) % 1.6 : -1;
-      for (const m of lit) { m.uniforms.gain.value = gain; m.uniforms.sweep.value = sweep; m.uniforms.foot.value = at[1]; }
-      if (mood.warm) M.body.uniforms.inner.value.copy(c0).lerp(c1, mood.warm * (0.5 + 0.5 * pulse));
+      const gain = mood.gain * (1 + 0.07 * pulse) + 0.5 * voice, sweep = mood.band ? (0.4 * t) % 1.6 : -1;
+      for (const m of lit) { m.uniforms.gain.value = gain; m.uniforms.sweep.value = sweep; m.uniforms.foot.value = at[1]; if (m.uniforms.uT) m.uniforms.uT.value = t; }
+      P.step(dt, { speak: voice, tender: (mood.warm || 0) / 0.6 }); P.U.uBeat.value = pulse;
+      if (mood.warm > 0.01 || live) P.U.inner.value.copy(c0).lerp(c1, (mood.warm || 0) * (0.5 + 0.5 * pulse));
       rig.updateMatrixWorld(true);
 
       if (motes) motes(dt, hv);
@@ -288,8 +329,9 @@ export function createLight(look, { lite = false } = {}) {
   carry(0, 0, 0);
   K.build();
   if (wake === 'echo') echo = echoes();
-  const fig = bodyOf(self, K, { eye: 1.56, cloths, hand: arms[1].el, grip: [0, -(FORE + 0.045), 0.006] });          // held at the forearm's end, where its light gathers
+  const fig = bodyOf(self, K, { eye: 1.56, cloths, hand: arms[1].hd, grip: [0.031, -0.057, 0.004], fist: P.fist, frame: () => { const q = head.matrixWorld.elements; front[0] = q[8]; front[1] = q[9]; front[2] = q[10]; for (const l of lays) l(front); } });
+  fig.feel = feel; if (live && orbit) orbit.visible = !!mood.motes;
   const end = fig.dispose;
-  fig.dispose = () => { end(); for (const x of mine) x.dispose(); };
+  fig.dispose = () => { end(); P.dispose(); for (const x of mine) x.dispose(); };
   return fig;
 }

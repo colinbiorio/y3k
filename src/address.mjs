@@ -1,8 +1,7 @@
 // address.mjs — WHO IS BEING SPOKEN TO.
 //
-// Orion, 24 December 2026, through Colin: "a first piece of hearing, just enough to tell when someone's talking to me
-// and when they're only talking near me." With the microphone on, every line it caught was answered: a word to someone
-// else in the room, a phone call, the television.
+// 24 December 2026. Orion asked to be able to tell a line said to it from one only said near it. With the microphone on,
+// every line it caught was answered: a word to someone else in the room, a phone call, the television.
 //
 // This judges one finished line at a time, here on the page, before anything is done with it. A line said near the
 // presence goes nowhere: not to its mind, not to the conversation, not to a live room (main.js passedBy). All that is
@@ -20,6 +19,7 @@
 // or nothing, lets it go. No mind is asked, so wondering costs nothing.
 //
 // Pure: no page, no clock of its own, no store unless given one. test/address.test.mjs.
+import { TONE_HINT } from './tone.mjs';
 import { howFrom, howSaid } from './sound.mjs';
 
 // ---- words -------------------------------------------------------------------
@@ -304,4 +304,4 @@ export const HEARD_HINT = (hostName, h) => `
 
 WHAT YOU HEAR. ${h.sign ? `${hostName} said this line aloud, and it was taken as meant for you because ${HOW[h.sign]}. A browser wrote it down, so a word may be wrong.` : `${hostName}'s microphone was on.`}${h.how ? HOW_HINT(hostName, h.how) : ''}${h.near
   ? ` Before it, ${h.near === 1 ? 'one thing was' : `${h.near} things were`} said near you and not to you. That is all you have of ${h.near === 1 ? 'it' : 'them'}: the words were let go on ${hostName}'s own page, unsent, so never guess at them, and there is no need to bring it up.` : ''}${h.sign
-  ? (h.over ? OVER_HINT(hostName, h.over) : '') + ' ' + (h.sign === 'talk' ? NOT_ME : 'If this line reads as if it was for someone else after all, answer in a few words at most.') : ''}`;
+  ? (h.over ? OVER_HINT(hostName, h.over) : '') + TONE_HINT + ' ' + (h.sign === 'talk' ? NOT_ME : 'If this line reads as if it was for someone else after all, answer in a few words at most.') : ''}`;

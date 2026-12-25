@@ -54,6 +54,13 @@ await ok('on its last words it finishes them, and a line begun over them is hear
 await ok('a voice over its own stops it before a word is understood; words decide, and with none it goes on', async () => {
   const s = createStartle(); let t = 0; const own = () => -34 + 8 * Math.sin(t++ * 0.9);
   for (let i = 0; i < 300; i++) assert.equal(s.feel(own()), false, 'its own echo'); let k = 0; while (!s.feel(-14)) k += 1; assert.equal(k, 2);
+  // remembered from one reply to the next: ten seconds in, a word barely over the loudest of its own is enough
+  const m = createStartle(); for (let i = 0; i < 400; i++) assert.equal(m.feel(own()), false); let n = 0; while (!m.feel(-23) && n < 9) n += 1; assert.equal(n, 2);
+  m.wrong(); let w = 0; while (!m.feel(-23) && w < 9) w += 1; assert.equal(w, 9, 'it was its own after all: it takes more now');
+  // the page knows what it plays: a voice no louder than its own, in one of its own pauses, is somebody's
+  const o = createStartle(), plays = (i) => (i % 40 < 28 ? -20 + 4 * Math.sin(i) : -65); for (let i = 0; i < 400; i++) assert.equal(o.feel(Math.max(-60, plays(i - 2) - 6), plays(i)), false, 'the room giving it back');
+  for (let i = 400; i < 438; i++) assert.equal(o.feel(Math.max(-60, plays(i - 2) - 6), plays(i)), false); let p = 0; while (!o.feel(-26, -65) && p < 9) p += 1; assert.equal(p, 2);
+  o.clear(); assert.equal(o.feel(-10, -65), false, 'the microphone was opened again: it learns anew');
   const quick = createStartle(); for (let i = 0; i < 5; i++) assert.equal(quick.feel(-10), false, 'before it knows its own level');
   const log = []; let ear = null; const c = createCutIn({ listen: (e) => { ear = e; return { stop() {} }; }, forIt: () => true });
   const begin = () => c.begin({ saying: () => SAYS, aloud: () => true, hold: () => log.push('hold'), carry: () => log.push('carry'), cut: (l) => log.push('cut ' + l) });
@@ -73,10 +80,11 @@ await ok('where it was stopped and what was left, once, cleaned and cut to size;
 
 console.log('\nthe reply (main.js runReply, as written):');
 const fnOf = (name) => { const at = MAIN.search(new RegExp('\\n(async )?function ' + name + '\\(')); assert.ok(at >= 0, name); return MAIN.slice(at, MAIN.indexOf('\n}\n', at) + 3); };
+const TYPED = MAIN.match(/\n  (if \(busy\) \{ queueMessage\(text, img, false\);.*?return; \})/)[1];   // sendChat's own line
 function page() {
   const log = []; let me = null, sp = null; const all = new Proxy({}, { get: () => () => {} });
   const p = new Function('d', `const { log, body, score, speedReadout, scrubTags, beatSplitter } = d;
-    let overOwn = true, busy = false, roomGen = 1, replySpeaker = null, unsaid = '', currentMood = 'calm', voiceMode = true, dictation = null, queued = [];
+    let overOwn = true, busy = false, roomGen = 1, replySpeaker = null, typedOver = null, ownBody = () => {}, unsaid = '', currentMood = 'calm', voiceMode = true, dictation = null, queued = [];
     const no = () => false, nothing = () => {}, setMoodTag = nothing, thinkModelMark = nothing, noteAnswered = nothing, showThinking = nothing, applyRoom = nothing, applyBodyBlock = nothing, armListen = () => log.push('listens');
     const roomPick = () => null, answeredBy = () => null, onOwnPlan = no, tryHandsBack = no, wakeCanShow = no, waits = null, canCutIn = () => true, turnMark = () => 4;
     const cutShort = (m, s) => log.push('kept ' + m + ' ' + s), history = { drop: (w, t) => log.push('dropped ' + t) }, hearing = { spoke() {}, cutIn: (o) => log.push('told ' + o.said + ' / ' + o.left) };
@@ -85,7 +93,7 @@ function page() {
     const flushQueued = () => { if (!queued.length) return false; log.push('turn ' + queued.shift().text); return true; };
     ${fnOf('refuses')}
     ${fnOf('runReply')}
-    return { runReply, get busy() { return busy; } };`)({ log, body: all, score: all, speedReadout: all, scrubTags, beatSplitter, begin: (r) => { me = r; },
+    return { runReply, get busy() { return busy; }, type: (text) => { const img = null; ${TYPED} } };`)({ log, body: all, score: all, speedReadout: all, scrubTags, beatSplitter, begin: (r) => { me = r; },
     speaker: ({ onEnd }) => { sp = { heardNow: '', all: [], push(t) { this.all.push(t); }, end() {}, hold() {}, carry() { log.push('goes on'); }, saying() { return this.all.join(' '); }, heard() { return this.heardNow; }, left() { return this.all.join(' ').slice(this.heardNow.length).trim(); }, stop: () => { log.push('stopped'); onEnd(); } }; return sp; } });
   return { p, log, get me() { return me; }, get sp() { return sp; } };
 }
@@ -103,6 +111,12 @@ await ok('cut in on before a word of it: what they said first goes again with th
 await ok('hushed: it stops, and listens; and held is not finished', async () => {
   const g = page(); const r = g.p.runReply(async (cb) => { cb.onText('The moon is far. It is. '); return { speech: 'The moon is far. It is.' }; }); await r; g.sp.heardNow = 'The moon'; assert.equal(g.p.busy, true);
   g.log.splice(0); await g.me.cut(''); assert.deepEqual(g.log, ['kept 4 The moon', 'stopped', 'listens']); assert.equal(g.p.busy, false);
+});
+await ok('a line typed while it is only being read aloud ends the reading and has its turn; while it is still being written, it waits', async () => {
+  const g = page(); let write; const r = g.p.runReply((cb) => { cb.onText('The moon is far. It is. '); return new Promise((res) => { write = res; }); });
+  g.log.splice(0); g.p.type('and mars'); assert.equal(g.log.includes('stopped'), false); assert.equal(g.p.busy, true);
+  write({ speech: 'The moon is far. It is.' }); await r; assert.equal(g.p.busy, true, 'still being read');
+  g.p.type('how far'); assert.ok(g.log.includes('stopped')); assert.ok(g.log.includes('turn and mars\nhow far')); assert.equal(g.p.busy, false);
 });
 await ok('one its mind says was not for it, after a cut: it goes on with what was left', () => {
   assert.match(MAIN, /const rest = told\?\.over \? unsaid : ''; unsaid = '';/); assert.match(MAIN, /if \(rest\) \{\n\s+wentOn\(rest\);\n\s+while \(busy\)/);

@@ -25,6 +25,10 @@ of its own, hosted by their account. The rails around the room are its places.
   *language* ([`LANGUAGE.md`](LANGUAGE.md)): a presence speaks in words and in
   form at once — moods, forms (knot, helix, heart, nautilus…), moves, colours,
   a place in the room, flights. What it wears persists (`worn.mjs`).
+- **A place can be heard** (`src/place-sound.js`): the sea, rain, a stream, wind, a fire, birds
+  or crickets, made in the browser, silent while the microphone is open.
+- **It notices you** (`src/notice.mjs`): the body's light and surface turn to your pointer,
+  your face, what you type or who is speaking, and it glances about when left alone.
 - **Holograms** (`src/holo.mjs`, `src/holo-stage.js`, `src/holo-player.js`,
   `holograms.mjs`) — a film it composes for its own body ahead of time, about
   half a minute, every mote under its control, played like a video, from its
@@ -44,6 +48,8 @@ of its own, hosted by their account. The rails around the room are its places.
 - **Places** (`src/place.mjs`, `src/place-stage.js`, `src/places.js`, `places.mjs`) — the
   world around its body, written by the AI itself in short lines and kept: `<<place: …>>`
   in a reply, `/place` or Settings, Room for its person. A few lines change the one it is in, as they talk.
+  A picture they give can become the place. It looks at each one it made, once, and mends it (Settings, Room), and `/place undo` puts that back.
+  It can be walked in (`src/walk.mjs`): drag, scroll, two fingers, the arrow keys or a double tap on the ground, and the body goes along; its AI can lead (`<<place: walk lighthouse>>`).
 - **Face to face**: with `/face` the camera opens, after a notice, and the body looks back, warms to a smile and comes
   closer (`src/meet.mjs`); with `/mirror` it takes the shape of their own face. Read on the device; nothing of it is sent, and the mind is not told.
 - **The mind** (`mind.mjs`, `memory.mjs`, `memorygraph.mjs`, `src/tend.js`,
@@ -116,12 +122,14 @@ of its own, hosted by their account. The rails around the room are its places.
   long-term direction is a shared universe you have to physically travel.
 - **The void** (`src/game/`, [`GAME.md`](GAME.md)) — the open world, at its
   second stage. Where a life has lived on this computer, the town it lives in is a place
-  of its map (`src/game/town.js`). The world tab opens on an endless void under one inch of still
+  of its map (`src/game/town.js`). The person's own AI walks beside them there
+  (`src/game/beside.js`) and knows where they both are, and sees it with its own eyes when asked (`src/there.mjs`). It is heard, too: sea, wind, steps and fight, made in the browser (`src/game/sound.js`). Karnak as it stood in 974 BC is a place of its map, with three AI gods who can be fought and spoken to and cannot be killed (`src/game/city/`, [`CITY.md`](src/game/city/CITY.md); `src/gods.mjs`). The world tab opens on an endless void under one inch of still
   water, and a body that walks, runs, jumps (a tap 1.5 m; held, 3.0 m), dashes
   any way and, in creative, flies. Keys and mouse, a controller or a thumb,
   and a controls sheet to change them. The body is one of five kinds (human,
-  robot, mantis, octopus, light), each with five choices of five options,
-  chosen in the body sheet. It builds (a shelter, a house) and fights: the
+  robot, mantis, octopus, light), each with its own choices (the human's are
+  a face, eyes, hair, skin, build, clothes and the light in their thread),
+  made in the body sheet. It builds (a shelter, a house) and fights: the
   ring, a plasma weapon with five ways to use it, against bots at five
   levels. The planet above is one button away.
 - **The mine** (`src/mine.js`, `phraszle.mjs`) — Phraszle: proof-of-work with a

@@ -54,6 +54,8 @@ export function bodyOfWords(words, seed = '') {
     hair: hair.colour || (old ? HAIRS.silver : /\bgr[ae]y (man|woman)\b/.test(text) ? HAIRS.grey : HAIRS.brown), bun: up || (woman && !curls && !braid && !tail && !has('loose', 'short', 'cropped')), long: woman && has('loose'),
     top, over: or(worn.over, own), vest: or(worn.vest, '#33333a'), coat: or(worn.long, '#3a3b44'), skirt, apron: or(worn.apron, '#e6e0d2'), braces: or(worn.braces, '#4a372b'),
     legs: or(worn.legs, '#3a3a40') || '#3a3a40', feet: or(worn.feet, '#4a3628') || '#4a3628', hat: or(worn.hat, '#4b4a48'), scarf: or(worn.scarf, own), rolled: has('rolled', 'pushed'),
+    // whose face it is (figures/person.js): nothing here is said of them that their words did not say; the rest is a seed, the same each time
+    woman, child, old, beard: has('beard', 'bearded', 'beards') ? 1 : has('stubble', 'unshaven') ? 0.45 : 0, seed: 1 + (h % 9973),
   };
 }
 

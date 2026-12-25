@@ -1,7 +1,7 @@
 // Whether it may cut in on somebody (src/mayi.mjs): when its mind is asked, what comes of the answer, and what the page does.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createMayI, mayAsk, overThem, MAY_I, breaksIn, setBreaksIn, FIRST_MS, GAP_MS, BREATH_MS, MOST } from '../src/mayi.mjs';
+import { createMayI, mayAsk, overThem, MAY_I, breaksIn, setBreaksIn, decided, FIRST_MS, GAP_MS, BREATH_MS, MOST } from '../src/mayi.mjs';
 import { createCutIn } from '../src/cutin.mjs';
 import { createHearing } from '../src/address.mjs';
 let n = 0; const ok = async (name, fn) => { await fn(); n++; console.log('  ✓ ' + name); };
@@ -48,5 +48,9 @@ await ok('their voice does not stop it, "stop" does, and what they went on sayin
 await ok('the page asks only at home, off the air, where it can hear them go on', () => {
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), at = main.indexOf('const mayCut = createMayI({'), part = main.slice(at, main.indexOf('\n});\n', at));
   for (const need of ['!busy', '!dictation', 'canCutIn()', "room?.mode === 'host'", '!social.isHosting()', 'breaksIn(', 'hearing.peek(line)']) assert.ok(part.includes(need), need);
+});
+await ok('the answer is taken as it is written: WAIT at once, a sentence once it is whole, never half of one', () => {
+  for (const t of ['', 'WA', 'CUT', 'CUT: Terminal two,', 'CUT: Terminal two, not five.', 'CUT: No! ', 'maybe. I would wait here now. ']) assert.equal(decided(t), undefined, t);
+  assert.equal(decided('WAIT'), ''); assert.equal(decided('CUT: Terminal two, not five. '), 'Terminal two, not five.'); assert.equal(decided('CUT: Stop. Do not mix them, it makes gas. And'), 'Stop. Do not mix them, it makes gas.');
 });
 console.log(`\n${n} checks passed`);

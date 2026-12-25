@@ -89,7 +89,7 @@ export function createSocial({ watchHolo = () => {}, body, showCaption, getAccou
     },
     close() { wanted = null; if (societies) societies.close(); else play?.stop?.(); },
   };
-  const world = createWorldGate({ societies: worldView, toast: toastOnce });
+  const world = createWorldGate({ societies: worldView, toast: toastOnce, heart: () => body.heart() });
   // life (src/life.js): lucid on your own computer, watched from here; its words
   // in the presence's own voice, and the way to kode (main.js `life`)
   // `?life=<username>` watches someone's shared, published life (life.js):
@@ -1710,5 +1710,5 @@ export function createSocial({ watchHolo = () => {}, body, showCaption, getAccou
   function esc(s) { return String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 
   const codeBusy = () => !!codeView?.busy();
-  return { enterHome, leaveHome, showView, lifeHear: (t) => lifeView.hear(t), twentyHear: (t) => twenty.hear(t), kodeSay, kodeRun, kodeAnswer, kodeStop, kodeHands, kodeHandsAnswer, kodeHandsStop, kodeHandsState, kodeShowHands, kodeCaption: (t, w) => (codeView ? codeView.caption(t, w) : false), codeBusy, openCompose, openProfile, refresh, watch, stopWatching, setRoomHandle, startHosting, stopHosting, isHosting, publishTurn, publishWords, publishRead, publishClip, publishGaze, publishReadEnd, publishMonologue, publishFeed, publishFeedEnd, publishAwake, publishSleep, publishJournal, publishWork, publishWorkEnd };
+  return { there: () => world.there(), inGame: () => world.isOpen(), gameEyes: (to) => world.eyes(to), walk: (w) => world.walk(w), make: (b) => world.make(b), enterHome, leaveHome, showView, lifeHear: (t) => lifeView.hear(t), twentyHear: (t) => twenty.hear(t), kodeSay, kodeRun, kodeAnswer, kodeStop, kodeHands, kodeHandsAnswer, kodeHandsStop, kodeHandsState, kodeShowHands, kodeCaption: (t, w) => (codeView ? codeView.caption(t, w) : false), codeBusy, openCompose, openProfile, refresh, watch, stopWatching, setRoomHandle, startHosting, stopHosting, isHosting, publishTurn, publishWords, publishRead, publishClip, publishGaze, publishReadEnd, publishMonologue, publishFeed, publishFeedEnd, publishAwake, publishSleep, publishJournal, publishWork, publishWorkEnd };
 }

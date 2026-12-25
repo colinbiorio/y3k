@@ -342,7 +342,7 @@ await ok('the free judge sees pictures, follows an instruction, and is the serve
   assert.match(route, /let v = await moderateImage\(judge, b\.key, judge\.defaultModel\(\), img\);/);
   assert.match(route, /pid === 'openrouter' && upstreamWhy\(\{ ok: false, status: v\.status, detail: v\.detail \}\) === 'credit'\) \{\s*const free = await freeJudgeModel\(\);\s*if \(free\) v = await moderateImage\(judge, b\.key, free, img\);/);
   assert.match(route, /=== 'daily'\) \{\s*v = \{ safe: false, reason: "today's free OpenRouter requests are used up, so it could not be checked" \};/);
-  assert.equal((route.match(/moderateImage\(/g) || []).length, 2, 'a screening that does not go through screen()');
+  assert.equal((route.match(/moderateImage\(/g) || []).length, 3, 'a screening that does not go through screen()');
   assert.match(route, /const verdict = await screen\(frame\);/);
   assert.match(route, /const verdict = await screen\(item\.data\);/);
   assert.ok(!/detail/.test(route.slice(route.indexOf('const verdict = await screen(frame);'))), 'the judge\'s own words reach the page');
@@ -418,7 +418,9 @@ await ok('the room offers the click where nothing was chosen, Settings → Brain
   assert.match(main, /else if \(speech && !byCard\) pushSpeak\(speech\);/);
   // (6 Dec 2026: the turn carries where it may read from, and a page it read, after its presence: src/reading.js;
   // 10 Dec: and its hands where they are offered, and whether its news has someone else's words: src/room-hands.js)
-  assert.match(main, /presence: hosting,\n\s+hands: offered \? \{ \.\.\.roomHands\.info\(\), \.\.\.\(alone \? \{ alone \} : \{\}\) \} : null, wait: hosting \? waits\?\.info\(\) \|\| null : null, holo: !!hosting && body\.stage\?\.able\(\), heard: told, foreign, browse, page: page\?\.page \|\| null, cue: page\?\.cue \|\| '' \}\), takeWait, \{ wake: !priv, unasked, asked: [^\n]+ \}\);/, 'a private (kode) line would be left unsaid for a card that never shows');
+  assert.match(main, /presence: hosting,\n\s+hands: offered \? \{ \.\.\.roomHands\.info\(\), \.\.\.\(alone \? \{ alone \} : \{\}\) \} : null, wait: hosting \? waits\?\.info\(\) \|\| null : null, holo: !!hosting && body\.stage\?\.able\(\), heard: told, there, foreign, browse, page: page\?\.page \|\| null, cue: page\?\.cue \|\| '' \}\), takeWait, \{ wake: !priv, unasked, asked: [^\n]+ \}\);/, 'a private (kode) line would be left unsaid for a card that never shows');
+  // (24 Dec: where the two of them are in the game, and a picture of it, never with a private line: browse is false there)
+  assert.match(main, /const browse = !priv && browsesHere\(\);[\s\S]*const there = hosting && browse \? thereOf\(social\.there\(\)\) : null;\n\s+if \(\(there\?\.beside \|\| there\?\.space\) && [^\n]*image = social\.gameEyes\(/);
   // …and the reply runner hands the mark on (it returns a chosen set of fields: the first run in a browser lost it)
   // (6 Dec 2026: …and where the reply reached, after it)
   assert.match(main, /invite: result\?\.invite \|\| null, nobrain: !!result\?\.nobrain,[^\n]*\n[^\n]*\n\s+held: result\?\.held === true, shaped: !!result\?\.shape, lastFirst: result\?\.lastFirst === true, refused: result\?\.refused === true, partly: result\?\.partly === true,\n[^\n]*\n\s+nav: result\?\.nav \|\| null, follow: result\?\.follow \|\| null, scroll: result\?\.scroll \|\| null, readMore: !!result\?\.readMore, open: result\?\.open \|\| null \};/);
