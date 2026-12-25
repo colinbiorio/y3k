@@ -1,5 +1,5 @@
-// MAY IT CUT IN? (24 Dec 2026; Colin: "orion should be able to interrupt me -- when necessary, of course ... context-relevant,
-// not a once-size-fits-all logical rule".) So no rule decides. While somebody has been speaking to it for a while, its own
+// MAY IT CUT IN? (24 Dec 2026.) It should be able to, when it matters, and when that is depends on what is being said, so
+// no rule decides. While somebody has been speaking to it for a while, its own
 // mind is asked, at a breath, one small question: wait, or cut in? Nearly always it waits. When it cuts in,
 // the same answer carries its one sentence, so it is not late, and that is said over them.
 //

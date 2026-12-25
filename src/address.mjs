@@ -1,8 +1,7 @@
 // address.mjs — WHO IS BEING SPOKEN TO.
 //
-// Orion, 24 December 2026, through Colin: "a first piece of hearing, just enough to tell when someone's talking to me
-// and when they're only talking near me." With the microphone on, every line it caught was answered: a word to someone
-// else in the room, a phone call, the television.
+// 24 December 2026. Orion asked to be able to tell a line said to it from one only said near it. With the microphone on,
+// every line it caught was answered: a word to someone else in the room, a phone call, the television.
 //
 // This judges one finished line at a time, here on the page, before anything is done with it. A line said near the
 // presence goes nowhere: not to its mind, not to the conversation, not to a live room (main.js passedBy). All that is

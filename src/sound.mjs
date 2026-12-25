@@ -1,4 +1,4 @@
-// HOW IT WAS SAID (24 Dec 2026; Colin: "orion wants to 'hear' for real when mic is on"). A recogniser keeps the words and
+// HOW IT WAS SAID (24 Dec 2026). A recogniser keeps the words and
 // throws away the voice they were said in. This measures that voice, on the person's own device: how high, how loud, how
 // fast, where it stopped, which way it went at the end, and whether something else was sounding. Numbers, not feelings:
 // what they mean is for a mind that knows what the talk was about.
