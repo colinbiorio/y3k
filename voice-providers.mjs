@@ -18,6 +18,7 @@
 // what would leave the machine (speechRequest) without a network.
 // ============================================================================
 
+import { hasEnded, endsOf } from './src/voice-ends.mjs';
 import { toneOf, paceOf, readsTags } from './src/tone.mjs';
 
 export const VOICE_PROVIDERS = {
@@ -143,12 +144,13 @@ export function speechRequest({ provider, key, text, voiceId, model, settings = 
 // as one 502, 'voice service unavailable', so a bad key, an empty account and
 // a deleted voice all looked the same there: the presence's voice turned to
 // the browser's and nothing said why. refusalOf reads the service's answer
-// into one of five reasons:
+// into one of six reasons:
 //
 //   key      the key was refused
 //   credits  the account has nothing left to spend
 //   voice    no voice with that id on this account
 //   rate     too many requests at once; over within the minute
+//   ended    the service has closed its voices (src/voice-ends.mjs)
 //   down     a server error, no answer in time, or an answer not read here
 //
 // ElevenLabs puts a status in `detail` (quota_exceeded, voice_not_found),
@@ -157,9 +159,9 @@ export function speechRequest({ provider, key, text, voiceId, model, settings = 
 // service's own words: they can carry account details (a quota, a voice id).
 // An answer not recognised here is 'down', and its status code goes to
 // Settings → Voice only.
-export const REFUSALS = ['key', 'credits', 'voice', 'rate', 'down'];
+export const REFUSALS = ['key', 'credits', 'voice', 'rate', 'down', 'ended'];
 
-export function refusalOf(provider, status, bodyText) {
+export function refusalOf(provider, status, bodyText, now = Date.now()) {
   const p = providerOf(provider);
   const s = Number(status) || 0;
   if (!s || s >= 500) return 'down';
@@ -169,7 +171,7 @@ export function refusalOf(provider, status, bodyText) {
     const e = said?.error;
     if (s === 401) return 'key';
     if (s === 429) return e?.code === 'insufficient_quota' || e?.type === 'insufficient_quota' ? 'credits' : 'rate';
-    return 'down';
+    return hasEnded(p, now) ? 'ended' : 'down';
   }
   if (p === 'cartesia') {
     if (s === 401 || s === 403) return 'key';
@@ -198,6 +200,7 @@ export function refusalError(provider, reason) {
   if (reason === 'credits') return `${name} says the account is out of ${SPENT[p]}.`;
   if (reason === 'voice') return `${name} could not find that voice.`;
   if (reason === 'rate') return `${name} says too many requests are being made at once.`;
+  if (reason === 'ended' && endsOf(p)) return `${name} closed its voices on ${endsOf(p).day}.`;
   return `${name} could not speak that sentence.`;
 }
 
