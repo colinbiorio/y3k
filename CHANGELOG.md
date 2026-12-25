@@ -5,7 +5,11 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **A copy of everything.** The privacy page promised people a copy of what is held about them, by
+- **2026-12-24** (latest) — **"That was not for me", however a small model writes it.** The free models a new account
+  starts on may write `[not me]`, `<not me>`, "Not me." or the marker with a sentence after it, and all of those would have
+  been said aloud. On a turn that was asked who a line was for, the start of the reply is now read for any of them before a
+  word goes out (`src/tags.mjs` beginsNotMe, hearsNotMe), on both routes. Everywhere else, words are words.
+- **2026-12-24** — **A copy of everything.** The privacy page promised people a copy of what is held about them, by
   email, within 30 days. It is a button now: Settings → Account → Your copy (`my-copy.mjs`, `src/my-copy.js`). One file,
   after the password again. Every store has a line there or a reason why not, and a test fails for a store with neither.
   Passwords, keys and other accounts are never in it.

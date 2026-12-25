@@ -21,7 +21,7 @@ import { createHash } from 'node:crypto';
 
 
 import { DEFAULT_PRESENCE_NAME } from './src/presence-name.mjs';
-import { MOODS, FORMS, SCHEMES, MORPHS, SHAPES, HEADINGS, parseScore, parseBody, extractMoodSpeech, makeLeadStreamParser, parsePaint, parseShape, stripShape, parseLiquid, parseRemember, parseMemoryWrites, parseNoticed, parseClips, parseReadNav, parseReadMore, parseSearch, parseDone, parseRest, parseNotMe, parseJournal, parseRecall, parsePost, parseIntends, parseLetGo, parseScroll, parseFollow, parseInvite, parseOpen, parseHands, stripHands, parseWait, stripWait, parseHoloAsk, parseName, stripName, parseTell, stripTell, stripHoloAsk, HOLO_WISH_MAX, colorOf, roomOf, WAIT_WHY_MAX, HANDS_MAX, parseRoom, parseWorkWrites, parseGo, parseMark, parseHail, parseLeave, parseTake, parseKeep, parseLetter, parseWay, parseLearn, parseSend, parseSpriteHome, parseNameSprite, parsePlant, parseHitch, parseGive, parseAsk, scrubTags } from './src/tags.mjs';
+import { MOODS, FORMS, SCHEMES, MORPHS, SHAPES, HEADINGS, parseScore, parseBody, extractMoodSpeech, makeLeadStreamParser, parsePaint, parseShape, stripShape, parseLiquid, parseRemember, parseMemoryWrites, parseNoticed, parseClips, parseReadNav, parseReadMore, parseSearch, parseDone, parseRest, parseNotMe, beginsNotMe, hearsNotMe, parseJournal, parseRecall, parsePost, parseIntends, parseLetGo, parseScroll, parseFollow, parseInvite, parseOpen, parseHands, stripHands, parseWait, stripWait, parseHoloAsk, parseName, stripName, parseTell, stripTell, stripHoloAsk, HOLO_WISH_MAX, colorOf, roomOf, WAIT_WHY_MAX, HANDS_MAX, parseRoom, parseWorkWrites, parseGo, parseMark, parseHail, parseLeave, parseTake, parseKeep, parseLetter, parseWay, parseLearn, parseSend, parseSpriteHome, parseNameSprite, parsePlant, parseHitch, parseGive, parseAsk, scrubTags } from './src/tags.mjs';
 import { lengthWords, quoted, WAITS_IN_A_ROW } from './src/wait.mjs';
 import { heardFrom, HEARD_HINT } from './src/address.mjs';
 import { ENVIRONMENTS } from './src/rooms.mjs';
@@ -1338,6 +1338,7 @@ function replyFrom(text, paint) {
   if (search) out.search = search;
   if (parseDone(text)) out.done = true;
   if (parseRest(text)) out.rest = true;
+  if (beginsNotMe(text) === 'yes') out.notMeFirst = true;   // however it was written; heeded only where it was asked (chatWithRescue)
   if (parseNotMe(text)) out.notMe = true; // what it heard was for someone else (reachedFor, address.mjs)
   const jl = parseJournal(text); // the permanent record — one line, kept forever
   if (jl) out.journal = jl;
@@ -2107,6 +2108,7 @@ function dataSafe(s) { return String(s == null ? '' : s).replace(/<<|>>|```|"""|
 // reply, in its first answer or asked again, so nothing buys it words.
 async function chatWithRescue(p, key, model, messages, image, paint, opts, waitHere = null, heardHere = null) {
   let out = await p.chat(key, model, messages, image, paint, opts);
+  if (out.ok && heardHere?.sign === 'talk' && out.notMeFirst) out = { ...out, speech: '', notMe: true };   // the marker another way, or with a line about it
   if (out.ok && (!out.speech || out.speech === '…')) {
     if (saysNotMe(heardHere, out)) return { ok: true, usage: out.usage, model: out.model, mood: out.mood, speech: '', notMe: true };
     if (waitStands(waitHere, out.wait)) return { ...out, speech: '' };
@@ -5407,9 +5409,11 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
         onPaint: (anchors) => { paintOut = anchors; sse('paint', { anchors }); },
       });
 
+      const ear = heardHere?.sign === 'talk' ? hearsNotMe((c) => parser.push(c)) : parser;
       // the page a conversation turn opened rides on this turn alone, fenced (withPage, as at /api/brain)
       if (browses && page) messages = withPage(messages, page);
-      const out = await (ownP || BRAIN_PROVIDERS[pid]).chatStream(useKey, useModel, messages, (c) => parser.push(c), image, paint, ac.signal, opts);
+      const out = await (ownP || BRAIN_PROVIDERS[pid]).chatStream(useKey, useModel, messages, (c) => ear.push(c), image, paint, ac.signal, opts);
+      if (ear !== parser) ear.end();   // (what it still held; the parser itself ends below)
       // The heartbeat runs on through the wordless rescue below: that second
       // call is as byte-silent as a think, and the page ends a stream that
       // sends nothing for 45s (src/brain.js, the idle watchdog) and asks the
