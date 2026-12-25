@@ -1023,7 +1023,7 @@ ok('the bodies come after the world: nothing in the view\'s own code waits for t
   const seen = new Set(), walk = (f) => { if (seen.has(f)) return; seen.add(f); for (const m of read(f).matchAll(/(?:^|\n)\s*(?:import|export)\s[^'"\n;]*?from\s+'(\.[^']+)'/g)) walk(join('/', dirname(f), m[1]).slice(1)); };
   walk('src/game/view.js'); assert.ok(seen.size > 40, 'the walk goes somewhere: ' + seen.size);
   assert.deepEqual([...seen].filter((f) => /figures\/(flesh|flesh-read|person|presence)|bodies\/|game\/figure\.js/.test(f)), []);
-  const v = read('src/game/view.js'); assert.match(v, /if \(K\.figure\.soon && !K\.space && bodies\(\) && !dress\(\)\) K\.figure\.soon = false;/); assert.match(read('src/game/gate.js'), /await m\.ready\?\.\(\)/);
+  const v = read('src/game/view.js'); assert.match(v, /if \(K\.figure\.soon && !K\.space && bodies\(\) && !dress\(\)\) K\.figure\.soon = false;/); assert.match(read('src/game/gate.js'), /await m\.ready\?\.\(performance\.now\(\) - t0\)/);
 });
 ok('each kind has a body of its own, and every option is named in it: none does nothing', () => {
   const figure = read('src/game/figure.js');
