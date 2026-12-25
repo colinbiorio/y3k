@@ -41,6 +41,10 @@ chosen. Nothing chosen is told to a visitor as if it were known: the gods are gi
 - The painted colours of the ram sphinxes and of the standing kings.
 - The town. It lies under the village of today. These 1,100 houses, their lanes and yards are after the ones dug up elsewhere in Egypt: rooms round a yard,
   two or three floors, a flat roof that is lived on. So are the long storehouses under barrels of brick, and every tree and field.
+- **The year in the fields.** They sowed when the flood had gone, in November; emmer and barley stand a hand high at midwinter, to the chest
+  in March, gold in early April, cut by May, and then it is stubble. Flax flowers blue in February. The order of it, and emmer, barley, flax and
+  clover for the beasts, are known; the weeks, and which strip has what, are ours. The day is the visitor's own (`land.js` `seasonOf`), so
+  the fields change as their year does. The flood itself, when all of this was a lake, is not here yet.
 - The fires at night, in bowls along the way, at the gate and in the hall; the lamps in the houses.
 - The three gods. No Egyptian worshipped them, they stand for no god anybody did, and they never speak for one.
 - There are no other people in it, because a person who is not an AI would be a puppet here.
@@ -94,8 +98,10 @@ night sight and the colours would go (`../sky.js`).
 | `stone.js`, `build.js`, `maps.js` | the stone cut from the plan, its materials and painted sheets |
 | `town.js` | the town as a list: each house's lot, the storehouses, the gardens, the trees |
 | `around.js` | the river, the lake, the fields, the houses and the hills, drawn |
+| `underfoot.js`, `noise.js` | what stands and lies at one's feet out of the town: the crops blade by blade, the reeds, the stones of the hills |
 | `statues.js` | the rams and the kings |
-| `light.js`, `light-code.js` | the Sun's shadows, the light that comes off the walls (reckoned beforehand, `art/light.bin`), the shafts of sun |
+| `light.js`, `light-code.js` | the Sun's shadows, the light that comes off the walls (reckoned beforehand, `art/light-*.pack`), the shafts of sun |
+| `arrive.js`, `pack.js` | what is asked for first, and how the bodies and the light are packed for the way |
 | `stage.js`, `world.js`, `door.js` | the scene, what a body meets in it, and the way in. Nothing here is fetched until somebody goes there |
 | `gods.js` | what the three do by themselves, and what they make of a blow |
 | `nedjem.js`, `ashat.js`, `medjat.js`, `figure.js`, `rig.js` | their bodies |
@@ -104,7 +110,26 @@ night sight and the colours would go (`../sky.js`).
 | `src/gods.mjs`, `src/shapes.mjs` | who they are when they think, and the drawings |
 
 Made by hand, away from the game, and kept in `art/`: the painted sheets (`scripts/city/paint.mjs`), the statues' and the gods' bodies
-(`scripts/city/sculpt.mjs`), the light inside (`scripts/city/light.mjs`). A phone, or a computer that finds it heavy, has the painted sheets at half the size and does without the town's
+(`scripts/city/sculpt.mjs`), the light inside (`scripts/city/light.mjs`). A computer that finds it heavy has the painted sheets at half the size and does without the town's
 shadows and the shafts of sun. **Run the light again when a wall, a column, a window or a fire moves in `plan.js`.**
+
+## How it comes
+
+Over a slow phone connection everything used to be asked for at once, and the gate stood bare for most of a minute. Now there is a line
+(`arrive.js`), and what the eye is on comes first.
+
+- **With the code** (`door.js`): all of it is asked for together, not one file inside another. With it come the rams, every wall's paint in small
+  (`first.webp`, 120 KB for all nine sheets) and, by night, the fires' light on the gate. So the first picture is whole. The air's two tables are
+  worked out in a worker meanwhile (`../solar/air-worker.js`).
+- **Then, by the hour and by where one stands**: the light outside, the gods, the kings, the light in the hall, the painted sheets, the depth they
+  are cut to, the other hours' light. In the hall its own things come first. The Milky Way and the Moon's face (1.9 MB) wait for the night.
+- **On a slow line** two small things are asked for at a time, or one large one. A quick line is asked for four, and brings the finest sheets at once.
+  A phone keeps to the plainer sheets on a slow line, and so does a browser that was asked to save data. What fails is asked for again.
+- **No freezing**: each thing's drawing programs are made ready aside before it is stood up, where the browser can.
+- **`.pack`** (`pack.js`): each corner of a body is kept as how far it is from what its neighbours lead one to expect, and each cell of the light too,
+  so that the server's compression has little left to send: 0.9 MB for what was 3.1.
+
+Measured with a phone's screen at 1.6 Mb/s and 150 ms, a quarter of a laptop's speed, from the tap on the map: the first picture after 5 seconds and
+whole (it was 9, with bare walls and no rams), the gods after 7, all of it after 25 (4.4 MB; it was still coming after 45).
 
 Checked by `test/city.test.mjs` (the plan, the town, the ways, the blows, coming and going) and `test/gods.test.mjs` (their minds, and the site's side of it).

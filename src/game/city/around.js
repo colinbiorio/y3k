@@ -106,9 +106,5 @@ export function river() {
   const g = new THREE.BufferGeometry(), p = [], n = [], idx = []; ROWS.forEach((c, i) => { const k = bend(c); p.push(RIVER.shore + 4 + k, RIVER.level, c, RIVER.far - 12 + k, RIVER.level, c); n.push(0, 1, 0, 0, 1, 0); if (i) { const a = i * 2 - 2; idx.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); } });
   g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setIndex(idx); g.computeBoundingSphere(); return g;
 }
-export const NOISE_GLSL = `
-float cH( vec2 p ) { p = fract( p * vec2( 123.34, 456.21 ) ); p += dot( p, p + 45.32 ); return fract( p.x * p.y ); }
-float cN( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( cH( i ), cH( i + vec2( 1.0, 0.0 ) ), f.x ), mix( cH( i + vec2( 0.0, 1.0 ) ), cH( i + 1.0 ), f.x ), f.y ); }
-float cF( vec2 p ) { return cN( p ) * 0.5 + cN( p * 2.03 + 7.1 ) * 0.25 + cN( p * 4.1 + 3.3 ) * 0.125 + cN( p * 8.3 + 1.7 ) * 0.0625; }
-`;
+export { NOISE_GLSL } from './noise.js';
 void AXIS; void toCity; void QUAY;

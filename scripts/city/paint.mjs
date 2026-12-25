@@ -8,13 +8,13 @@ const ROOT = new URL('../../', import.meta.url).pathname, [out, ...rest] = proce
 if (!out) { console.error('where to? node scripts/city/paint.mjs <folder> [sheet …] [--pack]'); process.exit(1); }
 await mkdir(out, { recursive: true });
 const NAMES = ['great', 'north', 'south', 'heads', 'gateSide', 'farSide', 'wall', 'strips', 'stone'], want = only.length ? only : pack ? [] : NAMES;
+// PW: a file beside whose node_modules Playwright lives; CHROME: a Chrome to use instead of Playwright's own
+const chrome = async () => { const need = createRequire(process.env.PW || join(ROOT, 'package.json')); let pw; try { pw = need('playwright'); } catch { pw = need('playwright-core'); } return pw.chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {}); };
 if (want.length) {
-  // PW: a file beside whose node_modules Playwright lives; CHROME: a Chrome to use instead of Playwright's own
-  const need = createRequire(process.env.PW || join(ROOT, 'package.json')); let pw; try { pw = need('playwright'); } catch { pw = need('playwright-core'); }
   const TYPE = { '.js': 'text/javascript', '.json': 'application/json', '.html': 'text/html' };
   const srv = createServer(async (q, r) => { const f = normalize(decodeURIComponent(q.url.split('?')[0])); if (f === '/') { r.setHeader('content-type', 'text/html'); return r.end('<!doctype html><title>paint</title>'); } try { r.setHeader('content-type', TYPE[extname(f)] || 'application/octet-stream'); r.end(await readFile(join(ROOT, f))); } catch { r.statusCode = 404; r.end(); } });
   await new Promise((ok) => srv.listen(0, '127.0.0.1', ok));
-  const b = await pw.chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {}), t0 = Date.now();
+  const b = await chrome(), t0 = Date.now();
   try {
     // two pages at once: each sheet is a second or three of one core and some 150 MB
     const queue = [...want]; await Promise.all([0, 1].map(async () => { const p = await b.newPage(); p.on('pageerror', (e) => console.error(String(e))); await p.goto(`http://127.0.0.1:${srv.address().port}/`);
@@ -30,4 +30,12 @@ if (pack) {
     await run(['-tex_array', '-etc1s', '-q', '200', '-comp_level', '1', '-srgb', '-mipmap', '-y_flip', ...small, '-ktx2', '-quiet', '-output_file', join(to, `colour${tail}.ktx2`), ...NAMES.map((n) => join(out, n + '-c.png'))]);
     await run(['-tex_array', '-etc1s', '-q', '160', '-comp_level', '1', '-linear', '-mip_linear', '-mipmap', '-y_flip', ...small, '-ktx2', '-quiet', '-output_file', join(to, `relief${tail}.ktx2`), ...NAMES.map((n) => join(out, n + '-h.png'))]);
   }
+  // and the paint of all nine in small, three by three in one picture: what the walls wear until the others have come (maps.js
+  // firstSheets). Bottom row first, as the others are
+  const b = await chrome();
+  try {
+    const p = await b.newPage(), all = await Promise.all(NAMES.map((n) => readFile(join(out, n + '-c.png'))));
+    const url = await p.evaluate(async ([pics, S]) => { const c = document.createElement('canvas'); c.width = c.height = 3 * S; const x = c.getContext('2d'); for (const [i, d] of pics.entries()) { const m = await createImageBitmap(await (await fetch('data:image/png;base64,' + d)).blob(), { resizeWidth: S, resizeHeight: S, resizeQuality: 'high' }); x.setTransform(1, 0, 0, -1, (i % 3) * S, (Math.floor(i / 3) + 1) * S); x.drawImage(m, 0, 0); } return c.toDataURL('image/webp', 0.5); }, [all.map((d) => d.toString('base64')), 256]);
+    await writeFile(join(to, 'first.webp'), Buffer.from(url.split(',')[1], 'base64'));
+  } finally { await b.close(); }
 }
