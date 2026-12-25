@@ -48,7 +48,7 @@ export const leadFor = (first) => Math.max(8, Math.min(24, 5 + 2.5 * (first || 3
 /** Is it being written slower than it is watched? Then it is asked for less at a time. */
 export const isBrief = ({ took, seconds }) => took > 0 && seconds > 0 && seconds / took < 1.7;
 
-export function createHoloFlow({ stage, fields, said, note, consent, here, enterRoom = () => {}, around = () => {}, strike = () => {}, room = () => null, moves = () => ({}), talking = () => false, before = () => {}, refused = () => false, doc = document, now = () => performance.now() }) {
+export function createHoloFlow({ stage, fields, said, note, consent, here, enterRoom = () => {}, around = () => {}, strike = () => {}, room = () => null, moves = () => ({}), talking = () => false, music = () => false, before = () => {}, refused = () => false, doc = document, now = () => performance.now() }) {
   const sound = createHoloSound(), QUIET = 'y3k.holo.quiet';
   let run = null, ui = null;
 
@@ -213,7 +213,7 @@ export function createHoloFlow({ stage, fields, said, note, consent, here, enter
     const next = s.strikes?.[r.struck]; if (next !== undefined && stage.time - stage.from >= next) { r.struck += 1; strike(); }
     if (stage.touched) r.touched = true;
     // the sound knows a scene by its number since the beginning: the film it is in changes under it
-    sound.at({ holo: { scenes: { [s.n]: s }, sounds: [] }, k: s.n, t: stage.time - stage.from + stage.held, T: stage.time + stage.slack, playing: stage.playing, talking: talking() });
+    sound.at({ holo: { scenes: { [s.n]: s }, sounds: [] }, k: s.n, t: stage.time - stage.from + stage.held, T: stage.time + stage.slack, playing: stage.playing, talking: talking(), music: music() });
   }
 
   return {

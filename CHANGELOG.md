@@ -5,7 +5,17 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **Nothing is lost in a bright sky, and no sky is left empty** (`src/body.js`, `src/place-stage.js`,
+- **2026-12-25** (latest) — **The flow moves to music** (`src/song.mjs`, `src/holo-stage.js`, `src/holo.mjs`, `flow.mjs`). A song, a hum, singing or a hand
+  on a table, heard by a microphone the person already has open, or music they are playing or sharing here:
+  - **Everything leans to it.** Sound goes out from the middle of the picture as it is heard, the low notes in what is low and the high in what is high.
+  - **A scene can dance**: `loud`, `low`, `high`, `hit` (each beat) and `song(f, ago)`, one of sixteen pitches up to three seconds back, so a tune can be hills
+    that come toward you, or a crowd in which each jumps to its own note. Its mind is taught these. A hologram can read them too.
+  - **It stays on this page.** It is worked out from one picture to the next and only drawn. Nothing is kept or sent, its mind is told only that there may be
+    music, never whether there is, and it stops as the microphone's light goes out. The microphone's notice is as it was, and `test/song.test.mjs` holds this to it.
+  - **It cannot flash**: no number of it can rise twice in 0.36 seconds, whatever is played, and every scene is rehearsed with music as fast as that.
+  - While music of theirs plays, the flow's own sounds go nearly quiet.
+  - A scene that bursts and leaves a few sparks is over too (`gone`): it was ten seconds of nearly nothing.
+- **2026-12-25** — **Nothing is lost in a bright sky, and no sky is left empty** (`src/body.js`, `src/place-stage.js`,
   `src/holo.mjs`, `src/holo-stage.js`, `src/holo-flow.js`). Two weak spots of the flow, seen while watching it, and two more found on the way:
   - **Each mote looks at what is behind it.** A gold boat before a gold dawn was as bright as the dawn, so it could not be seen. The place is
     drawn a second time, alone and 96 by 64, ten times a second, and only while a film plays before a bright sky (`behind`). Where a mote and what
