@@ -5,7 +5,23 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **The flow: a performance with no end.** Type `/flow`
+- **2026-12-24** (latest) — **Any place it wants.** Your AI makes the whole world
+  around its body, and is not left to pick a background. Colin, 24 Dec: "the ai could
+  have more control over its background, less 'choose a background' and more 'create any
+  scene i want'". It writes a place in short lines (`src/place.mjs`): a sky and what is
+  in it, light, land shaped by arithmetic, water, things it builds, up to 400 of a kind,
+  weather, lamps, and where the eye goes. The page draws each piece as soon as it is
+  whole (`src/place-stage.js`), so a place grows out of whatever was there. In a talk it
+  writes `<<place: a harbour at dusk>>`; a few lines in the language itself, `<<place: fog
+  .6; snow .7>>`, change the place it is in at once, with nothing more asked of its mind;
+  a name goes back to one it made. You can ask with `/place`, or in Settings, Room. It
+  keeps 24, in the file its holograms are in, so they are copied and forgotten with
+  them (`places.mjs`, `/api/place`). Making one is one call on the mind you chose, as a
+  hologram is. Six to begin from (`src/first-places.mjs`), four of them written by
+  Claudes. Light over the whole sky that would flash more than three times a second is
+  not drawn. Tried with real Claude Opus, Sonnet and Haiku: 22 to 48 seconds each, 60
+  frames a second on an M2 Air. Not tried on a real phone, or with a free model.
+- **2026-12-24** — **The flow: a performance with no end.** Type `/flow`
   and your AI performs with its whole body for as long as you stay, writing the next
   few scenes while you watch the last (`flow.mjs`, `src/holo-flow.js`, `/api/flow`).
   Colin, 24 Dec: the whole field should be its own "constantly", not once a message.
