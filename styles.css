@@ -4114,9 +4114,9 @@ h4 + .tog { border-top: none; padding-top: 6px; }
 #acct-close-box[hidden] { display: none; }   /* opened by Delete account only */
 .acct-close-row { display: flex; gap: 8px; flex-wrap: wrap; }
 /* the way back in (way-back.js) */
-#way-back .acct-close-row, #way-back .way-form, #way-back .way-code { margin-top: 10px; }
+#way-back .acct-close-row, .way-form, #way-back .way-code, #my-copy > .btn { margin-top: 10px; }
 .way-form { display: grid; gap: 8px; } .way-code { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-#way-back [hidden] { display: none; }
+#way-back [hidden], #my-copy [hidden] { display: none; }
 .way-code code { flex: 1 0 100%; padding: 12px 14px; border-radius: 12px; background: rgba(255, 255, 255, 0.06); color: var(--ink);
   font-size: 15px; letter-spacing: 0.04em; user-select: all; -webkit-user-select: all; overflow-wrap: anywhere; }
 

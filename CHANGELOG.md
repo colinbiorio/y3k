@@ -5,7 +5,11 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **The safety review before the beta** (`test/doors.test.mjs`): the site's own code read for
+- **2026-12-24** (latest) — **A copy of everything.** The privacy page promised people a copy of what is held about them, by
+  email, within 30 days. It is a button now: Settings → Account → Your copy (`my-copy.mjs`, `src/my-copy.js`). One file,
+  after the password again. Every store has a line there or a reason why not, and a test fails for a store with neither.
+  Passwords, keys and other accounts are never in it.
+- **2026-12-24** — **The safety review before the beta** (`test/doors.test.mjs`): the site's own code read for
   what a stranger could do in it, each thing tried on a private copy with made-up people, and shut. (What was most
   pressing went first, in the entry on sign-in and live rooms.) The password asked for again for a recovery code or a new
   password is counted as a sign-in's is. In a live room the presence is told to keep to itself what it was told in private.
