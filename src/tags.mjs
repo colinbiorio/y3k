@@ -5,6 +5,7 @@
 // (Two imports, and neither has any of its own: the rooms' names, so a kommand
 // can say background/snowy taiga without this file loading a renderer, and the
 // parts a made form is described in.)
+import { TONE_NAMES, MAX_TONES, gapOf } from './tone.mjs';
 import { ENVIRONMENTS } from './rooms.mjs';
 import { LIVING_MAX } from './holo.mjs';
 import { readMade, cleanMade, MAKE_MAX_BLOCK, MAKE_KINDS } from './make.mjs';
@@ -1188,10 +1189,13 @@ const BEAT_PARTIAL = /^~\s*(?:do\s+[a-z]{0,14}|[a-z]{0,9}(?:\s+\d?)?)\s*$/i;
 const BEAT_PARTIAL_MAX = 24;
 const beatN = (d) => (d == null ? 5 : Math.max(0, Math.min(9, +d)));
 
+// how it says what follows, and a silence (tone.mjs): marks of its voice, not its body
+const isTone = (name) => { const n = String(name).toLowerCase(); return n === 'pause' || TONE_NAMES.includes(n); };
+
 // Strip beats from a finished string (history, captions, anything already whole).
 export function stripBeats(s) {
   return String(s || '').replace(/~\s*(?:do\s+([a-z]{2,14})|([a-z]+)(?:\s+\d)?)\s*~/gi, (m, move, name) =>
-    move || FIRST_MOVE_NAMES.includes(String(name).toLowerCase()) || Object.prototype.hasOwnProperty.call(BEATS, String(name).toLowerCase()) ? '' : m);
+    move || FIRST_MOVE_NAMES.includes(String(name).toLowerCase()) || isTone(name) || Object.prototype.hasOwnProperty.call(BEATS, String(name).toLowerCase()) ? '' : m);
 }
 
 // A stateful splitter for the STREAM. push(chunk) returns the text that is safe
@@ -1199,7 +1203,7 @@ export function stripBeats(s) {
 // held back. One splitter per reply — it carries the beat budget.
 export function beatSplitter() {
   let buf = '';
-  let fired = 0;
+  let fired = 0, toned = 0;
   // A mark can land on the very last character of a chunk, putting the space it
   // should have eaten in the NEXT one. Without this the rendered gap depends on
   // where the network split the stream, which is not a thing the reader should
@@ -1209,8 +1213,9 @@ export function beatSplitter() {
   // mark in the same chunk findable after the first, and what lets an unknown
   // ~word~ pass through as the honest text it is.
   const scan = (final) => {
-    const beats = [];
-    let text = '';
+    const beats = [], parts = [];   // parts: the words and the marks of its voice, in order, only when there is one
+    let text = '', from = 0;
+    const out = () => { if (parts.length && text.length > from) parts.push({ text: text.slice(from) }); return parts.length ? { text, beats, parts } : { text, beats }; };
     let i = 0;
     if (eatSpace) { eatSpace = false; if (buf[0] === ' ') i = 1; }
     while (i < buf.length) {
@@ -1223,8 +1228,10 @@ export function beatSplitter() {
         const name = (m[1] || m[2]).toLowerCase();
         i = t + m[0].length;
         const does = m[1] || FIRST_MOVE_NAMES.includes(name);
-        if (does || Object.prototype.hasOwnProperty.call(BEATS, name)) {
-          if (fired < MAX_BEATS) { fired += 1; beats.push(does ? { beat: 'do', n: name } : { beat: name, n: beatN(m[3]) }); }
+        if (does || isTone(name) || Object.prototype.hasOwnProperty.call(BEATS, name)) {
+          if (!does && isTone(name)) {
+            if (toned < MAX_TONES) { toned += 1; if (text.length > from) parts.push({ text: text.slice(from) }); from = text.length; parts.push(name === 'pause' ? { gap: gapOf(m[3]) } : { tone: name }); }
+          } else if (fired < MAX_BEATS) { fired += 1; beats.push(does ? { beat: 'do', n: name } : { beat: name, n: beatN(m[3]) }); }
           // A mark BETWEEN words leaves the space on both sides of it; eat one,
           // but only where the text already broke, so "twice~hush~and" does not
           // become one word.
@@ -1232,11 +1239,11 @@ export function beatSplitter() {
         } else text += m[0];                 // ~approximately~ is a word, not a mark
         continue;
       }
-      if (!final && rest.length <= BEAT_PARTIAL_MAX && BEAT_PARTIAL.test(rest)) { buf = rest; return { text, beats }; }
+      if (!final && rest.length <= BEAT_PARTIAL_MAX && BEAT_PARTIAL.test(rest)) { buf = rest; return out(); }
       text += '~'; i = t + 1;                // "~5 minutes" — a lone tilde is a tilde
     }
     buf = '';
-    return { text, beats };
+    return out();
   };
   return {
     push(chunk) { buf += String(chunk == null ? '' : chunk); return scan(false); },

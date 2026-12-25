@@ -5664,13 +5664,13 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
     }
 
     if (req.method === 'POST' && req.url === '/api/voice/tts') {
-      const { text, voiceId, settings, provider: askedProvider, model: askedModel } = await readJsonBody(req);
+      const { text, voiceId, settings, provider: askedProvider, model: askedModel, tone } = await readJsonBody(req);
       const provider = providerOf(askedProvider || 'elevenlabs');
       if (!voiceKey) return json(400, { error: 'voice not configured' });
       if (typeof text !== 'string' || !text || typeof voiceId !== 'string' || !voiceId) return json(400, { error: 'text and voiceId required' });
       if (text.length > 2000) return json(400, { error: 'text too long' }); // replies are 1-3 sentences; a page that sends more is not one
       const model = modelOf(provider, askedModel);
-      const { url, init } = speechRequest({ provider, key: voiceKey, text, voiceId, model, settings: settings && typeof settings === 'object' ? settings : {} });
+      const { url, init } = speechRequest({ provider, key: voiceKey, text, voiceId, model, settings: settings && typeof settings === 'object' ? settings : {}, tone });
       let r;
       try { r = await fetch(url, { ...init, signal: AbortSignal.timeout(20000) }); } catch { r = null; }
       if (!r?.ok) {

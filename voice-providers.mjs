@@ -18,6 +18,8 @@
 // what would leave the machine (speechRequest) without a network.
 // ============================================================================
 
+import { toneOf, paceOf, readsTags } from './src/tone.mjs';
+
 export const VOICE_PROVIDERS = {
   elevenlabs: { name: 'ElevenLabs', hint: 'ElevenLabs API key', design: true },
   openai: { name: 'OpenAI', hint: 'OpenAI API key (sk-…)', design: false },
@@ -103,8 +105,10 @@ export const OPENAI_VOICES = ['marin', 'cedar', 'alloy', 'ash', 'ballad', 'coral
 const OPENAI_NEWER = new Set(['marin', 'cedar', 'ballad', 'verse']);
 const OPENAI_BEST = new Set(['marin', 'cedar']);
 
-// The one request that speaks `text`. Returns { url, init } for fetch.
-export function speechRequest({ provider, key, text, voiceId, model, settings = {} }) {
+// The one request that speaks `text`, in the tone its mind asked for if this voice has a way (src/tone.mjs).
+// Returns { url, init } for fetch.
+export function speechRequest({ provider, key, text, voiceId, model, settings = {}, tone = null }) {
+  const way = toneOf(tone);
   const p = providerOf(provider);
   const m = modelOf(p, model);
   const json = (headers, body) => ({ method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify(body) });
@@ -112,7 +116,9 @@ export function speechRequest({ provider, key, text, voiceId, model, settings = 
     const voice = OPENAI_VOICES.includes(voiceId) ? voiceId : 'marin';
     const useModel = OPENAI_NEWER.has(voice) && /^tts-1/.test(m) ? 'gpt-4o-mini-tts' : m;
     const body = { model: useModel, voice, input: text, response_format: 'mp3' };
-    const speed = within(settings.speed, 0.7, 1.2, 1.0);
+    const told = way && !/^tts-1/.test(useModel);   // told in words, or by its speed: never both
+    if (told) body.instructions = way.ask;
+    const speed = within(told ? settings.speed : paceOf(settings.speed, tone), 0.7, 1.2, 1.0);
     if (speed !== 1) body.speed = speed;
     return { url: `${OPENAI_BASE}/v1/audio/speech`, init: json({ authorization: `Bearer ${key}` }, body) };
   }
@@ -123,13 +129,13 @@ export function speechRequest({ provider, key, text, voiceId, model, settings = 
       voice: { mode: 'id', id: String(voiceId) },
       output_format: { container: 'mp3', sample_rate: 44100, bit_rate: 128000 },
     };
-    const speed = within(settings.speed, 0.7, 1.2, 1.0);
+    const speed = within(paceOf(settings.speed, tone), 0.7, 1.2, 1.0);
     if (speed !== 1) body.generation_config = { speed };
     return { url: `${CARTESIA_BASE}/tts/bytes`, init: json({ 'x-api-key': key, 'cartesia-version': CARTESIA_VERSION }, body) };
   }
   return {
     url: `${EL_BASE}/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_128`,
-    init: json({ 'xi-api-key': key }, { text, model_id: m, voice_settings: elevenSettings(m, settings) }),
+    init: json({ 'xi-api-key': key }, { text: way && readsTags(m) ? `${way.tag} ${text}` : text, model_id: m, voice_settings: elevenSettings(m, way ? { ...settings, speed: paceOf(settings.speed, tone) } : settings) }),
   };
 }
 
