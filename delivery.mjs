@@ -29,7 +29,7 @@
 //     at serve time from the same HTML) do not move.
 
 import { createHash } from 'node:crypto';
-import { readFile, stat } from 'node:fs/promises';
+import { readFile, readdir, stat } from 'node:fs/promises';
 import { join, sep } from 'node:path';
 import zlib from 'node:zlib';
 import { promisify } from 'node:util';
@@ -475,6 +475,41 @@ export function injectPreloads(html, paths, first = paths.length) {
   return `${html.slice(0, head.index)}${note}${links}${html.slice(head.index)}`;
 }
 
+// --- a second visit --------------------------------------------------------------
+//
+// EACH FILE BY WHAT IS IN IT (25 Dec 2026). A second visit asked this server about every file it already had, some 165
+// questions each answered "unchanged", before the house could open; and on a small server two hundred people at one door
+// waited on those questions most of all. Now the page names each of its files with the first letters of its content's hash
+// (`/src/main.js?v=1a2b3c4d`), and a file asked for by its right name may be kept for good: a second visit asks for the
+// page and for what has changed since. The names reach every import, early or late, through the page's importmap, so the
+// source is written as it was. A browser without importmaps, a worker, or a name from before a deploy gets the file as
+// always, asked about each time.
+const NAME = 8;
+export const nameOf = (etag) => String(etag).replace(/^W\//, '').replace(/"/g, '').slice(0, NAME);
+/** May this file be kept for good? Only when it was asked for by the name of what it is now. */
+export const byName = (search, etag) => { const v = /[?&]v=([\w-]+)/.exec(search || ''); return !!v && v[1] === nameOf(etag); };
+
+// every file of the site's own code under src/: [its path, where it is]
+async function ownCode(root) {
+  const out = [], walk = async (dir, at) => {
+    for (const e of await readdir(dir, { withFileTypes: true })) {
+      if (e.name[0] === '.' || e.name === 'vendor' || e.name === 'node_modules') continue;
+      if (e.isDirectory()) await walk(join(dir, e.name), `${at}${e.name}/`); else if (/\.m?js$/.test(e.name)) out.push([at + e.name, join(dir, e.name)]);
+    }
+  };
+  await walk(join(root, 'src'), '/src/'); return out.sort((a, b) => (a[0] < b[0] ? -1 : 1));
+}
+
+/** `html` with every file of `names` ({ path: name }) asked for by its name: in its tags, and for every import. */
+export function namedPage(html, names) {
+  const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k), to = (p) => (own(names, p) ? `${p}?v=${names[p]}` : null);
+  const map = /<script\s+type=["']importmap["'][^>]*>([\s\S]*?)<\/script>/i.exec(html); if (!map) return html;
+  const imports = { ...importMapOf(html) }; for (const p of Object.keys(names)) if (/\.m?js$/.test(p)) imports[p] = to(p);
+  const tags = (part) => part.replace(/<(?:script|link)\b[^>]*>/gi, (tag) => (/rel=["']y3k-house/.test(tag) ? tag : tag.replace(/\b(src|href)=(["'])([^"'?#]+)\2/i, (all, k, q, v) => { const n = to(v[0] === '/' ? v : '/' + v); return n && !/^[a-z]+:|^\/\//i.test(v) ? `${k}=${q}${n}${q}` : all; })));
+  const at = map.index, end = at + map[0].length;
+  return `${tags(html.slice(0, at))}<script type="importmap">${JSON.stringify({ imports })}</script>${tags(html.slice(end))}`;
+}
+
 // --- the app shell ----------------------------------------------------------------
 
 // index.html as served: the file plus its preload list. Walked once, then
@@ -482,7 +517,8 @@ export function injectPreloads(html, paths, first = paths.length) {
 // stat at most once a second — a burst of page loads costs one check). Its
 // ETag is the served bytes' hash, so an edit that leaves the graph alone still
 // answers 304; its Last-Modified is the newest of all those files.
-const RECHECK_MS = 1000;
+// (on the live server a file never changes under it: a deploy is a new server)
+const RECHECK_MS = process.env.RENDER ? 60000 : 1000;
 let shell = null;
 let building = null;
 export async function appShell(root, filePath, st) {
@@ -500,11 +536,17 @@ export async function appShell(root, filePath, st) {
       // A preload list is an optimisation; the page must never fail for it.
       console.error('[static] module graph walk failed; serving index.html without preloads:', e.message);
     }
-    const html = Buffer.from(injectPreloads(raw, graph.paths, graph.first));
+    let page = injectPreloads(raw, graph.paths, graph.first), deps = graph.deps;
+    try {
+      const names = {}, seen = [];
+      for (const [p, abs] of [...await ownCode(root), ['/styles.css', join(root, 'styles.css')]]) { const st = await stat(abs); names[p] = nameOf((await describe(abs, st)).etag); seen.push([abs, st.mtimeMs, st.size]); }
+      page = namedPage(page, names); deps = [...deps.filter(([a]) => !seen.some(([b]) => a === b)), ...seen];
+    } catch (e) { console.error('[static] the files could not be named; the page goes out as it is written:', e.message); }
+    const html = Buffer.from(page);
     shell = {
       file: filePath, mtimeMs: st.mtimeMs, size: st.size, checked: Date.now(),
-      deps: graph.deps, preloads: graph.paths, html, etag: etagOf(html),
-      lastModMs: Math.max(st.mtimeMs, ...graph.deps.map((d) => d[1])),
+      deps, preloads: graph.paths, html, etag: etagOf(html),
+      lastModMs: Math.max(st.mtimeMs, ...deps.map((d) => d[1])),
     };
     return shell;
   })().finally(() => { building = null; });
