@@ -1044,6 +1044,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     shortcuts.open = false; shortcuts.el = null;
     closePanel();
     closePicture();                  // (a picture opened large goes with the room)
+    forgetNear();                    // (and nothing is watched for a room that is gone)
     closeCompareView(); cmp.key = null;
     document.removeEventListener('keydown', onKey, true);
     window.removeEventListener('y3k:chat', onChat);
@@ -2284,15 +2285,43 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (have) return have;
     const asking = cmd({ cmd: 'picture.get', pic: String(id) }).then((r) => {
       const got = r?.ok && PIC_TYPE.test(r.type || '') && typeof r.data === 'string' && r.data.length <= 12_000_000 && PIC_DATA.test(r.data)
-        ? { url: `data:${r.type};base64,${r.data}` } : { why: PIC_WHY[r?.code] || 'the picture could not be fetched' };
+        ? { url: `data:${r.type};base64,${r.data}` } : { why: PIC_WHY[r?.code] || 'the picture could not be fetched', code: PIC_WHY[r?.code] ? r.code : 'failed' };
       if (got.url || r?.code === 'gone' || r?.code === 'other-account') pictures.set(id, got); else pictures.delete(id);
       // (this page holds the newest forty, and PIC_HELD of them at most, oldest dropped first and never this one: a
       // picture that is drawn keeps its own, and an older one is asked for again when it is next drawn)
       for (const k of pictures.keys()) { if (k === id || (pictures.size <= 40 && picHeld() <= PIC_HELD)) break; pictures.delete(k); }
       return got;
-    }, () => { pictures.delete(id); return { why: 'the picture could not be fetched' }; });
+    }, () => { pictures.delete(id); return { why: 'the picture could not be fetched', code: 'failed' }; });
     pictures.set(id, asking);
     return asking;
+  }
+  // ASKED FOR WHEN IT COMES NEAR (0.3.65), not when it is drawn: a conversation is drawn whole when it is opened, and
+  // may hold many pictures, megabytes each, the person's own among them now. Two watchers, because the room a watcher
+  // is given reaches only past the box it watches: the conversation's own scroller, with room around it, and the
+  // window, for anything drawn outside that scroller. Whichever sees a place first asks, once. A browser with no such
+  // watcher asks at once, as before.
+  let nearIo = null;
+  const nearAsks = new WeakMap();   // a place → what is asked when it comes near
+  function nearSeen(entries) {
+    for (const en of entries) {
+      if (!en.isIntersecting) continue;
+      const asks = nearAsks.get(en.target);
+      nearAsks.delete(en.target);
+      for (const io of nearIo?.all || []) io.unobserve(en.target);
+      for (const ask of asks || []) { try { ask(); } catch { /* one picture */ } }
+    }
+  }
+  function forgetNear() { for (const io of nearIo?.all || []) io.disconnect(); nearIo = null; }
+  function whenNear(el, ask) {
+    if (typeof IntersectionObserver !== 'function' || !ui?.scroll) { ask(); return; }
+    if (nearIo?.root !== ui.scroll) {
+      forgetNear();
+      nearIo = { root: ui.scroll, all: [new IntersectionObserver(nearSeen, { root: ui.scroll, rootMargin: '700px 0px' }), new IntersectionObserver(nearSeen)] };
+    }
+    const asks = nearAsks.get(el);
+    if (asks) { asks.push(ask); return; }
+    nearAsks.set(el, [ask]);
+    for (const io of nearIo.all) io.observe(el);
   }
   // ...and opened large, over the room: a press anywhere or Esc puts it away (onKey), and stops nothing
   let picBox = null;
@@ -2323,8 +2352,11 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     // already drawn are handed back and move into the new card, so redrawing a
     // card's head never redraws everything the subagent did.
     renderChild: (it) => els.get(it.uid) || draw(it),
-    // a picture the coder showed (y3kode 0.3.64): fetched from the engine once, and opened large on a press
+    // a picture the coder showed (y3kode 0.3.64) or the person put in a message (0.3.65): fetched from the engine
+    // once, when its place comes near, and opened large on a press
     picture: (id) => pictureOf(id),
+    pictureHeld: (id) => { const v = pictures.get(id); return v && typeof v.then !== 'function' ? v : null; },
+    whenNear: (el, ask) => whenNear(el, ask),
     openPicture: (p) => openPicture(p),
     answerPermission: async (it, decision, scope, message) => {
       const s = currentSession();

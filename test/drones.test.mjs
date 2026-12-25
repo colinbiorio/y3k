@@ -33,4 +33,7 @@ ok('its mind is told where it is, from the game\'s own words, and to write no ey
   assert.match(src('server.mjs'), /own_\(GAME_PLACES, b\.sky\.place\)/); });
 ok('it is agreed to first there too, and it adds no light to the scene (that would make every material again)', () => {
   const main = src('src/main.js'); assert.match(main, /createHoloFlow\(\{ \.\.\.flowGive, stage, sky:/); assert.match(main, /const flowGive = \{[\s\S]*?consent: \(\) => consent\(\{ kind: 'flow', terms: 'terms-flow'/); assert.ok(!/Light\(/.test(src('src/game/drones-art.js').replace(/isHemisphereLight|isDirectionalLight/g, ''))); });
+ok('the page steps back while it is watched, and the game does not: its picture hangs on the page itself', () => {
+  assert.match(src('src/game/view.js'), /document\.body\.appendChild\(root\)/);
+  assert.match(src('styles.css'), /body\.flowing-still > \*:not\(#stage, \.game-root,/); });
 console.log(`\n${passed} checks passed.`);

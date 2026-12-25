@@ -14,6 +14,9 @@
 //   - Bounded: PICS_MOST of them and PICS_BYTES in all, each for PICS_MS. The oldest go first, when a new one is
 //     kept, and only files this module named itself are ever taken away.
 //   - Nothing leaves the computer: the page draws it and sends it nowhere.
+// THE PERSON'S OWN PICTURES, TOO (0.3.65). One they put in a message was a count in the conversation ("2 images"),
+// and gone from it once the page was opened again. The engine keeps those the same way (keepBytes: the first few of a
+// message, engine.mjs), so the conversation draws them in the person's own words, by the same names and the same rule.
 import { closeSync, constants, fstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { isAbsolute, join, resolve } from 'node:path';
@@ -73,6 +76,7 @@ const mb = (n) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${
 export const sizeSaid = mb;
 
 // keep({ path, cwd, ownerH }) → { ok, id, kind, bytes, w?, h? } | { ok: false, why }
+// keepBytes(buf, ownerH)      → the same, for a picture already in hand
 // get(id, ownerH)             → { ok, type, data (base64), bytes } | { ok: false, code, error }
 export function createShow({ dir, home = '', now = () => Date.now(), picBytes = PIC_BYTES, most = PICS_MOST, mostBytes = PICS_BYTES, keepMs = PICS_MS } = {}) {
   const mine = () => {
@@ -114,7 +118,12 @@ export function createShow({ dir, home = '', now = () => Date.now(), picBytes = 
       if (st.size > picBytes) return { ok: false, why: tooBig(st.size, picBytes) };
       buf = readInto(fd, Buffer.alloc(st.size));
     } catch { return { ok: false, why: NONE }; } finally { if (fd != null) try { closeSync(fd); } catch { /* closed */ } }
-    const kind = sniff(buf);                                      // (what was read whole decides)
+    return keepBytes(buf, ownerH);                                // (what was read whole decides)
+  }
+  // A picture already in hand (one the person put in a message): the same check, the same copy, the same answer.
+  function keepBytes(buf, ownerH = null) {
+    if (!Buffer.isBuffer(buf) || buf.length > picBytes) return { ok: false, why: NONE };
+    const kind = sniff(buf);
     if (!kind) return { ok: false, why: NONE };
     const id = randomBytes(8).toString('hex');
     const owner = typeof ownerH === 'string' && /^[a-f0-9]{24}$/.test(ownerH) ? ownerH : '0';
@@ -140,5 +149,5 @@ export function createShow({ dir, home = '', now = () => Date.now(), picBytes = 
     if (!kind) return { ok: false, code: 'gone', error: 'That picture is no longer kept on this computer.' };
     return { ok: true, type: PIC_TYPES[kind], data: buf.toString('base64'), bytes: buf.length };
   }
-  return { keep, get, list: mine };
+  return { keep, keepBytes, get, list: mine };
 }

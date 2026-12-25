@@ -23,6 +23,7 @@ import { SPACE_KEY } from './door.js';
 import { PC, known, nearestTo, places, star, starAt, lyWords } from '../stars/star.mjs';
 import { createSystem } from '../stars/system.mjs';
 import { KIND_WORDS } from '../stars/settle.mjs';
+import { OWN as ITS } from '../stars/own.mjs';
 import { createCross, crossAt, stepCross } from '../stars/cross.mjs';
 import { createGather } from '../stars/gather.js';
 import { comeTo, createPainter, setOut, starsLit, turnBack } from '../stars/house.js';
@@ -98,7 +99,7 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
   const starOf = (t) => (typeof t === 'string' && t[0] === '*' && known(t.slice(1)) ? star(t.slice(1)) : null), called = (t) => the(sys.by[t]?.name || starOf(t)?.name || 'it'), offTo = (s) => { const p = place(); return Math.hypot(s.p[0] - p[0], s.p[1] - p[1], s.p[2] - p[2]); };
   const at = () => whereIs(F, sys), gap = (b, p = at()) => Math.max(0, len(sub(b.at, p)) - b.r);
   function draw() {
-    const p = at(), row = (b, moon) => { const d = gap(b, p); return `<button type="button" class="space-row${moon ? ' moon' : ''}${b.id === target ? ' on' : ''}" data-to="${b.id}"><b>${esc(b.name)}</b><small>${farWords(d)} · ${timeWords(d / C)}</small></button>`; };
+    const p = at(), row = (b, moon) => { const d = gap(b, p); return `<button type="button" class="space-row${moon ? ' moon' : ''}${b.id === target ? ' on' : ''}" data-to="${b.id}"><b>${esc(b.name)}${b.look?.own ? `<i>${ITS[b.look.own].far}</i>` : ''}</b><small>${farWords(d)} · ${timeWords(d / C)}</small></button>`; };
     const tops = sys.list.filter((b) => !b.parent || b.parent === 'sun').sort((a, b) => len(a.at) - len(b.at));
     list.innerHTML = `<div class="space-head"><h3>where to</h3><small>${esc(yearWords(ms))} · the times are light's own</small><button type="button" class="space-x" data-x aria-label="close">×</button><button type="button" class="space-stars-open" data-stars>to the stars</button></div>
       <button type="button" class="space-row home" data-to="home"><b>home, ${sys === sol && !X ? 'the island' : 'the solar system'}</b><small>${sys !== sol || X ? lyWords(offTo(star('sol'))) : F.near === 'earth' && !F.journey ? 'down through the air' : 'first to the Earth'}</small></button>
@@ -188,7 +189,7 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
     x.gather?.frame(dt, x.made, (part === 'away' && c.t > c.R * 0.6) || (part === 'over' && c.m < 0.985) ? 1 : 0);
     if (part === 'there') {
       const b = x.world; X = null; x.gather?.dispose(); F.cross = false; F.at = null; F.near = b.id; F.rel = [...x.end]; F.v = [0, 0, 0]; F.thr = 0; F.idle = 0; armed = true; target = null; light = Math.min(light, 0.3);
-      say(x.id === 'sol' ? 'the Earth' : `${b.name}${b.look ? ` · ${KIND_WORDS[b.look.t]}` : ''}${x.first ? ' · you are the first here, and these worlds are now the same for everyone' : x.loose ? ' · you have lit many stars today, so these worlds are not kept yet' : ''}`, 9); keep(); if (x.id !== 'sol' && x.k.ready && x.sys.list.length > 1) paint(x, true, 12); return null;
+      say(x.id === 'sol' ? 'the Earth' : `${b.name}${b.look ? ` · ${KIND_WORDS[b.look.t]}${b.look.own ? ` · ${ITS[b.look.own].far}` : ''}` : ''}${x.first ? ' · you are the first here, and these worlds are now the same for everyone' : x.loose ? ' · you have lit many stars today, so these worlds are not kept yet' : ''}`, 9); keep(); if (x.id !== 'sol' && x.k.ready && x.sys.list.length > 1) paint(x, true, 12); return null;
     }
     return { world: part === 'in', way: part === 'in' && c.in > c.R * 0.45 ? unit(sub(x.world.at, F.at)) : c.way, v: C * c.v, begun: true, gone: c.age < 3 || part === 'in' ? 0 : Infinity, along: c.way };
   }
@@ -352,5 +353,5 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
   if (back0) again0();
   if (up) { const k = { S: up.page, lit: 1, ready: true, ticket: '' }, mine = sys; pages.set(sys.id, k); paint({ id: sys.id, sys, k }, false); setTimeout(() => { if (!gone && sys === mine && !X) paint({ id: sys.id, sys, k }, true, 12); }, 6000); }
   return { frame, back, again: () => again(1e-6), dispose, hint, line, ship, wear, get art() { return art; }, env: env.texture, choose, go, showList, camera, sh, flight: F, get sys() { return sys; }, get cross() { return X; }, set thr(v) { if ((F.journey || X) && v < 9.5) stop(); F.thr = clamp(v, 0, 10); }, get thr() { return F.journey || X ? 10 : F.thr; }, get light() { return light; }, get homing() { return homing || coming > 0; }, get listing() { return !list.hidden; },
-    read: () => ({ star: { id: sys.id, name: sys.id === 'sol' ? 'the Sun' : sys.name, by: beside(at()).b.name, t: beside(at()).b.look?.t || '' }, cross: X ? { to: X.id, name: X.name, made: X.made, part: X.c.part, m: X.c.m, ready: X.k.ready, first: X.first } : null, near: F.near, high: beside(at()).high, by: beside(at()).b.id, v: len(F.v), thr: F.thr, target, aim, journey: F.journey ? { to: F.journey.to, ...along(F.journey, ms), at: undefined, way: undefined } : null, guide: !!guide, light, orbit: !!F.orbit, kind: F.kind, line: line(), at: at(), gain: sky.read.gain }) };
+    read: () => ({ star: { id: sys.id, name: sys.id === 'sol' ? 'the Sun' : sys.name, by: beside(at()).b.name, t: beside(at()).b.look?.t || '', own: beside(at()).b.look?.own || '' }, cross: X ? { to: X.id, name: X.name, made: X.made, part: X.c.part, m: X.c.m, ready: X.k.ready, first: X.first } : null, near: F.near, high: beside(at()).high, by: beside(at()).b.id, v: len(F.v), thr: F.thr, target, aim, journey: F.journey ? { to: F.journey.to, ...along(F.journey, ms), at: undefined, way: undefined } : null, guide: !!guide, light, orbit: !!F.orbit, kind: F.kind, line: line(), at: at(), gain: sky.read.gain }) };
 }
