@@ -5,7 +5,14 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **It sees the game with its own eyes** (`src/there.mjs` EYES, `src/game/view.js` `eyes`; GAME.md).
+- **2026-12-24** (latest) — **What to ask of it.** Once a new person's AI had a mind, the message box said "say
+  something…" for good, and nothing told them it could become a whale, make a hologram or build the place it is in. The
+  empty box now offers one thing at a time (`src/ask-it.mjs`): a body, a hologram, a place, its memory, face to face.
+  Each goes once it has been asked for in any words, or after three lines that left it alone, and then the box is plain
+  for good. Enter on the empty box writes the offer in it, to send or to change; nothing is sent by itself. Only in your
+  own home, with a mind that can answer. What was offered is kept in the browser. Seen on a desktop and a phone's size
+  with a stand-in mind. Test: `test/ask-it.test.mjs`.
+- **2026-12-24** — **It sees the game with its own eyes** (`src/there.mjs` EYES, `src/game/view.js` `eyes`; GAME.md).
   Ask what it sees there and one small picture goes with your line, taken from where its own body stands: the way you
   look, toward a peak you name, or back at you ("can you see me?"). Never the camera, never the town a life lives in, and
   only with a line you said. A picture you give, or a camera you opened, comes first. Tried with a real Claude. Tests:
