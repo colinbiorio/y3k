@@ -28,7 +28,7 @@ ok('everything that happens in a fight has its sound, or is silent on purpose', 
   const src = read('src/game/combat.js'), types = new Set([...src.matchAll(/type: '([a-z-]+)'/g)].map((m) => m[1])); assert.ok(types.size > 40);
   for (const t of types) assert.ok(t in FIGHT, `${t} is not told of in sound.js FIGHT`);
   for (const n of [...Object.values(FIGHT), ...Object.values(MOVES)]) assert.ok(n === null || SOUNDS[n], n);
-  for (const [n, parts] of Object.entries(SOUNDS)) for (const [wave, a, b, secs, v, after = 0] of parts) assert.ok(['hiss', 'sine', 'triangle'].includes(wave) && a >= 30 && b >= 30 && a < 8000 && b < 8000 && secs > 0 && secs < 2 && v > 0 && v <= 0.45 && after < 0.3, n);
+  for (const [n, parts] of Object.entries(SOUNDS)) for (const [wave, a, b, secs, v, after = 0] of parts) assert.ok(['hiss', 'sine', 'triangle'].includes(wave) && a >= 30 && b >= 30 && a < 8000 && b < 8000 && secs > 0 && secs < (/^(lamp|wake|chord)/.test(n) ? 8 : 2) && v > 0 && v <= 0.45 && after < (n === 'chord' ? 1.5 : 0.4), n);     // the journey's lights ring on
 });
 // a context that only counts
 function fake() {

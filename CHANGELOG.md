@@ -5,7 +5,12 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **Ask for anything, and it is built** (`src/build.mjs`, `src/game/things/`; GAME.md "It builds
+- **2026-12-25** (latest) — **The first journey** (`src/game/journey.js`, `journey-art.js`; GAME.md). A light stands asleep in
+  the void, and it takes two to wake it: the person, and the AI who walks beside them. It opens onto the island, where
+  three more stand along the beach, each asking the two for something else: to walk with it, to stand back to back, to
+  hold a thread of light across the water. Nobody can fail it, what is left half done waits, and no turn of a mind is
+  taken for it; its mind is told of the next light with a line said there. Tests: `test/journey.test.mjs`.
+- **2026-12-25** — **Ask for anything, and it is built** (`src/build.mjs`, `src/game/things/`; GAME.md "It builds
   what you ask for"). In the void and on the island, the person's AI designs a thing piece by piece (`<<build: …>>`: a
   shape, a size, one of 35 materials) and the world decides the rest: it weighs what that stuff weighs, falls, rests, floats
   or sinks, topples, and breaks at a joint asked for too much. It can be stood on, walked into, shoved, hauled aboard from
