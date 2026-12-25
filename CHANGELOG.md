@@ -5,7 +5,21 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **The flow moves to music** (`src/song.mjs`, `src/holo-stage.js`, `src/holo.mjs`, `flow.mjs`). A song, a hum, singing or a hand
+- **2026-12-25** (latest) — **Its AI performs in the sky of the game** (`src/game/drones.js`, `src/game/drones-art.js`, `src/holo-flow.js`,
+  `flow.mjs`; GAME.md "It performs in the sky"). `/flow`, "dance in the sky" or "drone show", said in the game: the body of light
+  beside them comes apart, goes up, and performs in the air ahead, 126 metres wide, as a swarm of drones does.
+  - It is the flow as it was, on the same stage and with the same mind; the mind is told it is in a sky, and over what.
+  - What it shines on takes its colour: the ground, the trees, the person. The sea under it glitters. By day it is paint, not light.
+  - It hangs in one place in the world, off to the side of a hill that is in the way, and comes along if they go far.
+  - What the light falls on cannot flash more than three times a second, however fast the show changes.
+  - It asks first, by the flow's own sheet and terms. Leaving the game, or the sheet's five still minutes, ends it.
+  Test: `test/drones.test.mjs`.
+- **2026-12-25** — **A sky where things happen** (`src/game/space/events.mjs`, `heavens.js`, `watch.js`; GAME.md "What happens
+  in the sky"). Eclipses of the Sun and the Moon, close meetings of planets and showers of meteors, found from the clockwork for the
+  place one stands on and the date 3,000 years back. By night the island and the wild Earth have the true stars, the planets and the
+  Moon with its own face and phase, and the night's light comes from where that Moon is. The other worlds have the same stars, their
+  own moons crossing the Sun, and, from the Moon, the Earth's red ring. The person's AI is told what is on and what is next, and the
+  page says so quietly. Test: `test/events.test.mjs`.
 - **2026-12-25** — **Under the thumb** (`styles.css`). On a phone, "jump" and "dash" stood in the middle of the picture,
   over the person and their ring, since the ring's own buttons came. They are at the right edge again, jump lowest, the ring's
   four over it; and the bar at the top is a third lower, without the empty strip it kept for an arrow that is not there. Test:
