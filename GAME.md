@@ -146,6 +146,22 @@ on the person's own computer, there is a third place, **the town it lives in**
   walks over. They say what they said and no more: nobody there thinks. Four bodies at once at the most, made one at a time.
 - **What it wants to become**: a way to leave something for the life to find when it wakes, on the person's yes and its own.
 
+### It performs in the sky (25 December 2026)
+
+`/flow`, or a line like "dance in the sky" or "drone show", said in the game, and the companion's body comes apart into motes, goes
+up, and performs in the air ahead: 24,000 of them (13,000 on a small device), 126 m wide, 190 m off
+([`drones.js`](src/game/drones.js), the numbers; [`drones-art.js`](src/game/drones-art.js), the drawing; `test/drones.test.mjs`).
+
+- **It is the flow** (`src/holo-flow.js`, `flow.mjs`), with the same mind, sheet and terms, and its own stage (`src/holo-stage.js`)
+  run on the game's renderer: the game's picture reads where each mote is. The mind is told the place and the light, in the game's own words.
+- **It adds no lamp.** A light put into the scene makes every material be built again. The sky's own fill light is tinted for the
+  picture and put back after it, so the ground, the trees and the person take its colour. The sea has a second draw of the same motes,
+  glittering at the water line.
+- **Brightest, not sum.** At night the motes are drawn with the brighter of two kept: added up, a whale of them was a white blot. By day they are paint.
+- **Where it stands.** Where they look, unless a hill hides it: then to one side, then higher. Its AI writes without seeing the land and
+  writes high, so the whole of it is carried, slowly, until its middle is where one looks.
+- **Slow light.** What falls on the ground is eased twice, so that it cannot rise and fall more than three times a second.
+
 ### It walks with you (24 December 2026)
 
 "A person's presence travels with them, as their companion" was decided on 14 November. The person's own AI could be talked
@@ -377,7 +393,47 @@ a few lines of true measures in metres, as it writes `<<build: ...>>`, and may w
 - **Voices** (`voice.js`): weight gives the pitch, the length of the throat its colour, and what it is made like the way of it: a
   whistle, a hoot, a bark, a rasp. Its own tune comes out of its measures. Fish are silent, and so is any place without air. What
   is sung swells and falls (`sung` in `../sound.js`); looked at as pictures, never yet judged by an ear.
-- **Left**: snakes and fins are plain; young do not follow their mother; a real ear, a real phone.
+- **With what is built** (`built.js`): nothing in it knows what a fence, a roof or a bridge is. An animal is as wide as it is and
+  goes through a gap or does not; it steps up as high as its knees and leaps as high as its legs lift it by the pull there (a fox
+  0.9 m, a deer 1.4, an elephant nothing). So a high fence holds, a low one does not, a bridge is crossed, straw is lain on. What
+  is high and level is somewhere for birds to settle, and their weight comes on it. A roof is where the others sleep and run to.
+  A fire is kept away from by its heat; the calm and the bold lie down where it is only warm. What is sown is grazed and comes up.
+- **Around** (`../../build.mjs`): a line "around the tulips" in a design sets it round them, not before the person.
+- **In the trees and in the rain**: birds settle in the crowns of palms, pines and broad trees as they do on a rail. In more than
+  5 mm an hour an animal with legs goes under the nearest roof it can reach and stays till it is over.
+- **Left**: cold does nothing to them yet; snakes and fins are plain; young do not follow their mother; a real ear, a real phone.
+
+### The weather (25 December 2026, `src/game/weather.js`, `things/rain.js`, `weather-art.js`)
+
+Something worth building a roof for. On the island and the open Earth it comes and goes by the clock, the same for everyone in
+that place and whether or not anyone is there: cloud first, then wind, then rain. It rains about a sixth of the time and is clear
+nearly half of it; a dry country has less, and under about half a degree it snows. The void has weather only when it is asked for;
+the Moon, Mars, the made worlds, the town and the ancient city have none. The true sky (`sky.js`) keeps its own dome.
+
+- **Asked for**: its AI writes `<<weather: rain>>`, or clear, cloudy, wind, drizzle, downpour, storm. It gathers over about a
+  minute and lasts ten. **A storm never comes by itself**, since it can throw down what somebody built. Lightning is in storms
+  only, soft, and there is none with reduced motion; its thunder comes as much later as it is far off.
+- **On a fire**: rain cools what burns in the open. A wood fire boils away about 2 grams a square metre a second; what falls
+  beyond that wets it, and at 90 grams it is out: 72 seconds in 12 mm an hour, 8 in a downpour, never under a roof. Wet wood does
+  not catch until it has dried.
+- **Where it runs** (`drains`): what is built is looked at from above in squares, and each square's rain is followed down to the
+  edge it leaves by or the hollow it stays in. So a tub fills by the litre, faster under the low side of a roof, holds what it can
+  hold and no more, is as much heavier, and keeps its water. A solid block holds nothing.
+- **The storm leans** on what is built by the side it shows: a wall in the lee of another feels less, what already goes with the
+  wind feels less. Tried at 24 m/s: a lone board wall came down; a hut, a pen and a stone wall stood. 12 m/s moved nothing.
+- **Weights are loads now** (`bears` in `physics.js`): water and wind push all through a step. Given once a frame they kept a full
+  tub from ever coming to rest.
+- **Clouds go before the stars** (`createVeil`): what truly stands in the sky (`space/heavens.js`) is hung over the painted sky, so the
+  clouds are drawn once more after it. What an eclipse leaves of the light is taken from them as well.
+- **Seen and heard**: one cloud shader in every sky, the light under it greyer, the far land gone into it; streaks that stop at
+  whatever is above them, drops that break, strings of water off the eaves, water standing in what holds it; rain that is
+  quieter under a roof.
+- **Measured** on the M2 Air, 1280 by 800, on a busy machine: 16.7 to 19 ms a frame with a clear sky and with a downpour alike.
+  No real phone was tried, and no ear has judged the rain or the thunder.
+- **Asked of a real Claude**: five asks. Rain, a storm and a clear sky came; its rain catcher took 5 litres a minute in a
+  downpour and stood in the storm; its hearth burned on under its roof.
+- **Left**: water in a tub is only looked at and weighed; nothing drinks it, floats in it or pours it. No puddles, no wet ground.
+`test/weather.test.mjs`.
 
 ### The island's rocks, and what the sea leaves on its beaches (28 November 2026)
 
@@ -2373,8 +2429,53 @@ flies on, and climbs out again; the map takes one back to where one last stood.
   few kilometres off. `land.js` has the sky: black over the Moon, with the true Sun, stars by day, and the Earth hung where it is
   and lit as it is; dust over Mars, blue about a low Sun. A night there is drawn lighter than it would be, so one can walk in it.
 - **Their pull** (`world.pull`, body.js): a jump goes six times as high on the Moon, and there is no sound there but one's own.
-- **Not yet**: no dust kicked up, no caves, the poles' ice is not drawn, and one breathes there without a suit. The other worlds with
-  ground (Mercury, Venus, the large moons) are unlit.
+- **Not yet**: no caves, and the poles' ice is not drawn.
+
+### The rest of the Sun's worlds (25 December 2026, `src/game/worlds/`, `src/game/space/`)
+
+Everything solid that goes round the Sun, and is large enough to be round, can be stood on: Mercury, Venus, Pluto, eighteen moons, and Eris
+and Makemake. The four giants have no ground, Haumea (long as an egg) and the smallest moons are not done.
+
+- **Their landmarks are where they truly are** (`worlds/moons.mjs`): the lava lake of Loki on Io, Titan's dunes and its lakes of methane,
+  Herschel on Mimas, the ridge round Iapetus, the cliffs of Miranda, Pluto's plain of ice. Between them the ground is made, by a recipe for
+  each kind of world. No spacecraft has seen Eris or Makemake close by: theirs is a guess.
+- **What hangs over them is true**: Saturn, flattened and ringed, as large as it is from each of its moons. Stood on Venus one sees no Sun.
+- **From space** (`space/relief.mjs`) their craters and heights show in the low light, and the halves no camera has seen are filled in, in
+  the colours of the half that was. Venus, Titan, Uranus and Neptune have their clouds; Io's volcanoes glow by night.
+- **The Sun** has grains, spots that come in pairs and live some weeks, a thin light about it and flames at its edge. It is dimmed: it would blind.
+- **Saturn's rings are blocks of ice** (`space/ice.js`), from grains to the size of a house, in a layer some thirty metres thick. A ship slows
+  for them as for a ground and can fly between them; the large ones turn it aside.
+- **Two comets** (`space/comets.mjs`) on their true paths: Halley's, asleep and far out, for in this year it went by twelve years ago (that is
+  reckoned back; nobody wrote it down), and Encke's, awake, with its tails. Where Encke's stood then nobody knows: it stands where it stands today.
+- **A foot throws dust and leaves a print** (`worlds/dust.js`). Without air each grain flies its own arc, further the weaker the pull.
+- **A person wears a suit** where there is nothing to breathe, and aboard a ship in space (`figures/helmet.js`): their own suit in their own
+  colours, closed, with a clear helmet. The other four kinds of body go as they are. The body sheet shows what one chose.
+- **Measured** on the M2 MacBook Air, 1280 x 760: 16.7 ms a frame among the ice and on every ground tried. A real phone has not been tried.
+
+### What happens in the sky (25 December 2026, `src/game/space/events.mjs`, `heavens.js`, `watch.js`)
+
+Nothing here is a timetable: each event is found by asking the clockwork where things are, for that place and that instant.
+
+- **What there is.** Eclipses of the Sun (how much of it, from that very spot) and of the Moon; planets, or the Moon and a planet,
+  within a degree and a half of each other, told for the hour they are best seen; seven showers of meteors; from other worlds, whatever
+  goes over the Sun there (Phobos from Mars, Jupiter from Io, the Earth from the Moon).
+- **What is drawn.** On the island and the wild Earth: by night the 9,096 stars, the planets, the Moon with its true face, phase and place,
+  meteors from their shower's own place in the sky and as many an hour as there should be; by day, in an eclipse, the bitten Sun, the
+  light going, and when all of it is hidden the corona, the planets and a sunset all the way round. On the other worlds of ours the
+  same stars and planets. The painted skies stay as they were otherwise, and `?sky=true` is untouched.
+- **What is chosen.** The light is still the person's: night picked while it is day there shows the coming night, dusk the coming dusk,
+  and an eclipse of the Sun shows in pale and dusk only, on the painted Sun. The Moon and the eclipsed Sun are twice their true width,
+  as the painted Sun was. How bright the night is has not changed; its light comes from the Moon's side when the Moon is up.
+- **What is not known.** How far the Earth had turned then is known to some minutes, so an eclipse's path may lie some way to either
+  side. The showers have the strength they have today; the Geminids and Quadrantids are left out, being too young. A shower keeps
+  its place among the stars, so its night fell some six weeks earlier in the year (the Perseids at the start of July).
+- **Held against what people saw**: the eclipses of 2017 and 2024, the Moon's of 2024 and 2025, Jupiter and Saturn in 2020, Phobos over
+  the Sun from Gale crater in March 2019 (`test/events.test.mjs`).
+- **Its AI** gets up to six of them with the place (`there.mjs` `skyWords`), and the page says one line when one is on or within an
+  hour and a half (`skyLine`), once. A worker does the looking ahead (some tenth of a second for a place).
+- **To look at one**: `clock.set(ms)` in the page (`src/game/solar/clock.js`), then `Y3K.game.gaze([x, y, z], fov)`.
+- Coming for the island: two thirds of the Sun on 2 April and the Moon's shadow on 16 April, 974 BC.
+- Not yet: Karnak's own sky, the skies of other stars' worlds, meteors on Mars.
 
 ### Karnak, in Thebes, 974 BC (25 December 2026, `src/game/city/`)
 
@@ -2416,7 +2517,7 @@ a known planet. `where to` lists the nearest and finds the rest by name, and a s
   haze, lava in the cracks of black rock. Its planets and moons hang in the sky where they are, a giant's rings too. What is built
   there weighs what it would, and nothing burns. The server keeps only the day a country was first lit.
 - **Not yet**: nobody can name these worlds (a name is words a stranger reads). No life, weather, rivers or clouds are on them; the
-  lava does not burn, and one breathes everywhere without a suit.
+  lava does not burn.
 
 ## What is next
 

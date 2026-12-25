@@ -39,6 +39,7 @@ export function age(L, dt, W) {
   const good = L.good ?? 1, dying = L.noair || good < 0.08;
   if (!dying && L.ends === undefined) L.grow = Math.min(growsIn(d), (L.grow || 0) + dt * (0.25 + 0.75 * good));
   if (dying && L.ends === undefined && L.t > 3) L.ends = 0; if (dying === false && L.ends !== undefined && L.t < all && L.ends < 20) L.ends = undefined;
+  for (const q of L.list) if (q.cut > 0) q.cut = Math.max(0, q.cut - dt * (0.2 + 0.8 * good) / Math.max(300, growsIn(d) * 2));          // what was grazed comes up again from the root
   if (L.t > all && L.ends === undefined) L.ends = 0;
   if (L.ends !== undefined) { L.ends += dt; const long = L.noair ? 24 : d.stem.tall > 2 ? 180 : 60; L.wilt = clamp(L.ends / long, 0, 1); if (L.wilt >= 1 && L.ends > long * 1.5) { if (!L.noair && good > 0.3) again(L, W); else return false; } } else L.wilt = 0;
   return true;

@@ -64,6 +64,16 @@ export function nearest(sys, p) {
   return { b, high };
 }
 
+/** how far a place is from the nearest rings (km), and whose: a ship slows for them as it does for a ground */
+export function ringNear(sys, p) {
+  let gap = Infinity, whose = null;
+  for (const b of sys.list) {
+    const R = b.ring || (b.look?.ring && [b.look.ring[0] * b.r, b.look.ring[1] * b.r]); if (!R) continue; const o = sub(p, b.at), d = len(o); if (d > R[1] * 3) continue;
+    const F = sys.turn(b), z = F[6] * o[0] + F[7] * o[1] + F[8] * o[2], r = Math.sqrt(Math.max(0, d * d - z * z)), g = Math.hypot(z, Math.max(0, R[0] - r, r - R[1])); if (g < gap) { gap = g; whose = b; }
+  }
+  return { gap, b: whose };
+}
+
 /** One step under the hands. inp: look [yaw, pitch], move [right, forward], up, down, sprint; S: the ship's own turn, by its kind */
 export function stepFlight(F, sys, inp, dt, { turn = 2 } = {}) {
   const J = F.journey, at = whereIs(F, sys);
@@ -87,7 +97,7 @@ export function stepFlight(F, sys, inp, dt, { turn = 2 } = {}) {
   // the throttle: held, sprint opens it; back cuts it
   const [mx, mz] = inp.move || [0, 0];
   if (mz < -0.2) F.thr = Math.max(0, F.thr - dt * 14); else if (inp.sprint) F.thr = Math.min(10, F.thr + dt * (F.thr < 9 ? 3 : 0.8));
-  const most = Math.max(LEAST, N.high * ROOM), own = Math.min(most, Math.max(LEAST, N.high * 0.12)), top = Math.min(most, F.thr > 0 ? notchSpeed(F.thr) : own);
+  const ice = ringNear(sys, at).gap, room = Math.min(N.high, Math.max(0.12, ice)), most = Math.max(LEAST, room * ROOM), own = Math.min(most, Math.max(LEAST, room * 0.12)), top = Math.min(most, F.thr > 0 ? notchSpeed(F.thr) : own);
   const a = aheadOf(F.q), r = turned(F.q, [-1, 0, 0]), u = turned(F.q, [0, 1, 0]), f = F.thr > 0 ? 1 : mz > 0 ? mz : mz * 0.4, h = (inp.up ? 1 : 0) - (inp.down ? 1 : 0);
   const hands = F.thr > 0 || Math.abs(mx) > 0.05 || Math.abs(mz) > 0.05 || !!h;
   F.push += ((hands ? Math.min(1.3, Math.abs(f) + 0.3 * Math.abs(h) + 0.3 * Math.abs(mx) + F.thr * 0.03) : 0) - F.push) * (1 - Math.exp(-4 * dt));
@@ -99,7 +109,7 @@ export function stepFlight(F, sys, inp, dt, { turn = 2 } = {}) {
   F.rel = add(F.rel, F.v, dt);
   // let go: it falls round the world it is by
   b = sys.by[F.near]; const d = len(F.rel);
-  if (hands) F.orbit = null;
+  if (hands || ice < 5) F.orbit = null;          // (among a planet's rings it goes round as they do: they stand still about it)
   else if (F.idle > 1.2 && d < 40 * b.r && b.kind !== 'star') {
     if (!F.orbit) { const n = unit(F.rel); let w = sub(aheadOf(F.q), n.map((x) => x * dot(aheadOf(F.q), n))); if (len(w) < 0.05) w = cross(n, [0, 1, 0.01]); F.orbit = { axis: unit(cross(n, w)), in: 0 }; }
     F.orbit.in = Math.min(1, F.orbit.in + dt / 3);
@@ -119,7 +129,7 @@ export const orbitSpeed = (F, sys) => (F.orbit ? Math.sqrt(sys.by[F.near].gm / l
 const POWER = 4;                                        // how it draws away and slows: the way left goes as the fourth power of the time left
 export const GATHER = 1800;                             // ms: the ship turns to where it goes, and the light gathers
 /** how far out a ship stops, from a body's middle (km) */
-export const standOff = (b) => b.r * (b.id === 'sun' ? 7 : b.id === 'saturn' ? 5.2 : b.look?.ring ? b.look.ring[1] + 2.9 : b.giant ? 3.6 : 3.1);
+export const standOff = (b) => b.r * (b.comet ? 40 : b.id === 'sun' ? 7 : b.id === 'saturn' ? 5.2 : b.look?.ring ? b.look.ring[1] + 2.9 : b.giant ? 3.6 : 3.1);
 /** place(id, ms) says where a body is then. The way, its length, when it ends. */
 export function depart(place, sys, from, to, ms) {
   const T = sys.by[to], left = ms + GATHER, stand = standOff(T);

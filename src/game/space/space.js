@@ -14,7 +14,9 @@ import { KIND, cleanShip } from '../ships.js';
 import { createSol, AU, C } from './sol.mjs';
 import { ISLAND, readSite } from './site.mjs';
 import { createSky3 } from './draw.js';
-import { add, sub, len, unit, dot, cross, looking, turned, slerp, qmul, qaxis, shipFor, aheadOf, createFlight, stepFlight, nearest, whereIs, orbitSpeed, depart, along, arrive, giveUp, standOff,
+import { createIce } from './ice.js';
+import { ringSample } from '../solar/globes.js';
+import { add, sub, len, unit, dot, cross, looking, turned, slerp, qmul, qaxis, shipFor, aheadOf, createFlight, stepFlight, nearest, ringNear, whereIs, orbitSpeed, depart, along, arrive, giveUp, standOff,
   farWords, speedWords, timeWords, clockWords, keepFlight, cleanFlight } from './flight.mjs';
 
 import { SPACE_KEY } from './door.js';
@@ -61,6 +63,9 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
   // ---- the ship, in metres about its own middle, in the sunlight there
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 6000), hull = new THREE.Group(), sunL = new THREE.DirectionalLight(0xfff4e6, 3.4), shine = new THREE.DirectionalLight(0xffffff, 0), fill = new THREE.AmbientLight(0xbcc8ff, 0.05), glow = new THREE.PointLight(0xaab8ff, 0, 0, 0);
   scene.add(hull, sunL, sunL.target, shine, shine.target, fill, glow);
+  const ice = createIce(scene, { lite }), HOLD = { wp: [0, 0, 0], T: 1 }; let ringSay = -99;
+  // how full a planet's rings are, so far (km) from its middle
+  const ringFull = (b) => (b.id === 'saturn' ? (r) => 1 - ringSample(r, HOLD).T : () => Math.min(0.8, b.look.ring[2] || 0.5));
   const env = (() => {                                    // what bronze and glass have to mirror out here: a small hard sun, a wide soft light, the dark
     const s = new THREE.Scene(), g = new THREE.SphereGeometry(10, 32, 16), m = new THREE.ShaderMaterial({ side: THREE.BackSide, vertexShader: 'varying vec3 v; void main() { v = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: 'varying vec3 v; void main() { vec3 d = normalize(v); float a = dot(d, normalize(vec3(0.4, 0.8, 0.45))); gl_FragColor = vec4(vec3(0.012, 0.016, 0.03) + vec3(1.0, 0.96, 0.9) * (6.0 * smoothstep(0.93, 0.97, a) + 0.35 * smoothstep(-0.1, 1.0, a)) + vec3(0.10, 0.17, 0.32) * smoothstep(0.1, -0.9, d.y), 1.0); }' });
@@ -85,7 +90,7 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
   root.append(hud, open, list);
   const names = hud.querySelector('.space-names'), mark = hud.querySelector('.space-mark'), to = hud.querySelector('.space-to'), veil = hud.querySelector('.space-veil'), pool = [];
   const groundKey = () => (sys === sol ? (landable(F.near) ? F.near : null) : solid(sys.by[F.near]?.look) ? keyOf(sys.id, F.near) : null);
-  const haze = () => { const k = sys === sol ? null : worldAt(groundKey()), c = k && (k.air ? k.sky : [0.004, 0.004, 0.006]).map((v) => Math.round(255 * Math.min(1, v * 1.2) ** 0.4545)); veil.style.background = c ? `rgb(${c})` : ''; veil.dataset.over = landable(F.near) ? F.near : 'earth'; };      // what the way down and up goes through: the Earth's cloud, Mars's dust, the Moon's nothing
+  const haze = () => { const k = sys === sol && ['moon', 'mars'].includes(F.near) ? null : worldAt(groundKey()), c = k && (k.air ? k.sky : [0.004, 0.004, 0.006]).map((v) => Math.round(255 * Math.min(1, v * 1.2) ** 0.4545)); veil.style.background = c ? `rgb(${c})` : ''; veil.dataset.over = F.near === 'moon' || F.near === 'mars' ? F.near : 'earth'; };      // what the way down and up goes through: the Earth's cloud, Mars's dust, the Moon's nothing
   haze();
   // ---- the other stars: the way there (X), and which this one is
   let X = null, wait = null, asked = false, brush = createPainter(), queue = [], told = { lit: new Set(), near: new Set() }, find = '', starAim = null, starLook = 0; const pages = new Map();
@@ -308,7 +313,7 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
     } else if (groundKey() && !F.journey && !X && !wait) {          // …or on another world whose ground is known (../worlds/)
       const b = sys.by[F.near], high = len(F.rel) - b.r; if (high > 22) armed = true;
       if (armed && high < HOME && !coming) downOn(b);
-    } else if (F.low && clock > sayLow) { sayLow = clock + 14; const b = nearest(sys, p).b; say(b.solid ? `${the(b.name)} · its ground is unlit: nobody has come down on it yet` : `${the(b.name)} has no ground to come down on`, 6); }
+    } else if (F.low && clock > sayLow) { sayLow = clock + 14; const b = nearest(sys, p).b; say(b.solid ? `${the(b.name)} · ${b.comet ? 'a heap of ice and black dust, too small and loose to stand a ship on' : 'its ground is unlit: nobody has come down on it yet'}` : `${the(b.name)} has no ground to come down on`, 6); }
     // ---- the eye, behind the ship
     zoom = Math.max(z || 0, S.view); const aspect = w / h, wantFov = FOV + 8 * F.thr / 9 + 16 * light; fov += (wantFov - fov) * ease(4, dt); camera.fov = fov; camera.aspect = aspect; camera.near = Math.max(0.1, zoom * 0.02); camera.far = 4000 + zoom * 10; camera.updateProjectionMatrix();
     camera.quaternion.set(...F.eye); const off = turned(F.eye, [0, zoom * 0.22, zoom]); camera.position.set(0, 0, 0); camera.updateMatrixWorld();
@@ -327,6 +332,8 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
     if (nb) { const o = sub(nb.at, p), d = len(o), lit = (1 + dot(unit(o).map((x) => -x), unit(nb.at).map((x) => -x))) / 2, m = sky.read.rows?.find((r) => r.b === nb)?.W?.mean || [0.3, 0.3, 0.3], t = Math.max(...m); shine.position.set(...unit(o)).multiplyScalar(100); shine.color.setRGB(m[0] / t, m[1] / t, m[2] / t).lerp(WHITE, 0.3); shine.intensity = 5 * t * (nb.r / d) ** 2 * lit ** 1.5; } else shine.intensity = 0;
     glow.position.copy(hull.position).addScaledVector(V.set(...aheadOf(F.q)), S.length * 1.2); glow.intensity = 1.6 * light; fill.intensity = 0.06 + 0.5 * light;
     const ek = 0.10 + 0.75 * seen + 0.25 * Math.min(1, shine.intensity) + 0.3 * light; if (Math.abs(ek - envK) > 0.02) { envK = ek; for (const x of mats) x.m.envMapIntensity = x.k * ek; }
+    // ---- among a planet's rings: their ice
+    { const R = F.journey || X ? { gap: Infinity } : ringNear(sys, p), b = R.b; let on = false; if (R.gap < 4) { const k = b.ring || [b.look.ring[0] * b.r, b.look.ring[1] * b.r]; on = ice.update(sub(p, b.at), sys.turn(b), k, ringFull(b), b.id === 'saturn' ? [0.95, 0.86, 0.74] : [0.9, 0.9, 0.92]); const off9 = on && ice.push(hull.position.toArray(), Math.min(6, S.length * 0.4)); if (off9) { const l = len(off9), n = unit(off9), s = dot(F.v, n); F.rel = add(F.rel, n, Math.min(l, 40 * dt) / 1000); if (s < 0) F.v = add(F.v, n, -s); } if (on && ice.read() > 20 && clock - ringSay > 90) { ringSay = clock; say(`among ${the(b.name)}'s rings · ice, from grains to the size of a house`, 6); } } if (!on) ice.hide(); }
     // ---- the picture
     again = (d = 0) => { sky.draw(sys, p, camera, { dt: d, light, way: a ? a.way : light > 0.01 ? aheadOf(F.q) : null, t: clock, from: X ? place() : null }); renderer.clearDepth(); renderer.render(scene, camera); };
     again(dt);
@@ -340,7 +347,7 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
   /** left behind. forget: false where the page is closed while it flies (it is there again next time) */
   function dispose({ stay = false } = {}) {
     gone = !stay; keep(); gone = true; list.removeEventListener('click', onList); list.removeEventListener('input', onFind); brush.stop(); X?.gather?.dispose(); list.removeEventListener('keydown', onKey); open.removeEventListener('click', onOpen); hud.remove(); list.remove(); open.remove(); root.classList.remove('space-listing');
-    if (figure) hull.remove(figure.group); for (const x of mats) x.m.envMapIntensity = x.k; art.dispose(); env.dispose(); sky.dispose(); renderer.autoClear = true;
+    if (figure) hull.remove(figure.group); for (const x of mats) x.m.envMapIntensity = x.k; art.dispose(); env.dispose(); ice.dispose(); sky.dispose(); renderer.autoClear = true;
   }
   if (back0) again0();
   if (up) { const k = { S: up.page, lit: 1, ready: true, ticket: '' }, mine = sys; pages.set(sys.id, k); paint({ id: sys.id, sys, k }, false); setTimeout(() => { if (!gone && sys === mine && !X) paint({ id: sys.id, sys, k }, true, 12); }, 6000); }

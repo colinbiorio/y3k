@@ -271,7 +271,7 @@ export function createPhysics({ floor = () => 0, sea = null, rub = 0.75, most = 
     blown += h;
     hung = []; same.clear(); if (P.hinges.length) { look(); for (const k of P.hinges) if (hang(k, find)) { if (k.A.asleep !== k.B.asleep) { wake(k.A); wake(k.B); } if (!k.A.asleep) hung.push(k); same.add(pair(k.A, k.B)); } }
     for (const b of P.bodies) if (!b.asleep) {
-      b.v[1] -= G * h; b.w = mul(b.w, 1 - 0.05 * h); b.parts.forEach((x, i) => evenly(b, i, [0, -x.m * G, 0], [0, 0, 0]));
+      b.v[1] -= G * h; b.w = mul(b.w, 1 - 0.05 * h); b.parts.forEach((x, i) => evenly(b, i, [0, -x.m * G, 0], [0, 0, 0])); if (b.bears) for (const l of b.bears) if (l.i < b.parts.length) P.press(b, l.i, l.x, mul(l.F, h));          // the water it holds, the storm that leans on it (rain.js)
       if (P.sea !== null) water(b, h);
       if (AIR) { const s = len(b.v), k = Math.min(0.5, 0.5 * AIR * b.face * s * h * b.im); if (s > 0.5) b.v = mul(b.v, 1 - k); }      // the air, on the side it shows
     }

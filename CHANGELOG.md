@@ -13,15 +13,87 @@ top, and move "(latest)" to it.*
   for when they come near what is seen, the coder's shown ones too, and not all at once when a conversation opens.
   Nothing leaves the computer. It needs "update y3kode". `y3k-code/show.mjs`, `y3k-code/engine.mjs`,
   `src/code/render/items.js`, `src/code/code-view.js`; `test/code-show.test.mjs`, `test/code-client.test.mjs`.
+- **2026-12-25** — **Weather worth a roof, and birds in the trees** (`src/game/weather.js`, `things/rain.js`, `weather-art.js`; GAME.md "The weather").
+  Cloud, wind, rain and snow come and go on the island and the open Earth, and its AI can bring some when asked. Rain puts out a fire in the open,
+  runs off a roof and fills what holds water, by the litre. Animals come in out of it. A storm comes only when somebody asks for one, and
+  leans on what is built: what stands thin and alone may fall. Birds settle in the trees. Tests: `test/weather.test.mjs`.
+- **2026-12-25** — **Its AI performs in the sky of the game** (`src/game/drones.js`, `src/game/drones-art.js`, `src/holo-flow.js`,
+  `flow.mjs`; GAME.md "It performs in the sky"). `/flow`, "dance in the sky" or "drone show", said in the game: the body of light
+  beside them comes apart, goes up, and performs in the air ahead, 126 metres wide, as a swarm of drones does.
+  - It is the flow as it was, on the same stage and with the same mind; the mind is told it is in a sky, and over what.
+  - What it shines on takes its colour: the ground, the trees, the person. The sea under it glitters. By day it is paint, not light.
+  - It hangs in one place in the world, off to the side of a hill that is in the way, and comes along if they go far.
+  - What the light falls on cannot flash more than three times a second, however fast the show changes.
+  - It asks first, by the flow's own sheet and terms. Leaving the game, or the sheet's five still minutes, ends it.
+  Test: `test/drones.test.mjs`.
+- **2026-12-25** — **A stranger's walk, on a phone** (`src/game/view.js`, `src/game/journey.js`, `src/main.js`, `styles.css`). The whole
+  way from the front door to the island's shore, by taps and thumbs alone, and what stopped a newcomer mended:
+  - **The first light opens.** "Walk into it" did nothing until one had gone three metres off and come back, and the ring stands 1.7 m from it.
+  - **A gold spark** at the edge of the picture says where the light is while it is out of sight. Walking straight on went past it.
+  - **The fighting buttons come with a fight**, or with a weapon taken from the list. They stood over the AI beside the person.
+  - The walking line goes once they have walked, and a first machine is met with words a phone's buttons make sense of.
+  - "Another way" to give their AI a mind opens on the other ways. Two stray marks no longer show around the first card.
+  Tests: `test/journey.test.mjs`, `test/game.test.mjs`.
+- **2026-12-25** — **A sky where things happen** (`src/game/space/events.mjs`, `heavens.js`, `watch.js`; GAME.md "What happens
+  in the sky"). Eclipses of the Sun and the Moon, close meetings of planets and showers of meteors, found from the clockwork for the
+  place one stands on and the date 3,000 years back. By night the island and the wild Earth have the true stars, the planets and the
+  Moon with its own face and phase, and the night's light comes from where that Moon is. The other worlds have the same stars, their
+  own moons crossing the Sun, and, from the Moon, the Earth's red ring. The person's AI is told what is on and what is next, and the
+  page says so quietly. Test: `test/events.test.mjs`.
+- **2026-12-25** — **Under the thumb** (`styles.css`). On a phone, "jump" and "dash" stood in the middle of the picture,
+  over the person and their ring, since the ring's own buttons came. They are at the right edge again, jump lowest, the ring's
+  four over it; and the bar at the top is a third lower, without the empty strip it kept for an arrow that is not there. Test:
+  `test/game.test.mjs`.
+- **2026-12-25** — **The flow moves to music** (`src/song.mjs`, `src/holo-stage.js`, `src/holo.mjs`, `flow.mjs`). A song, a hum, singing or a hand
+  on a table, heard by a microphone the person already has open, or music they are playing or sharing here:
+  - **Everything leans to it.** Sound goes out from the middle of the picture as it is heard, the low notes in what is low and the high in what is high.
+  - **A scene can dance**: `loud`, `low`, `high`, `hit` (each beat) and `song(f, ago)`, one of sixteen pitches up to three seconds back, so a tune can be hills
+    that come toward you, or a crowd in which each jumps to its own note. Its mind is taught these. A hologram can read them too.
+  - **It stays on this page.** It is worked out from one picture to the next and only drawn. Nothing is kept or sent, its mind is told only that there may be
+    music, never whether there is, and it stops as the microphone's light goes out. The microphone's notice is as it was, and `test/song.test.mjs` holds this to it.
+  - **It cannot flash**: no number of it can rise twice in 0.36 seconds, whatever is played, and every scene is rehearsed with music as fast as that.
+  - While music of theirs plays, the flow's own sounds go nearly quiet.
+  - A scene that bursts and leaves a few sparks is over too (`gone`): it was ten seconds of nearly nothing.
+- **2026-12-25** — **A fifth god in the ancient city: Seshem, a hound who knows every way there** (`src/game/city/seshem-life.js`, `seshem.js`,
+  `paths.js`; CITY.md "Seshem's ways"). He comes to meet whoever arrives. Stay by him, or ask him for a place, and he leads the way: ahead, looking back, waiting, and
+  leaving prints of light to follow. He knows ten places. Nothing thrown at him finds him there; he takes it for a game. With an AI connected he answers in a few warm words.
+  `paths.js` finds a way on foot between any two places on the temple's side of the river. The gods know where the hall and the lake lie from the gate. On a phone the button to
+  speak to a god no longer covers the line above it. Tests: `test/city.test.mjs`, `test/gods.test.mjs`.
+
+- **2026-12-25** — **What you build and what lives there meet** (`src/game/living/built.js`; GAME.md "What it grows").
+  Birds settle on roofs and rails. A fence keeps a fox from the rabbits if it is higher than a fox leaps. Animals cross a bridge,
+  sleep under a roof, run to one when they are frightened, and keep off a fire by its heat. What you sow is grazed and comes up
+  again, and a fence can be asked for round it. Its AI is told how high each can leap and how wide each is spread. Tests:
+  `test/living.test.mjs`.
+- **2026-12-25** — **The rest of the Sun's worlds** (`src/game/worlds/`, `src/game/space/`; GAME.md "The rest of the Sun's
+  worlds"). Ground on Mercury, Venus, Pluto, eighteen moons, Eris and Makemake, with their real landmarks where they are. Seen from
+  space, their craters and heights in the low light, their unseen halves filled in, clouds, volcanoes that glow. The Sun's grains, spots
+  and flames. Saturn's rings as blocks of ice to fly among. Halley's and Encke's comets. Dust and footprints where one walks, and a suit
+  with a clear helmet wherever there is no air. Fixed: a quick jump from one world to another could show the first one's ground on the
+  second. Tests: `test/worlds.test.mjs`, `test/space.test.mjs`.
+- **2026-12-25** — **Nothing is lost in a bright sky, and no sky is left empty** (`src/body.js`, `src/place-stage.js`,
+  `src/holo.mjs`, `src/holo-stage.js`, `src/holo-flow.js`). Two weak spots of the flow, seen while watching it, and two more found on the way:
+  - **Each mote looks at what is behind it.** A gold boat before a gold dawn was as bright as the dawn, so it could not be seen. The place is
+    drawn a second time, alone and 96 by 64, ten times a second, and only while a film plays before a bright sky (`behind`). Where a mote and what
+    is behind it are nearly as bright as each other, the mote goes up, or down to a deep ink of its own colour. The dark is as it was.
+    There each is a little larger too: far crowds by day were a faint haze on a phone.
+  - The light meter turns a crowd down that would glow over. Before a bright sky nothing glows and it only went black, so there it is mostly left out (`dayOf`).
+  - **A scene ends when what it was about has flown away.** The rehearsal finds when the last of it leaves the picture or goes out (`gone`), and
+    the flow goes on to the next scene then. A hologram, which is timed to its words and music, is not cut.
+  - `color brown by basket` after `hue = …` took the hue from everything, baskets or not: forty balloons were white. Now the rest keep theirs.
+  - A sun said to be very large was duller than the sky it stood in. It is the brightest thing there.
+- **2026-12-25** — **A lighter front door** (`index.html`, `styles.css`, `icon-tab.png`). Every first load fetched the
+  italic font for marks with no words in them, and a 57 kB picture for the browser tab. The tab has a 5 kB one of its own, and
+  the italic comes when there is something in italics. 88 kB less of 1,130. Test: `test/download-glyph.test.mjs`.
 - **2026-12-25** — **Beside you on the river too** (`src/game/view.js`). The Nile of the ancient city lies four metres lower
   than every other water in the game, and a person's own AI stayed at the old height: on the way over it hung in the sky above
   them. It stands by the water now. Test: `test/city.test.mjs`.
+
 - **2026-12-25** — **A fourth god in the ancient city: Geru, a crocodile who carries you over the Nile** (`src/game/city/geru-life.js`, `geru.js`,
   `water.js`; CITY.md "Geru's back"). He lies by the landing. Stand still on his back and he swims to the west bank, and home again. What strikes him goes in as a
   stone goes into water, and a thrown ring is given back. With an AI connected he answers in one to five words, or none. The river has waves, rings and a wake now.
   Beside it: a ring or an arrow falls into the city's river at its own height (`combat.js`), and a skirt hangs down by water lower than the void's (`bodies/common.js`):
   it had stood up over its wearer's head. Tests: `test/city.test.mjs`, `test/gods.test.mjs`.
-
 - **2026-12-25** — **What lives in your world lives together** (`src/game/living/together.js`, `voice.js`; GAME.md "What
   it grows"). Animals keep to their kind, graze over fresh ground, start up when one does, and hunt or run: a hunt is short, most
   fail, and what is caught lies down as if asleep. Numbers find their own balance. Each has a voice that comes from its size and

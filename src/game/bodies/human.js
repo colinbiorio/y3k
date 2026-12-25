@@ -5,4 +5,4 @@
 // `as`: a person of the town (../folk.js bodyOfWords), in everyday clothes of their own colours; not one of the five a person chooses from
 import { personOf } from '../figures/person.js';
 
-export function createHuman(look, { lite = false, as = null } = {}) { return personOf(look, { lite, as }); }
+export function createHuman(look, { lite = false, as = null, sealed = false } = {}) { return personOf(look, { lite, as, sealed }); }

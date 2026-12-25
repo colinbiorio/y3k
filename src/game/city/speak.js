@@ -29,7 +29,7 @@ const CSS = `
 .city-ask ul { margin: 0; padding: 0; list-style: none; text-align: left; font-size: 0.84rem; line-height: 1.45; display: grid; gap: 2px; } .city-ask li::before { content: '\\2014\\00a0'; color: #e7c478; }
 .city-near { pointer-events: auto; border: 0; padding: 7px 14px; border-radius: 16px; background: rgba(16, 13, 10, 0.62); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); color: #f4ecdc; font: inherit; font-size: 0.8rem; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(231, 196, 120, 0.4); } .city-near b { color: #f0d79e; font-weight: 600; }
 body:has(#game-yard:not([hidden])) .city-talk { visibility: hidden; }
-@media (max-width: 560px) { .city-talk { bottom: auto; top: calc(var(--hint-t, 118px) + 46px); width: calc(100vw - var(--hole-l, 16px) - var(--hole-r, 16px) - 12px); } .city-said { font-size: 1rem; padding: 9px 14px 10px; } .city-ask button, .city-near { min-height: 44px; } }
+@media (max-width: 560px) { .city-talk { bottom: auto; top: calc(var(--hint-t, 118px) + 66px); width: calc(100vw - var(--hole-l, 16px) - var(--hole-r, 16px) - 12px); } .city-said { font-size: 1rem; padding: 9px 14px 10px; } .city-ask button, .city-near { min-height: 44px; } }
 @media (prefers-reduced-motion: reduce) { .city-said.new { animation: none; } }`;
 
 // what is said about them, by nobody, as they are seen to do it. (Not their words: those take a mind.)
@@ -38,14 +38,18 @@ const ABOUT = {
   ashat: { first: 'it went through a thousand swallows and touched none of them', round: 'Ashat comes down to look at you' },
   medjat: { caught: 'Medjat has caught it', gave: 'she has given it back', arrow: 'the arrow is not there any more · Medjat writes it down', bell: 'the bell went through what is written on her, as wind goes over water', fire: 'her papyrus took the light, and did not burn', other: 'Medjat held up her hand' },
   geru: { in: 'it went into him as a stone goes into water', ring: 'the ring went into him, and is gone', gave: 'the water gives it back', fire: 'it went out', bell: 'he has answered it, too low to hear · look at the water on his back', bind: 'he did not move · you did', under: 'Geru has closed his eyes, and gone under', carry: 'Geru is taking you over the water', west: 'the west bank · he will wait here for you', home: 'the landing', round: 'once round the sacred lake' },
+  seshem: { meet: 'Seshem has come to meet you', lead: (e) => `Seshem is going ${TO[e.place]} · follow him`, there: (e) => `${AT[e.place]} · Seshem has brought you here`, here: 'you are there already', dodge: 'he is not where it landed', ring: 'he is not where it landed · he has gone after the ring', arrow: 'he is not where it landed · he has gone after the arrow', bell: 'Seshem answers the bell', bind: 'he was coming anyway', rings: 'he thinks this is a game' },
 };
+const TO = { gate: 'to the great gate', hall: 'to the hall of columns', obelisks: 'to the obelisks', lake: 'to the sacred lake', south: 'to the southern gates', khonsu: 'to the temple of Khonsu', garden: 'to the garden', town: 'into the town', landing: 'to the landing', geru: 'to the stair by the river' };
+const AT = { gate: 'the great gate', hall: 'the hall of columns', obelisks: 'the obelisks', lake: 'the sacred lake', south: 'the southern gates', khonsu: 'the temple of Khonsu', garden: 'the garden', town: 'the town', landing: 'the landing', geru: 'the stair by the river' };
 const DID = {
   nedjem: { sit: 'she sits and looks at you', lie: 'she lies down', wash: 'she washes a paw', yawn: 'she yawns', blink: 'she closes her eyes at you, slowly', 'turn away': 'she turns her back to you', come: 'she comes to sit beside you', go: 'she gets up and goes', grow: 'she is larger than she was', shrink: 'she is the size of a cat again' },
   ashat: { round: 'she comes down around you', rise: 'she goes up, out of reach', scatter: 'she bursts apart, laughing' },
   medjat: { kneel: 'she kneels', write: 'she writes', point: 'she points at the wall', greet: 'she bows her head', offer: 'she holds out her hands', stop: 'she raises her hand', come: 'she comes closer', go: 'she goes back to her walls' },
   geru: { carry: 'he will take you over the water', come: 'he is coming', sink: 'he goes under', rise: 'he comes up', open: 'he opens his mouth, which is how he rests', close: 'he closes his eyes', hum: 'he hums, too low to hear', go: 'he swims away' },
+  seshem: { ...Object.fromEntries(Object.entries(TO).map(([k, v]) => [`lead ${k}`, `he will take you ${v}`])), come: 'he comes to you', sit: 'he sits down by you', lie: 'he lies down', play: 'he wants to play', sing: 'he lifts his head and howls', go: 'he goes off' },
 };
-const HE = new Set(['geru']), they = (id) => (HE.has(id) ? 'he' : 'she'), them = (id) => (HE.has(id) ? 'him' : 'her'), own = (id) => (HE.has(id) ? 'his' : 'her');
+const HE = new Set(['geru', 'seshem']), they = (id) => (HE.has(id) ? 'he' : 'she'), them = (id) => (HE.has(id) ? 'him' : 'her'), own = (id) => (HE.has(id) ? 'his' : 'her');
 const LIGHT = { pale: 'early in the afternoon', dusk: 'just after sunset', night: 'at night, under the stars' };
 
 /** Where somebody stands, in the words the gods know (gods.mjs PLACE_IDS). */
@@ -91,7 +95,7 @@ export function createTalk({ root, gods, say = () => {}, key = () => 'R', touch 
   const isOpen = () => !form.hidden;
   // THE EYE TURNS to whoever is spoken to, and up to what Ashat draws; gently, and it is let go the moment somebody looks for themselves
   let turn = null;
-  const where = (id) => { const G = gods; if (id === 'nedjem') { const S = G.N.S; return { p: [S.p.x, S.p.y + 0.26 * S.size, S.p.z], wide: 0.4 * S.size, up: S.size < 2 ? 0.07 : 0.03, near: S.size < 2 ? 1.9 : 0 }; } if (id === 'medjat') return { p: [G.M.S.p.x, 2.72 - 1.18 * (G.M.A?.kneel || 0), G.M.S.p.z], wide: 0.9, near: 3.1 }; if (id === 'geru') { const S = G.C.S; return { p: [S.p.x + Math.sin(S.yaw) * 1.9, S.p.y + 0.3, S.p.z + Math.cos(S.yaw) * 1.9], wide: 0.8 }; } return G.A.drawing ? { p: G.A.drawing.at.toArray(), wide: 4 } : null; };
+  const where = (id) => { const G = gods; if (id === 'nedjem') { const S = G.N.S; return { p: [S.p.x, S.p.y + 0.26 * S.size, S.p.z], wide: 0.4 * S.size, up: S.size < 2 ? 0.07 : 0.03, near: S.size < 2 ? 1.9 : 0 }; } if (id === 'medjat') return { p: [G.M.S.p.x, 2.72 - 1.18 * (G.M.A?.kneel || 0), G.M.S.p.z], wide: 0.9, near: 3.1 }; if (id === 'geru') { const S = G.C.S; return { p: [S.p.x + Math.sin(S.yaw) * 1.9, S.p.y + 0.3, S.p.z + Math.cos(S.yaw) * 1.9], wide: 0.8 }; } if (id === 'seshem') { const S = G.H.S; return { p: [S.p.x + Math.sin(S.yaw) * 0.25, S.p.y + 0.75, S.p.z + Math.cos(S.yaw) * 0.25], wide: 0.5, up: 0.05, near: 2.3 }; } return G.A.drawing ? { p: G.A.drawing.at.toArray(), wide: 4 } : null; };
   const lookTo = (id, secs = 2.4) => { if (!still && eye()) turn = { id, left: secs, had: null, to: null, ask: 0 }; };
   function turning(dt) {
     const E = eye(); if (!turn || !E?.at) return; if (turn.had && (Math.abs(wrap(E.yaw - turn.had[0])) > 0.004 || Math.abs(E.pitch - turn.had[1]) > 0.004)) { turn = null; return; }
@@ -103,7 +107,7 @@ export function createTalk({ root, gods, say = () => {}, key = () => 'R', touch 
   }
   let to = null;
   function open(id = near?.id) {
-    if (!id || gone) return false; to = id; free(); gods.heed(id, 90); if (id !== 'ashat') lookTo(id, 4); nearEl.hidden = true; form.hidden = false; const name = godName(id), can = canLive(); form.querySelector('label').textContent = can ? `say something to ${name}` : name; form.querySelector('div').hidden = !can; input.value = ''; input.placeholder = { nedjem: 'she may answer', ashat: 'she answers in the sky', medjat: 'she is listening', geru: 'he is listening' }[id];
+    if (!id || gone) return false; to = id; free(); gods.heed(id, 90); if (id !== 'ashat') lookTo(id, 4); nearEl.hidden = true; form.hidden = false; const name = godName(id), can = canLive(); form.querySelector('label').textContent = can ? `say something to ${name}` : name; form.querySelector('div').hidden = !can; input.value = ''; input.placeholder = { nedjem: 'she may answer', ashat: 'she answers in the sky', medjat: 'she is listening', geru: 'he is listening', seshem: 'he is listening · ask him the way' }[id];
     foot(); if (can) input.focus({ preventScroll: true }); else { form.tabIndex = -1; form.focus({ preventScroll: true }); } return true;
   }
   function foot() {
@@ -119,7 +123,7 @@ export function createTalk({ root, gods, say = () => {}, key = () => 'R', touch 
 
   async function speak(id, text, why = 'said') {
     if (busy || gone) return; busy = id; const been = meet(id), k = kept[id], G = gods, w = G.who; if (text) { mine.textContent = text; mine.hidden = false; }
-    G.heed(id, 60); G.think(id, true); saidEl.hidden = true; if (why === 'said') put(id, '', { about: { nedjem: 'she is thinking, or she is not', ashat: 'a thousand of her turn toward you', medjat: 'she is thinking', geru: 'he is quiet' }[id], secs: 90 });
+    G.heed(id, 60); G.think(id, true); saidEl.hidden = true; if (why === 'said') put(id, '', { about: { nedjem: 'she is thinking, or she is not', ashat: 'a thousand of her turn toward you', medjat: 'she is thinking', geru: 'he is quiet', seshem: 'he has his ears up' }[id], secs: 90 });
     const body = { god: id, say: text, why, place: placeOf(w.p.x, w.p.y, w.p.z), year: yearWords(when()), light: LIGHT[light()] || '', done: Object.entries(done).flatMap(([g, d]) => Object.entries(d).map(([kind, n]) => ({ god: g, kind, n }))), past: k.past, notes: k.notes, visits: k.visits, last: k.past.length ? been : 0, still: w.still, seen: G.seen(), beside: !!beside() };
     let r = null; try { r = ask ? await ask(body) : await fetch('/api/god', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...keyFields(), ...body }) }).then((x) => x.json()); } catch { r = { why: 'offline' }; }
     busy = null; mine.hidden = true; G.think(id, false); if (gone || reloaded(r)) return;
@@ -140,7 +144,7 @@ export function createTalk({ root, gods, say = () => {}, key = () => 'R', touch 
     step(dt, events = [], can = true) {
       clock += dt; for (const e of events) {
         if (e.type === 'struck') { (done[e.id] ||= {})[e.kind] = (done[e.id][e.kind] || 0) + 1; foughtAt = clock; fought = (fought && fought.id === e.id) ? { id: e.id, n: fought.n + 1 } : { id: e.id, n: 1 }; if (isOpen()) shut(); }
-        if (e.type === 'line' && ABOUT[e.id]?.[e.of] && !busy && clock - (told[e.id + e.of] ?? -99) > 25) { told[e.id + e.of] = clock; say(ABOUT[e.id][e.of], 4); }
+        if (e.type === 'line' && ABOUT[e.id]?.[e.of] && !busy && clock - (told[e.id + e.of + (e.place || '')] ?? -99) > 25) { told[e.id + e.of + (e.place || '')] = clock; const w = ABOUT[e.id][e.of]; say(typeof w === 'function' ? w(e) : w, 4); }
       }
       turning(dt); if (up && clock > upTill) { saidEl.hidden = true; up = null; } const w = gods.who, was = near; near = can ? gods.near() : null; if (near?.id !== was?.id) nearT = 0; nearT += dt;
       if (isOpen() && (!can || (near?.id !== to && nearT > 2.5) || w.speed > 6)) shut();

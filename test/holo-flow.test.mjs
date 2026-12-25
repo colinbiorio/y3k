@@ -80,6 +80,9 @@ const realInterval = globalThis.setInterval, realClear = globalThis.clearInterva
   const s = r.stage.film.holo.scenes.find((v) => /in rain/.test(v.text)); assert.equal(s.make.length, 2); assert.equal(s.around.length, 4); assert.equal(s.lines.length, 1);
   assert.match(r.asks.at(-1).round, /sea .*rain/); assert.ok(!('say' in s) || s.say === '');
   const a = readHolo('scene 5s\n around stars .5 | light #ffd9a0 by .4'), b = readHolo('scene 5s\n x += 1', { after: a.end }); assert.deepEqual(b.scenes[0].around, ['stars 0.5'], 'a tint does not go on for ever'); r.flow.stop(); }
+{ // what a scene was about has flown away: the next begins then, and not after an empty sky
+  const r = rig(), load = r.stage.load; r.stage.load = async (holo) => { holo.scenes.at(-1).gone = 6; return load(holo); };
+  await r.flow.start(); await r.settle(); assert.deepEqual(r.stage.film.holo.scenes.slice(1).map(lasts), [6, 6, 6]); r.flow.stop(); }
 { // nobody has stirred: it comes to rest by itself, and says so; a moving pointer keeps it
   const r = rig(); await r.flow.start(); await r.settle();
   await r.at(5); assert.ok(r.classes.has('flowing-still')); r.ears.pointermove(); assert.ok(!r.classes.has('flowing-still'));

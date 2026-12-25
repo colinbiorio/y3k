@@ -1,16 +1,17 @@
-// gods.js — THE GODS OF THE CITY, GOING ABOUT. Four of them, each with a body and ways of their own: NEDJEM, a cat, who has places
+// gods.js — THE GODS OF THE CITY, GOING ABOUT. Five of them, each with a body and ways of their own: NEDJEM, a cat, who has places
 // she likes and is seldom impressed; ASHAT, "the many", a thousand swallows that are one; MEDJAT, "scroll", who keeps the hall and
-// writes down what is done there; and GERU, "the silent one", a crocodile, who carries people over the river. The names are Egyptian words and the natures are ours (CITY.md): none of them stands for a god
+// writes down what is done there; GERU, "the silent one", a crocodile, who carries people over the river; and SESHEM, "to lead", a hound,
+// who knows the way to everywhere and takes people there. The names are Egyptian words and the natures are ours (CITY.md): none of them stands for a god
 // anybody worshipped, and none speaks for one.
 //
 //  - NONE OF THEM CAN BE KILLED. They have nothing that a blow takes away. Each has an answer to one instead (`struck`): the cat
 //    grows, the flock opens and closes again, Medjat catches what was thrown at her and gives it back,
-//    and Geru takes it in, as water does.
+//    Geru takes it in, as water does, and Seshem is not where it lands.
 //  - NOTHING HERE PASSES FOR A MIND. What is in this file is habit: where they go, what they turn to. What they say and choose to
 //    do in answer to somebody comes from a real mind, the visitor's own (speak.js), through `heed`, `think` and `answer`.
 //
-// Everything is in the city's frame (plan.js); the bodies are nedjem.js, ashat.js, medjat.js and geru.js; where they go is ways.js; Geru's
-// life is a file of its own (geru-life.js).
+// Everything is in the city's frame (plan.js); the bodies are nedjem.js, ashat.js, medjat.js, geru.js and seshem.js; where they go is ways.js and paths.js; Geru's
+// life and Seshem's are files of their own (geru-life.js, seshem-life.js).
 import * as THREE from 'three';
 import { SHAPES } from '../../shapes.mjs';
 import { toCity, toWorld, lineTo, underRoof } from './plan.js';
@@ -22,23 +23,25 @@ import { createMedjat } from './medjat.js';
 import { createAshat } from './ashat.js';
 import { createGeru } from './geru.js';
 import { createGeruLife } from './geru-life.js';
+import { createSeshem, createPrints } from './seshem.js';
+import { createSeshemLife } from './seshem-life.js';
 import { adopt } from './light.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), ease = (dt, s) => 1 - Math.exp(-dt / s), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
 const flat = (p, q) => Math.hypot(p.x - q.x, p.z - q.z), yawTo = (p, q) => Math.atan2(q.x - p.x, q.z - p.z);
-export const NAMES = { nedjem: 'Nedjem', ashat: 'Ashat', medjat: 'Medjat', geru: 'Geru' };
+export const NAMES = { nedjem: 'Nedjem', ashat: 'Ashat', medjat: 'Medjat', geru: 'Geru', seshem: 'Seshem' };
 export const BIG = 9.4, CALM = 20;                         // Nedjem at her largest (three metres at the shoulder); s of peace before she lets it go
 const DRAWS = ['life', 'sun', 'bird', 'lotus', 'star', 'cat', 'spiral', 'boat', 'eye', 'wave'];          // what Ashat draws of her own accord: pictures, not answers
 
 // `line`: what their bodies are asked for in (arrive.js); `warm(group)`: their programs made ready before they are seen
 export async function createGods({ root, line, warm = async () => {}, lite = false, sheets = null, lamp = null, water = null, seed = 0 }) {
-  const [fn, fm, fg] = (await Promise.all(['nedjem', 'medjat', 'geru'].map((n) => line.ask(n + '.pack')))).map(readFigures);
-  const N = createNedjem({ figure: fn.nedjem, lite }), M = createMedjat({ figure: fm.medjat, sheets, lite }), A = createAshat({ lite }), C = createGeru({ figure: fg.geru, lite }), blows = createBlows();
-  N.fur.userData.city = true; adopt(N.fur.material); adopt(A.mesh.material); C.group.traverse((o) => { if (o.isMesh) adopt(o.material); }); await Promise.all([N.group, M.group, A.group, C.group].map(warm)); root.add(N.group, M.group, A.group, C.group);
+  const [fn, fm, fg, fs] = (await Promise.all(['nedjem', 'medjat', 'geru', 'seshem'].map((n) => line.ask(n + '.pack')))).map(readFigures);
+  const N = createNedjem({ figure: fn.nedjem, lite }), M = createMedjat({ figure: fm.medjat, sheets, lite }), A = createAshat({ lite }), C = createGeru({ figure: fg.geru, lite }), H = createSeshem({ figure: fs.seshem, lite }), prints = createPrints({ lite }), blows = createBlows();
+  N.fur.userData.city = true; adopt(N.fur.material); adopt(A.mesh.material); for (const g of [C.group, H.group]) g.traverse((o) => { if (o.isMesh) adopt(o.material); }); await Promise.all([N.group, M.group, A.group, C.group, H.group].map(warm)); root.add(N.group, M.group, A.group, C.group, H.group, prints.mesh);
   let roll = (seed || Date.now()) >>> 0; const rand = (a = 1, b = null) => { roll = (Math.imul(roll, 1664525) + 1013904223) >>> 0; const u = roll / 4294967296; return b === null ? u * a : a + (b - a) * u; }, one = (list) => list[Math.floor(rand(list.length))];
   // who has come, and the eye that sees them
   const who = { here: false, p: V(-160, 0, 0), head: V(-160, 1.6, 0), v: V(), speed: 0, still: 0, yaw: Math.PI / 2, inHall: false, indoor: 0 }, eye = { p: V(), d: V(1, 0, 0) }, fight = { c: null, events: [], body: null };
-  const out = [], tmp = V(), said = { nedjem: null, ashat: null, medjat: null, geru: null }; let time = 0, night = 0, step = 1 / 60;
+  const out = [], tmp = V(), said = { nedjem: null, ashat: null, medjat: null, geru: null, seshem: null }; let time = 0, night = 0, step = 1 / 60;
   const tell = (e) => { out.push(e); }, open = (p, q) => { const d = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], far = Math.hypot(...d); return lineTo(p, d, far) > far - 0.4; };
   const seen = (p, y = 0.5, reach = 90) => { tmp.set(p.x, p.y + y, p.z).sub(eye.p); const d = tmp.length(); if (d > reach) return false; if (tmp.dot(eye.d) / Math.max(d, 0.01) < 0.62 && d > 3) return false; return open([eye.p.x, eye.p.y, eye.p.z], [p.x, p.y + y, p.z]); };
   const night01 = () => night;
@@ -183,21 +186,24 @@ export async function createGods({ root, line, warm = async () => {}, lite = fal
   // ======================================================================== GERU (geru-life.js)
   const R4 = createGeruLife({ D: C, who, eye, seen, tell, rand, water }), manyM = { id: 'geru' }; let world = null, lookT = 0;
 
+  // ======================================================================== SESHEM (seshem-life.js)
+  const L5 = createSeshemLife({ D: H, who, eye, seen, tell, rand }), leadM = { id: 'seshem' }; H.S.step = (p, yaw) => prints.add(p, yaw, time);
+
   // ======================================================================== what they are, to a blow
   const catMark = { id: 'nedjem', a: [0, 0, 0], b: [0, 0, 0], r: 0.1 }, bookMark = { id: 'medjat', a: [0, 0, 0], b: [0, 0, 0], r: 0.42 }, manyMark = { id: 'ashat', wide: 7, mid: () => [A.centre.x, A.centre.y, A.centre.z], met: (o, d, far, r) => A.met({ x: o[0], y: o[1], z: o[2] }, { x: d[0], y: d[1], z: d[2] }, far, Math.max(r, 1.1)) };
   function marks() {
     const S = N.S, k = S.size, h = S.p.y + (S.pose === 'lie' ? 0.1 : 0.2) * k, f = [Math.sin(S.yaw) * k, Math.cos(S.yaw) * k]; catMark.a = [S.p.x - f[0] * 0.17, h, S.p.z - f[1] * 0.17]; catMark.b = [S.p.x + f[0] * 0.2, h + 0.06 * k, S.p.z + f[1] * 0.2]; catMark.r = 0.11 * k + 0.05;
-    const Q = M.S; bookMark.a = [Q.p.x, 0.4, Q.p.z]; bookMark.b = [Q.p.x, 3.1 - 1.18 * M.A.kneel, Q.p.z]; const list = [catMark, manyMark]; if (!m.hold) list.push(bookMark); if (R4.mark(manyM)) list.push(manyM); return list;
+    const Q = M.S; bookMark.a = [Q.p.x, 0.4, Q.p.z]; bookMark.b = [Q.p.x, 3.1 - 1.18 * M.A.kneel, Q.p.z]; const list = [catMark, manyMark]; if (!m.hold) list.push(bookMark); if (R4.mark(manyM)) list.push(manyM); if (L5.mark(leadM)) list.push(leadM); return list;
   }
-  const STRUCK = { nedjem: catStruck, ashat: flockStruck, medjat: keeperStruck, geru: R4.struck };
+  const STRUCK = { nedjem: catStruck, ashat: flockStruck, medjat: keeperStruck, geru: R4.struck, seshem: L5.struck };
 
   const G = {
-    N, M, A, C, who, eye, out, n, s, m, g: R4, marks,
+    N, M, A, C, H, who, eye, out, n, s, m, g: R4, l: L5, prints, marks,
     /** After the fight has moved (view.js): what came at them, and each one's answer. `evs`: what the fight said; what the gods do to it is said there too. */
     fought(c, evs, body, cam) {
       fight.c = c; fight.body = body; const list = marks(), R = c.ring, all = blows.read(c, body, list, evs, step, open);
       // a ring that has just left the hand goes for a god near the eye's line, as it would for a machine
-      if (cam && R.mode === 'out' && !R.target && R.went < 3 && fight.cast !== R.struck) { fight.cast = R.struck; const t = blows.aim(list, cam, R.reach); if (t) { const S = { nedjem: N, medjat: M, geru: C }[t.id].S; R.target = { mode: 'god', get p() { const [x, z] = toWorld(S.p.x, S.p.z); return [x, S.p.y + (t.id === 'nedjem' ? 0.22 * S.size : t.id === 'geru' ? 0.2 : 2.2), z]; } }; } }
+      if (cam && R.mode === 'out' && !R.target && R.went < 3 && fight.cast !== R.struck) { fight.cast = R.struck; const t = blows.aim(list, cam, R.reach); if (t) { const S = { nedjem: N, medjat: M, geru: C, seshem: H }[t.id].S; R.target = { mode: 'god', get p() { const [x, z] = toWorld(S.p.x, S.p.z); return [x, S.p.y + (t.id === 'nedjem' ? 0.22 * S.size : t.id === 'geru' ? 0.2 : t.id === 'seshem' ? 0.55 : 2.2), z]; } }; } }
       for (const b of all) { STRUCK[b.id](b, body, c, evs); tell({ type: 'struck', id: b.id, kind: b.kind }); }
       return all;
     },
@@ -206,24 +212,24 @@ export async function createGods({ root, line, warm = async () => {}, lite = fal
       time = t; night = dark; step = dt; dt = Math.min(dt, 0.05); const [a, c] = toCity(body.p[0], body.p[2]), [va, vc] = toCity(body.v[0], body.v[2]), [fa, fc] = toCity(Math.sin(body.yaw), Math.cos(body.yaw)); who.here = true; who.p.set(a, body.p[1], c); who.head.set(a, body.p[1] + 1.58, c); who.v.set(va, body.v[1], vc); who.speed = who.v.length(); who.still = who.speed < 0.35 ? who.still + dt : 0; who.yaw = Math.atan2(fa, fc); who.inHall = inHall(a, body.p[1], c); who.indoor = underRoof(a, body.p[1], c) > 0.25 ? 1 : 0;
       if (camera) { const [ea, ec] = toCity(camera.position.x, camera.position.z), e = camera.matrixWorld.elements, [da, dc] = toCity(-e[8], -e[10]); eye.p.set(ea, camera.position.y, ec); eye.d.set(da, -e[9], dc).normalize(); }
       if (body.world && body.world !== world) { world = body.world; world.raft = R4.raft; }          // (what of him can be stood on: world.js)
-      cat(dt, t); flock(dt, t); keeper(dt, t); if ((lookT -= dt) < 0) { lookT = 4; R4.look(); } R4.update(dt, t, body, { position: eye.p }, dark);
+      cat(dt, t); flock(dt, t); keeper(dt, t); if ((lookT -= dt) < 0) { lookT = 4; R4.look(); } R4.update(dt, t, body, { position: eye.p }, dark); L5.update(dt, t, body, dark); prints.update(t, 1.1 + 0.5 * dark);
       const dn = N.S.p.distanceTo(eye.p) / N.S.size, dm = M.S.p.distanceTo(eye.p); N.group.visible = dn < 130; M.group.visible = dm < 90 && (who.indoor > 0 || dm < 60); if (N.group.visible) N.update(dt, t, { position: eye.p }); if (M.group.visible || m.hold) M.update(dt, t); A.group.visible = who.indoor === 0 || eye.p.x < 24; if (A.group.visible) A.update(dt, t);
-      C.group.visible = C.S.sunk < 2.6 && C.S.p.distanceTo(eye.p) < 220; const e = out.splice(0); return e;
+      const dh = H.S.p.distanceTo(eye.p); H.group.visible = dh < 150; H.update(dt, t); C.group.visible = C.S.sunk < 2.6 && C.S.p.distanceTo(eye.p) < 220; const e = out.splice(0); return e;
     },
     /** Who would hear somebody who spoke now: { id, name, d } or null. */
-    near() { if (R4.g.on) return { id: 'geru', name: NAMES.geru, d: 0 }; const S = N.S, dg = flat(C.S.p, who.p) - 1.6, dn = flat(S.p, who.p) - S.size * 0.3, dm = flat(M.S.p, who.p), da = who.indoor ? 999 : Math.max(0, A.centre.distanceTo(who.head) - 9); if (who.inHall && dm < 9 && dm < dn + 3) return { id: 'medjat', name: NAMES.medjat, d: dm }; if (dg < 7 && C.S.sunk < 2 && Math.abs(C.S.p.y - who.p.y) < 7 && dg < dn) return { id: 'geru', name: NAMES.geru, d: dg }; if (dn < 6.5 && Math.abs(S.p.y - who.p.y) < 4) return { id: 'nedjem', name: NAMES.nedjem, d: dn }; if (da < 60) return { id: 'ashat', name: NAMES.ashat, d: da }; return null; },
+    near() { if (R4.g.on) return { id: 'geru', name: NAMES.geru, d: 0 }; const S = N.S, dg = flat(C.S.p, who.p) - 1.6, dh = Math.abs(H.S.p.y - who.p.y) < 3 ? flat(H.S.p, who.p) - (L5.g.mode === 'lead' ? 5 : 0) : 999, dn = flat(S.p, who.p) - S.size * 0.3, dm = flat(M.S.p, who.p), da = who.indoor ? 999 : Math.max(0, A.centre.distanceTo(who.head) - 9); if (dh < 5.5 && dh < dn && dh < dm - 2 && dh < dg) return { id: 'seshem', name: NAMES.seshem, d: dh }; if (who.inHall && dm < 9 && dm < dn + 3) return { id: 'medjat', name: NAMES.medjat, d: dm }; if (dg < 7 && C.S.sunk < 2 && Math.abs(C.S.p.y - who.p.y) < 7 && dg < dn) return { id: 'geru', name: NAMES.geru, d: dg }; if (dn < 6.5 && Math.abs(S.p.y - who.p.y) < 4) return { id: 'nedjem', name: NAMES.nedjem, d: dn }; if (da < 60) return { id: 'ashat', name: NAMES.ashat, d: da }; return null; },
     /** What else is so just now, in the words their minds are told it with (gods.mjs SEEN). */
-    seen() { const S = N.S, w = []; if (S.p.y < 1 && flat(S.p, M.pts[33]) < 1.1 && S.v < 0.1) w.push('scroll'); if (S.size > 2.4) w.push('large'); if (n.warm) w.push('fire'); else if (S.pose === 'lie') w.push('lying'); if (S.p.y > 1.8) w.push('ram'); if (!who.indoor && A.centre.distanceTo(who.head) < 45) w.push('over'); if (R4.g.on) w.push('back'); else if (C.S.open) w.push('mouth'); else if (C.S.water > 0.5) w.push('afloat'); return w; },
+    seen() { const S = N.S, w = []; if (S.p.y < 1 && flat(S.p, M.pts[33]) < 1.1 && S.v < 0.1) w.push('scroll'); if (S.size > 2.4) w.push('large'); if (n.warm) w.push('fire'); else if (S.pose === 'lie') w.push('lying'); if (S.p.y > 1.8) w.push('ram'); if (!who.indoor && A.centre.distanceTo(who.head) < 45) w.push('over'); if (R4.g.on) w.push('back'); else if (C.S.open) w.push('mouth'); else if (C.S.water > 0.5) w.push('afloat'); if (L5.g.mode === 'lead') w.push('leading'); else if (L5.g.mode === 'show' && L5.g.came) w.push('shown'); return w; },
     /** Somebody speaks to one of them: she turns to them and waits. `secs`: how long. */
-    heed(id, secs = 20) { if (id === 'nedjem') { n.heed = secs; if (n.mode === 'go' && !n.leap) { n.mode = 'rest'; n.way = []; N.S.v = 0; N.S.pose = 'sit'; } n.t = Math.max(n.t, secs + 5); } else if (id === 'medjat') { m.heed = secs; m.down = 0; } else if (id === 'geru') R4.g.heed = secs; else s.heed = secs; },
-    think(id, on) { if (id === 'medjat') { M.S.think = on ? 1 : 0; } else if (id === 'nedjem') N.S.tailMad = on ? 0.4 : 0; else if (id === 'geru') { if (on) R4.g.heed = Math.max(R4.g.heed, 6); } else if (on) s.heed = Math.max(s.heed, 6); said[id] = on ? 'thinking' : null; },
+    heed(id, secs = 20) { if (id === 'nedjem') { n.heed = secs; if (n.mode === 'go' && !n.leap) { n.mode = 'rest'; n.way = []; N.S.v = 0; N.S.pose = 'sit'; } n.t = Math.max(n.t, secs + 5); } else if (id === 'medjat') { m.heed = secs; m.down = 0; } else if (id === 'geru') R4.g.heed = secs; else if (id === 'seshem') { L5.g.heed = secs; L5.g.act = null; if (L5.g.mode === 'lead') { L5.g.mode = 'show'; L5.g.lead = null; L5.g.came = false; L5.g.look = [who.p.x, 1.5, who.p.z]; L5.g.t = 12; } } else s.heed = secs; },
+    think(id, on) { if (id === 'medjat') { M.S.think = on ? 1 : 0; } else if (id === 'nedjem') N.S.tailMad = on ? 0.4 : 0; else if (id === 'seshem') { if (on) L5.g.heed = Math.max(L5.g.heed, 6); } else if (id === 'geru') { if (on) R4.g.heed = Math.max(R4.g.heed, 6); } else if (on) s.heed = Math.max(s.heed, 6); said[id] = on ? 'thinking' : null; },
     /** What a mind chose for her to do and say. `acts`: words of the list below; `shapes`: names or lines, for Ashat; `secs`: how long her words are up. */
     answer(id, { acts = [], shapes = [], secs = 6 } = {}) {
       G.think(id, false); if (id === 'medjat') { M.S.say = 1; setTimeout(() => { M.S.say = 0; }, secs * 1000); }
       if (id === 'ashat') { s.queue.length = 0; if (A.drawing) A.stop(); for (const x of shapes.slice(0, 3)) { const lines = typeof x === 'string' ? SHAPES[x] : x; if (lines) s.queue.push({ lines, seconds: shapes.length > 1 ? 5.5 : 9 }); } s.heed = 0; }
-      for (const a of acts) DOES[id]?.[a]?.(secs); if (id === 'geru' && !acts.length) R4.g.heed = Math.min(R4.g.heed, secs); return G;
+      for (const a of acts) DOES[id]?.[a]?.(secs); if (id === 'geru' && !acts.length) R4.g.heed = Math.min(R4.g.heed, secs); if (id === 'seshem' && !acts.length) L5.g.heed = Math.min(L5.g.heed, secs); return G;
     },
-    dispose() { if (world?.raft === R4.raft) world.raft = null; C.dispose(); root.remove(N.group, M.group, A.group, C.group); N.dispose(); M.dispose(); A.dispose(); },
+    dispose() { if (world?.raft === R4.raft) world.raft = null; C.dispose(); root.remove(N.group, M.group, A.group, C.group, H.group, prints.mesh); H.dispose(); prints.dispose(); N.dispose(); M.dispose(); A.dispose(); },
   };
   const hold = (pose, secs, extra) => () => { n.mode = 'rest'; n.way = []; n.actT = secs; n.act = (dt, t, S, d) => { S.v = 0; if (pose) S.pose = pose; extra?.(dt, t, S, d); }; };
   /** What each of them can be asked to do by her own mind: the server offers these same words (gods.mjs). */
@@ -236,6 +242,10 @@ export async function createGods({ root, line, warm = async () => {}, lite = fal
     ashat: { round: () => { s.round = 9; }, rise: () => { A.S.p.y += 12; }, scatter: () => { A.part(V(A.centre.x, A.centre.y - 20, A.centre.z), V(0, 1, 0), 40, 12, 0.8); } },
     medjat: { kneel: (k) => { m.mode = 'meet'; m.t = Math.max(10, k + 5); m.down = Math.max(7, k + 2); m.heed = 0; }, write: () => strike('write', 6), point: () => strike('point', 3.4), stop: () => strike('stop', 2.6), greet: () => strike('greet', 2.4), offer: () => strike('offer', 3.4), come: () => { towards(who.p, 1.9); m.heed = 0; }, go: () => { m.heed = 0; round(); } },
     geru: { carry: R4.does.carry, come: R4.does.come, sink: R4.does.sink, rise: R4.does.rise, open: R4.does.open, close: R4.does.close, hum: R4.does.hum, go: R4.does.go },
+    seshem: {
+      'lead gate': () => L5.lead('gate'), 'lead hall': () => L5.lead('hall'), 'lead obelisks': () => L5.lead('obelisks'), 'lead lake': () => L5.lead('lake'), 'lead south': () => L5.lead('south'), 'lead khonsu': () => L5.lead('khonsu'),
+      'lead garden': () => L5.lead('garden'), 'lead town': () => L5.lead('town'), 'lead landing': () => L5.lead('landing'), 'lead geru': () => L5.lead('geru'), come: L5.does.come, sit: L5.does.sit, lie: L5.does.lie, play: L5.does.play, sing: L5.does.sing, go: L5.does.go,
+    },
   };
   G.does = Object.fromEntries(Object.entries(DOES).map(([k, v]) => [k, Object.keys(v)])); void night01; void time;
   return G;
