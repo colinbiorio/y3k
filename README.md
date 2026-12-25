@@ -37,7 +37,7 @@ of its own, hosted by their account. The rails around the room are its places.
   few lines of a reply it also says how its body lives between words (`readLiving`):
   they run every frame, feeling who is there, until it writes others. One its person
   chooses to share is a post, with a link that plays for anyone (`/h/<id>`). Each has a score its
-  presence writes with it, made in the browser (`src/holo-sound.mjs`), which the motes can move to. "save" makes a
+  presence writes with it, made in the browser (`src/holo-sound.mjs`): tunes, chords, weather and silence, which the motes can move to (`beat`, `tune`). "save" makes a
   video of it on the device (`src/holo-video.mjs`). A scene
   can answer a finger on it (`near`, `nx`, `ny`). It has an eye the presence moves
   (`eye X, Y, Z at X, Y, Z`), ways that things travel along (`way`, `follow`), and
@@ -47,6 +47,10 @@ of its own, hosted by their account. The rails around the room are its places.
   A scene is read as data by one program (`src/holo-code.mjs`) and worked out in a worker (`src/holo-work.mjs`), so a new one
   holds no picture; a new word in the language needs its line in both `src/holo.mjs` and `src/holo-code.mjs`.
   Before a bright sky each mote looks at how bright it is behind itself, and stands out from it (`behind` in `src/place-stage.js`).
+- **Just ask** (`src/begin.mjs`): the flow, a duet, face to face, the mirror and the last performance again begin from ordinary words, by a mark in a
+  reply (`<<begin: flow>>`). What they asked for starts; what the presence thought of itself is a card. Sheets that ask before it spends or opens a camera stand as they were.
+- **A duet** (`src/duet.js`) — `/duet`, or `/duet nedjem`: one of the city's gods beside it on the same stage, each writing its own body
+  and shown the other's score. Two flows, two stages, one eye.
 - **What it turns into by itself** (`src/quiet-life.mjs`): small pieces its AI wrote for its own body, at rest, while it
   thinks and as somebody returns, different each time (`luck`). Wished for with `<<becoming: MOMENT, WHAT>>`, kept in `holograms.mjs`.
 - **The flow** (`flow.mjs`, `src/holo-flow.js`) — `/flow`: a performance with no

@@ -369,6 +369,41 @@ water wheel, a wheel a person turns.
 - What is put up is braced to bear twice its own weight at its joints where it only just bore it (`physics.js`), so that a hand laid
   on it, or a slope under it, does not bring it down later.
 
+### Water on the ground, and farms (25 December 2026)
+
+What a pump, a stream or a full tank lets go runs down over the land (`things/field.js`), and the ground drinks it as it goes.
+
+- **A ditch** (the `ditch` line of a design) leads it, from place to place or to what bears a name: "to the barley". It finds its own
+  way round what is high and what stands there, may cut 0.7 m into rising ground, and stops where it would have to run uphill.
+  Along the way little is lost; at its end the water floods the field it was dug for, and what is left runs on.
+- **The ground drinks by the litre**: about 150 square metres can be kept wet by one litre a second, and dry out in a quarter of
+  an hour without. Days are minutes here for the soil, as they are for what grows in it. Rain wets all of it.
+- **What is sown in dry land waits.** A seed whose ground is too dry for its kind does not come up until water reaches it; then it
+  grows up to 1.8 times as fast as on rain alone, each plant as the water comes to it. Left dry it hangs its head, and stands up
+  again when it drinks. It does not die of that alone. What likes it dry needs none.
+- **It goes on while nobody looks.** When a page opens again, what was doing well has grown on, a pump that ran has filled its tank
+  and its field is still wet. Nothing withers or dies behind anyone's back. It is worked out as the page opens; nothing runs meanwhile.
+- `things/field-art.js` draws the dark earth, the banks and the water. The land itself is not cut: the banks stand on it.
+
+### A home (25 December 2026)
+
+None of this is a kind of thing the design names. A door, a seat or a dark room is found in the shape of what was built (`things/home.js`).
+
+- **A door** is a tall thin panel hung on an upright line near one edge. The board key opens it away from the person, and shuts it;
+  walking into it opens it too. It is swung with a hand's strength, stops at what stands in its way, and is held where it was left,
+  so the wind does not swing it.
+- **A seat or a bed** is what is level, at a seat's height, with room over it: the same key sits down or lies down, and a step gets up.
+  What is light has to be called a chair, a stool or a bed; what is heavy need not be.
+- **What is carried is set down** on the table, shelf or floor looked at, by the same key.
+- **The light in a room** (`things/room-light.js`) comes in by its real openings: the house is cut into cells of 25 cm, and how much of the
+  sky each one sees, straight and off the walls, is worked out in a few milliseconds a frame when something in it moves. A shut room
+  with no window is dark, glass lets light in, and the sun itself falls through as before. One house at a time, the nearest.
+- **Lamps**: the three flames nearest the person are lights of their own (one on a light device). A candle burns with a candle's flame. A hearth
+  and a lamp that the house was built with do not set it on fire.
+- **Its AI's own place**: a design's `nook` line. While its person is at home its body goes there and stays, and comes along when they leave.
+- **On a slope** stone steps are laid up to a door that would stand too high to walk in by.
+- **Left:** nobody sleeps the night through yet; a cupboard's contents are loose things; no real phone tried.
+
 ### What turns, bends and burns (25 December 2026)
 
 - **What turns** (`things/hinge.js`): a wheel about its own line; a door, a seesaw, a mill's sails about a line its AI names
@@ -2615,6 +2650,34 @@ four places inside it to fly between. A target is `*id` or `*id:place`. They are
 where one's own ship is. The black holes bend everything behind them, by tables worked out from the real equations (`lens.mjs`). A ship
 holds still there instead of going round, and stops at three radii. What is measured, what is coloured in and what is made up is listed in
 `src/game/sights/README.md`, and the person's AI is told the same (`SIGHT_WORDS` in `there.mjs`).
+
+### Into the giants (25 December 2026, `src/game/giants/`)
+
+By a giant the ship's list has "down into its clouds": it goes to the lit side by itself and stops over them, and from there one flies. Three
+layers of cloud, one under another, with clear air between: ammonia ice, brown, and water, where the lightning is. The line over the picture says
+how deep, how heavy, how warm and how windy. At 22 bars the ship turns back by itself. Whoever chooses another world from in there is taken up out
+of the clouds first. In the air the ship is carried round as the world turns, and does not fall round it. All of it is reckoned in `air.mjs`, checked against
+the one probe that fell into Jupiter; what is measured, what is thought and what is drawn in is listed in `src/game/giants/README.md`, and the
+person's AI is told the same (`AIR_WORDS` in `there.mjs`). The giants of other stars cannot be gone into yet.
+
+### It is your guide (25 December 2026, `src/show.mjs`, `src/game/space/lead.mjs`)
+
+There is more out there than anyone finds alone. So a person can ask their own AI to take them somewhere, and it does.
+
+- **The list** (`SHOWS`) holds places that were each looked at and are worth the way, and what is true of each as it stands here. A star nobody has
+  reached is not on it: to light one is a person's own choice. The large worlds are there too, for somebody who names one.
+- **The word** is `<<take: id | words>>`, at the end of a reply. `view.js take` puts the two of them in a ship if they are in none; `space.js leading`
+  goes the way a leg at a time, each leg what a hand would have chosen: to the light, out of it, round to where the place is seen from, or down.
+- **Where one stands** is reckoned (`lead.mjs vantage`): so far round from the Sun, so high over the equator; or low over one world with another
+  above its edge, the Sun low enough that the ground has its shadows; or with a great world behind a small one.
+- **The words after the bar** are said when the place opens, once, and go into the conversation as its own. No mind is asked anything on arrival. The
+  ship's own lines keep out of the way for a while, and its AI is told to let them look.
+- **The hands** always win: a push of the stick, a brake or another choice and the leading is over. Asked in words to stop, their AI writes `<<take: stay>>`. A long way goes on while they are gone, and the
+  words wait for it (kept with the flight).
+- **Where they have been** (`y3k.been`, this browser) is seconds at places of the list. Their AI is told ids: been, and stayed for two minutes or more.
+- **The site** reckons how long each way is from where they are, and which grounds are in the night (`waysFrom`), so the page carries none of it.
+- For somebody who only asks for beauty their AI is given two places to lean to, others every few minutes: without that, real Claudes took
+  everyone to the same fjord.
 
 ### The voyage (25 December 2026, `src/game/space/voyage.mjs`, `ashore.mjs`)
 

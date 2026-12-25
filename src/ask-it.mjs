@@ -14,6 +14,7 @@ export const ASKS = Object.freeze([
   { id: 'place', hint: 'a new place…', say: 'take us to a harbour at dusk', asked: /^\/place\b|\b(?:take (?:us|me) to|bring us to|let'?s go to|a place|the background|the room)\b/i },
   { id: 'keep', hint: 'remember me?', say: 'what will you remember about me?', asked: /\b(?:remember|memory|memories|forget)\b/i },
   { id: 'face', hint: 'try /face', say: '/face', asked: /^\/(?:face|mirror)\b|\b(?:see|look at) me\b/i },
+  { id: 'duet', hint: 'try /duet', say: '/duet', asked: /^\/duet\b|\bduet\b/i },
   // in the game, where the ones above are not for: it builds what is asked for
   { id: 'build', at: 'world', hint: 'build a swing…', say: 'build us a swing', asked: /\bbuild\b/i },
 ]);
