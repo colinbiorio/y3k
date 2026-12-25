@@ -178,7 +178,7 @@ const child = spawn(process.execPath, ['--import', './test/fakes/brain-holo.mjs'
   env: { ...process.env, PORT: String(port), DATA_DIR: DATA, RENDER: '', CODE_ROLLOUT: '', MODEL: '', ANTHROPIC_API_KEY: '', FOUNDER_PASSWORD: '', RATE_MAX: '1000', RATE_CHEAP_MAX: '5000' } });
 const dog = setTimeout(() => { child.kill('SIGKILL'); console.error('holo: timed out'); process.exit(1); }, 60000);
 process.on('exit', () => { try { child.kill('SIGKILL'); } catch { /* gone */ } });
-for (let i = 0; i < 100; i++) { try { if ((await fetch(BASE + '/api/health')).ok) break; } catch { /* booting */ } await new Promise((r) => setTimeout(r, 120)); }
+for (let i = 0; i < 300; i++) { try { if ((await fetch(BASE + '/api/health')).ok) break; } catch { /* booting */ } await new Promise((r) => setTimeout(r, 120)); }
 const post = (path, body, cookie) => fetch(BASE + path, { method: 'POST', headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}) }, body: JSON.stringify(body) });
 const list = (cookie) => fetch(BASE + '/api/holograms', { headers: { cookie } }).then((r) => r.json());
 const events = async (res) => [...(await res.text()).matchAll(/event: (.*)\ndata: (.*)/g)].map((m) => [m[1], JSON.parse(m[2])]);

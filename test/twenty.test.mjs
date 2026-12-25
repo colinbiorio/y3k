@@ -24,6 +24,7 @@
 //     (main.js sendChat → social.twentyHear → hear) by the game's own rules.
 // The model, here, is this test: it is the person's own page (own-relay.mjs),
 // answering each turn the site hands it, as y3kode would.
+import { rowsOf } from './fakes/rows.mjs';
 import assert from 'node:assert';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -821,7 +822,7 @@ try {
     // the scripted brain answers anything but airden with a line of speech, not JSON
     const r = await step(wren, { op: 'start', mode: 'it', key: 'sk-ant-wren' });
     assert.deepEqual([r.j.available, r.j.error], [false, 'it did not choose anything — try again']);
-    const calls = readFileSync(LOG, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+    const calls = rowsOf(LOG);
     assert.equal(calls.at(-1).key, 'sk-ant-wren');
     assert.match(calls.at(-1).system, /beginning a game of Twenty Questions/);
     assert.notEqual(JSON.stringify((await usage()).usage), was, 'the turn on their key is not on their ledger');

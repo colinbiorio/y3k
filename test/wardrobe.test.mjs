@@ -26,7 +26,7 @@ ok('only while nothing here can think, and never in someone else\'s room', () =>
   const f = main.slice(main.indexOf('function sayWord('), main.indexOf('function sendChat('));
   assert.match(f, /if \(viewing\(\) \|\| canLive\(\) \|\| !nothingChosen\(\) \|\| firstOn\(\)\) return false;/);
   assert.ok(!/fetch|respond|handle\(/.test(f), 'a word costs a request');
-  const s = main.slice(main.indexOf('function sendChat('), main.indexOf('function sendChat(') + 4500);
+  const s = main.slice(main.indexOf('function sendChat('), main.indexOf('\n}\n', main.indexOf('function sendChat(')));   // the whole of it, however long
   assert.ok(s.indexOf('runKommand(text)') < s.indexOf('sayWord(text)') && s.indexOf('sayWord(text)') < s.indexOf('handle(text, img)'));
 });
 ok('an old post no longer stands for the house: the body is offered instead', () => {
