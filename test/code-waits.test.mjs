@@ -93,7 +93,7 @@ await ok('a conversation of no account, a recall, a line for its person and the 
   assert.equal((await orb.rpc(NONE, call('checklist', { do: 'show' }))).result.isError, true, 'nor is nobody\'s list read from a copy');
   assert.equal((await orb.rpc(A1, call('recall', { query: 'door' }))).result.isError, true, 'a recall is for now');
   assert.match(said(await orb.rpc(A1, call('orb', { kommand: 'mood/calm' }))), /did not move/);
-  // a line for its person (0.3.66) is for now too: it is said in the conversation instead, and never kept on the disk
+  // a line for its person (0.3.67) is for now too: it is said in the conversation instead, and never kept on the disk
   const t = await orb.rpc(A1, call('tell', { text: 'The tests pass; shall I open the pull request?' }));
   assert.equal(t.result.isError, true);
   assert.equal(said(t), 'Not sent: no y3k window is open on this computer right now, so nothing was sent. Say it in the conversation instead; they will read it when they are back.');

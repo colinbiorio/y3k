@@ -3654,7 +3654,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       return done(r?.ok ? { ok: true, text: `${one ? `${one}\n\n` : ''}${listText(r.list, 3200)}` }
         : { ok: false, why: (r && (WHY_AI[r.why] || r.error)) || 'the site did not answer', ...(r?.list ? { text: listText(r.list) } : {}) });
     }
-    // one line for its person, left among their notifications (0.3.66; main.js `tell`): sent only where they have
+    // one line for its person, left among their notifications (0.3.67; main.js `tell`): sent only where they have
     // turned that on in this browser, with the folder's name; never for the hands, who speak in the room
     if (e.op === 'tell') {
       const of = S.sessions.get(e.sid);

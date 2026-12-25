@@ -74,7 +74,7 @@ await ok('a line kept: asked of the page, answered by it, only for the session t
   assert.match(r.result.content[0].text, /^Kept in your journal\. The person can see it and strike it for a day\.$/);
 });
 
-await ok('a line left for its person (0.3.66): asked of the page, said plainly either way, and never for the hands', async () => {
+await ok('a line left for its person (0.3.67): asked of the page, said plainly either way, and never for the hands', async () => {
   const seen = [];
   const orb = createOrb({ emit: (e) => seen.push(e), selfOf: () => true, handsOf: (sid) => sid === 'hands', selfAnswerMs: 60 });
   const names = async (sid) => (await orb.rpc(sid, rpc('tools/list'))).result.tools.map((t) => t.name);
