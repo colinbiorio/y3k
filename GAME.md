@@ -2555,6 +2555,16 @@ a known planet. `where to` lists the nearest and finds the rest by name, and a s
 - **Not yet**: nobody can name these worlds (a name is words a stranger reads). No weather, rivers or clouds are on them; the
   lava does not burn.
 
+### The voyage (25 December 2026, `src/game/space/voyage.mjs`, `ashore.mjs`)
+
+A journey takes as long as light does, and goes on by the real clock while its person is away. Nothing is made up to fill it: all that is told is reckoned from the way (`space/voyage.mjs`).
+
+- **The telescope** (F, or its button; A and D to the next world, the wheel closer). It sees by light, so a far world stands as it was when its light set out; home stands still for whoever flies from it at that speed. What is behind another world is said to be. Its picture is 0.02 of a degree tall at the strongest.
+- **The log** (G). On a journey: what was passed, what is next and when. Otherwise: the last twelve ways, kept in this browser (`y3k.voyages`).
+- **On the way** each thing is said as it is come to. Whoever comes back is told how long it flew without them, and what it passed.
+- **Arriving while elsewhere on the site** is one line, or the tab's name while nobody looks (`space/ashore.mjs`). With the site closed nothing is sent.
+- **Their AI** is told what they have come to, what is next, what the telescope is turned to and that its person was away (`there.mjs`).
+
 ### What a world has of its own (25 December 2026, `src/game/stars/own.mjs`, `own-art.js`)
 
 So that first light on a world is a discovery: nearly every world with seas, and two in three of the others, have one thing that few
