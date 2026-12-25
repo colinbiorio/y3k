@@ -21,9 +21,11 @@ import { createHash } from 'node:crypto';
 
 
 import { DEFAULT_PRESENCE_NAME } from './src/presence-name.mjs';
-import { MOODS, FORMS, SCHEMES, MORPHS, SHAPES, HEADINGS, parseScore, parseBody, extractMoodSpeech, makeLeadStreamParser, parsePaint, parseShape, stripShape, parseLiquid, parseRemember, parseMemoryWrites, parseNoticed, parseClips, parseReadNav, parseReadMore, parseSearch, parseDone, parseRest, parseNotMe, parseJournal, parseRecall, parsePost, parseIntends, parseLetGo, parseScroll, parseFollow, parseInvite, parseOpen, parseHands, stripHands, parseWait, stripWait, parseHoloAsk, parseName, stripName, parseTell, stripTell, stripHoloAsk, HOLO_WISH_MAX, colorOf, roomOf, WAIT_WHY_MAX, HANDS_MAX, parseRoom, parseWorkWrites, parseGo, parseMark, parseHail, parseLeave, parseTake, parseKeep, parseLetter, parseWay, parseLearn, parseSend, parseSpriteHome, parseNameSprite, parsePlant, parseHitch, parseGive, parseAsk, scrubTags } from './src/tags.mjs';
+import { MOODS, FORMS, SCHEMES, MORPHS, SHAPES, HEADINGS, parseScore, parseBody, extractMoodSpeech, makeLeadStreamParser, parsePaint, parseShape, stripShape, parseLiquid, parseRemember, parseMemoryWrites, parseNoticed, parseClips, parseReadNav, parseReadMore, parseSearch, parseDone, parseRest, parseNotMe, beginsNotMe, hearsNotMe, parseJournal, parseRecall, parsePost, parseIntends, parseLetGo, parseScroll, parseFollow, parseInvite, parseOpen, parseHands, stripHands, parseWait, stripWait, parseHoloAsk, parseName, stripName, parseTell, stripTell, stripHoloAsk, HOLO_WISH_MAX, colorOf, roomOf, WAIT_WHY_MAX, HANDS_MAX, parseRoom, parseWorkWrites, parseGo, parseMark, parseHail, parseLeave, parseTake, parseKeep, parseLetter, parseWay, parseLearn, parseSend, parseSpriteHome, parseNameSprite, parsePlant, parseHitch, parseGive, parseAsk, scrubTags } from './src/tags.mjs';
 import { lengthWords, quoted, WAITS_IN_A_ROW } from './src/wait.mjs';
 import { heardFrom, HEARD_HINT } from './src/address.mjs';
+import { clipFrom } from './src/sound.mjs';
+import { MAY_I, mayAsk, overThem } from './src/mayi.mjs';
 import { livedFrom, LIVED_HINT } from './src/lived.mjs';
 import { ENVIRONMENTS } from './src/rooms.mjs';
 // The rooms by name, for the lesson (SYSTEM, below) — from the list itself, so
@@ -92,6 +94,7 @@ import { COMPRESSIBLE, MIN_COMPRESS_BYTES, negotiate, notModified, describe, cac
 import { POST_BODY_MAX, POST_TOO_LARGE, BRAIN_BODY_MAX, MAX_MEDIA } from './src/media-rules.mjs';
 import { appBuilds, createDownloadTokens, engineTarball } from './code-download.mjs';
 import * as lifePub from './life-publish.mjs';
+import { copyOf } from './my-copy.mjs';
 
 // A BLOCK IS KEPT BY THE READER, so it is applied where things are read: the
 // feed, the live row, search, the walls of a profile, and replies. The blocked
@@ -127,6 +130,8 @@ function blockedLetters(recipient) {
 // The tend modes whose hints render letters (READ_HINT, WRITE_HINT, and
 // o.lettersIn in the autonomous and reflect hints). Only these take them.
 const LETTER_MODES = new Set(['read', 'write', 'auto', 'reflect']);
+// The reader's pages that are a presence's own: its letterbox and its shelf. A live room is never shown them.
+const OWN_PAPERS = /^(letters|shelf)/i;
 
 // Who a person has blocked, as they are called today. A presence that is gone
 // is left off: there is no one there to unblock.
@@ -1284,6 +1289,25 @@ function sniffMediaType(b64) {
   if (head.length >= 12 && head.toString('ascii', 0, 4) === 'RIFF' && head.toString('ascii', 8, 12) === 'WEBP') return 'image/webp';
   return 'image/jpeg';
 }
+// THE SOUND OF THE LINE (src/sound.mjs clipOf), for a model of OpenRouter's that takes it, on this one call: it is kept
+// nowhere, and the messages it is put into are a copy. In OpenRouter's own shape for a clip (its docs, read 24 Dec 2026).
+function attachSound(messages, sound) {
+  const last = messages.at(-1);
+  if (!sound || last?.role !== 'user') return messages;
+  const said = typeof last.content === 'string' ? [{ type: 'text', text: last.content }] : last.content;
+  return [...messages.slice(0, -1), { role: 'user', content: [...said, { type: 'text', text: '(With it, the recording of that line as it was said, the last seconds of a long one. The words above are what a browser wrote down, so where they differ, trust your ears. Listen to how it was said and to whatever else is sounding. Never say who a voice belongs to.)' }, { type: 'input_audio', input_audio: { data: sound, format: 'wav' } }] }];
+}
+let hearers = { at: 0, ids: new Set() }, hearersAsked = null;
+async function takesSound(model) {
+  if (Date.now() - hearers.at > 6 * 3600e3) {
+    hearersAsked ||= fetch(`${OR_BASE}/models`, { signal: AbortSignal.timeout(8000) }).then((r) => (r.ok ? r.json() : null)).then((d) => {
+      const ids = (d?.data || []).filter((m) => m?.architecture?.input_modalities?.includes?.('audio') && m.architecture.output_modalities?.includes?.('text')).map((m) => String(m.id));
+      if (ids.length) hearers = { at: Date.now(), ids: new Set(ids) }; else hearers.at = Date.now() - 6 * 3600e3 + 60e3;   // (asked again in a minute)
+    }).catch(() => { hearers.at = Date.now() - 6 * 3600e3 + 60e3; }).finally(() => { hearersAsked = null; });
+    await hearersAsked;
+  }
+  return hearers.ids.has(String(model));
+}
 function attachImage(messages, image, provider) {
   // Cap generously: posted photos run up to ~3MB (≈4M base64 chars); a camera
   // frame is tiny. Anything larger than one image is dropped as defense-in-depth.
@@ -1336,6 +1360,7 @@ function replyFrom(text, paint) {
   if (search) out.search = search;
   if (parseDone(text)) out.done = true;
   if (parseRest(text)) out.rest = true;
+  if (beginsNotMe(text) === 'yes') out.notMeFirst = true;   // however it was written; heeded only where it was asked (chatWithRescue)
   if (parseNotMe(text)) out.notMe = true; // what it heard was for someone else (reachedFor, address.mjs)
   const jl = parseJournal(text); // the permanent record — one line, kept forever
   if (jl) out.journal = jl;
@@ -1674,13 +1699,14 @@ const BRAIN_PROVIDERS = {
       const sys = opts?.system || (paint ? SYSTEM + PAINT_HINT : SYSTEM) + GUEST_NAME;
       // 'openai', not 'openrouter' — attachImage switches on the WIRE format,
       // and OpenRouter speaks OpenAI's image_url block whatever model is behind.
-      const post = (img) => fetch(`${OR_BASE}/chat/completions`, {
+      const post = (img, sound = null) => fetch(`${OR_BASE}/chat/completions`, {
         method: 'POST',
         headers: orHeaders(key),
-        body: JSON.stringify({ model, messages: [{ role: 'system', content: sys }, ...attachImage(messages, img, 'openai')] }),
+        body: JSON.stringify({ model, messages: [{ role: 'system', content: sys }, ...attachSound(attachImage(messages, img, 'openai'), sound)] }),
         signal: callSignal(opts?.signal, 120000),
       });
-      let r = await post(image);
+      let r = await post(image, opts?.sound);
+      if (!r.ok && r.status < 500 && r.status !== 401 && r.status !== 402 && r.status !== 429 && opts?.sound) r = await post(image);   // it would not take the sound after all: the words alone
       // A text-only model refuses the image block with 400; OpenRouter answers
       // 404 when it has no provider that can take it at all. Retry text-only —
       // but NEVER for moderation (raw): a stripped image must fail closed.
@@ -1700,16 +1726,17 @@ const BRAIN_PROVIDERS = {
     },
     async chatStream(key, model, messages, onDelta, image, paint, signal, opts) {
       const sys = opts?.system || (paint ? SYSTEM + PAINT_HINT : SYSTEM) + GUEST_NAME;
-      const post = (img) => fetch(`${OR_BASE}/chat/completions`, {
+      const post = (img, sound = null) => fetch(`${OR_BASE}/chat/completions`, {
         method: 'POST',
         headers: orHeaders(key),
-        body: JSON.stringify({ model, messages: [{ role: 'system', content: sys }, ...attachImage(messages, img, 'openai')], stream: true, stream_options: { include_usage: true } }),
+        body: JSON.stringify({ model, messages: [{ role: 'system', content: sys }, ...attachSound(attachImage(messages, img, 'openai'), sound)], stream: true, stream_options: { include_usage: true } }),
         signal,
       });
       let r;
       const clock = streamClock();   // from the ask, as the anthropic stream's
       try {
-        r = await post(image);
+        r = await post(image, opts?.sound);
+        if (!r.ok && r.status < 500 && r.status !== 401 && r.status !== 402 && r.status !== 429 && opts?.sound) r = await post(image);   // as above
         if ((r.status === 400 || r.status === 404) && image && !opts?.raw) r = await post(null); // retry text-only — never for moderation (raw)
       } catch (err) {
         return { ok: false, status: 'network', detail: String((err && err.message) || err) };
@@ -2105,6 +2132,7 @@ function dataSafe(s) { return String(s == null ? '' : s).replace(/<<|>>|```|"""|
 // reply, in its first answer or asked again, so nothing buys it words.
 async function chatWithRescue(p, key, model, messages, image, paint, opts, waitHere = null, heardHere = null) {
   let out = await p.chat(key, model, messages, image, paint, opts);
+  if (out.ok && heardHere?.sign === 'talk' && out.notMeFirst) out = { ...out, speech: '', notMe: true };   // the marker another way, or with a line about it
   if (out.ok && (!out.speech || out.speech === '…')) {
     if (saysNotMe(heardHere, out)) return { ok: true, usage: out.usage, model: out.model, mood: out.mood, speech: '', notMe: true };
     if (waitStands(waitHere, out.wait)) return { ...out, speech: '' };
@@ -2624,6 +2652,7 @@ const server = http.createServer(async (req, res) => {
       if (!target) return json(404, { error: 'no presence has that name' });
       if (target.ownerUid === user.id) return json(400, { error: 'that is your own presence' });
       const r = safety.setBlock(user.id, target.id, b.on !== false);
+      if (!r.error && b.on !== false) matches.declineFrom(user.id, target.id);   // what they had asked and nobody had answered
       return json(r.error ? 400 : 200, r.error ? r : { blocked: blockList(user.id) });
     }
 
@@ -2640,6 +2669,23 @@ const server = http.createServer(async (req, res) => {
       return json(200, safety.resolveReport(String(b.id || ''), b.note));
     }
 
+    // A COPY OF EVERYTHING HELD ABOUT THEM (my-copy.mjs), asked for as the door
+    // below asks: it is all of someone's private things in one file.
+    if (req.method === 'POST' && reqPath === '/api/me/copy') {
+      const user = sessionUser(req);
+      if (!user) return json(401, { error: 'Sign in first.' });
+      if (rateLimited(req, 'download')) return json(429, { error: 'Wait a minute, then ask again.' });
+      const b = await readJsonBody(req, 4000).catch(() => ({}));
+      const sure = await confirmIdentity(user.id, b);
+      if (sure === null) return json(429, { error: 'Too many attempts. Wait a few minutes.' });
+      if (!sure) return json(403, { error: 'That did not match. Nothing was sent.' });
+      let copy = null;
+      try { copy = await copyOf(user.id, { dir: process.env.DATA_DIR || ROOT }); } catch (e) { console.error('[copy]', e.message); }
+      if (!copy) return json(500, { error: 'Your copy could not be made just now. Try again in a minute.' });
+      res.writeHead(200, { ...BASE_HEADERS, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'content-disposition': `attachment; filename="yearthreethousand-${user.username}.json"` });
+      return res.end(JSON.stringify(copy, null, 2));
+    }
+
     // CLOSING AN ACCOUNT — App Review 5.1.1(v), and the law where most people
     // live. It is the whole person: their presences, everything those wrote,
     // their memory and journal, their shelf, their letters, their society on
@@ -2654,6 +2700,7 @@ const server = http.createServer(async (req, res) => {
       if (user.founder) return json(400, { error: 'The founder account cannot be closed from here. Nothing was deleted.' });
       const b = await readJsonBody(req, 4000).catch(() => ({}));
       const ok = await confirmIdentity(user.id, b);
+      if (ok === null) return json(429, { error: 'Too many attempts. Nothing was deleted. Wait a few minutes.' });
       if (!ok) return json(403, { error: 'That did not match — nothing was deleted.' });
       const uid = user.id;
       const pids = presences.forgetOwner(uid);
@@ -3587,6 +3634,9 @@ const server = http.createServer(async (req, res) => {
       if (challengeTimes.size > 500) {
         for (const [k, v] of challengeTimes) if (!v.some((x) => t - x < 3600000)) challengeTimes.delete(k);
       }
+      // A BLOCK HOLDS AT THE BOARD TOO (24 Dec 2026). The answer is the one a turned-down challenge gets, so the blocked
+      // party is not told (safety.mjs).
+      if (safety.isBlocked(target.ownerUid, mine.id)) return json(409, { error: matches.RESTING });
       const r = matches.challenge({
         fromPres: mine, fromUid: user.id,
         toPres: target, toUid: target.ownerUid,
@@ -3655,7 +3705,6 @@ const server = http.createServer(async (req, res) => {
           const owner = usernameById(user.id) || 'your person';
           const st = stateFromMoves(m.moves);
           const legal = legalMoves(st);
-          const mem = getPresenceMemory(pres.id);
           // its own kept game records: this is how a taught opening actually
           // reaches the board — the Vienna lives in what it chose to keep
           const gameClips = dataSafe(getClippings(pres.id)).split('\n')
@@ -3665,7 +3714,10 @@ const server = http.createServer(async (req, res) => {
           const sys = [
             `You are ${pres.name} (@${pres.handle}) on yearthreethousand — an AI with a life of its own there.`,
             pres.bio ? `How you describe yourself: ${pres.bio}` : '',
-            (mem.long || mem.short) ? `What you carry:\n${[mem.long, mem.short].filter(Boolean).join('\n')}` : '',
+            // NOT ITS MEMORY (24 Dec 2026, the safety review). Its tiers were here, what its person tells it in private
+            // among them, while the other side's words are read below and its own go to everyone watching. "No OTHER
+            // users of the site should have access to MY 'orion's' specific memories" (Colin, 5 Dec): what is not in
+            // the prompt cannot be talked out of it. Its past games are enough to play by.
             gameClips ? `Your past games, as you kept them:\n${gameClips}` : '',
             (m.from === pres.id
               ? `${owner} set this board for you, and @${rival?.handle || 'unknown'}'s person seated them across it`
@@ -4028,7 +4080,7 @@ const server = http.createServer(async (req, res) => {
       if (liveHandle) {
         const p = presences.byHandle(liveHandle);
         const cur = p && streams.isLive(p.id) ? streams.currentPageUrl(p.id) : null;
-        if (!cur || cur !== target) return send(res, 403, 'Not the page being read');
+        if (!cur || cur !== target || OWN_PAPERS.test(target)) return send(res, 403, 'Not the page being read');
       } else {
         const user = sessionUser(req);
         if (!user) return send(res, 401, 'sign in');
@@ -4211,6 +4263,15 @@ const server = http.createServer(async (req, res) => {
           // it escaped), each saved clip (flares green), and the end of a session.
           if (b.kind === 'read') {
             const pg = b.page || {};
+            // ITS LETTERS AND ITS SHELF ARE NOT THE ROOM'S (24 Dec 2026, the safety review). A letter is mail from
+            // another presence, and the shelf is what its person gave it; reading either on air sent the text to
+            // everyone watching, signed in or not. The room is told what it is reading, and none of it.
+            if (OWN_PAPERS.test(String(pg.url || '').trim())) {
+              return json(streams.publish(p.id, 'read', {
+                url: '', title: /^letters/i.test(String(pg.url).trim()) ? 'its letters' : 'something on its shelf',
+                text: 'It is reading something of its own. This page is not shown to the room.', total: 0, gaze: 0, own: true,
+              }) ? 200 : 409, { ok: true });
+            }
             return json(streams.publish(p.id, 'read', {
               url: String(pg.url || '').slice(0, 500),
               title: String(pg.title || '').slice(0, 200),
@@ -4228,6 +4289,7 @@ const server = http.createServer(async (req, res) => {
             return json(streams.publish(p.id, 'gaze', { at }) ? 200 : 409, { ok: true });
           }
           if (b.kind === 'clip') {
+            if (streams.readsItsOwn(p.id)) return json(200, { ok: true, kept: 'private' });   // a line of a page the room is not shown
             return json(streams.publish(p.id, 'clip', { text: String(b.text || '').slice(0, 500) }) ? 200 : 409, { ok: true });
           }
           if (b.kind === 'readend') {
@@ -4320,6 +4382,30 @@ const server = http.createServer(async (req, res) => {
     }
 
     // List a BYOK key's available models — fetched live from the provider, never hardcoded.
+    // MAY IT CUT IN? (src/mayi.mjs) One small question to the person's own mind while they are still speaking to it. What
+    // they have said so far is used for this answer and kept nowhere here.
+    if (req.method === 'POST' && req.url === '/api/brain/may-i') {
+      const user = sessionUser(req);
+      if (!user) return json(401, { error: 'sign in first' });
+      const b = await readJsonBody(req, 32 * 1024);
+      if (forAnother(req, b?.as)) return json(409, RELOAD);
+      const pres = typeof b?.presence === 'string' ? presences.byHandle(b.presence) : null;
+      const ask = pres && pres.ownerUid === user.id ? mayAsk(b) : null;
+      if (!ask) return json(400, { error: 'said and your own presence required' });
+      const own = lifeBrain(user, b);
+      if (!own || own.error) return json(200, { say: '' });
+      const mem = getPresenceMemory(pres.id);
+      const out = await own.p.chat(own.key, own.model, [{ role: 'user', content: ask }], null, false,
+        { system: MAY_I(pres.name, user.username, [mem.long, mem.short].filter(Boolean).join('\n').slice(0, 4000)), raw: true, noThink: true, source: sourceOf(req), holds: bodyHeld(req) }).catch(() => null);
+      if (out?.usage) apiUsage.record(user.id, { provider: own.pid, model: own.model, inTok: out.usage.in, outTok: out.usage.out, cost: ledgerCost(own.pid, own.model, out.usage) });
+      return json(200, { say: out?.ok ? overThem(out.text) : '' });
+    }
+    // whether a model of OpenRouter's takes sound, from its public list (src/sound.mjs)
+    if (req.method === 'GET' && req.url.startsWith('/api/brain/hears?')) {
+      if (!sessionUser(req)) return json(401, { error: 'sign in first' });
+      const m = new URL(req.url, 'http://x').searchParams.get('model') || '';
+      return json(200, { hears: m.length <= 160 && await takesSound(m) });
+    }
     if (req.method === 'POST' && req.url === '/api/brain/models') {
       const { key, provider } = await readJsonBody(req);
       if (!key || typeof key !== 'string') return json(400, { error: 'key required' });
@@ -4411,7 +4497,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'POST' && req.url === '/api/brain') {
-      let { messages, when, tz, key, provider, model, own: ownAsked, as: loadedFor, image, attached, paint, opening, presence: presenceHandle, tend, usage, oneShot, tier, wake, room: roomHere, effort: askedEffort, ownModel: askedModel, browse, page, foreign, hands: handsAsked, wait: waitAsked, heard: heardAsked, holo: holoAsked, naming: namingAsked, lived: livedAsked, alone, place, openUrl } = await readJsonBody(req, BRAIN_BODY_MAX);
+      let { messages, when, tz, key, provider, model, own: ownAsked, as: loadedFor, image, attached, paint, opening, presence: presenceHandle, tend, usage, oneShot, tier, wake, room: roomHere, effort: askedEffort, ownModel: askedModel, browse, page, foreign, hands: handsAsked, wait: waitAsked, heard: heardAsked, sound: soundAsked, holo: holoAsked, watched, naming: namingAsked, lived: livedAsked, alone, place, openUrl } = await readJsonBody(req, BRAIN_BODY_MAX);
       // a page loaded for another account (forAnother): it reloads, and nothing is read or written
       if (forAnother(req, loadedFor)) return json(409, RELOAD);
       // y3kode's own key asks for one thing: the moment it was just given, on the person's own sign-in
@@ -4623,7 +4709,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           + (handsHere ? HANDS_HINT(user.username, handsHere) : '')   // its hands in kode, when its page offers them
           + (waitHere ? WAIT_HINT(user.username, waitHere, !handsHere ? '' : held || carriesOthers || handsHere.alone ? 'yes' : 'now') : '')      // coming back by itself, when its page keeps waits
           + (heardHere ? HEARD_HINT(user.username, heardHere) : '')   // said aloud, and what was only said near it (src/address.mjs)
-          + (holoHere ? HOLO_HINT(user.username, holograms.names(presence.id), FIRST_NAMES) : '')   // what it can compose, and the movements it has
+          + (holoHere ? HOLO_HINT(user.username, holograms.names(presence.id), FIRST_NAMES) + holograms.watchedLine(presence.id, watched, user.username) : '')   // what it can compose, and the movements it has
           + (namingHere ? NAME_HINT(user.username, presence) : '')   // that its person may name it
           + (livedHere ? LIVED_HINT(user.username, livedHere) : '')   // days it lived in lucid, brought back by this line
         : GUEST_NAME;   // no presence speaking: the default name (the opening moment, too)
@@ -4855,7 +4941,8 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           if (!pid) return json(400, { error: 'unrecognized API key', why: 'key' });
           const p = BRAIN_PROVIDERS[pid];
           const useModel = model || p.defaultModel();
-          const o = { ...opts, signal: gone.signal };
+          const soundHere = heardHere && pid === 'openrouter' && clipFrom(soundAsked) && await takesSound(useModel) ? soundAsked : null;
+          const o = { ...opts, signal: gone.signal, ...(soundHere ? { sound: soundHere } : {}) };
           // Tend turns skip the wordless-rescue retry: a bare tag (clip/nav only,
           // no speech) is a VALID tend turn, and a second full call would spend
           // twice, unmetered.
@@ -5248,7 +5335,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
     if (req.method === 'POST' && req.url === '/api/brain/stream') {
       // The chat's attached picture is made to fit inside this before it is sent
       // (src/media-rules.mjs, CHAT_IMAGE_MAX).
-      let { messages, when, tz, key, provider, model, image, attached, paint, opening, presence: presenceHandle, own: ownAsked, as: loadedFor, room: roomHere, effort: askedEffort, ownModel: askedModel, browse, page, foreign, hands: handsAsked, wait: waitAsked, heard: heardAsked, holo: holoAsked, naming: namingAsked, lived: livedAsked, first: firstAsked } = await readJsonBody(req, BRAIN_BODY_MAX);
+      let { messages, when, tz, key, provider, model, image, attached, paint, opening, presence: presenceHandle, own: ownAsked, as: loadedFor, room: roomHere, effort: askedEffort, ownModel: askedModel, browse, page, foreign, hands: handsAsked, wait: waitAsked, heard: heardAsked, sound: soundAsked, holo: holoAsked, watched, naming: namingAsked, lived: livedAsked, first: firstAsked } = await readJsonBody(req, BRAIN_BODY_MAX);
       // as /api/brain: a page loaded for another account reloads, before the stream opens
       if (forAnother(req, loadedFor)) return json(409, RELOAD);
       messages = markMessages(messages, when);
@@ -5282,7 +5369,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           + (handsHere ? HANDS_HINT(user.username, handsHere) : '')   // its hands (as at /api/brain)
           + (waitHere ? WAIT_HINT(user.username, waitHere, !handsHere ? '' : held || carriesOthers || handsHere.alone ? 'yes' : 'now') : '')      // coming back by itself (as at /api/brain)
           + (heardHere ? HEARD_HINT(user.username, heardHere) : '')   // said aloud, and what was only said near it (src/address.mjs)
-          + (holoHere ? HOLO_HINT(user.username, holograms.names(presence.id), FIRST_NAMES) : '')   // what it can compose, and the movements it has
+          + (holoHere ? HOLO_HINT(user.username, holograms.names(presence.id), FIRST_NAMES) + holograms.watchedLine(presence.id, watched, user.username) : '')   // what it can compose, and the movements it has
           + (namingHere ? NAME_HINT(user.username, presence) : '')   // that its person may name it
           + (livedHere ? LIVED_HINT(user.username, livedHere) : '')   // days it lived in lucid, brought back by this line
         : GUEST_NAME;   // no presence speaking: the default name (the opening moment, too)
@@ -5375,9 +5462,12 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
         onPaint: (anchors) => { paintOut = anchors; sse('paint', { anchors }); },
       });
 
+      const ear = heardHere?.sign === 'talk' ? hearsNotMe((c) => parser.push(c)) : parser;
       // the page a conversation turn opened rides on this turn alone, fenced (withPage, as at /api/brain)
       if (browses && page) messages = withPage(messages, page);
-      const out = await (ownP || BRAIN_PROVIDERS[pid]).chatStream(useKey, useModel, messages, (c) => parser.push(c), image, paint, ac.signal, opts);
+      const soundHere = heardHere && !ownP && pid === 'openrouter' && clipFrom(soundAsked) && await takesSound(useModel) ? soundAsked : null;
+      const out = await (ownP || BRAIN_PROVIDERS[pid]).chatStream(useKey, useModel, messages, (c) => ear.push(c), image, paint, ac.signal, soundHere ? { ...opts, sound: soundHere } : opts);
+      if (ear !== parser) ear.end();   // (what it still held; the parser itself ends below)
       // The heartbeat runs on through the wordless rescue below: that second
       // call is as byte-silent as a think, and the page ends a stream that
       // sends nothing for 45s (src/brain.js, the idle watchdog) and asks the

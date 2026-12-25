@@ -1000,7 +1000,7 @@ await ok('what the person is told: once if they are elsewhere, with the way home
 
 await ok('where the page asks for its turn, and where it is picked up after a reload', async () => {
   // one set in its words is counted from their end, whatever comes next (and nothing of a room that was left)
-  assert.match(MAIN, /\n    busy = false;\n    onSettled\?\.\(result\);\n    if \(stale\(\)\) return;\n    waits\?\.said\(\);[^\n]*\n/);
+  assert.match(MAIN, /\n    busy = false;\n    onSettled\?\.\(result\);\n    if \(moved\(\)\) \{[^\n]*return; \}\n    waits\?\.said\(\);[^\n]*\n/);
   // after the person's own words and its hands' news, and before it listens again: at the end of a reply, and between two listens
   assert.match(MAIN, /if \(flushQueued\(\)\) return;[\s\S]{0,400}?\n    if \(tryHandsBack\(\)\) return;\n[^\n]*\n    if \(!result\?\.wait && waits\?\.tryNow\(\)\) return;[^\n]*\n[\s\S]{0,300}?voice/);   // (a turn that set one, or let it go, gives no old one its turn: the new word is taken first, in handle)
   assert.match(MAIN, /\n  if \(!voiceMode\) \{ if \(!busy && !heardThisListen && !flushQueued\(\) && !tryHandsBack\(\)\) waits\?\.tryNow\(\); return; \}\n/);

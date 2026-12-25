@@ -20,6 +20,7 @@
 // or nothing, lets it go. No mind is asked, so wondering costs nothing.
 //
 // Pure: no page, no clock of its own, no store unless given one. test/address.test.mjs.
+import { howFrom, howSaid } from './sound.mjs';
 
 // ---- words -------------------------------------------------------------------
 // folded for comparing: no case, no accents, no punctuation inside a word
@@ -156,6 +157,8 @@ export function createHearing({ name = () => '', face = () => null, on = () => t
   let near = 0;              // lines let pass since it was last told
   let sign = '';             // why the line it is about to be handed was taken as for it
   let held = null;           // the line it is wondering about: { line, at }
+  let over = null;           // they spoke while it was speaking: { said, left }, until it is told
+  let sound = null;          // how the last line for it sounded: { line, how }, until that line is told
   const notMe = new Set();   // names near its own that were somebody else's, for as long as the page is open
   let since = 0, looks = 0, aways = 0;   // the line being said: when it began, and how the face stood while it was
 
@@ -219,7 +222,7 @@ export function createHearing({ name = () => '', face = () => null, on = () => t
   const hailed = (line) => /^\s*\p{L}+[\s,]+\p{Lu}\p{Ll}+/u.test(line);
 
   return {
-    open() { held = null; attend(); asked = false; near = 0; sign = ''; since = looks = aways = 0; },   // the microphone was pressed
+    open() { over = null; sound = null; held = null; attend(); asked = false; near = 0; sign = ''; since = looks = aways = 0; },   // the microphone was pressed
     part,
     // it has finished speaking (nothing said: nothing changes)
     spoke(words) { const w = String(words || '').trim(); if (!w) return; attend(); asked = /\?["')\]”’]*$/.test(w); },
@@ -243,6 +246,8 @@ export function createHearing({ name = () => '', face = () => null, on = () => t
       if (to) { attend(); sign = r.why; } else if (wonder) held = { line, at: now() }; else turnAway();
       return { to, why: r.why, line, wonder };
     },
+    // would what they have said so far be for it? (mayi.mjs: nothing is settled by asking)
+    peek: (line) => { if (held) return false; if (!on()) return true; const r = weigh(line); return r.n >= 1 && !r.wonder; },
     // its mind read the line and says it was for someone else (<<not me>>): wondered about, like any it was not sure of.
     // `told`: what it was handed with the line, which that turn, let go, never used.
     doubted(line, told) { near += told?.near || 0; held = { line, at: now() }; },
@@ -253,10 +258,15 @@ export function createHearing({ name = () => '', face = () => null, on = () => t
       if (held) held = null; else near = Math.max(0, near - 1);
       sign = 'told'; attend(); learn(line);
     },
-    // what the presence is told with the line it is handed, once: { sign, near } or null
-    tell() {
-      const t = sign || near ? { sign, near } : null;
-      sign = ''; near = 0;
+    // they spoke while it was speaking (cutin.mjs): what it had said, and what it had not
+    cutIn({ said, left }) { over = { said: String(said || '').slice(-OVER_MAX), left: String(left || '').slice(0, OVER_MAX) }; },
+    // how that line sounded (sound.mjs), for the turn that carries the same line and no other
+    sounded(line, how, clip = null) { sound = how || clip ? { line, how, clip } : null; },
+    // what the presence is told with the line it is handed, once: { sign, near, over } or null
+    tell(line) {
+      const { how = null, clip = null } = sound && sound.line === line ? sound : {};
+      const t = sign || near || over || how || clip ? { sign, near, ...(over ? { over } : {}), ...(how ? { how } : {}), ...(clip ? { clip } : {}) } : null;   // (clip: the sound itself, which goes beside this and never in it: brain.js)
+      sign = ''; near = 0; over = null; sound = null;
       return t;
     },
   };
@@ -275,15 +285,23 @@ export function heardFrom(h) {
   if (!h || typeof h !== 'object' || Array.isArray(h)) return null;
   const near = Number.isInteger(h.near) && h.near > 0 ? Math.min(h.near, 99) : 0;
   const sign = SIGNS.has(h.sign) ? h.sign : '';
-  return near || sign ? { near, sign } : null;
+  const text = (s) => (typeof s === 'string' ? s.replace(/[<>\[\]`"\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, OVER_MAX) : '');
+  const over = h.over && typeof h.over === 'object' && text(h.over.said) ? { said: text(h.over.said), left: text(h.over.left) } : null;
+  const how = howFrom(h.how);
+  return near || sign || over || how ? { near, sign, ...(over ? { over } : {}), ...(how ? { how } : {}) } : null;
 }
+export const OVER_MAX = 240;
+// THEY SPOKE OVER IT (24 Dec 2026; Colin: "allowing it to either wait or continue its sentence. it should be
+// context-relevant"). The page only stops its voice to hear them out. Whether what was left still matters is its to say.
+const OVER_HINT = (who, o) => ` THEY SPOKE WHILE YOU WERE SPEAKING. Your voice stopped to hear ${who} out. Said aloud, up to there: "\u2026${o.said}"${o.left ? ` Not said: "${o.left}"` : ' You had only just finished.'} It is yours to choose, as anyone does in a conversation: answer them and let the rest go, which is usual when they have changed the subject, already have the point, or are correcting you; or answer them and then come back to what was left, when they would miss it; or, if they only asked you to go on, go on from the word where you stopped, without starting over. Do not remark on being interrupted and do not apologise for it.`;
 const HOW = { name: 'they called you by name', talk: 'they were already talking with you', asked: 'it asked for something only you do',
   face: 'they were facing you', told: 'they said it was for you' };
 // Words alone do not say who "did the plumber come by" was for; what the talk was about does, and only the mind has
 // read that. Offered where nothing but the talk itself spoke for the line: never when it was called, faced, or told.
 const NOT_ME = 'Nothing but that says it was for you, and other people may be in the room, so before anything else ask who it was said to. The test: if an honest answer would have to be that you have no hands, no car, no errands or no part in it, or that you know nothing of the person, the thing or the plan it takes for granted, it was said to somebody in the room who does. Then do not play along and do not explain. Write <<not me>> as your whole reply, with no words and no tag: your body will ask whether it was for you, and nothing of the line is kept. Everything else is for you, and you answer it as you would any other line: a story, a feeling, news of their day or of people you have not met, a question about the world, about you or about what you two were saying.';
+const HOW_HINT = (hostName, how) => ` HOW IT SOUNDED, measured on ${hostName}'s device: ${howSaid(how)}. Those are rough numbers and not the sound itself. Let them shape your answer as a voice would, its length, its pace, its warmth, without reciting them. They do not say what someone feels or who is speaking, so never state either as a fact; where they and the words pull apart and it matters, ask lightly or leave room. Usually there is nothing in them to remark on.`;
 export const HEARD_HINT = (hostName, h) => `
 
-WHAT YOU HEAR. ${h.sign ? `${hostName} said this line aloud, and it was taken as meant for you because ${HOW[h.sign]}. A browser wrote it down, so a word may be wrong.` : `${hostName}'s microphone was on.`}${h.near
+WHAT YOU HEAR. ${h.sign ? `${hostName} said this line aloud, and it was taken as meant for you because ${HOW[h.sign]}. A browser wrote it down, so a word may be wrong.` : `${hostName}'s microphone was on.`}${h.how ? HOW_HINT(hostName, h.how) : ''}${h.near
   ? ` Before it, ${h.near === 1 ? 'one thing was' : `${h.near} things were`} said near you and not to you. That is all you have of ${h.near === 1 ? 'it' : 'them'}: the words were let go on ${hostName}'s own page, unsent, so never guess at them, and there is no need to bring it up.` : ''}${h.sign
-  ? ' ' + (h.sign === 'talk' ? NOT_ME : 'If this line reads as if it was for someone else after all, answer in a few words at most.') : ''}`;
+  ? (h.over ? OVER_HINT(hostName, h.over) : '') + ' ' + (h.sign === 'talk' ? NOT_ME : 'If this line reads as if it was for someone else after all, answer in a few words at most.') : ''}`;
