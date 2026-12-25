@@ -12,7 +12,7 @@
 // key the whole time, so it begins only when they begin it, after they have been
 // told so, and it ends when they leave, close it, or have not stirred for five
 // minutes. Nothing of it is kept.
-import { lasts, readHolo } from './holo.mjs';
+import { DARK, lasts, readHolo } from './holo.mjs';
 import { colorOf, roomOf } from './tags.mjs';
 import { createHoloSound } from './holo-sound.mjs';
 
@@ -26,7 +26,7 @@ export const leadFor = (first) => Math.max(8, Math.min(24, 5 + 2.5 * (first || 3
 /** Is it being written slower than it is watched? Then it is asked for less at a time. */
 export const isBrief = ({ took, seconds }) => took > 0 && seconds > 0 && seconds / took < 1.7;
 
-export function createHoloFlow({ stage, fields, said, note, consent, here, enterRoom = () => {}, room = () => null, moves = () => ({}), talking = () => false, before = () => {}, refused = () => false, doc = document, now = () => performance.now() }) {
+export function createHoloFlow({ stage, fields, said, note, consent, here, enterRoom = () => {}, around = () => {}, room = () => null, moves = () => ({}), talking = () => false, before = () => {}, refused = () => false, doc = document, now = () => performance.now() }) {
   const sound = createHoloSound(), QUIET = 'y3k.holo.quiet';
   let run = null, ui = null;
 
@@ -63,6 +63,7 @@ export function createHoloFlow({ stage, fields, said, note, consent, here, enter
     const r = run; if (!r) return;
     run = null; clearInterval(r.clock); r.asking?.job.abort(); sound.stop();
     if (r.kept && stage.film === r.kept) stage.leave(); else r.kept?.free?.();
+    if (r.round) around(null);
     if (r.moved && r.home) enterRoom(r.home);
     draw(); if (why) note(why);
   }
@@ -165,7 +166,11 @@ export function createHoloFlow({ stage, fields, said, note, consent, here, enter
   function tick(v) {
     const r = run; if (!r || v.gone || v.leaving) return;
     const s = r.kept.holo.scenes[v.k]; if (!s) return;
-    if (r.last !== s) { r.last = s; if (s.room && s.room !== room()) { r.moved = true; enterRoom(s.room); } }
+    if (r.last !== s) { r.last = s;
+      const to = s.room || (s.around?.length && !String(room()).startsWith('own:') ? DARK : null), round = (s.around || []).join('\n');      // as a film does (holo-player.js enter)
+      if (to && to !== room()) { r.moved = true; r.round = ''; enterRoom(to); }
+      if (round !== (r.round || '')) { r.round = round; around(s.around); }
+    }
     if (stage.touched) r.touched = true;
     // the sound knows a scene by its number since the beginning: the film it is in changes under it
     sound.at({ holo: { scenes: { [s.n]: s }, sounds: [] }, k: s.n, t: stage.time - stage.from + stage.held, T: stage.time + stage.slack, playing: stage.playing, talking: talking() });
