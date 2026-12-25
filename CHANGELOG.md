@@ -5,7 +5,10 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **Your own pictures are drawn in your own words in kode** (y3kode 0.3.65). A picture put in a message
+- **2026-12-25** (latest) — **The show in the sky stays in sight** (`styles.css`). The page steps back a few seconds into a flow, and in the game
+  it stepped the game back too: the picture went, and the still orb behind it was all that was left. The game's own picture hangs on the
+  page itself, not in the home panel. Test: `test/drones.test.mjs`.
+- **2026-12-25** — **Your own pictures are drawn in your own words in kode** (y3kode 0.3.65). A picture put in a message
   was a count ("2 images"), and not even that once the conversation was opened again. The engine now keeps the first
   eight pictures of a message as it keeps one the coder shows (the same folder and bounds, and only a page of the
   account the conversation belongs to is given one), and the page draws them small where they were said. A press opens
