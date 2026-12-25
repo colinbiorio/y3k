@@ -16,7 +16,7 @@ export function createFace(o) {
   const ridge = (k, x, y, z, f, n) => { let s = 0, a = 1, m = 0, w = 1; for (let i = 0; i < n; i++) { let v = 1 - Math.abs(N(k, x, y, z, f)); v *= v; s += a * v * w; m += a; w = clamp(v * 1.6, 0, 1); a *= 0.5; f *= 2.2; } return s / m; };
   const grand = 1 + 1.6 * d(), high = clamp(9000 * (6371 / o.r) ** 0.6, 2500, 22000), worn = o.t === 'sea' ? 0 : o.t === 'dust' ? 0.35 : o.t === 'bare' ? 1 : o.t === 'ice' ? 0.35 * d() : 0.12;
   // the large craters, each a place on the globe
-  const pits = []; for (let i = 0, m = Math.round((o.t === 'bare' ? 520 : o.t === 'sea' ? 0 : 190) * (0.4 + d()) * worn ** 0.5); i < m; i++) { const z = d() * 2 - 1, a = d() * 6.2832, s = Math.sqrt(1 - z * z), R = 0.012 + 0.2 * d() ** 5; pits.push({ x: s * Math.cos(a), y: s * Math.sin(a), z, R, fresh: d() ** 2, ray: d() < 0.12 && R < 0.06 }); }
+  const pits = []; for (let i = 0, m = Math.round((o.t === 'bare' ? 520 : o.t === 'sea' ? 0 : 190) * (0.4 + d()) * worn ** 0.5); i < m; i++) { const z = d() * 2 - 1, a = d() * 6.2832, s = Math.sqrt(1 - z * z), R = 0.012 + 0.2 * d() ** 5; pits.push({ x: s * Math.cos(a), y: s * Math.sin(a), z, R, fresh: d() ** 2, ray: d() < (o.t === 'bare' ? 0.1 : o.t === 'ice' ? 0.04 : 0) && R < 0.06 }); }
   const CELLS = 24, grid = new Map(); for (const p of pits) { const w = 2.1 * p.R + (p.ray ? p.R * 7 : 0), lo = [p.x, p.y, p.z].map((v) => Math.floor((v - w + 1) / 2 * CELLS)), hi = [p.x, p.y, p.z].map((v) => Math.floor((v + w + 1) / 2 * CELLS)); for (let i = lo[0]; i <= hi[0]; i++) for (let j = lo[1]; j <= hi[1]; j++) for (let k = lo[2]; k <= hi[2]; k++) { const q = i * 4096 + j * 64 + k; (grid.get(q) || grid.set(q, []).get(q)).push(p); } }
   let bright = 0;
   /** the ground there over the middle of its heights (m), before any sea. n: how fine */
@@ -78,6 +78,10 @@ export function* paint(o, w) {
       if (ground) {
         const h = hs[k], e = (hs[j * w + (i + 1) % w] - hs[j * w + (i + w - 1) % w]) / (2 * px * Math.max(0.03, c)), n = (hs[Math.max(0, j - 1) * w + i] - hs[Math.min(H - 1, j + 1) * w + i]) / (2 * px), slope = Math.min(1, Math.hypot(e, n) * 9);
         col = tinted(F, x, y, z, h, slope, rays[k] / 255);
+        if (o.t === 'sea') {                       // a coast through the middle of a dot: part of it is sea
+          const g = Math.max(20, Math.abs(hs[j * w + (i + 1) % w] - h), Math.abs(hs[Math.min(H - 1, j + 1) * w + i] - h)), dry = clamp(0.5 + (h - F.level) / g, 0, 1);
+          if (dry > 0 && dry < 1) { const s = F.tint(x, y, z, F.level - 1, 0), l = F.tint(x, y, z, F.level + 1, 0); col = [0, 1, 2, 3].map((q) => mix(s[q], l[q], dry)); }
+        }
         if (o.t === 'sea') { more[q] = 255 * F.cloud(x, y, z); more[q + 1] = 255 * col[3]; col[3] = 0; } else { const s = 5, l = Math.hypot(e * s, n * s, 1); more[q] = 127.5 - 127.5 * e * s / l; more[q + 1] = 127.5 - 127.5 * n * s / l; } more[q + 3] = 255;
         rgba[q + 3] = 255 * (1 - col[3]);      // what glows, turned round: a picture that has not come yet does not glow
       } else { col = F.bands(x, y, z); rgba[q + 3] = 255; }

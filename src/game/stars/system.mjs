@@ -1,6 +1,7 @@
 // system.mjs: ANOTHER STAR'S SYSTEM, as space asks for it: the same questions sol.mjs answers for our own (list, by, update, turn,
 // sunSeen), from a page of numbers (settle.mjs). The star itself is called 'sun' here, so that whoever asks for the sun gets it.
 import { sunSeen } from '../space/sol.mjs';
+import { hueOf } from './look.mjs';
 
 const AU = 149597870.7, TAU = Math.PI * 2, GM = 1.32712440018e11;
 /** where a body is on its way round (km, from what it goes round), `ms` on the clock */
@@ -12,7 +13,7 @@ export function onItsWay(o, gm, ms, out = [0, 0, 0]) {
 export const roundTime = (o, gm) => TAU * Math.sqrt((o.parent === 'sun' ? o.a * AU : o.a) ** 3 / gm) / 86400;
 
 export function createSystem(star, S) {
-  const sun = { id: 'sun', name: star.name, kind: 'star', parent: null, r: star.r, radii: [star.r, star.r, star.r], gm: GM * star.m, solid: false, giant: false, albedo: 1, at: [0, 0, 0], frame: [1, 0, 0, 0, 0, -1, 0, 1, 0], reach: Infinity, sun: 1, T: star.T };
+  const sun = { id: 'sun', name: star.name, kind: 'star', parent: null, r: star.r, radii: [star.r, star.r, star.r], gm: GM * star.m, solid: false, giant: false, albedo: 1, at: [0, 0, 0], frame: [1, 0, 0, 0, 0, -1, 0, 1, 0], reach: Infinity, sun: 1, T: star.T, L: star.L, M: star.M, bv: star.bv, hue: hueOf(star.T) };
   const list = [sun, ...S.list.map((o) => { const gas = o.t === 'giant' || o.t === 'blue', flat = gas && o.d ? Math.min(0.1, 0.012 / o.d ** 2) : 0;
     return { id: o.id, name: o.name, kind: o.parent === 'sun' ? 'planet' : 'moon', parent: o.parent, r: o.r, radii: [o.r, o.r, o.r * (1 - flat)], gm: o.gm, solid: !gas, giant: gas, albedo: { ember: 0.08, bare: 0.12, dust: 0.25, cloud: 0.7, sea: 0.32, ice: 0.62, haze: 0.22, blue: 0.4, giant: 0.5 }[o.t], look: o, at: [0, 0, 0], frame: [1, 0, 0, 0, 1, 0, 0, 0, 1], reach: Infinity, sun: 1 }; })];
   const by = Object.fromEntries(list.map((b) => [b.id, b])), P = [0, 0, 0];
@@ -30,5 +31,5 @@ export function createSystem(star, S) {
   }
   /** the world to come to first: one with seas, else what there is most to see of */
   const first = (S.list.filter((o) => o.t === 'sea').sort((a, b) => b.r - a.r)[0] || S.list.filter((o) => o.ring).sort((a, b) => b.r - a.r)[0] || S.list.filter((o) => o.parent === 'sun').sort((a, b) => b.r - a.r)[0])?.id || 'sun';
-  return { id: star.id, name: star.name, star: sun, list, by, update, turn, first, sunSeen: (p, not = null) => { let s = 1; for (const b of list) if (b !== sun && b !== not) s = Math.min(s, sunSeen([p[0], p[1], p[2]], b, 0, sun.r)); return s; } };
+  return { id: star.id, name: star.name, place: star.p, star: sun, list, by, update, turn, first, sunSeen: (p, not = null) => { let s = 1; for (const b of list) if (b !== sun && b !== not) s = Math.min(s, sunSeen([p[0], p[1], p[2]], b, 0, sun.r)); return s; } };
 }

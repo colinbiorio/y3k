@@ -35,12 +35,14 @@ export function likeOf(M, bv) {
 }
 const n = STARS.length / STAR_FIELDS, at = new Map(); for (let i = 0; i < n; i++) at.set('hr' + STARS[i * STAR_FIELDS], i); FAINT.forEach((x, i) => at.set(x[0], n + i));
 export const COUNT = n + FAINT.length;
+/** a star's place in the list, or -1 */
+export const indexOf = (id) => at.get(id) ?? -1;
 const made = new Map(), SOL = { id: 'sol', name: 'the Sun', p: [0, 0, 0], far: 0, M: SUN_M, bv: 0.65, T: 5772, L: 1, r: 695700, m: 1, kind: 'yellow dwarf', known: [], sure: true };
 export const known = (id) => id === 'sol' || (typeof id === 'string' && at.has(id));
 /** a star by its place in the list: where it stands (pc from the Sun, sol.mjs's axes, in the year of the game), how bright it truly is */
 export function starAt(i) {
   let id, name, ra, dec, pr, pd, V, bv, far, sure = true;
-  if (i < n) { const o = i * STAR_FIELDS, hr = STARS[o], l = LETTER[hr]; id = 'hr' + hr; [ra, dec, pr, pd, V, bv] = STARS.slice(o + 1, o + 7); far = FAR[i]; if (far < 0) { far = -far; sure = false; } name = l ? CALLED[l] || words(l) : `HR ${hr}`; } else [id, name, ra, dec, pr, pd, V, bv, far] = FAINT[i - n];
+  if (i < n) { const o = i * STAR_FIELDS, hr = STARS[o], l = LETTER[hr]; id = 'hr' + hr; [ra, dec, pr, pd, V, bv] = STARS.slice(o + 1, o + 7); far = FAR[i]; if (far < 0) { far = -far; sure = false; } name = l ? CALLED[l] || words(l) : `HR ${hr}`; } else [id, name, ra, dec, pr, pd, V, bv, far] = FAINT[i - n]; const full = (s) => s.replace(/ ([A-Z][A-Za-z]{2})( [A-C])?$/, (all, c, b = '') => (OF[c] ? ` ${OF[c]}${b}` : all)); if (i >= n) name = full(name);
   const mas = 1 / 3600000, d = Math.max(-90, Math.min(90, dec - pd * mas * YEARS_BACK)), p = skyWay(ra - pr * mas * YEARS_BACK / Math.max(0.01, Math.cos(dec * Math.PI / 180)), d).map((x) => x * far);
   return { id, name, p, far, M: V - 5 * Math.log10(far / 10), bv, sure };
 }

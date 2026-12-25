@@ -40,7 +40,7 @@ export function createUniverse({ dir, now = () => Date.now(), seed = () => rando
   }
   /** somebody has come to it: from now on it is so for everyone. { first, lit } or null */
   async function arrive(id) {
-    if (!known(id) || id === 'sol') return null; open(); if (lit.has(id)) return { first: false, lit: lit.get(id) }; const w = way.get(id); if (!w || now() - w.began < LEAST) return null;
+    if (!known(id) || id === 'sol') return null; open(); if (lit.has(id)) return { first: false, lit: lit.get(id) }; const w = way.get(id); if (!w || (!w.ready && now() - w.began < LEAST)) return null;
     if (w.keep) { await w.keep; return { first: false, lit: lit.get(id) }; }
     const day = Math.floor(now() / 86400000) * 86400; w.keep = put(at(id), JSON.stringify(w.system ||= form(star(id), w.seed))); try { await w.keep; } catch (e) { w.keep = null; throw e; }
     lit.set(id, day); way.delete(id); later(); return { first: true, lit: day };

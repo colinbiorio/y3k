@@ -2264,6 +2264,20 @@ flies on, and climbs out again; the map takes one back to where one last stood.
 - **Not yet**: no dust kicked up, no caves, the poles' ice is not drawn, and one breathes there without a suit. The other worlds with
   ground (Mercury, Venus, the large moons) are unlit.
 
+### The other stars (25 December 2026, `src/game/stars/`, `src/universe.mjs`)
+
+Any of 9,976 real stars can be flown to: every one the eye can see, every one nearer than 33 light years, and every one within 200 with
+a known planet. `where to` lists the nearest and finds the rest by name, and a star looked at in the sky can be clicked.
+
+- **Its worlds form while the ship is on its way.** A disc of dust gathers into rock near in and giants farther out, and the trip lasts as
+  long as the making: some 40 seconds on a laptop, longer on a slower device. The disc is seen gathering ahead.
+- **One universe.** Whoever comes first lights the star: its worlds are kept on the server, with the day and never the person, and are the
+  same for everybody after. A lit star is some 15 seconds away.
+- **Turning back wastes nothing.** What had formed goes to the nearest star nobody has reached, so near ones are the likelier to be ready.
+- Planets that astronomers have found are there as measured. The others are made up, and are shown as what they are: worlds of this universe.
+- From there the constellations have shifted, and the Sun is one star among the rest.
+- **Not yet**: nobody can come down on these worlds, and nobody can name them (a name is words a stranger reads).
+
 ## What is next
 
 Each stage ends the way the first two did: playable, looked at in a browser,

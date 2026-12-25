@@ -5,7 +5,11 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **First light on the Moon and Mars** (`src/game/worlds/`; GAME.md "First light on the Moon and
+- **2026-12-25** (latest) — **The other stars** (`src/game/stars/`, `src/universe.mjs`; GAME.md "The other stars"; NOTICE.md). Any of
+  9,976 real stars can be flown to. Its worlds form while the ship is on its way, and once somebody has come they are the same for
+  everyone; turning back leaves what had formed to the nearest star nobody has reached. Known planets are there as measured, the
+  sky is seen from where one is, `where to` finds a star by name. `/api/universe`. Tests: `test/stars.test.mjs`.
+- **2026-12-25** — **First light on the Moon and Mars** (`src/game/worlds/`; GAME.md "First light on the Moon and
   Mars"; NOTICE.md). Come low over either and there is ground: NASA's own heights, and craters, ripples and stones finer than
   those, the same for everyone and kept nowhere. Each has its own pull, sky and light; the Earth hangs over the Moon. One lands,
   walks, flies on and climbs out. Aboard a ship, the AI's body wears its veil again: it had been drawn far off from it.
