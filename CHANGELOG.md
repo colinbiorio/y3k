@@ -5,7 +5,13 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **What a busy computer showed in kode** (y3kode 0.3.61; `y3k-code/engine.mjs` found, rowsToShow;
+- **2026-12-25** (latest) — **What is kept can be brought back.** Each store that has
+  changed is copied once an hour (`safekeep.mjs`), and one found damaged, empty
+  or gone is mended at the next start (`hull.mjs`), where it used to begin
+  empty. The keeper can go back to a moment in the last week
+  (`scripts/bring-back.mjs`, RESTORE.md), and whoever closed their account
+  since stays forgotten. Copies go a week after a newer took their place.
+- **2026-12-25** — **What a busy computer showed in kode** (y3kode 0.3.61; `y3k-code/engine.mjs` found, rowsToShow;
   `proc.mjs` versionOf). **"Not installed", when it was:** Claude Code is asked its version as y3kode starts, and one that
   took over ten seconds was taken for missing until somebody pressed refresh, its conversations and the room's thinking
   refused with it. Slow is not missing now, and a no is asked again before it is said. **Files that had not changed:** after a

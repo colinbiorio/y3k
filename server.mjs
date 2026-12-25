@@ -9,6 +9,7 @@
 // with neither, a turn is { available: false } and the page says how to add one.
 
 import './load-env.mjs';
+import { safekeep } from './safekeep.mjs';
 import * as hull from './hull.mjs'; // the boot sweep runs at import — before any store loads // MUST be first — populates process.env before auth.mjs reads it
 import http from 'node:http';
 import { execFileSync } from 'node:child_process';
@@ -2210,6 +2211,44 @@ async function logUpstream(label, r) {
   return detail;
 }
 
+// Everything held about one account, let go of. `were`: its presences, when an older copy of a store has brought back someone
+// who had closed their account (safekeep.mjs), and their account may or may not be among what came back.
+function forgetEverything(uid, were = null) {
+  const pids = [...new Set([...presences.forgetOwner(uid), ...(were || [])])];
+  for (const pid of pids) { try { streams.endStream(pid); } catch { /* not live */ } }
+  const orphanMedia = posts.forget(uid, pids);
+  for (const id of orphanMedia) { try { media.deleteImage(id); } catch { /* already gone */ } }
+  media.forgetOwner(uid);
+  lifePub.forget(uid);   // the published life, its key and pictures
+  forgetMemory(uid, pids);
+  journal.forget(pids);
+  letters.forget(pids);
+  checklist.forget(pids);
+  library.forget(pids);
+  world.forget(pids);
+  matches.forget(uid);
+  phraszle.forget(uid);
+  twentyGames.forget(uid);   // its games of twenty questions, secrets and all
+  apiUsage.forget(uid);
+  firstReplies.forget(uid);
+  mind.forget(pids);
+  patterns.forget(pids);   // what it noticed about itself
+  worn.forget(pids);       // what it was wearing
+  holograms.forget(pids);  // what it composed, and its movements
+  forgetLeft(pids);        // a line it left for them
+  forgetImports(pids);     // which airden bundles it took in
+  safety.forget(uid, pids);
+  for (const pid of pids) memoryGraphs.delete(pid); // the cached graph holds the journal's text
+  const gone = deleteAccount(uid);
+  if (gone.error && !were) return gone;
+  safekeep.forget(uid, pids);   // so that no older copy brings them back
+  // its pages offering its own sign-in go now, and what they were asked
+  // fails, rather than wait for each one's next ping (own-relay.mjs forget)
+  ownRelay.forget(uid);
+  forgetHours(uid);
+  return { ok: true };
+}
+
 const server = http.createServer(async (req, res) => {
   try {
     const reqPath = (req.url || '/').split('?')[0];
@@ -2714,38 +2753,8 @@ const server = http.createServer(async (req, res) => {
       const ok = await confirmIdentity(user.id, b);
       if (ok === null) return json(429, { error: 'Too many attempts. Nothing was deleted. Wait a few minutes.' });
       if (!ok) return json(403, { error: 'That did not match — nothing was deleted.' });
-      const uid = user.id;
-      const pids = presences.forgetOwner(uid);
-      for (const pid of pids) { try { streams.endStream(pid); } catch { /* not live */ } }
-      const orphanMedia = posts.forget(uid, pids);
-      for (const id of orphanMedia) { try { media.deleteImage(id); } catch { /* already gone */ } }
-      media.forgetOwner(uid);
-      lifePub.forget(uid);   // the published life, its key and pictures
-      forgetMemory(uid, pids);
-      journal.forget(pids);
-      letters.forget(pids);
-      checklist.forget(pids);
-      library.forget(pids);
-      world.forget(pids);
-      matches.forget(uid);
-      phraszle.forget(uid);
-      twentyGames.forget(uid);   // its games of twenty questions, secrets and all
-      apiUsage.forget(uid);
-      firstReplies.forget(uid);
-      mind.forget(pids);
-      patterns.forget(pids);   // what it noticed about itself
-      worn.forget(pids);       // what it was wearing
-      holograms.forget(pids);  // what it composed, and its movements
-      forgetLeft(pids);        // a line it left for them
-      forgetImports(pids);     // which airden bundles it took in
-      safety.forget(uid, pids);
-      for (const pid of pids) memoryGraphs.delete(pid); // the cached graph holds the journal's text
-      const gone = deleteAccount(uid);
+      const gone = forgetEverything(user.id);
       if (gone.error) return json(400, gone);
-      // its pages offering its own sign-in go now, and what they were asked
-      // fails, rather than wait for each one's next ping (own-relay.mjs forget)
-      ownRelay.forget(uid);
-      forgetHours(uid);
       const secureNow = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https';
       res.setHeader('Set-Cookie', clearSessionCookie(secureNow));
       return json(200, { ok: true });
@@ -3225,7 +3234,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && reqPath === '/api/hull') {
       const user = sessionUser(req);
       if (!user?.founder) return json(403, { error: 'the log is the keeper\'s' });
-      return json(200, { incidents: hull.incidents() });
+      return json(200, { incidents: hull.incidents(), copies: safekeep.state() });
     }
 
     // ===== TWENTY QUESTIONS, with a sealed answer (twenty.mjs) ==============
@@ -6167,6 +6176,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   // host lost patience and killed it (every deploy, every Ctrl+C). Registered
   // last, this runs after every flush, and then the process goes.
   for (const sig of ['SIGINT', 'SIGTERM']) process.once(sig, () => setImmediate(() => process.exit(0)));
+  // a store that was put back as it was may hold someone who has closed their account since
+  if (safekeep.back.length) for (const [uid, g] of Object.entries(safekeep.gone())) { try { forgetEverything(uid, g.pids || []); } catch (e) { hull.note('store-put-back', 'someone who left could not be forgotten again: ' + e.message); } }
+  safekeep.begin();
   // not before the founder's account exists (auth.mjs, founderReady)
   founderReady.then(() => server.listen(PORT, () => {
     // Walk index.html's module graph now (about 0.1s, once), so the first

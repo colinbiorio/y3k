@@ -425,8 +425,8 @@ await ok('every door that may think on the sign-in tells the relay whose machine
   assert.equal(code.split('brain.p.chat(').length - 1, 2, 'another life\'s call');
   assert.equal(code.split('(ownP || BRAIN_PROVIDERS[pid])').length - 1, 2, 'another stream call');
   // a closed account's pages go when it closes, after its record is gone
-  const del = route("reqPath === '/api/me/delete'", "reqPath === '/api/feed'");
-  assert.match(del, /const gone = deleteAccount\(uid\);\n\s*if \(gone\.error\) return json\(400, gone\);\n(\s*\/\/.*\n)*\s*ownRelay\.forget\(uid\);/);
+  const del = route('function forgetEverything(', 'const server = http.createServer(');
+  assert.match(del, /const gone = deleteAccount\(uid\);\n\s*if \(gone\.error && !were\) return gone;\n\s*safekeep\.forget\(uid, pids\);.*\n(\s*\/\/.*\n)*\s*ownRelay\.forget\(uid\);/);
 });
 
 await ok('the stream: a key, the person\'s own sign-in, a new account\'s first replies where the site offers them (test/first-replies.test.mjs), or nothing', () => {
