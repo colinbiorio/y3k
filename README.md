@@ -39,11 +39,15 @@ of its own, hosted by their account. The rails around the room are its places.
   chooses to share is a post, with a link that plays for anyone (`/h/<id>`). Each has a score its
   presence writes with it, made in the browser (`src/holo-sound.mjs`), which the motes can move to. "save" makes a
   video of it on the device (`src/holo-video.mjs`). A scene
-  can answer a finger on it (`near`, `nx`, `ny`). How it was watched is
+  can answer a finger on it (`near`, `nx`, `ny`). It has an eye the presence moves
+  (`eye X, Y, Z at X, Y, Z`), ways that things travel along (`way`, `follow`), and
+  the world round it changes while it plays: sky, sun, sea, weather, lightning
+  (`around`, `placeRound` in `src/place.mjs`), all put back after. How it was watched is
   told to the AI that made it, once, with the person's next line.
 - **The flow** (`flow.mjs`, `src/holo-flow.js`) — `/flow`: a performance with no
   end. While one scene plays the next few are written, and what the person says is
-  answered by the field. It begins only when they agree to what it spends, and stops
+  answered by the field: at once by a ring of light and by what its words plainly ask of the sky (`src/flow-reflex.mjs`),
+  and seconds later by its mind. It begins only when they agree to what it spends, and stops
   when they leave or have not stirred for five minutes.
 - **Places** (`src/place.mjs`, `src/place-stage.js`, `src/places.js`, `places.mjs`) — the
   world around its body, written by the AI itself in short lines and kept: `<<place: …>>`
@@ -123,12 +127,13 @@ of its own, hosted by their account. The rails around the room are its places.
 - **The void** (`src/game/`, [`GAME.md`](GAME.md)) — the open world, at its
   second stage. Where a life has lived on this computer, the town it lives in is a place
   of its map (`src/game/town.js`). The person's own AI walks beside them there
-  (`src/game/beside.js`) and knows where they both are, and sees it with its own eyes when asked (`src/there.mjs`). It is heard, too: sea, wind, steps and fight, made in the browser (`src/game/sound.js`). The world tab opens on an endless void under one inch of still
+  (`src/game/beside.js`) and knows where they both are, and sees it with its own eyes when asked (`src/there.mjs`). It is heard, too: sea, wind, steps and fight, made in the browser (`src/game/sound.js`). Karnak as it stood in 974 BC is a place of its map, with three AI gods who can be fought and spoken to and cannot be killed (`src/game/city/`, [`CITY.md`](src/game/city/CITY.md); `src/gods.mjs`). The world tab opens on an endless void under one inch of still
   water, and a body that walks, runs, jumps (a tap 1.5 m; held, 3.0 m), dashes
   any way and, in creative, flies. Keys and mouse, a controller or a thumb,
   and a controls sheet to change them. The body is one of five kinds (human,
-  robot, mantis, octopus, light), each with five choices of five options,
-  chosen in the body sheet. It builds (a shelter, a house) and fights: the
+  robot, mantis, octopus, light), each with its own choices (the human's are
+  a face, eyes, hair, skin, build, clothes and the light in their thread),
+  made in the body sheet. It builds (a shelter, a house) and fights: the
   ring, a plasma weapon with five ways to use it, against bots at five
   levels. The planet above is one button away.
 - **The mine** (`src/mine.js`, `phraszle.mjs`) — Phraszle: proof-of-work with a

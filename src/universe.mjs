@@ -5,12 +5,14 @@
 //
 // Kept of a star: its page of numbers (3 or 4 kB) and the day it was first reached. Kept of a person: nothing. Nothing here is written
 // by a page: a page says only which star, and the server makes the worlds itself.
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomBytes, randomInt } from 'node:crypto';
 import { known, nearestTo, star } from './game/stars/star.mjs';
 import { disc, finish } from './game/stars/making.mjs';
+import { solid } from './game/stars/ground.mjs';
+import { isMade } from './game/worlds/recipe.mjs';
 import { readSystem, settle } from './game/stars/settle.mjs';
 
 const SPARES = 200, ON_THE_WAY = 600, TOGETHER = 60, GONE = 86400000;
@@ -22,11 +24,14 @@ export const MOST = { lit: [12, 40], begun: [60, 200] };
 export function createUniverse({ dir, now = () => Date.now(), seed = () => randomInt(1, 4294967295) } = {}) {
   const home = join(dir, 'first-light', 'stars'), INDEX = join(home, 'index.json'), at = (id) => join(home, id.slice(-1), id + '.json');
   let lit = new Map(), spare = new Map(), t = null, read = false; const way = new Map();      // way: star -> { seed, who (a ticket for each on the way there, a number drawn for the crossing and no one's name -> when it was given), at }
+  const ls = (d) => { try { return readdirSync(d); } catch { return []; } };
   function open() {
     if (read) return; read = true;
     try { const k = JSON.parse(readFileSync(INDEX, 'utf8')); lit = new Map(Object.entries(k.lit || {}).filter(([id, d]) => known(id) && Number.isFinite(d))); spare = new Map(Object.entries(k.spare || {}).filter(([id, s]) => known(id) && Number.isInteger(s) && s > 0));
       for (const [id, w] of Object.entries(k.way || {})) if (known(id) && !lit.has(id) && Number.isInteger(w?.seed) && w.seed > 0 && Array.isArray(w.who)) way.set(id, { seed: w.seed, who: new Map(w.who.filter((x) => Array.isArray(x) && typeof x[0] === 'string' && Number.isFinite(x[1])).slice(0, TOGETHER)), at: +w.at || 0, ready: !!w.ready }); }
     catch (e) { if (e.code !== 'ENOENT') { console.error('[universe] what was lit could not be read:', e.message); read = false; throw new Error('the stars could not be read'); } }
+    // a star's page is written before the list is: one with a page has been reached, though the list went back to an older copy
+    for (const d of ls(home)) if (d.length === 1) for (const f of ls(join(home, d))) { const id = f.replace(/\.json$/, ''); if (f.endsWith('.json') && known(id) && id !== 'sol' && !lit.has(id)) { try { lit.set(id, Math.floor(statSync(at(id)).mtimeMs / 86400000) * 86400); way.delete(id); spare.delete(id); } catch { /* not its place */ } } }
   }
   const later = () => { clearTimeout(t); t = setTimeout(() => save().catch((e) => console.error('[universe]', e.message)), 1500); t.unref?.(); };
   async function put(file, v) { await mkdir(join(file, '..'), { recursive: true }); const tmp = `${file}.${process.pid}.${randomInt(1e9)}.tmp`; await writeFile(tmp, v); await rename(tmp, file); }
@@ -62,5 +67,10 @@ export function createUniverse({ dir, now = () => Date.now(), seed = () => rando
   }
   /** somebody turned back: { left: the star that what had formed went to }, or null where others are still on their way there */
   function turn(id, from, ticket) { open(); const w = typeof id === 'string' ? way.get(id) : null; if (!w || w.keep || !w.who.delete(ticket)) return { left: null }; later(); return { left: w.who.size ? null : leave(id, known(from) ? from : 'sol') }; }
-  return { cross, arrive, turn, save, list: () => { open(); return { lit: [...lit.keys()], near: [...spare.keys()] }; }, get size() { return lit.size; } };
+  /** how large a world of a star that was reached is (m), if there is ground on it; or 0 */
+  async function groundOf(key) {
+    if (!isMade(key)) return 0; const [id, w] = key.split('/'); if (!known(id)) return 0; open(); if (!lit.has(id)) return 0;
+    const k = readSystem(JSON.parse(await readFile(at(id), 'utf8')), star(id)), o = k?.list.find((x) => x.id === w); return solid(o) ? o.r * 1000 : 0;
+  }
+  return { cross, arrive, turn, groundOf, save, list: () => { open(); return { lit: [...lit.keys()], near: [...spare.keys()] }; }, get size() { return lit.size; } };
 }

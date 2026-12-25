@@ -70,7 +70,7 @@ await ok('the height of the land is known here too, so that the eye is kept out 
 });
 await ok('in a bright place its dust takes colour, and nowhere else', () => {
   const body = readFileSync(new URL('../src/body.js', import.meta.url), 'utf8');
-  assert.match(body, /uDay: \{ value: 0 \}/); assert.match(body, /uniforms\.uDay\.value = lerp\(uniforms\.uDay\.value, envs\.glare\(\), k\); envs\.houseLights\(stage\.on && !stage\.leaving\);/); assert.match(body, /if \(vDay > 0\.001\)/);
+  assert.match(body, /uDay: \{ value: 0 \}/); assert.match(body, /uniforms\.uDay\.value = lerp\(uniforms\.uDay\.value, envs\.glare\(\), k\); envs\.houseLights\(stage\.on && !stage\.leaving, !!stage\.pose\);/); assert.match(body, /if \(vDay > 0\.001\)/);
 });
 await ok('it is told how high its land is where the eye stands', () => {
   const said = (h) => mendAsk({ text: `place a\nsky #102030\nland #333333\n  height = ${h}` });

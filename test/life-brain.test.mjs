@@ -161,8 +161,8 @@ await ok('chess, matches, airden, the translator, the voice it designs, its step
   const calls = SERVER.match(/lifeBrain\([^)]*\)/g).filter((c) => !c.startsWith('lifeBrain(user, { key, provider, model, own: asked } = {}'));
   // (the whole body: its key and its own: false, if the page declined the sign-in;
   // the fifth whole body is twenty questions', 2026-10-19)
-  // (24 Dec 2026: one more is the flow's, /api/flow, and one a place's, /api/place)
-  assert.deepEqual(calls.sort(), ['lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, { key: b.key, provider: b.provider, model: b.model, own: b.own })',
+  // (24 Dec 2026: one more is the flow's, /api/flow, and one a place's, /api/place; 25 Dec: one the gods' of the ancient city, /api/god)
+  assert.deepEqual(calls.sort(), ['lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, { key: b.key, provider: b.provider, model: b.model, own: b.own })',
     'lifeBrain(user, { key: body.key, provider: body.provider, own: body.own })'].sort(), calls.join(', '));
   // the translator: whose brain is decided before the day's count is taken, so
   // a page with nothing to think with spends none of it; and its model is a
@@ -354,7 +354,9 @@ await ok('every door that thinks, or keeps a game, refuses a body from a page lo
     // a performance with no end: its next few scenes (2026-12-24)
     flow: route("reqPath === '/api/flow'", "reqPath === '/api/voice/self'"),
     // the places it makes (2026-12-24): one written, changed or forgotten
-    place: route("reqPath === '/api/place'", "reqPath === '/api/flow'"),
+    place: route("reqPath === '/api/place'", "reqPath === '/api/god'"),
+    // a god of the ancient city, spoken to in the game (2026-12-25)
+    god: route("reqPath === '/api/god'", "reqPath === '/api/flow'"),
     // a finished game becomes a clipping on the presence's shelf
     finished,
     // the dreamed life (2026-10-21): a moment lived in lucid becomes a line of
@@ -385,7 +387,7 @@ await ok('every door that thinks, or keeps a game, refuses a body from a page lo
   assert.ok(kept.indexOf('presenceOfOwner(') > kept.indexOf('json(409, RELOAD)'), 'the finished game finds a presence before it refuses');
   // kode's own-memory door says it three times: another account's page, a page that does not say whose it is, and a
   // presence named that is not its own; the checklist's says the first two
-  assert.equal(codeOf(SERVER).split('json(409, RELOAD)').length - 1, 26, 'a door refuses for another account that is not one of the twenty-six, or one does not');
+  assert.equal(codeOf(SERVER).split('json(409, RELOAD)').length - 1, 27, 'a door refuses for another account that is not one of the twenty-seven, or one does not');
 });
 
 await ok('every door that may think on the sign-in tells the relay whose machine asked, as the rate limiter counts it, and what it holds while the turn waits', () => {
@@ -411,6 +413,7 @@ await ok('every door that may think on the sign-in tells the relay whose machine
     computer: [route("reqPath === '/api/computer/step'", "reqPath === '/api/voice/self'"), /own\.p\.chat\(own\.key, own\.model, \[\{ role: 'user', content: userMsg \}\], image, false,\n\s*\{ system: sys, raw: true, effort: 'medium', screen: true, source: sourceOf\(req\), holds: bodyHeld\(req\) \}\);/],
     selfVoice: [route("reqPath === '/api/voice/self'", "req.url === '/api/voice/design'"), /own\.p\.chat\(own\.key, own\.model, \[\{ role: 'user', content: 'Design your own voice\.' \}\], null, false,\n\s*\{ system: sys, raw: true, effort: 'medium', source: sourceOf\(req\), holds: bodyHeld\(req\) \}\);/],
     twenty: [route("reqPath === '/api/twenty'", '// ===== THE WORLD'), /own\.p\.chat\(own\.key, own\.model, \[\{ role: 'user', content: userMsg \}\], null, false,\n\s*\{ system: sys, raw: true, effort, source: sourceOf\(req\), holds: bodyHeld\(req\) \}\);/],
+    god: [route("reqPath === '/api/god'", "reqPath === '/api/flow'"), /own\.p\.chat\(own\.key, own\.model, \[\{ role: 'user', content: ask \}\], null, false,\n\s*\{ system: godSystem\(b\.god\), raw: true, effort: 'low', source: sourceOf\(req\), holds: bodyHeld\(req\) \}\)\.catch\(thrownOut\);/],
     stream: [streamRoute, /pid = own\.pid; useKey = null; useModel = own\.model; ownP = own\.p;\n\s*opts\.source = sourceOf\(req\);\n(\s*\/\/.*\n)*\s*opts\.holds = bodyHeld\(req\);\n\s*opts\.attached = attached === true;\n/],
   };
   for (const [name, [src, call]] of Object.entries(doors)) assert.match(src, call, `${name} does not tell the relay whose machine asked, and what it holds`);
@@ -423,7 +426,7 @@ await ok('every door that may think on the sign-in tells the relay whose machine
   // and nowhere else does a turn reach the sign-in: every call on own.p, a
   // life's brain.p, or the stream's ownP is one of the doors above
   const code = codeOf(SERVER);
-  assert.equal(code.split(/own\.p\.chat\(|chatWithRescue\(own\.p,/).length - 1, 8, 'another call on the sign-in');
+  assert.equal(code.split(/own\.p\.chat\(|chatWithRescue\(own\.p,/).length - 1, 9, 'another call on the sign-in');
   assert.equal(code.split('brain.p.chat(').length - 1, 2, 'another life\'s call');
   assert.equal(code.split('(ownP || BRAIN_PROVIDERS[pid])').length - 1, 2, 'another stream call');
   // a closed account's pages go when it closes, after its record is gone
@@ -841,6 +844,8 @@ try {
       // twenty questions (2026-10-19): a game begun, and one ended
       ['/api/twenty', { op: 'start', mode: 'it' }],
       ['/api/twenty', { op: 'end', id: 'abcdefghijkl' }],
+      // a god of the ancient city, spoken to in the game (2026-12-25)
+      ['/api/god', { god: 'nedjem', say: 'hello', place: 'way' }],
       // a game finished in that tab: a clipping on the shelf, let through
       ['/api/chess/finished', { result: 'won', status: 'mate', color: 'white', opponent: 'kit', moves: 'e2e4 e7e5', arena: 'here' }],
       // a moment of the dreamed life lived in that tab (2026-10-21): a line

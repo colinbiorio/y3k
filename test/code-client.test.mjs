@@ -478,7 +478,7 @@ console.log('\nrendering: smooth, flicker-free, keeps your typing:');
 const { installDom, serialize } = await import('./fakes/mini-dom.mjs');
 installDom();
 const { markdown, mdStream, scanBlocks } = await import('../src/code/render/markdown.js');
-const { renderItem, updateItem, childrenOf, agentLine } = await import('../src/code/render/items.js');
+const { renderItem, updateItem, childrenOf, agentLine, isShowCall, shownPicture } = await import('../src/code/render/items.js');
 const meters = await import('../src/code/render/meters.js');
 const kidsOf = (el) => el.childNodes.map(serialize).join('');
 
@@ -1416,7 +1416,7 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
       assert.deepEqual([none.ok, none.why, none.text], [false, 'no such number is open there (an ended one can only be put back, with undo)', '#1 the header, in red (theirs)\n#2 run the tests']);
       siteDown = true;
       assert.deepEqual([(await asked('m7', { do: 'show' })).why, (await asked('m8', 'not json')).ok], ['the site did not answer', false]);
-      // a line the coder leaves its person (0.3.63): by the page's own road, with the folder's name and no time of
+      // a line the coder leaves its person (0.3.65): by the page's own road, with the folder's name and no time of
       // its own (nothing is kept in the journal); why it was not sent is said to the coder in plain words
       const told = async (id, text) => { cv._feed({ type: 'self.ask', sid, id, op: 'tell', text }); await settle(20); return sent.find((o) => o.cmd === 'self.done' && o.ask === id); };
       const left = await told('t1', 'The release is ready. Shall I land it?');
@@ -5960,6 +5960,61 @@ await ok('the coder moving the orb: a bead in the orb\'s colours, with why when 
   assert.match(k, /if \(busy\) return \{ ok: false/, 'never over the presence\'s own turn');
   assert.match(k, /isHosting\(\)\) return \{ ok: false/, 'never over a broadcast');
   assert.match(k, /applyKommand\(/);
+});
+
+await ok('the coder showing a picture: drawn where it was shown, fetched by the engine\'s name for it, opened large by a press; with why when it was not', async () => {
+  const ID = '0123456789abcdef', URL1 = 'data:image/png;base64,iVBORw0KGgo=';
+  const shown = { uid: 9210, kind: 'tool', tkind: 'mcp', name: 'mcp__y3k__show', title: 'y3k · show', input: { path: '/Users/someone/work/shots/door.png', caption: 'The  door,\nmended' }, status: 'ok',
+    output: { text: `Shown in the conversation (1280 by 800, 239 KB). [picture ${ID} 1280x800]` } };
+  assert.deepEqual(shownPicture(shown), { id: ID, w: 1280, h: 800 });
+  assert.deepEqual(shownPicture({ output: { text: `Shown in the conversation (1.2 MB). [picture ${ID}]` } }), { id: ID, w: 0, h: 0 });
+  assert.equal(shownPicture({ output: { text: 'Not shown: there is no file there that can be read.' } }), null);
+  assert.equal(shownPicture({ output: { text: '[picture ../../etc/passwd]' } }), null, 'only the engine\'s own kind of name');
+  // fetched: asked once, by the name in the tool's answer, and drawn from what came back
+  const asked = [], opened = [];
+  let give;
+  const ctx = { ...noCtx, picture: (id) => { asked.push(id); return new Promise((r) => { give = r; }); }, openPicture: (p) => opened.push(p) };
+  const fig = renderItem(shown, ctx);
+  assert.equal(fig.tagName.toLowerCase(), 'figure'); assert.ok(fig.classList.contains('picture'));
+  const img = fig.querySelector('img.pic-img'), frame = fig.querySelector('button.pic-frame');
+  assert.deepEqual([img.getAttribute('width'), img.getAttribute('height')], ['1280', '800'], 'its room is held before it comes, so nothing jumps');
+  assert.equal(fig.querySelector('.pic-said').textContent, 'The door, mended');
+  assert.equal(fig.querySelector('.pic-name').textContent, 'door.png', 'the file\'s name, not where it is');
+  assert.match(fig.textContent, /fetching the picture…/);
+  assert.equal(frame.disabled, true);
+  frame.click(); assert.deepEqual(opened, [], 'nothing to open before it is there');
+  assert.deepEqual(asked, [ID]);
+  give({ url: URL1 }); await Promise.resolve(); await Promise.resolve();
+  assert.equal(img.src, URL1); assert.equal(frame.disabled, false);
+  assert.doesNotMatch(fig.textContent, /fetching/);
+  frame.click(); assert.deepEqual(opened, [{ url: URL1, caption: 'The door, mended' }]);
+  // one the page already holds is drawn at once; one that cannot be fetched says why, in its place
+  const held = renderItem({ ...shown, uid: 9211, input: { path: 'chart.png' } }, { ...noCtx, picture: () => ({ url: URL1 }) });
+  assert.equal(held.querySelector('img.pic-img').src, URL1); assert.equal(held.querySelector('.pic-said'), null);
+  assert.doesNotMatch(held.textContent, /fetching/);
+  const gone = renderItem({ ...shown, uid: 9212 }, { ...noCtx, picture: () => ({ why: 'this picture is no longer kept on this computer' }) });
+  assert.equal(gone.querySelector('.pic-why').textContent, 'this picture is no longer kept on this computer');
+  assert.equal(gone.querySelector('button.pic-frame').disabled, true);
+  assert.match(renderItem({ ...shown, uid: 9213 }, noCtx).textContent, /this page cannot fetch a picture/);
+  const broke = renderItem({ ...shown, uid: 9214 }, { ...noCtx, picture: () => Promise.reject(new Error('x')) });
+  await Promise.resolve(); await Promise.resolve();
+  assert.equal(broke.querySelector('.pic-why').textContent, 'the picture could not be fetched');
+  // while it is being shown, and when it was not
+  const going = renderItem({ ...shown, uid: 9215, status: 'running', output: null }, ctx);
+  assert.ok(going.classList.contains('showcall')); assert.match(going.textContent, /showing a picture/);
+  assert.equal(going.querySelector('img'), null);
+  const no = renderItem({ ...shown, uid: 9216, status: 'error', output: { text: 'Not shown: it is not a png, jpg, gif or webp picture (a picture is told by its first bytes, not by its name).' } }, ctx);
+  assert.match(no.textContent, /the picture was not shown/);
+  assert.equal(no.querySelector('.orb-why').textContent, 'it is not a png, jpg, gif or webp picture (a picture is told by its first bytes, not by its name).');
+  assert.equal(no.querySelector('img'), null);
+  assert.deepEqual(asked, [ID], 'and nothing is fetched for either');
+  // an answer that names no picture draws none, whatever its status says
+  assert.equal(renderItem({ ...shown, uid: 9217, output: { text: 'Shown.' } }, ctx).querySelector('img'), null);
+  // anyone else's tool that happens to be called show is still a tool card
+  const other = renderItem({ uid: 9218, kind: 'tool', tkind: 'mcp', name: 'mcp__gallery__show', input: { path: 'a.png' }, status: 'ok', output: { text: `[picture ${ID}]` } }, ctx);
+  assert.ok(!other.classList.contains('picture') && !other.classList.contains('showcall'));
+  assert.ok(isShowCall(shown) && !isShowCall({ kind: 'tool', name: 'mcp__y3k__show', input: {} }));
+  assert.deepEqual(asked, [ID]);
 });
 
 await ok('entering or leaving Code: the orb column hides in the same task that moves it, and comes back when the orb has drawn', () => {

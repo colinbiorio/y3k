@@ -74,7 +74,7 @@ await ok('a line kept: asked of the page, answered by it, only for the session t
   assert.match(r.result.content[0].text, /^Kept in your journal\. The person can see it and strike it for a day\.$/);
 });
 
-await ok('a line left for its person (0.3.63): asked of the page, said plainly either way, and never for the hands', async () => {
+await ok('a line left for its person (0.3.65): asked of the page, said plainly either way, and never for the hands', async () => {
   const seen = [];
   const orb = createOrb({ emit: (e) => seen.push(e), selfOf: () => true, handsOf: (sid) => sid === 'hands', selfAnswerMs: 60 });
   const names = async (sid) => (await orb.rpc(sid, rpc('tools/list'))).result.tools.map((t) => t.name);
@@ -295,7 +295,7 @@ try {
     assert.ok(!/y3k-self|companion-note|a note/.test(sent), 'no block and no note: it is the presence, there is no one to write it a note');
     assert.equal(readIndex(store).find((x) => x.sid === sid)?.selfV, 'v1aaaaaa', 'the index knows which memory it began with');
     const tools = await engine.orb.rpc(sid, rpc('tools/list'));
-    assert.deepEqual(tools.result.tools.map((t) => t.name), ['orb', 'journal', 'noticed', 'recall', 'checklist', 'tell', 'earlier']);
+    assert.deepEqual(tools.result.tools.map((t) => t.name), ['orb', 'journal', 'noticed', 'recall', 'checklist', 'tell', 'earlier', 'show']);
   });
 
   await ok('a newer memory: the file rewritten, and the next line carries it once, marked again; the same one, nothing', async () => {
@@ -374,7 +374,7 @@ try {
     assert.equal(r.ok, true, r.error);
     const sp3 = await spawnOf(2);
     assert.ok(!sp3.argv.includes('--append-system-prompt-file'));
-    assert.deepEqual((await engine.orb.rpc(r.sid, rpc('tools/list'))).result.tools.map((t) => t.name), ['orb', 'earlier']);
+    assert.deepEqual((await engine.orb.rpc(r.sid, rpc('tools/list'))).result.tools.map((t) => t.name), ['orb', 'earlier', 'show']);
     // a first line that is a slash command goes bare, the note too waiting for the next line (8 Dec 2026)
     await engine.handle({ cmd: 'session.send', sid: r.sid, text: '/context' });
     await until(() => linesTo(2).includes('/context'), 'the command');

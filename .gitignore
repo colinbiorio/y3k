@@ -74,6 +74,8 @@ Y3Dos/
 test/.tmp-world/
 .safety.json
 .safety.json.tmp
+# which stars and ground have been reached (src/universe.mjs, src/game/earth/light.mjs)
+first-light/
 .worn.json
 .worn.json.tmp
 .common.json

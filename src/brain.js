@@ -110,6 +110,7 @@ const ACCOUNT_KEYS = [THREAD_KEY, 'y3k.brain', KEYS_KEY, 'y3k.brainPick', 'y3k.b
   'y3k.hearing.breakin',
   'y3k.brain.ending', 'y3k.voice.ending',   // told that the voice service it speaks with is closing (voice-ends.mjs)
   'y3k.consent.sound-how', 'y3k.consent.sound-how2', 'y3k.hearing.how', 'y3k.hearing.sound',   // that how a line was said may go with it (sound.mjs), or that it may not
+  'y3k.gods',   // what the gods of the ancient city remember of them (game/city/speak.js)
   'y3k.consent.lived', 'y3k.lived'];   // that what it lived in lucid may go with a line (lived.mjs), or that it may not
 const ACCOUNT_PREFIXES = ['y3k.voicekey'];   // y3k.voicekey and y3k.voicekey.<service> (voice.js)
 const OWNER_KEY = 'y3k.owner';
@@ -809,7 +810,7 @@ export async function respond(text, image, paint, presence, { browse = false, pa
 // a turn.
 const IDLE_MS = 45000;
 
-async function streamRequest(body, { onMood, onText, onForm, onScheme, onMorph, onPaint, onShape, onOthers, timeoutMs, allowSilent, stop } = {}) {
+async function streamRequest(body, { onMood, onText, onForm, onScheme, onMorph, onPaint, onShape, onOthers, onBuilding, timeoutMs, allowSilent, stop } = {}) {
   const ac = new AbortController();
   if (stop?.aborted) ac.abort(); else stop?.addEventListener('abort', () => ac.abort(), { once: true });   // they cut in (cutin.mjs)
   let idle = false;
@@ -884,6 +885,7 @@ async function streamRequest(body, { onMood, onText, onForm, onScheme, onMorph, 
         else if (ev === 'shape') { if (p.shape) { shape = p.shape; onShape?.(shape, p.t0 || 0); } }
         else if (ev === 'text') { speech += p.text; onText?.(p.text); }
         else if (ev === 'others') onOthers?.();
+        else if (ev === 'building') onBuilding?.(String(p.name || '').slice(0, 48));   // it has begun to write what it builds (build.mjs)
 
         else if (ev === 'done') { gotDone = true; if (p.mood) mood = p.mood; if (FORMS.includes(p.form)) form = p.form; if (SCHEMES.includes(p.scheme)) scheme = p.scheme; if (MORPHS.includes(p.morph)) morph = p.morph; if (p.liquid) liquid = p.liquid; if (p.speech) speech = p.speech; if (Array.isArray(p.paint)) anchors = p.paint; if (p.shape) shape = p.shape; if (p.score) score = p.score; if (p.body) bodyBlock = p.body; if (p.invite) invite = p.invite; if (p.room && typeof p.room === 'object') room = p.room; if (p.speed && typeof p.speed === 'object') speed = p.speed; if (typeof p.model === 'string' && p.model) answeredBy = p.model; if (Number.isInteger(p.first)) { firstLeft = p.first; last = p.first === 0; } reach = reachOf(p); }
         // the provider's reason, as a word from a fixed list (server.mjs upstreamRefused)
@@ -944,7 +946,7 @@ async function streamRequest(body, { onMood, onText, onForm, onScheme, onMorph, 
 // heard: for a line said aloud, why it was taken as for the presence, and how
 // many lines near it were not (address.mjs tell).
 // lived: what the line brings back of the life it lived in lucid, or a promise of it (lived.mjs).
-export async function respondStream(text, { onMood, onText, onForm, onScheme, onMorph, onPaint, onShape, stop, image, attached, paint, presence, room, browse = false, page = null, cue = '', hands = null, wait = null, holo = false, heard = null, there = null, lived = null, foreign = false } = {}) {
+export async function respondStream(text, { onBuilding, onMood, onText, onForm, onScheme, onMorph, onPaint, onShape, stop, image, attached, paint, presence, room, browse = false, page = null, cue = '', hands = null, wait = null, holo = false, heard = null, there = null, lived = null, foreign = false } = {}) {
   if (offline()) return notice('offline');   // nothing is sent, so nothing is kept
   text = [text, cue].filter(Boolean).join('\n');
   const stranger = strangerIf(page || foreign);   // this turn and its reply are marked when it brought a page (strangerInWindow)
@@ -1005,6 +1007,7 @@ export async function respondStream(text, { onMood, onText, onForm, onScheme, on
         onOthers: () => { stranger.stranger = true; },   // a live room's viewers were in its prompt (server.mjs voices)
         onMood: (m) => { mood = m; onMood?.(m); },
         onText: (t) => { spoke += t; onText?.(t); },
+        onBuilding,
         onShape: (...a) => { shown = true; onShape?.(...a); },
         onPaint: (a) => { shown = true; onPaint?.(a); },
         stop,

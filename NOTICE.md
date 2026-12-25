@@ -52,3 +52,8 @@ The heights are NASA's, from two surveys in the public domain, each thinned to e
   from the Planetary Data System.
 
 What is finer than the surveys (small craters, stones, ripples) is Y3K's own, made by numbers, and is not a record of what is there.
+
+## The people in the game (`src/game/figures/flesh.js`)
+
+MakeHuman's base mesh, targets, rig and weights (makehumancommunity/makehuman), released as CC0 1.0. The game's people are made
+from them by `scripts/figures/flesh.mjs`.

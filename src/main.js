@@ -194,12 +194,12 @@ export function applyBodyBlock(b) {
 // eclipse typed (tags.mjs parseRoom / parseKommand): lands exactly as picking
 // it in Settings → Room would, and stays in this browser, the same way the
 // kommand always has. Either half may be missing; nothing is set for it.
-export function applyRoom(r) {
+export function applyRoom(r, keep = true) {
   if (!r || typeof r !== 'object') return;
   const patch = {};
   if (typeof r.env === 'string' && r.env) patch.env = r.env;
   if (r.eclipse === true || r.eclipse === false) patch.eclipse = r.eclipse;
-  if (Object.keys(patch).length) settings.setRoom(patch);
+  if (Object.keys(patch).length) settings.setRoom(patch, keep);
 }
 const score = createScore((st) => {
   if (st.end) { body.setFlash(0); body.restoreMorph(); return; }
@@ -1317,6 +1317,7 @@ const aloud = () => Date.now() < aloudUntil;
 const handsAtWork = () => !!roomHands?.working || handsBack.length > 0 || handsTelling;
 let unsaid = '';           // what was left of a reply they cut in on, until the next turn is over (cutin.mjs)
 let replySpeaker = null;   // the reply speaking now, so leaving the room can cut it off
+let typedOver = null;      // all of the reply is on the page and it is only being read aloud: a line typed now ends the reading (sendChat)
 // Continuous voice conversation state (see the chat controls below).
 let voiceMode = false;      // the voice toggle is on
 let heardThisListen = false; // captured speech since the last startListening
@@ -2344,12 +2345,14 @@ async function runReply(call, onSettled, { wake = false, unasked = false, asked 
 
   let finished = false;
   let watchdog = 0;
+  const over = () => { speaker.stop(); finish(); };
   const finish = () => {
     if (holding && !moved()) { clearTimeout(watchdog); watchdog = setTimeout(finish, 2000); return; }   // waiting for them to finish, not stuck
     if (finished) return; // idempotent — late/double end callbacks are harmless
     finished = true;
     clearTimeout(watchdog);
     if (replySpeaker === speaker) replySpeaker = null;
+    if (typedOver === over) typedOver = null;
     // the voice has stopped either way, so its pulse goes with it
     body.setSpeaking(false);
     body.setAudioLevel(0);
@@ -2482,7 +2485,7 @@ async function runReply(call, onSettled, { wake = false, unasked = false, asked 
     result = await streamCall({
 
       onMorph: (mo) => body.setMorph(mo),   // BEFORE onMood: it governs the crossing mood starts
-      onMood: (m) => { currentMood = m; body.setMood(m); setMoodTag(m); },
+      onMood: (m) => { ownBody(); currentMood = m; body.setMood(m); setMoodTag(m); },
       onForm: (f) => body.setForm(f),
       onScheme: (s) => body.setScheme(s),
       onPaint: (anchors) => { answered(); body.paintColors(anchors); },
@@ -2521,6 +2524,7 @@ async function runReply(call, onSettled, { wake = false, unasked = false, asked 
 
   const { mood = 'calm', speech = '', form = null, scheme = null, morph = null, liquid = null, paint = null, score: scoreSteps = null, body: bodyBlock = null, room = null } = result || {};
 
+  ownBody();
   currentMood = mood;
   if (morph) body.setMorph(morph);         // the pace, before anything retargets
   body.setMood(mood);
@@ -2551,6 +2555,7 @@ async function runReply(call, onSettled, { wake = false, unasked = false, asked 
   else if (speech && !byCard) pushSpeak(speech);   // non-stream / local-brain fallback: speak the whole reply
   allIn = true;
   speaker.end();
+  if (!finished) typedOver = over;
 
   // Safety net: never strand the UI on busy if speech callbacks never fire.
   // A wordless turn (the presence chose silence) settles almost at once so the
@@ -2680,10 +2685,13 @@ async function handle(text, attachedImage, { private: priv = false, page = null,
     taken = true;
     waits?.take(r.wait, { foreign: stranger });   // (a memory that holds some marks every reply by itself: r.held, below)
   };
+  const works = (thing) => { if (there) social.make({ work: thing === null ? null : { who: presenceName(), thing } }); };   // that it is at it, said in the game
+  works('');
   // the page goes out with this turn: its links, by number, are the ones a reply follows (talk.sent)
   if (page?.view) talk.sent(page.view);
-  const r = await runReply((cb) => respondStream(text, { ...cb, image, attached: !!attachedImage, onText: (t) => { air(); cb.onText?.(t); }, paint: true, room: body.room?.(), lived: hosting && browse && theirs && !stranger ? lived.for(text) : null, presence: hosting,
+  const r = await runReply((cb) => respondStream(text, { ...cb, image, attached: !!attachedImage, onBuilding: (name) => works(name), onText: (t) => { air(); cb.onText?.(t); }, paint: true, room: body.room?.(), lived: hosting && browse && theirs && !stranger ? lived.for(text) : null, presence: hosting,
     hands: offered ? { ...roomHands.info(), ...(alone ? { alone } : {}) } : null, wait: hosting ? waits?.info() || null : null, holo: !!hosting && body.stage?.able(), heard: told, there, foreign, browse, page: page?.page || null, cue: page?.cue || '' }), takeWait, { wake: !priv, unasked, asked: theirs && !attachedImage && !page ? text : '' });
+  works(null);
   if (r?.cutIn) { if (r.begun) air(); return r; }   // they cut in: what they said has a turn of its own, or this one again with the rest
   if (roomGen === gen && !r?.notMe) air();
   // ITS MIND SAYS THAT WAS SAID TO SOMEONE ELSE (address.mjs): the line leaves the column, and it asks (wonderAt)
@@ -3073,7 +3081,7 @@ const holos = createHoloPlayer({
   take: () => { flow.stop(); busy = true; if (voice.isListening()) voice.stopListening(); score.cancel(); clearCaption(); chatInput.blur(); },
   give: () => { busy = false; setTimeout(() => first.filmOver(), 900); if (flushQueued() || tryHandsBack() || waits?.tryNow()) return; if (voiceMode) armListen(); },
   speaker: (onEnd) => voice.speaker({ ...settings.speakWith(settings.getActive()), onStart: () => {}, onLevel: () => {}, onEnd }),
-  room: () => body.room?.(), enterRoom: (env) => applyRoom({ env }),
+  room: () => body.room?.(), enterRoom: (env) => applyRoom({ env }, false), around: (lines) => body.aroundIt?.(lines), strike: () => body.strike?.(),
   note: (text) => toast(text, 7000), consent,
   report: (f) => (account ? sayNo({ what: `“${f.title}”`, kind: 'post', ref: f.id, toast: (t) => toast(t, 7000) }) : toast('Sign in to report it.', 5000)),
   // somebody else's, shared: a guest may watch too, and it is said in this browser's own voice. Not their presence's,
@@ -3110,7 +3118,7 @@ function wished(h, picture = null) { if (h?.place) places.ask(h.place, picture);
 const flow = createHoloFlow({
   stage: body.stage, fields: keyFields, said: () => recentTurns(6), note: (text) => toast(text, 7000), refused: reloaded,
   here: () => browsesHere() && !viewing() && !holos.playing && !!(account && myPresence), before: () => holos.stop(),
-  moves: () => holos.moves, talking: () => !!currentSpeak || voice.isListening(), room: () => body.room?.(), enterRoom: (env) => applyRoom({ env }),
+  moves: () => holos.moves, talking: () => !!currentSpeak || voice.isListening(), room: () => body.room?.(), enterRoom: (env) => applyRoom({ env }, false), around: (lines) => body.aroundIt?.(lines), strike: () => body.strike?.(),
   consent: () => consent({ kind: 'flow', terms: 'terms-flow', title: `Let ${presenceName()} flow?`, once: 'begin', always: 'begin, and do not ask again',
     note: `${presenceName()} performs with its whole body, writing the next few seconds while you watch the last. Talk to it, or touch it, and it answers.\n\nIt thinks the whole time it is on, with your own key or plan: roughly 5 to 10 cents a minute with Claude Opus and 1 cent with Claude Haiku, or that much of a plan. It stops when you press ✕, leave, or have not stirred for five minutes.` }),
 });
@@ -3262,7 +3270,9 @@ async function sayOutcome(done) {
 // here can think: a guest's first line used to be answered with how to buy a
 // mind. A sentence still is. The third thing said brings the card that offers
 // one, once they know what it would be a mind for.
-let wordsSaid = 0;
+let wordsSaid = 0, wornForThem = false;
+// What they had it wear is let go as its mind first speaks: it woke still a castle, and said it was a field of light.
+function ownBody() { if (!wornForThem || !canLive()) return; wornForThem = false; body.setShape(null); body.setScheme(myPresence?.scheme || 'stardust'); }
 function sayWord(text) {
   if (viewing() || canLive() || !nothingChosen() || firstOn()) return false;
   if (!account && /^(?:please )?(?:sign|log) ?(?:in|up|me in)$|^(?:create |make )?(?:an )?account$/i.test(text.trim())) { askIn(''); return true; }
@@ -3271,7 +3281,7 @@ function sayWord(text) {
   if (arriveGo?.stays && !first.on && !$('arrive')?.classList.contains('playing')) hideArrive(); else hideArriveSoon();   // typed: they have it, and the card is only in the way
   score.cancel();
   if (b.paint) body.paintColors(colorAnchors([b.paint])); else body.setScheme(myPresence?.scheme || 'stardust');
-  body.setShape(b.shape);
+  body.setShape(b.shape); wornForThem = true;
   showCaption(b.line, 'y3k');
   wordsSaid += 1;
   first.became();
@@ -3331,7 +3341,8 @@ function sendChat() {
   if (text) showCaption(text, 'you');
   // anyone listening (the chessboard's table talk) hears both sides of the chat
   if (text) window.dispatchEvent(new CustomEvent('y3k:chat', { detail: { role: 'you', text } }));
-  if (busy) { queueMessage(text, img, false); return; } // held until the current turn settles
+  // held until the current turn settles; and one that is only being read aloud settles now (it waited up to 37 seconds)
+  if (busy) { queueMessage(text, img, false); typedOver?.(); return; }
   handle(text, img);
 }
 
@@ -3483,7 +3494,7 @@ const first = createFirst({
       go.hidden = !button; go.textContent = button || '';
       c.classList.add('first'); c.classList.toggle('playing', line === null);
       arriveGo = () => first.press(); arriveGo.stays = true;
-      if (chatInput) { saidBefore ??= chatInput.placeholder; chatInput.placeholder = step === 'thing' ? 'a horse, a castle, your name…' : step === 'name' ? 'a name…' : saidBefore; }
+      if (chatInput) { saidBefore ??= chatInput.placeholder; chatInput.placeholder = step === 'thing' ? 'a horse, a castle…' : step === 'name' ? 'a name…' : saidBefore; }
       $('arrive-later').textContent = 'skip';
       c.hidden = false; clearTimeout(arriveTimer);
       document.addEventListener('click', onGlyph, true);
@@ -3495,7 +3506,8 @@ const first = createFirst({
 // the page's own classes, so a room, a game, the life and kode all have the plain box.
 const asks = createAsks({
   box: (line) => { if (chatInput && saidBefore === null && chatInput.placeholder !== line) { chatInput.placeholder = line; autoGrow(chatInput); } },
-  may: () => { const b = document.body.classList; return b.contains('in-home') && !b.contains('in-code') && !b.contains('in-life') && !b.contains('in-twenty') && !viewing() && !first.on && canLive(); },
+  may: () => { const b = document.body.classList; return b.contains('in-home') && (!b.contains('panel-open') || b.contains('in-void')) && !b.contains('in-code') && !b.contains('in-life') && !b.contains('in-twenty') && !viewing() && !first.on && canLive(); },
+  at: () => (!document.body.classList.contains('in-void') ? 'home' : document.body.classList.contains('no-building') ? 'nowhere' : 'world'),
   who: () => account?.id ?? null,
   store: () => localStorage,
 });

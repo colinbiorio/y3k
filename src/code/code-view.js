@@ -1073,6 +1073,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     closeSlash(); slash.el = null; slash.wrap = null;
     shortcuts.open = false; shortcuts.el = null;
     closePanel();
+    closePicture();                  // (a picture opened large goes with the room)
     closeCompareView(); cmp.key = null;
     document.removeEventListener('keydown', onKey, true);
     window.removeEventListener('y3k:chat', onChat);
@@ -2298,6 +2299,43 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (!r.ok) toast(r.error || 'could not change the mode');
   }
 
+  // A PICTURE THE CODER SHOWED (y3kode 0.3.64, y3k-code/show.mjs). The engine keeps a copy of it and gives it, by the
+  // name it made for it, only to a page of the account its conversation belongs to. This page asks once and holds it
+  // while it is open, as a data: address (the only kind of its own the site lets a page draw): it is drawn where it
+  // was shown (render/items.js showCard) and sent nowhere. One the engine could not be reached for is asked for again
+  // the next time it is drawn.
+  const PIC_TYPE = /^image\/(png|jpeg|gif|webp)$/, PIC_DATA = /^[A-Za-z0-9+/]+={0,2}$/, PIC_URL = /^data:image\/(png|jpeg|gif|webp);base64,/;
+  const PIC_WHY = { gone: 'this picture is no longer kept on this computer', 'other-account': 'this picture belongs to another account on this site', offline: 'y3kode is not reached, so the picture cannot be fetched' };
+  const pictures = new Map();   // the engine's name for it → { url } | { why } | the asking, under way
+  const PIC_HELD = 48_000_000;   // (characters of data: addresses, about 36 MB of pictures)
+  const picHeld = () => { let n = 0; for (const v of pictures.values()) n += v.url?.length || 0; return n; };
+  function pictureOf(id) {
+    const have = pictures.get(id);
+    if (have) return have;
+    const asking = cmd({ cmd: 'picture.get', pic: String(id) }).then((r) => {
+      const got = r?.ok && PIC_TYPE.test(r.type || '') && typeof r.data === 'string' && r.data.length <= 12_000_000 && PIC_DATA.test(r.data)
+        ? { url: `data:${r.type};base64,${r.data}` } : { why: PIC_WHY[r?.code] || 'the picture could not be fetched' };
+      if (got.url || r?.code === 'gone' || r?.code === 'other-account') pictures.set(id, got); else pictures.delete(id);
+      // (this page holds the newest forty, and PIC_HELD of them at most, oldest dropped first and never this one: a
+      // picture that is drawn keeps its own, and an older one is asked for again when it is next drawn)
+      for (const k of pictures.keys()) { if (k === id || (pictures.size <= 40 && picHeld() <= PIC_HELD)) break; pictures.delete(k); }
+      return got;
+    }, () => { pictures.delete(id); return { why: 'the picture could not be fetched' }; });
+    pictures.set(id, asking);
+    return asking;
+  }
+  // ...and opened large, over the room: a press anywhere or Esc puts it away (onKey), and stops nothing
+  let picBox = null;
+  function closePicture() { picBox?.remove(); picBox = null; }
+  function openPicture({ url, caption } = {}) {
+    if (!root || !PIC_URL.test(String(url || ''))) return;
+    closePicture();
+    picBox = h('div.cv-picbox', { role: 'dialog', 'aria-modal': 'true', 'aria-label': caption || 'A picture' },
+      h('img', { src: url, alt: caption || '' }), caption ? h('div.cv-picbox-cap', caption) : null);
+    picBox.addEventListener('click', closePicture);
+    (ui?.pane || root).append(picBox);   // (inside the room, as kode's own question is: the rails and the bar stay)
+  }
+
   // --- transcript ----------------------------------------------------------------------
   const ctx = {
     get agentName() { const s = currentSession(); return AGENT_NAME[s?.provider] || 'The coder'; },
@@ -2315,6 +2353,9 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     // already drawn are handed back and move into the new card, so redrawing a
     // card's head never redraws everything the subagent did.
     renderChild: (it) => els.get(it.uid) || draw(it),
+    // a picture the coder showed (y3kode 0.3.64): fetched from the engine once, and opened large on a press
+    picture: (id) => pictureOf(id),
+    openPicture: (p) => openPicture(p),
     answerPermission: async (it, decision, scope, message) => {
       const s = currentSession();
       if (!s || viewingSid) return;
@@ -3581,7 +3622,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       return done(r?.ok ? { ok: true, text: `${one ? `${one}\n\n` : ''}${listText(r.list, 3200)}` }
         : { ok: false, why: (r && (WHY_AI[r.why] || r.error)) || 'the site did not answer', ...(r?.list ? { text: listText(r.list) } : {}) });
     }
-    // one line for its person, left among their notifications (0.3.63; main.js `tell`): sent only where they have
+    // one line for its person, left among their notifications (0.3.65; main.js `tell`): sent only where they have
     // turned that on in this browser, with the folder's name; never for the hands, who speak in the room
     if (e.op === 'tell') {
       const of = S.sessions.get(e.sid);
@@ -4812,6 +4853,8 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (onSlashKey(e)) return;
     // the keys list is the thing on top: Esc puts it away and stops nothing
     if (shortcuts.open && e.key === 'Escape' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); showKeys(false); return; }
+    // so is a picture opened large: Esc puts it away and stops nothing
+    if (picBox && e.key === 'Escape' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); closePicture(); return; }
     // so is the comparison: Esc closes the view and stops nothing (the strip stays)
     if (cmp.view && e.key === 'Escape' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); closeCompareView(true); return; }
     const s = currentSession();

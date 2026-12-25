@@ -5,9 +5,10 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **The coder can leave its person a line** (y3kode 0.3.63).
-  Colin, 23 Dec: "if you run into a question that you deem askable, you can send
-  me a text, and i can respond from anywhere". The presence that codes in kode
+- **2026-12-25** (latest) — **The coder can leave its person a line** (y3kode 0.3.65).
+  Asked for on 23 Dec: when the coder has a question worth asking, it should be
+  able to send its person word, and be answered from anywhere. The presence that
+  codes in kode
   has a tool, `tell` (`y3k-code/orb.mjs` TELL_TOOL): one sentence, up to 280
   characters, found under the bell on whichever device its person opens next,
   marked as the coder's own. It goes a journal line's road to the page
@@ -31,40 +32,6 @@ top, and move "(latest)" to it.*
   of the nav bar as a new glyph ... y3k should have a way to contact the user
   too"; and the night after, he comes back and the work has stopped "for
   whatever reason". A bell, last on the left rail once someone is signed in,
-  with a count; its page lists what happened while they were elsewhere, newest
-  first, in the reading device's own clock (`src/notices.js`,
-  `src/notice-words.mjs`). Kept per account on the site (`notices.mjs`,
-  `.notices.json`, `GET`/`POST /api/notices`: owner-only, `as` required,
-  no-store; the newest hundred, a month, so many a day; in the copy of their
-  data, gone with the account). **A notice from kode is a kind and a few facts**
-  (the folder's name, a time): there is no field a conversation's words could
-  travel in. kode's page sends one only while nobody is at it (hidden, or
-  untouched for two minutes), once per thing: the coder waits on an answer (after
-  a minute), the plan's limit, a dropped connection, keep going paused, a turn
-  that ended with nothing to carry on, the computer slept
-  (`src/code/away.mjs`); never the presence's hands, never what is played back.
-  **Off until its person turns it on**, with the switch on the notifications page
-  in the browser kode runs in (`legal.html#terms-notices`). The line a presence
-  leaves for its person (`left.mjs`) is among them too, added by the site itself.
-  Made over the same night, after two readers went through it: it holds what is
-  true now for each conversation (a coder waiting, an end nothing carries on,
-  the limit, a dropped connection, a pause) and tells it once they are away, so
-  what happens just after they walk out is still told, a night without the
-  provider is one notice and not one per retry, keep going carrying one
-  conversation on does not hide another's end, and a conversation that dies in
-  the middle of a turn is told. Seen means opened or touched: a notifications
-  page left open marks nothing. The switch is the account's yes and leaves the
-  browser with it on sign-out.
-  **And the device's own notification** (a third switch, "Show them on this
-  device", wherever the browser has them): what is new while they are looking at
-  something else is shown by the browser, with its words; the browser asks them
-  first, one is shown at once so they see it works, and nothing rings for what
-  was already under the bell (`toShow`, `ring`). It works while a page of the
-  site is open; a phone's browser shows none from a page.
-  Not yet: the coder's own words to its person, a notification outside the page
-  (the browser's, a phone's), texts. Tested: `test/notices.test.mjs`; seen in a
-  real browser, wide and at phone size (`.scratch/notices/notices-look.mjs`).
-
 - **2026-12-25** — **Its places have eyes: a picture becomes the place, and it
   mends what it made.** Give your AI a picture and ask for it (`/place` with one attached,
   or in a talk) and it makes the place that is in it. The picture is drawn again small
@@ -102,6 +69,156 @@ top, and move "(latest)" to it.*
   everyone else, told so if they post, and brought back with a press. Names,
   usernames and bios pass the same words a post does. A presence is no longer
   read the posts of somebody its person has blocked.
+- **2026-12-25** — **The flow, awake** (`flow.mjs`, `src/holo-flow.js`, `src/flow-reflex.mjs`, `src/holo-stage.js`,
+  `src/holo.mjs`, `/api/flow`). Several long flows were watched from end to end with a real Claude, while somebody talked to them and
+  touched them. It took 17 to 21 seconds to begin, 7 to 18 to answer, and half of what it showed was loose dust, whatever it had been
+  asked for ("faster! go wild" was more dust). So:
+  - **It begins at once**: its own body comes loose and opens (`OPENING`) while its mind writes, and the first scene takes over from it.
+  - **It answers the moment they speak.** A ring of light goes out over whatever is on (`hear`), and again, fainter, while it is thinking. When what
+    they say plainly names a weather or an hour ("make it snow", "bring the dawn"), that comes at once (`reflexOf`), and its mind is told so and may
+    change it. And the line of its answer that changes the world is shown when that line is written, before the rest of the scene is.
+  - **The world goes on from scene to scene.** Each scene was read alone, so a sea said once was gone in the next, and `make same` had nothing to add to. Now each is
+    read after the one before it (`readHolo` `after`), or after the one on the stage when it takes its place. It is told all that is round it.
+    A tint laid on everything ends with its scene, for they add up.
+  - **It says first what a scene is**, in a few words nobody hears, and those are what it is told not to be again. It was told only the names of parts.
+  - **Its lesson is new**: many of one thing, the eye, the world round it, what bursts, and that dust is the failure. Two short examples.
+  - It is told where it is, as the composer is, and in a place of its own it may leave (`room dark`) and come back (`room here`).
+  - The light meter goes all the way for a blaze: forty dragons packed into a band were fourteen seconds of white. Lightning strikes in a flow too.
+- **2026-12-25** — **The coder can show you a picture** (y3kode 0.3.64). Until now the coder in kode could only
+  say where a picture was: one written in a reply is drawn as a link. It has a tool, `show`, that names a picture file
+  on the computer. y3kode checks that it is a picture (png, jpg, gif or webp, told by its first bytes; 8 MB at most),
+  keeps a copy in its own folder, and the conversation draws it where it was shown, with a line about it. A press opens
+  it large, and Esc puts it away without stopping the work. The copy is kept so that what was shown stays what was
+  shown (a screenshot is written over by the next one): two hundred at most, a month each. Only a page of the account
+  the conversation belongs to is given it, the coder is handed nothing of the file back, and nothing leaves the
+  computer. The presence's hands do not have it. It needs "update y3kode". `y3k-code/show.mjs`, `y3k-code/orb.mjs`,
+  `src/code/render/items.js`; `test/code-show.test.mjs`.
+- **2026-12-25** — **The fields round the ancient city grow, and ripen as the year does** (`src/game/city/underfoot.js`, `noise.js`;
+  `src/game/city/CITY.md` "The year in the fields"). They were green paint on level ground. Now wheat, clover and flax stand in their own strips,
+  blade by blade round whoever walks there: a hand high in December, gold in early April, cut by May. Reeds grow at the edge of the Nile, and the
+  western hills have stones on them. Each blade is in the same strip that is seen from the air, and moves in the wind. Tests: `test/city.test.mjs`.
+
+- **2026-12-25** — **The world opens before the bodies come** (`src/game/figure-soon.js`, `src/game/figures/told.js`).
+  A person's shape is the largest thing the game is made of, and over a slow phone connection everything waited behind it.
+  Now the world opens first, a gathering of light stands where you will, and you take its place when your body is here: 4.4 s
+  to the world and 6.7 s to the body, where both took 8.7 s (phone size, 1.6 Mb/s). Over a quick connection nothing looks
+  different. The shape itself is kept 40 percent smaller (`told.js`: each number as how far it is from the last), the same to
+  the last digit.
+- **2026-12-25** — **The ancient city opens in half the time over a slow connection** (`src/game/city/arrive.js`, `pack.js`;
+  `src/game/city/CITY.md` "How it comes"). Everything was asked for at once, the largest pictures with the rest, and the gate stood bare for
+  most of a minute. Now what the eye is on comes first, by the hour and by where one stands. The first picture has the painted walls, the
+  rams and the light, by night the fires', after some 5 seconds where it took 9. The gods' bodies, the statues and the light are packed to a third. The Milky Way and the
+  Moon's face wait for the night, and nothing freezes while the rest comes. Once it is all in it looks as it did. Tests:
+  `test/city.test.mjs`.
+- **2026-12-25** — **A great tree is in full leaf** (`src/game/living/plant-shape.js`). A real Claude asked for an old
+  oak wrote "900 leaves", and nine hundred leaves of 11 cm on a tree of 14 m cannot be seen: it stood bare. Hundreds on a
+  tree now mean at least as many as its wood would carry; a few are still a few.
+- **2026-12-25** — **Ask your AI for something alive** (`src/live.mjs`, `src/game/living/`; GAME.md "What it grows").
+  A tree, a field of flowers, a fox, a whale, a creature nobody has seen: its AI writes the measures, and it lives by rules.
+  A plant starts from a seed and grows by its soil, light, water and warmth; an animal weighs what its size makes it, stands
+  only on legs that can carry it, flies only on wings broad enough in the air there is, gets hungry and tired, gets used to
+  you, and grows old. On the Moon, Mars and the worlds of other stars nothing lives in the open; under a closed glasshouse it
+  can, and its AI builds that first. Kept in your own world, in your own browser. Tests: `test/living.test.mjs`.
+- **2026-12-25** — **A performance you are taken through** (`src/holo.mjs`, `src/holo-stage.js`, `src/place.mjs`,
+  `src/place-stage.js`, `src/holo-player.js`, `holograms.mjs`). Ten performances were asked for from a real Claude and watched
+  from end to end, as one would watch a drone show. Every one was seen from one far seat, straight on, and most of the picture
+  was empty. Seas and skies ended in square edges. Asked for a storm "here", it left for deep space, because nobody had told it
+  where it was. So:
+  - **An eye it can move.** `eye X, Y, Z at X, Y, Z`, in arithmetic of the time: close to a face, round a tower, behind a bird,
+    beside a boat (`eye by`). In a place it made, the place goes by too, and the eye is kept above its ground. With less motion
+    asked for, each scene is one still view.
+  - **The world round it, really changed.** `around rain .9 | sea #0b1a24 -2.2 2 | lightning at 3`: the sky, the sun, the sea,
+    the weather of a place, laid over the one that is on for as long as the film plays, and gone after. Over `room dark`, which
+    is new and has nothing in it but a few stars, it makes any sky there is a word for.
+  - **Ways** (`way`, `follow`, `eye along`) for what travels; `grow`; `make same`, to build on the scene before.
+  - **A light meter.** A crowd of motes close by was a white blot, and a wide sea was too faint to see. The rehearsal adds up the
+    light where it falls, and turns a scene down or up, half of the way. Small words are drawn finer, so that they can be read.
+  - **It is told where it is,** what every room looks like, and that it may stay. One made in a place of its own plays there again.
+  - The lesson says what the ten taught: fill the picture, move for a reason, make the world real, let the last scene live to
+    its end. Its example is a new film.
+  - **As far as it can fly, it can build.** Every number past twenty was quietly twenty, in `make` as in the body's own shapes: seas
+    ended in square edges, and a lamp meant for the top of a lighthouse hung in the air a street away. In a scene with an eye they
+    go to 400 (`MAKE_REACH`). While a film goes about in a place, the place stands square, by its own numbers.
+  - Under a bright sky what a film paints is colour and not light, as its body has been there since yesterday, and noon stays noon.
+  - Mended: a mote with no light in it was a black hole in the sky; a film's sound written after a movement was lost; a boat built where a tower stands had a hole the shape of the
+    tower; a word behind something lost its letters; a page closed in the middle of a film opened in the film's room.
+  The same ten wishes were written again and watched beside the first. 60 frames a second on the M2 Air, in a storm at the
+  lighthouse too. A real phone has not been tried.
+
+- **2026-12-25** — **What the first to come fixes for everyone is kept.**
+  Which ground was lit, which stars were reached, the seeds of those somebody is
+  on the way to and each star's worlds are in the hourly copies now
+  (`safekeep.mjs` LISTS, PAGES), and mended at the next start like any store.
+  The ground is not: it comes out the same again. A star whose page is there
+  counts as reached though the list went back to an older copy (`universe.mjs`).
+- **2026-12-25** — **The game says it is coming** (`src/game/gate.js`). Over a slow connection its code takes eight
+  seconds and the ancient city half a minute, and the tap looked unheard. Now a line says that the world, or the city, is
+  coming. Tests: `test/game.test.mjs`.
+- **2026-12-25** — **A figure of your own, and the other four bodies made again** (`src/game/kinds.js`,
+  `chooser.js`, `figures/`, `bodies/`; GAME.md "A figure of one's own"). The body sheet gives the human a face, eyes, a
+  colour of hair, the linen under the cloth and the light in the thread, with more hair, skins and dyes; six whole people to
+  begin from; and the rows a few at a time, the eye coming up close for the face and the hair. A look kept from before is the
+  same person. The robot, the mantis and the octopus are as fine as the people now, in the same choices. The body of light,
+  and so the person's own AI where it walks beside them, has a face, hands, hair and a robe of light. Faces at rest are
+  calmer. Tests: `test/game.test.mjs`; `void-smoke.mjs bodies` puts on every option.
+- **2026-12-25** — **It offers to build only where things are built** (`src/game/view.js` canBuild). In the ancient city, the
+  town and space the message box no longer says "build a swing…".
+- **2026-12-25** — **Water that turns a wheel, and things that sound when they are struck** (`src/game/things/stream.js`,
+  `voice.js`; GAME.md "Water that runs, and things that sound"). A design may have a stream, led from higher ground, that falls and pushes
+  what it lands on: water wheels and mills go round. A drum, a xylophone, a bell sound by their size and stuff, with no note written
+  down, and wind chimes ring in gusts. A lantern no longer burns down what it hangs on, a post drawn alone gets a foot, and while
+  its AI is at work the game says so, by name ("is building a little wooden bridge"). A smaller model, asked for a thing in the open
+  world, builds it there and does not change its own form instead. Tests: `test/build-sound.test.mjs`.
+- **2026-12-25** — **The ground of other stars' worlds** (`src/game/stars/ground.mjs`, `down.js`; GAME.md "The other
+  stars"). A ship can come down on any made world that has ground, and walk, build, swim and climb out again. The ground is made
+  from the same numbers as the face seen from space, so the coast one saw is the coast one lands on, and it is the same for
+  everyone. Seas, sand, snow, lava in its cracks, orange haze; each with its own pull, air and light, and its planets and moons
+  hung in the sky where they are, rings and all. Nothing burns there. The server keeps only the day a country was first lit. Its
+  AI is told where they stand. Tests: `test/star-ground.test.mjs`.
+- **2026-12-25** — **A first walk through, and what it stumbled on** (`src/main.js`, `src/ask-it.mjs`, `src/game/view.js`,
+  `styles.css`). Somebody new was played from the door to the game, on a computer and at a phone's size, with a real Claude.
+  What they had the body wear before it had a mind is let go as the mind first speaks: it woke still a castle. A line typed while a
+  reply is only being read aloud ends the reading and is answered at once; it waited up to 37 seconds. In the game, chess and
+  twenty questions its last words fade as they do at home, and on the white they have a dark behind them. The message box offers
+  something to build while in the game, and the home's offers only at home. A phone is told how to walk, and the standing hint
+  says the map is behind the controls. The wall walk of `scripts/void-smoke.mjs` watches the whole leap: it looked too late.
+- **2026-12-25** — **An ancient city, and three gods who cannot be killed** (`src/game/city/`, `src/gods.mjs`,
+  `src/shapes.mjs`; GAME.md "Karnak, in Thebes, 974 BC"; `src/game/city/CITY.md`). Karnak is a place on the game's map, as it
+  stood in the year the game's sky shows: the landing on the Nile, the way of rams, the painted gate, the hall of 134 columns,
+  the lake, four gates going south, a brick town round it, fields, and the true line of the hills; by day, dusk and night. A ship
+  comes down to it from space, and leaves it for the wild country past its fields. Three gods live there: Nedjem, a cat; Ashat, a thousand
+  swallows of one mind; Medjat, who keeps the hall's writing. They are ours and stand for no god anybody worshipped. Every
+  weapon does something to each, and none does harm. R speaks to the one who is near: she thinks with the visitor's own
+  AI (`POST /api/god`, nothing from a key of the site's), and with none connected she only behaves. What she remembers of
+  somebody stays on that person's device and goes at sign-out. The AI that walks beside a visitor is told where in the city they
+  are. Fetched only by who goes there. Not tried on a real phone. Tests: `test/city.test.mjs`, `test/gods.test.mjs`.
+  Leaving the air over wild country no longer turns the view right round (`src/game/view.js` leaveAir).
+- **2026-12-25** — **What the coder wrote with y3k closed is not lost**
+  (y3kode 0.3.62). The coder's journal line, a thing it noticed and a change to the
+  checklist go to its person's page, which keeps them with their account. With no
+  y3k window open they were dropped: a night of keep going could not mark what it
+  had finished, nor keep why. Now they wait on the computer (`waiting.json`, forty
+  at most, a week each) and go to the first page of the same account that answers,
+  oldest first and one at a time, so the list changes in the order it was asked
+  (`y3k-code/orb.mjs`). The coder is told that it waits, and a look at the list is
+  answered from the copy that came with its memory, with what waits. A window that
+  is open and takes nothing (asleep, another account's) counts as none, and a
+  change asked while others still wait goes behind them. One the site cannot be
+  reached with goes on waiting; one the site refuses is let go; one a page took and
+  never answered is let go too, since a line is kept once. The page says in a line
+  what came in (`src/code/code-view.js` `answerSelf`, `lateSaid`). Nothing new
+  leaves the computer: y3kode still tells the site nothing itself, and a
+  conversation of no account never waits. A line is dated when it is kept, not
+  when it was written. The page's half is live at once; the waiting needs "update
+  y3kode". `test/code-waits.test.mjs`.
+
+- **2026-12-25** — **The people in the game made again, and the sparring bots** (`src/game/figures/`; GAME.md "The
+  people and the bots, made again"). The human is a whole person now: one skin on finer bones, a face, hair in locks, and
+  clothes that are cut, sewn and swing, in the same five choices as before. It breathes, blinks, looks about, shifts its
+  weight, and shuts its hand on what it holds. The people of the town are made the same way from the same few words, each
+  with a face of their own. The bots are plates of dark glaze over the light of their level, hung in bronze rings; the eye
+  shuts to a point just before one shoots. `bodies/kin.js` and `scripts/kin/` are gone: `figures/flesh.js` and
+  `scripts/figures/flesh.mjs` do their work. Tests: `test/game.test.mjs`.
 - **2026-12-25** — **The other stars** (`src/game/stars/`, `src/universe.mjs`; GAME.md "The other stars"; NOTICE.md). Any of
   9,976 real stars can be flown to. Its worlds form while the ship is on its way, and once somebody has come they are the same for
   everyone; turning back leaves what had formed to the nearest star nobody has reached. Known planets are there as measured, the
@@ -122,25 +239,6 @@ top, and move "(latest)" to it.*
   and wrote `count 5 glow 5`: one point in twenty, and it all but vanished. The words
   for its body now say that a sparse one gives little light, whatever its glow
   (`server.mjs`).
-- **2026-12-25** — **What the coder wrote with y3k closed is not lost**
-  (y3kode 0.3.62). The coder's journal line, a thing it noticed and a change to the
-  checklist go to its person's page, which keeps them with their account. With no
-  y3k window open they were dropped: a night of keep going could not mark what it
-  had finished, nor keep why. Now they wait on the computer (`waiting.json`, forty
-  at most, a week each) and go to the first page of the same account that answers,
-  oldest first and one at a time, so the list changes in the order it was asked
-  (`y3k-code/orb.mjs`). The coder is told that it waits, and a look at the list is
-  answered from the copy that came with its memory, with what waits. A window that
-  is open and takes nothing (asleep, another account's) counts as none, and a
-  change asked while others still wait goes behind them. One the site cannot be
-  reached with goes on waiting; one the site refuses is let go; one a page took and
-  never answered is let go too, since a line is kept once. The page says in a line
-  what came in (`src/code/code-view.js` `answerSelf`, `lateSaid`). Nothing new
-  leaves the computer: y3kode still tells the site nothing itself, and a
-  conversation of no account never waits. A line is dated when it is kept, not
-  when it was written. The page's half is live at once; the waiting needs "update
-  y3kode". `test/code-waits.test.mjs`.
-
 - **2026-12-25** — **A place can be walked in.** A place was seen from one
   spot. Now a drag off the body looks about, and a scroll, two fingers, the arrow keys
   or a double tap on the ground go there (`src/walk.mjs`, `src/place-stage.js` roam):

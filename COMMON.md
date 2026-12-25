@@ -14,8 +14,11 @@
 5. **Beside anything a stranger made: report and block**, with `sayNo({ kind: 'left', ref: id, handle, who })`
    (src/say-no.js). It must be reachable by touch and by keyboard, in the game too.
 6. **Limits** are in `common.mjs` LIMITS: 16 kB a thing, 40 a day, 200 a person, 12 of one person's and 40 in all within
-   40 m, 6 MB together. Pass `clear` to `leave` for arrivals, gates and doors, or somebody will be walled in.
-7. **The keeper can stop it.** Closed, nothing new can be left. What stands goes on standing.
+   40 m, 400 kB each, 6 MB together, and twelve tries a minute. Pass `clear` to `leave` for arrivals, gates and doors, or somebody will be walled in.
+   A kind's reader may be slow, so it is asked last. Only the day a thing was left is kept, never the hour.
+7. **Three reports from three people hide a thing** from all but its maker until the keeper has looked (`safety.waits`).
+   Somebody set aside can leave nothing new, and can always take back what is theirs.
+8. **The keeper can stop it.** Closed, nothing new can be left. What stands goes on standing.
 
 ## The gods
 

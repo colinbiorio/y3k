@@ -182,6 +182,15 @@ that came with its memory. y3kode sends nothing to the site itself: the page
 carries each, as it always has, and says in a line what came in. A conversation
 of no account does not wait, and a recall is never kept for later.
 
+The coder can show its person a picture (0.3.64): its `show` tool names a
+picture file, and y3kode checks that it is one (png, jpg, gif or webp, by its
+first bytes; 8 MB at most) and keeps a copy here (`pictures/`: two hundred at
+most, 100 MB in all, a month each, the oldest going first). The conversation's
+page asks for that copy by the name y3kode made for it, never by a path, and
+only a page of the same account is given it. The coder is told whether it was
+shown, and nothing of the file. Nothing leaves the computer. The presence's
+hands do not have the tool.
+
 **Updating it.** When the site has a newer y3kode, *Update y3kode* in
 Settings → Brain asks you first, here and in the approval window. On a yes it
 fetches that version from the site it was started for, checks it is y3kode at
@@ -426,7 +435,7 @@ asked of the page on a journal line's road (`self.ask`, `self.claim`,
 items go with its memory into each conversation (`engine.mjs` selfBlock). Nothing
 of it is kept on this computer.
 
-**A line for its person (0.3.63).** Colin, 23 Dec 2026: "if you run into a
+**A line for its person (0.3.65).** Colin, 23 Dec 2026: "if you run into a
 question that you deem askable, you can send me a text, and i can respond from
 anywhere". The presence that codes here has a tool, `tell` (`orb.mjs`
 TELL_TOOL): one sentence, up to 280 characters, that its person finds among
