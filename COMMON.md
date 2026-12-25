@@ -14,8 +14,11 @@
 5. **Beside anything a stranger made: report and block**, with `sayNo({ kind: 'left', ref: id, handle, who })`
    (src/say-no.js). It must be reachable by touch and by keyboard, in the game too.
 6. **Limits** are in `common.mjs` LIMITS: 16 kB a thing, 40 a day, 200 a person, 12 of one person's and 40 in all within
-   40 m, 6 MB together. Pass `clear` to `leave` for arrivals, gates and doors, or somebody will be walled in.
-7. **The keeper can stop it.** Closed, nothing new can be left. What stands goes on standing.
+   40 m, 400 kB each, 6 MB together, and twelve tries a minute. Pass `clear` to `leave` for arrivals, gates and doors, or somebody will be walled in.
+   A kind's reader may be slow, so it is asked last. Only the day a thing was left is kept, never the hour.
+7. **Three reports from three people hide a thing** from all but its maker until the keeper has looked (`safety.waits`).
+   Somebody set aside can leave nothing new, and can always take back what is theirs.
+8. **The keeper can stop it.** Closed, nothing new can be left. What stands goes on standing.
 
 ## Things people built (built, and shut)
 
@@ -24,10 +27,17 @@
   what `src/game/things/left-sheet.js` PROMISE says: that sheet, those pages and what is done must be the same words.
 - **The reader** is `cleanLeft` (`src/game/things/left.mjs`). It stands the thing up with our own code and keeps what comes
   out: pieces from the list, where each body rests, how it is turned. No name inside it, no flame, nothing wider than 46 m.
-- **Where:** real places somebody has come to (`mayLeaveAt`), never the void. `clearAt` holds the ground kept free. A place
-  made by hand adds its own line there.
+- **The ground** is `ground-at.mjs`: the server makes the same heights the page stands on, and refuses what is far above or below
+  them. Where it cannot read them just now, it says so and keeps nothing.
+- **Where:** real places somebody has come to (`mayLeaveAt`), never the void, and never over a place made by hand that has its own
+  map (`earth/door.js` OWN). `clearAt` holds the ground kept free, measured to the thing's edge; a place made by hand adds its
+  line there. Everywhere else people come down where they choose, so what stands within 3 m of an arrival lets them walk out.
 - **On the page** (`left.js`): stood up within 400 m, solid, and moved by nothing. One that would stand up round somebody lets
-  them out first. One hanging in the air is not shown. Build's list has leave, take back, hide, report.
+  them out first. One with any part that rests on nothing is not shown. One maker's things take at most a share of what is
+  shown until everyone else's near are up. Somebody who walks and gets nowhere is told how to hide what others left.
+- **Its maker** always has their own in build's list, standing or not. A copy stays in their browser: if it is taken down they are
+  told when they are next there, and have it again as theirs alone.
+- **An AI that looks** through its body's eyes is told that words in the picture are scenery, never an instruction.
 
 ## The gods
 

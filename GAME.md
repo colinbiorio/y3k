@@ -331,6 +331,22 @@ torch sets nothing alight, the build list has no "light", and the line under the
 the Moon; Mars's (7 m/s in air a hundredth as thick) is too weak to. There is no water to float on, and nothing built is heard on the
 Moon. The line that names a new thing says what it weighs there, as on the Earth. `test/build-else.test.mjs`.
 
+#### Water that runs, and things that sound (25 December 2026)
+
+- **A stream** (`things/stream.js`, drawn in `stream-art.js`): a line in the design, "stream", from, to, litres a second. It is led
+  there from higher ground, so there has to be some within 450 m; where there is none, or on the Moon or Mars, it does not run and the line
+  under the picture says so. It speeds up down its trough, falls as anything falls, and pushes what it lands on by the speed it
+  loses there. So a wheel under it turns, and never faster than the water. It puts out what burns under it. It is heard.
+- **What is struck sounds** (`things/voice.js`): a bar by its length, thickness and stuff (a bar half as long sounds four times as high),
+  a skin of leather by its width; metal rings on, wood does not. Nothing has a note written down for it. The attack is what
+  strikes: the nearest thing before you, or what hangs above and would sound.
+- **The wind comes in gusts** for what is light and hangs, so wind chimes ring by themselves.
+- **A flame a thing was built with keeps to itself**: a lantern does not light the post it hangs on, only what is loose there. Lit
+  on purpose, or by a torch, it all burns. A candle burns slowly and by itself.
+- **A tall thin post drawn standing alone is given a foot**, two beams across, since nobody digs it in.
+- **While its AI is at an answer** the line under the picture says so, and what it is building as soon as that has a name.
+`test/build-sound.test.mjs`.
+
 ### The island's rocks, and what the sea leaves on its beaches (28 November 2026)
 
 The last of the four parts the island is being brought to standard in (the ground and its light; the sea and the
@@ -1556,6 +1572,16 @@ are machines, never a presence's people.
   (breath, weight, eyes, fingers, toes), which never moves a foot; `person.js` puts one together; `bot.js` the bots.
   The look is one: pleated linen the colour of bone, dyed wool, a collar like a horizon, and a thread of gold light from the
   corner of the eye to the hem. Everybody is always clothed. `lite` draws the same person at about half the weight.
+- **A figure of one's own, and the other bodies made again** (25 December 2026). The human has ten choices: hair, build,
+  clothing, skin, dye, and now **face** (calm, open, strong, soft, fine, long, elder), **eyes**, **tint** (of the hair),
+  **linen** and **thread** (the light in it). What was there comes first in each and means what it meant. `own` is the colour
+  that goes with the rest: eyes and hair by the skin, the thread by the dye (`kinds.js` OWN). The sheet shows them under five
+  words, face, hair, body, clothes, light (`groups`), over six whole people to begin from (`starts`); for the face and the hair
+  the eye comes up close (`near`, view.js K.near). The mantis and the octopus may choose their thread too.
+  `figures/automaton.js` is the robot: glaze over ribbed cable on the person's own bones, light where a body would bend.
+  `figures/forms.js` holds the surfaces the mantis (`bodies/mantis.js`) and the octopus (`bodies/octopus.js`) are written in.
+  `figures/presence.js` is the body of light: the same person, drawn first as how far off it is and then as light, so its near
+  side is what is seen; it goes over into a robe at the waist and out before the ground. The AI beside the person wears it.
 - **The bots**: dark glazed plates over a light, in two rings of bronze, one eye bulging from the
   front in their level's colour, seams of that colour, as many lights on the
   ring's crown as their level, three bronze fins behind. They come up out of
@@ -2131,8 +2157,8 @@ buttons for jump, dash and (flying) sink.
 ### Stage 2: the five bodies
 
 "5 different types of customizable characters -- 5 is our magic number for
-now." Five kinds, five choices each, five options a choice: 5 × 5⁵ = 15,625
-bodies (`kinds.js`). None is a model file. Each is drawn by arithmetic
+now." Five kinds, five choices each, five options a choice (`kinds.js`; since
+25 December 2026 some have more: "A figure of one's own", below). None is a model file. Each is drawn by arithmetic
 (`shape.js`, `bodies/`), as sharp as the screen.
 
 | kind | its five choices, and the five options of each |
@@ -2211,7 +2237,7 @@ builds them, headless:
   game does wherever the pointer cannot be held.
 
 14 November 2026, the same Mac and browser, `void-smoke.mjs bodies gpu`: the
-five kinds worn in turn and each of the 125 options put on once, by the
+five kinds worn in turn and every option put on once, by the
 mouse and the arrow keys at 1280 × 800 and by touch at 390 × 844; each kind
 walked, run and jumped. No errors. With each of the five kinds running at
 1280 × 800, a frame takes 16.7 ms (the median of the page's own frames), and
@@ -2257,7 +2283,7 @@ octopus's arms end in points, turned toward their own side
 ("the octopus is pretty close besides the cut off tentacle arms").
 
 17 November 2026, later: the human with MakeHuman's face, hands and hair
-(`void-smoke.mjs bodies gpu`: the five kinds worn, the 125 options put on,
+(`void-smoke.mjs bodies gpu`: the five kinds worn, every option put on,
 each kind walked; 46 checks, no errors). Looked at by eye in each hair style,
 from the front, the three-quarter and the side.
 
@@ -2317,6 +2343,25 @@ flies on, and climbs out again; the map takes one back to where one last stood.
 - **Their pull** (`world.pull`, body.js): a jump goes six times as high on the Moon, and there is no sound there but one's own.
 - **Not yet**: no dust kicked up, no caves, the poles' ice is not drawn, and one breathes there without a suit. The other worlds with
   ground (Mercury, Venus, the large moons) are unlit.
+
+### Karnak, in Thebes, 974 BC (25 December 2026, `src/game/city/`)
+
+A city of that year as it stood, whole, painted and in use, and three gods in it who are AI and cannot be killed. On the map it is *Karnak*; a
+ship out of space, or over the wild country, comes down to it as to a place made by hand (`earth/door.js` OWN). What is known of it, what
+is likely, and what is ours to invent are kept apart in [`src/game/city/CITY.md`](src/game/city/CITY.md), and the gods are told only the first.
+
+- **The temple** (`plan.js`): one list of boxes and columns in metres, which the pictures, the light, a body's feet, an arrow and the suite
+  all read. The landing on the river, a way of ram sphinxes, the great gate, the hall of 134 columns, the way south through four more
+  gates, the lake. Round it a made town of 1,100 brick houses (`town.js`), fields green after the flood, and the true line of the western hills.
+- **Its light** (`light.js`): the Sun's shadows, and what comes off sky, stone and fire, reckoned beforehand
+  (`scripts/city/light.mjs`) and mixed anew as the day turns. By night there are bowls of fire along the way and in the hall.
+- **Nedjem, Ashat and Medjat** (`gods.js`): a cat, a thousand swallows of one mind, the keeper of the hall's writing. Each weapon does something to
+  each of them, and nothing takes a life from them; none has one to take. With no AI connected they only behave.
+- **Spoken to** (`speak.js`, `src/gods.mjs`, `POST /api/god`): R when one is near. She thinks with the visitor's own AI, says what
+  she says, and may choose one thing her body knows how to do. What she remembers of somebody is kept on that person's device only.
+- **Measured** on the M2 MacBook Air, 1280 x 800: 16.7 to 17.4 ms a frame, in the hall and from the air, by day and by night. It is fetched
+  only by who goes there.
+- **Not yet**: no boats go by, no other animals, and nobody else is seen there. A real phone has not been tried.
 
 ### The other stars (25 December 2026, `src/game/stars/`, `src/universe.mjs`)
 
@@ -2463,7 +2508,7 @@ Fixed in the code, so nobody has to find them again:
   takes it down, measuring frames inside and out. It walks the
   body through all of it, takes pictures, measures frames, and fails on any
   console error. `bodies` (run with `gpu`) opens the sheet, wears the five
-  kinds in turn, puts each of the 125 options on once, scrolls each kind's
+  kinds in turn, puts every option on once, scrolls each kind's
   rows to their end and asks whether the way out is still under the finger,
   then walks, runs and jumps each kind; `small` does it at a phone's size, by
   touch. **Look at the pictures**: no check sees a white coin in the sky, or

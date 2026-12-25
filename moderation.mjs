@@ -98,9 +98,13 @@ export function moderateText(text) {
 }
 // A NAME stands where strangers and children meet it, with nothing round it to say how it was meant. So it is held to more
 // than a post is: nothing that wishes somebody dead, no praise of the worst, and no way to reach a person elsewhere.
-const NAME_BLOCK = ['kill yourself', 'kys', 'hang yourself', 'heil hitler', 'hitler', 'nazi', 'swastika', 'porn', 'rape', 'rapist', 'fuck', 'fucker', 'fucking', 'cunt', 'whore', 'slut', 'pussy'];
-const REACHES = /https?:|www\.|[a-z0-9-]\.(?:com|net|org|io|gg|me|co|app|xyz|link|ly)\b|\S@\S+\.\S|(?:\d[\s().-]?){9,}\d|\b(?:snap(?:chat)?|insta(?:gram)?|discord|telegram|whatsapp|kik)\b/i;
+const NAME_BLOCK = ['kill yourself', 'kys', 'hang yourself', 'heil', 'hitler', 'fuhrer', 'white power', 'gas the', '1488', 'kkk', 'nazi', 'swastika', 'porn', 'rape', 'rapist', 'fuck', 'fucker', 'fucking', 'cunt', 'whore', 'slut', 'pussy'];
+// signs that are only ever one thing, and names that pass for the site's own
+const SIGNS = /[\u5350\u{1F595}]|\u{1F1F0}{3}/u, OURS = /\b(?:y\s*3\s*k|year\s*three\s*thousand|airden|4irden|anthropic|claude|admin(?:istrator)?|moderator|official)\b.*\b(?:staff|team|admin|support|notice|official|moderator|security|warning)\b|\b(?:staff|admin|support|notice|official|moderator|security|warning)\b.*\b(?:y\s*3\s*k|year\s*three\s*thousand|airden|4irden|anthropic|claude)\b/i;
+const REACHES = /https?:|www\.|[a-z0-9-]\.(?:com|net|org|io|gg|me|co|app|xyz|link|ly)\b|[a-z0-9-]\s+dot\s+(?:com|net|org|io|gg|xyz)\b|\S@\S+\.\S|(?:\d[\s().-]?){9,}\d|\b(?:snap(?:chat)?|insta(?:gram)?|discord|telegram|whatsapp|kik)\b/i;
 export function moderateName(name) {
   if (finds(TEXT_BLOCK, name) || finds(NAME_BLOCK, name)) return { safe: false, reason: 'contains blocked language' };
+  if (SIGNS.test(String(name || ''))) return { safe: false, reason: 'contains blocked language' };
+  if (OURS.test(String(name || '').normalize('NFKC'))) return { safe: false, reason: 'passes for the site itself' };
   return REACHES.test(String(name || '')) ? { safe: false, reason: 'a way to reach somebody' } : { safe: true, reason: '' };
 }

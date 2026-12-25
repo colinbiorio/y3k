@@ -28,7 +28,7 @@ import { heardFrom, HEARD_HINT } from './src/address.mjs';
 import { clipFrom } from './src/sound.mjs';
 import { MAY_I, mayAsk, overThem, decided, STILL_MS } from './src/mayi.mjs';
 import { thereFrom, THERE_HINT, parseWalk } from './src/there.mjs';
-import { parseBuild } from './src/build.mjs';
+import { buildBegun, parseBuild, BUILD_LAST } from './src/build.mjs';
 import { livedFrom, LIVED_HINT } from './src/lived.mjs';
 import { ENVIRONMENTS } from './src/rooms.mjs';
 // The rooms by name, for the lesson (SYSTEM, below) — from the list itself, so
@@ -63,7 +63,8 @@ import * as worn from './worn.mjs';
 import { left, forgetLeft } from './left.mjs';
 import { hours, forgetHours, allowed as hoursDoor, TOKEN as HOURS_TOKEN } from './hours.mjs';
 import { createEarthLight } from './src/game/earth/light.mjs';
-import { cleanLeft, clearAt, mayLeaveAt } from './src/game/things/left.mjs';
+import { cleanLeft, clearAt, mayLeaveAt, nearGround } from './src/game/things/left.mjs';
+import { createGroundAt } from './src/game/things/ground-at.mjs';
 import { createUniverse } from './src/universe.mjs';                    // the stars somebody has reached
 import { createFirstReplies, trimmed, FIRST_HINT, FIRST_MODEL, OUT_MAX } from './first-replies.mjs';
 import * as holograms from './holograms.mjs';
@@ -73,6 +74,7 @@ import * as places from './places.mjs';
 import { mendAsk, PLACE_HINT, placeAsk, placeSystem, standsIn } from './places.mjs';
 import { PLACE_MAX_TEXT, placeWhole, readPlace } from './src/place.mjs';
 import { FIRST_PLACES } from './src/first-places.mjs';
+import { GOD_IDS, GOD_SAY_MAX, godAsk, godSystem, NOTES_MAX, PAST_MAX, readGod } from './src/gods.mjs';
 import { HOLO_MAX_TEXT, holoWhole, publicHolo, moveName, readLiving, readHolo, readMoves } from './src/holo.mjs';
 import { FIRST_MOVES } from './src/holo-moves.mjs';
 import { cleanMade } from './src/make.mjs';
@@ -162,12 +164,13 @@ const blockList = (uid) => safety.blocksOf(uid)
 // kind is opened by giving `common.kinds` the reader that checks it. Until one is, nothing can be left.
 // THE SWITCH: shut unless UNIVERSE_OPEN=1. Shut, nothing is kept, and what was left is shown to nobody but whoever left it, who can still take it away.
 const UNIVERSE_OPEN = process.env.UNIVERSE_OPEN === '1'; if (UNIVERSE_OPEN) common.kinds.thing = cleanLeft;
+const groundAt = createGroundAt({ square: (...k) => earthLight.square(...k), made: (key) => universe.worldOf(key) });
 // WHO MAY SEE WHAT SOMEBODY LEFT: the only way to ask common.near and told.deeds. Not somebody they have blocked, not
 // somebody set aside, not a thing they have reported themselves. `viewerUid` null: a guest, or everyone at once.
 function onCommon(viewerUid) {
   const owners = new Set(safety.blocksOf(viewerUid).map((id) => presences.byId(id)?.ownerUid).filter(Boolean)), said = safety.reportedBy(viewerUid, 'left');
   const person = (uid) => uid === viewerUid || (!owners.has(uid) && !safety.isAside(uid));
-  return { row: (r) => person(r.uid) && !said.has(r.id), deed: (d) => person(d.uid) && (!d.ref || (!!common.byId(d.ref) && !said.has(d.ref))) };
+  return { row: (r) => person(r.uid) && !said.has(r.id) && (r.uid === viewerUid || !safety.waits('left', r.id)), deed: (d) => person(d.uid) && (!d.ref || (!!common.byId(d.ref) && !said.has(d.ref) && !safety.waits('left', d.ref))) };
 }
 // a row as it goes to a page: who left it as they are called today, never their account's id
 const leftHere = (r, viewerUid = null) => ({ id: r.id, kind: r.kind, site: r.site, at: r.at, name: r.name, data: r.data, t: r.t, by: usernameById(r.uid) || 'someone', handle: presences.presenceOfOwner(r.uid)?.handle || null, mine: !!viewerUid && r.uid === viewerUid });
@@ -197,7 +200,7 @@ function reportsWaiting() {
 }
 const ASIDE = 'This account has been set aside: nobody else sees it or hears from it. If that is a mistake, write to developer@yearthreethousand.com.';
 // the ways to be seen or heard by somebody else
-const OUTWARD = /^\/api\/(posts(\/|$)|holograms\/share$|match\/challenge|common(\/|$)|live\/[a-z0-9_]+\/(publish|comment)$)/;
+const OUTWARD = /^\/api\/(posts(\/|$)|holograms\/share$|match\/challenge|live\/[a-z0-9_]+\/(publish|comment)$)/;
 
 // Turn a post's stored author into display fields (a presence or a person).
 function decoratePost(p, viewerId = null) {
@@ -2152,6 +2155,7 @@ const BRAIN_PING_MS = Number(process.env.BRAIN_PING_MS) || 15000;
 // accident — chosen silence (a bare tag) stays possible, involuntary silence not.
 // One composition at a time for one person, and the movements everyone starts with.
 const placing = new Set();                 // presences whose place is being written (/api/place)
+const answering = new Set();               // people a god of the ancient city is answering (/api/god)
 const flowing = new Map();                 // a presence → the writing of its flow that is under way (/api/flow)
 const composing = new Set();
 const FIRST_KEPT = readMoves(FIRST_MOVES, colorOf);
@@ -2340,7 +2344,7 @@ const server = http.createServer(async (req, res) => {
         : /^\/api\/universe\/./.test(reqPath) ? 'star'
         : reqPath === '/api/code/engine.tgz' ? 'download'
         : readingReplies || reqPath === '/api/brain/catalog' ? 'cheap'
-        : /^\/api\/(brain|hologram|flow|place|voice|tts|eleven|posts|phraszle\/(chat|guess)|code\/handoff|computer\/step|twenty)/.test(reqPath) ? 'paid' : 'cheap';
+        : /^\/api\/(brain|hologram|flow|place|god|voice|tts|eleven|posts|phraszle\/(chat|guess)|code\/handoff|computer\/step|twenty)/.test(reqPath) ? 'paid' : 'cheap';
       if (rateLimited(req, cls)) {
         return send(res, 429, JSON.stringify({ error: 'rate limited' }), { 'content-type': MIME['.json'] });
       }
@@ -2809,7 +2813,7 @@ const server = http.createServer(async (req, res) => {
     if (reqPath === '/api/common' && req.method === 'GET') {
       const q = new URL(req.url, 'http://x').searchParams, at = String(q.get('at') || '').split(',').map(Number), me = sessionUser(req);
       if (at.length !== 3 || !at.every(Number.isFinite)) return json(400, { error: 'There is no such place.' });
-      return json(200, { left: common.near(String(q.get('site') || ''), at, q.get('r'), UNIVERSE_OPEN ? onCommon(me?.id || null).row : (r) => !!me && r.uid === me.id).map((r) => leftHere(r, me?.id)), closed: common.closed, ...(UNIVERSE_OPEN ? {} : { shut: true }) });
+      return json(200, { left: common.near(String(q.get('site') || ''), at, q.get('r'), UNIVERSE_OPEN ? onCommon(me?.id || null).row : (r) => !!me && r.uid === me.id).map((r) => leftHere(r, me?.id)), closed: common.closed, you: me?.username || null, ...(UNIVERSE_OPEN ? {} : { shut: true }) });
     }
     if (reqPath === '/api/common' && req.method === 'POST') {
       const user = sessionUser(req);
@@ -2817,8 +2821,14 @@ const server = http.createServer(async (req, res) => {
       const b = await readJsonBody(req, 64 * 1024).catch(() => ({}));
       if (b.remove) return common.remove(String(b.remove), user.id) ? json(200, { ok: true }) : json(404, { error: 'That is not here any more.' });
       if (!UNIVERSE_OPEN) return json(403, { error: 'Nothing can be left for others yet.' });
+      if (safety.isAside(user.id)) return json(403, { error: ASIDE });          // what is theirs they may still take away
       if (b.kind === 'thing' && !mayLeaveAt(b.site, b.at, (s) => earthLight.has(s))) return json(400, { error: 'That cannot be left here.' });
-      const r = common.leave({ uid: user.id, kind: b.kind, site: b.site, at: b.at, name: b.name, data: b.data, clear: clearAt(b.site) });
+      if (common.often(user.id)) return json(400, { error: 'That is a lot at once. Try again in a minute.' });
+      if (b.kind === 'thing') {
+        const G = await groundAt(b.site, b.at[0], b.at[2]).catch(() => null); if (!G) return json(503, { error: 'The ground there could not be read just now. Try again in a minute.' });
+        if (!nearGround(b.at, G)) return json(400, { error: 'That is too far from the ground to be left.' });
+      }
+      const r = common.leave({ uid: user.id, kind: b.kind, site: b.site, at: b.at, name: b.name, data: b.data, clear: clearAt(b.site), counted: true });
       return r.error ? json(400, r) : json(200, { ok: true, left: leftHere(r.row, user.id) });
     }
 
@@ -4884,6 +4894,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           + (holoHere ? HOLO_HINT(user.username, holograms.names(presence.id), FIRST_NAMES) + holograms.watchedLine(presence.id, watched, user.username) + PLACE_HINT(user.username, places.titles(presence.id), placeNamed(presence.id, roomHere), standsIn(placeText(presence.id, roomHere), stood)) : '')   // what it can compose, and the movements it has
           + (namingHere ? NAME_HINT(user.username, presence) : '')   // that its person may name it
           + (livedHere ? LIVED_HINT(user.username, livedHere) : '')   // days it lived in lucid, brought back by this line
+          + (thereHere && thereHere.place !== 'town' && !thereHere.space ? BUILD_LAST(user.username) : '')   // …and that what is asked for there is built there (src/build.mjs)
         : GUEST_NAME;   // no presence speaking: the default name (the opening moment, too)
       const pOpenMem = presence
         ? (() => { const t = getPresenceMemory(presence.id); return [t.long, t.short, t.glimpse].filter(Boolean).join('\n'); })()
@@ -5546,6 +5557,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           + (holoHere ? HOLO_HINT(user.username, holograms.names(presence.id), FIRST_NAMES) + holograms.watchedLine(presence.id, watched, user.username) + PLACE_HINT(user.username, places.titles(presence.id), placeNamed(presence.id, roomHere), standsIn(placeText(presence.id, roomHere), stood)) : '')   // what it can compose, and the movements it has
           + (namingHere ? NAME_HINT(user.username, presence) : '')   // that its person may name it
           + (livedHere ? LIVED_HINT(user.username, livedHere) : '')   // days it lived in lucid, brought back by this line
+          + (thereHere && thereHere.place !== 'town' && !thereHere.space ? BUILD_LAST(user.username) : '')   // …and that what is asked for there is built there (src/build.mjs)
         : GUEST_NAME;   // no presence speaking: the default name (the opening moment, too)
       const pOpenMem = presence
         ? (() => { const t = getPresenceMemory(presence.id); return [t.long, t.short, t.glimpse].filter(Boolean).join('\n'); })()
@@ -5641,6 +5653,8 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       // the page a conversation turn opened rides on this turn alone, fenced (withPage, as at /api/brain)
       if (browses && page) messages = withPage(messages, page);
       const soundHere = heardHere && !ownP && pid === 'openrouter' && clipFrom(soundAsked) && await takesSound(useModel) ? soundAsked : null;
+      // what it builds in the game takes a while to write: the page is told of it as soon as it has a name
+      if (thereHere && thereHere.place !== 'town') { const tells = buildBegun((name) => sse('building', { name })), push = parser.push.bind(parser); parser.push = (c) => { push(c); tells(c); }; }
       const out = await (ownP || BRAIN_PROVIDERS[pid]).chatStream(useKey, useModel, messages, (c) => ear.push(c), image, paint, ac.signal, soundHere ? { ...opts, sound: soundHere } : opts);
       if (ear !== parser) ear.end();   // (what it still held; the parser itself ends below)
       // The heartbeat runs on through the wordless rescue below: that second
@@ -6076,6 +6090,36 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
         sse('done', { place: places.keep(pres.id, { title: made.title || wish.slice(0, 40), text }) });
         return res.end();
       } finally { placing.delete(pres.id); if (heartbeat) clearInterval(heartbeat); }
+    }
+    // THE GODS OF THE ANCIENT CITY, WHEN THEY THINK (src/gods.mjs, src/game/city/speak.js; 25 Dec 2026). Somebody speaks to
+    // one of them in the game, and she answers with that person's own AI, for that person alone: nobody else hears it, no
+    // key of the site's is spent, and nothing is kept here. What she remembers of them is on their own device and comes
+    // with the ask. The one with nothing to say may still do something, or nothing.
+    if (req.method === 'POST' && reqPath === '/api/god') {
+      const user = sessionUser(req);
+      if (!user) return json(401, { available: false, why: 'none', error: 'sign in' });
+      const b = await readJsonBody(req, 24 * 1024);
+      if (forAnother(req, b?.as)) return json(409, RELOAD);
+      if (!GOD_IDS.includes(b?.god)) return json(400, { error: 'there is no such god here' });
+      const line = (v, n) => dataSafe(typeof v === 'string' ? v : '').replace(/\s+/g, ' ').trim().slice(0, n), rows = (v, n) => (Array.isArray(v) ? v.slice(-n) : []);
+      const why = b.why === 'back' || b.why === 'struck' ? b.why : 'said', say = line(b.say, GOD_SAY_MAX);
+      if (why === 'said' && !say) return json(400, { error: 'nothing was said' });
+      const own = lifeBrain(user, b);
+      if (!own) return json(200, { available: false, why: 'none' });
+      if (own.error) return json(200, { available: false, why: 'key' });
+      if (answering.has(user.id)) return json(200, { available: false, why: 'busy' });
+      answering.add(user.id);
+      try {
+        const ask = godAsk(b.god, { host: user.username, say, why, place: line(b.place, 12), year: /^\d{1,4} (BC|AD)$/.test(b.year) ? b.year : '', light: line(b.light, 40), done: rows(b.done, 24), seen: rows(b.seen, 6),
+          past: rows(b.past, PAST_MAX).map((p) => ({ you: line(p?.you, GOD_SAY_MAX), her: line(p?.her, 460) })).filter((p) => p.her), notes: rows(b.notes, NOTES_MAX).map((n) => line(n, 160)).filter(Boolean),
+          visits: b.visits, last: Number(b.last) || 0, still: b.still, companion: b.beside === true ? line(presences.presenceOfOwner(user.id)?.name, 40) : '' });
+        const out = await own.p.chat(own.key, own.model, [{ role: 'user', content: ask }], null, false,
+          { system: godSystem(b.god), raw: true, effort: 'low', source: sourceOf(req), holds: bodyHeld(req) }).catch(thrownOut);
+        if (out?.usage) apiUsage.record(user.id, { provider: own.pid, model: own.model, inTok: out.usage.in, outTok: out.usage.out, cost: ledgerCost(own.pid, own.model, out.usage) });
+        if (!out?.ok) { console.error(`[god] ${own.pid} ${out?.status} ${hideKeys(out?.detail || '').slice(0, 200)}`); return json(200, { available: false, ...upstreamRefused(own.pid, out || {}) }); }
+        const answer = readGod(b.god, out.text);
+        return json(200, answer ? { available: true, answer } : { available: false, why: 'silent' });
+      } finally { answering.delete(user.id); }
     }
     // The next few scenes of a performance with no end (flow.mjs, src/holo-flow.js). Each is sent as soon as it is whole
     // and nothing is kept: when the page goes, the writing stops. One at a time; a newer ask takes the place of the last.

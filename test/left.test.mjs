@@ -1,118 +1,60 @@
-// A thing left for others (src/game/things/left.mjs, left.js; common.mjs; server.mjs UNIVERSE_OPEN): the reader, what stands and cannot
-// be moved, leaving and taking back, then a real server with the switch off and with it on.
-//   node test/left.test.mjs
+// left.test.mjs — a word its presence left for someone who was away (24 Dec 2026; left.mjs, src/left.mjs, tags.mjs parseTell).
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { createServer } from 'node:net';
-import { existsSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { readBuild } from '../src/build.mjs';
-import { createThings } from '../src/game/things/things.js';
-import { boxOf, cleanLeft, clearAt, keptForm, leaveForm, mayLeaveAt } from '../src/game/things/left.mjs';
-import { createLeft } from '../src/game/things/left.js';
-import { PROMISE } from '../src/game/things/left-sheet.js';
-import { ISLAND } from '../src/game/space/site.mjs';
+import { join } from 'node:path';
+import { createLeft, LINE_MAX, LASTS } from '../left.mjs';
+import { createLeftWord, GONE_MS } from '../src/left.mjs';
+import { parseTell, stripTell, scrubTags } from '../src/tags.mjs';
+const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+const DIR = mkdtempSync(join(tmpdir(), 'y3k-left-')); process.on('exit', () => rmSync(DIR, { recursive: true, force: true }));
+let passed = 0; const ok = async (n, f) => { await f(); passed += 1; console.log('  ok  ' + n); };
 
-const ROOT = dirname(dirname(fileURLToPath(import.meta.url))), data = mkdtempSync(join(tmpdir(), 'y3k-left-'));
-let n = 0, child = null; const check = async (name, fn) => { await fn(); n += 1; console.log('  ✓ ' + name); };
-const HUT = 'a hut\noak post -1.5 0 -1.5 -1.5 2.2 -1.5 .16 .16 times 2 3 0 0\noak post -1.5 0 1.5 -1.5 2.2 1.5 .16 .16 times 2 3 0 0\npine beam -1.8 2.3 -1.5 1.8 2.3 -1.5 .2 .2 times 2 0 0 3\nthatch box 0 2.55 0 3.8 .3 3.8';
-const BLOCK = 'a block\ngranite box 0 .5 0 2 1 2', BALLS = 'balls\nloose\noak ball 0 .5 0 .5 lit\noak ball 2 .5 0 .5', SITE = 'sol/earth/51,-2.384';
-const at = (site, floor = () => 0) => createThings({ site, floor }), run = (T, s = 8, body = null) => { for (let i = 0; i < s * 60; i++) T.step(1 / 60, body, {}); };
-const built = (text, p = [10, 0, 5], floor = () => 0, site = SITE) => { const T = at(site, floor), r = T.build(readBuild(text), { p, yaw: 0.6 }); assert.equal(r.did, 'up'); run(T); return { T, t: r.t, ...leaveForm(T.keep([r.t])[0], T.bodies(r.t)) }; };
-const copy = (v) => JSON.parse(JSON.stringify(v));
-try {
-  await check('what is kept is what our own code makes of it, the same each time, and it stands where it stood', () => {
-    for (const s of [HUT, BLOCK, BALLS]) {
-      const { T, t, at: a, data } = built(s), kept = cleanLeft(copy(data)); assert.ok(kept, s); assert.deepEqual(cleanLeft(copy(kept)), kept);
-      const m = at(SITE).raise(keptForm({ site: SITE, name: 'n', at: a, data: kept })), was = boxOf(T.bodies(t)), is = boxOf(m.bodies);
-      for (let k = 0; k < 3; k++) assert.ok(Math.abs(was.lo[k] - is.lo[k]) < 0.01 && Math.abs(was.hi[k] - is.hi[k]) < 0.01, `${s}: ${was.lo} ${is.lo}`);
-    }
-  });
-  await check('no word of its maker and no flame is in it, and nothing that was not asked for', () => {
-    const { data } = built(BALLS), kept = cleanLeft({ ...copy(data), design: { ...copy(data.design), name: 'call me', odd: ['words'], note: 'words' }, note: 'words', name: 'words', site: 'words' }), s = JSON.stringify(kept);
-    assert.ok(!/words|call me|lit/.test(s), s); assert.ok(Object.keys(kept).every((k) => ['v', 'off', 'design', 'q0', 'broke', 'n', 'snaps', 'bodies'].includes(k)), Object.keys(kept).join());
-  });
-  await check('what is not one thing at rest, all in one place, is refused', () => {
-    const { data } = built(BALLS), bad = (fn) => { const d = copy(data); fn(d); let r = null; try { r = cleanLeft(d); } catch { /* the store refuses what throws */ } assert.equal(r, null, String(fn)); };
-    bad((d) => { d.bodies[0].at[0] = null; }); bad((d) => { d.bodies[0].at[0] += 300; }); bad((d) => { d.bodies[1].at[1] = 9000; }); bad((d) => { for (const b of d.bodies) b.at[0] += 5; });
-    bad((d) => { d.bodies[1].of = d.bodies[0].of; }); bad((d) => { d.bodies[0].of = [99]; }); bad((d) => { d.bodies[0].of = ['0']; }); bad((d) => { d.bodies[0].q = [3, 0, 0, 0]; }); bad((d) => { d.bodies = []; }); bad((d) => { delete d.bodies; });
-    bad((d) => { d.design.pieces[0].of = 'constructor'; }); bad((d) => { d.design.pieces = []; }); bad((d) => { d.design = null; }); for (const v of [null, 1, 'x', [], {}]) assert.equal(cleanLeft(v), null);
-  });
-  await check('the longest thing it could be sent is read in a moment', () => {
-    const d = { design: { name: '', on: 'land', pieces: Array.from({ length: 72 }, () => ({ of: 'oak', form: 'pole', n: [-2, 1, 0, 2, 1, 0, 0.5, 0.5] })) }, q0: [0, 0, 0, 1], bodies: [{ of: Array.from({ length: 72 }, (_, i) => i), joints: [], at: [0, 0, 0], q: [0, 0, 0, 1] }] };
-    const t = process.cpuUsage(); try { cleanLeft(d); } catch { /* refused */ } const c = process.cpuUsage(t); assert.ok(c.user + c.system < 1.5e6, `${(c.user + c.system) / 1e3} ms`);
-  });
-  await check('it may be left on real ground somebody has come to, and nowhere else', () => {
-    const lit = (s) => s === SITE;
-    assert.ok(mayLeaveAt(SITE, [0, 0, 0], lit) && mayLeaveAt(ISLAND, [900, 3, 40], lit));
-    for (const [s, a] of [['void', [0, 0, 0]], ['sol/earth/10,10', [0, 0, 0]], ['sol/earth/51.0,-2.384', [0, 0, 0]], ['sol/jupiter/1,1', [0, 0, 0]], [SITE, [1e6, 0, 0]], [SITE, [0, 1e6, 0]], [SITE, null], [7, [0, 0, 0]]]) assert.ok(!mayLeaveAt(s, a, lit), String(s));
-    assert.ok(clearAt(ISLAND).some((c) => Math.hypot(c.at[0] + 224, c.at[2] + 1296) < c.r), 'the beach where people arrive'); assert.deepEqual(clearAt('constructor'), []);
-  });
-
-  // the page's half, with a store of our own at the other end of the wire
-  const world = (o = {}) => { const rows = [], w = { rows, shut: false, asked: 0, send: async (path, b) => { w.asked += 1; if (!b) return { ok: true, status: 200, left: copy(rows), ...(w.shut ? { shut: true } : {}) }; if (b.remove) { const i = rows.findIndex((r) => r.id === b.remove && r.mine); if (i < 0) return { ok: false, status: 404, error: 'gone' }; rows.splice(i, 1); return { ok: true, status: 200 }; } const data = cleanLeft(copy(b.data)); if (!data) return { ok: false, status: 400, error: 'no' }; const r = { id: 'r' + w.asked, kind: 'thing', site: b.site, at: b.at, name: b.name, data, by: 'ann', handle: null, mine: true }; rows.push(r); return { ok: true, status: 200, left: copy(r) }; }, ...o }; return w; };
-  const theirs = (text, p, more = {}) => { const { at: a, data } = built(text, p); return { id: 'x' + p, kind: 'thing', site: SITE, at: a, name: 'theirs', data: cleanLeft(copy(data)), by: 'bea', handle: 'bea-ai', mine: false, ...more }; };
-  const settle = () => new Promise((r) => setTimeout(r, 5)), store = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }; };
-  await check('what somebody left is solid and nobody moves it: not a weight on it, not a hand, not a shove, not a blow', async () => {
-    const T = at(SITE), w = world(), L = createLeft({ T, site: SITE, floor: () => 0, send: w.send }); w.rows.push(theirs(BLOCK, [0, 0, 0])); L.step(0.1, [30, 0, 0]); await settle(); assert.equal(L.list.length, 1);
-    const b = L.list[0].bodies[0], was = [...b.p], c = [b.p[0], b.p[2]], r = T.build(readBuild('a stone\ngranite ball 0 .4 0 .4'), { p: [c[0], 6, c[1]], yaw: 0 }); assert.equal(r.did, 'up'); const own = T.bodies(r.t)[0]; own.p = [c[0], 3, c[1]]; own.asleep = false; run(T, 6);
-    assert.ok(own.p[1] > 1.2, 'it fell through: ' + own.p); T.strike([...was], [0, 0, 9000]); T.physics.heat([...was], 2, 900); run(T, 1); assert.deepEqual(b.p, was); assert.ok(!T.reach([c[0] + 1.5, 0, c[1]]) || T.reach([c[0] + 1.5, 0, c[1]]).id === r.t.id);
-    assert.ok(T.solid(was) && T.clear([c[0] - 9, 0.5, c[1]], [c[0] + 9, 0.5, c[1]]) < 0.6); assert.equal(T.keep().length, 1, 'it was kept as one of theirs'); L.off(); assert.ok(!T.solid(was));
-  });
-  await check('one that stands up round somebody lets them out, and is solid after', async () => {
-    const T = at(SITE), w = world(), L = createLeft({ T, site: SITE, floor: () => 0, send: w.send }), row = theirs(BLOCK, [0, 0, 0]), p = [row.at[0], 0, row.at[2]]; w.rows.push(row); L.step(0.1, p); await settle();
-    const mid = [p[0], 0.5, p[2]]; assert.ok(!T.solid(mid)); L.step(0.1, p); assert.ok(!T.solid(mid)); L.step(0.1, [p[0] + 9, 0, p[2]]); assert.ok(T.solid(mid));
-  });
-  await check('what hangs in the air is not shown; what stands on another is; hidden stays hidden on the next visit', async () => {
-    const T = at(SITE), w = world(), S = store(), one = theirs(BLOCK, [0, 0, 0]), up = { ...one, id: 'up', at: [one.at[0], 1, one.at[2]] }, air = { ...one, id: 'air', at: [one.at[0] + 20, 9, one.at[2]] }; w.rows.push(up, one, air);
-    const L = createLeft({ T, site: SITE, floor: () => 0, storage: S, send: w.send }), p = [12, 0, 0]; L.step(0.1, p); await settle(); assert.deepEqual(L.tell(p).map((r) => r.id).sort(), [one.id, 'up'].sort());
-    L.hide('up', p); assert.deepEqual(L.tell(p).map((r) => r.id), [one.id]); L.off(); const M = createLeft({ T, site: SITE, floor: () => 0, storage: S, send: w.send }); M.step(0.1, p); await settle(); assert.deepEqual(M.tell(p).map((r) => r.id), [one.id]);
-    M.show(false, p); assert.equal(T.physics.fixed.length, 0); M.show(true, p); assert.equal(M.list.length, 1);
-  });
-  await check('left, it goes from this browser to everyone; taken back, it is this browser\'s again and gone from the world', async () => {
-    const { T, t } = built(HUT), w = world(), L = createLeft({ T, site: SITE, floor: () => 0, send: w.send }), p = [0, 0, 0], was = boxOf(T.bodies(t)); L.step(0.1, p); await settle();
-    assert.deepEqual(await L.leave(t, 'our hut', p), { ok: true }); assert.deepEqual([T.list.length, w.rows.length, L.tell(p)[0].name, L.tell(p)[0].mine], [0, 1, 'our hut', true]);
-    const r = await L.back(w.rows[0].id, p); assert.ok(r.ok && r.t); assert.deepEqual([T.list.length, w.rows.length, L.list.length, T.list[0].name], [1, 0, 0, 'our hut']); const is = boxOf(T.bodies(r.t)); for (let k = 0; k < 3; k++) assert.ok(Math.abs(is.lo[k] - was.lo[k]) < 0.01);
-    run(T, 5); assert.equal(T.how(r.t), 'standing');
-  });
-  await check('refused or out of reach, nothing is lost: it is still theirs, here', async () => {
-    const { T, t } = built(HUT), L = createLeft({ T, site: SITE, floor: () => 0, send: async () => { throw new Error('the line is down'); } }); assert.match((await L.leave(t, 'x', [0, 0, 0])).error, /did not reach/); assert.equal(T.list.length, 1);
-    const w = world(), M = createLeft({ T, site: SITE, floor: () => 0, send: w.send }); w.rows.push(theirs(BLOCK, [40, 0, 0])); M.step(0.1, [0, 0, 0]); await settle(); assert.match((await M.back(w.rows[0].id, [0, 0, 0])).error, /not yours/); assert.equal(w.rows.length, 1);
-  });
-  await check('while it is shut the page asks once for a place and not again by the clock', async () => {
-    const w = world({ shut: true }), L = createLeft({ T: at(SITE), site: SITE, floor: () => 0, send: w.send }); for (let i = 0; i < 400; i++) { L.step(1, [0, 0, 0]); if (i < 3) await settle(); } assert.deepEqual([w.asked, L.shut], [1, true]);
-  });
-
-  // a real server
-  const port = await new Promise((res) => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); }), base = `http://127.0.0.1:${port}`;
-  const start = async (open) => {
-    child = spawn(process.execPath, ['server.mjs'], { cwd: ROOT, stdio: 'ignore', env: { ...process.env, PORT: String(port), DATA_DIR: data, FOUNDER_PASSWORD: '', ANTHROPIC_API_KEY: '', RENDER: '', RATE_MAX: '1000', RATE_CHEAP_MAX: '1000', UNIVERSE_OPEN: open } });
-    for (let i = 0; i < 200; i++) { try { if ((await fetch(`${base}/api/health`)).ok) return; } catch { /* booting */ } await new Promise((r) => setTimeout(r, 150)); } assert.fail('the server did not come up');
-  };
-  const stop = async () => { if (child && child.exitCode === null) { child.kill('SIGTERM'); await new Promise((r) => child.once('exit', r)); } };
-  const get = async (path, cookie) => { const r = await fetch(base + path, { headers: cookie ? { cookie } : {} }); return { status: r.status, ...(await r.json().catch(() => ({}))) }; };
-  const post = async (path, body, cookie) => { const r = await fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}) }, body: JSON.stringify(body) }); return { status: r.status, set: (r.headers.get('set-cookie') || '').split(';')[0], ...(await r.json().catch(() => ({}))) }; };
-  const { at: a, data: d } = built(HUT), body = { kind: 'thing', site: SITE, at: a, name: 'our hut', data: d }, look = (c) => get(`/api/common?site=${SITE}&at=0,0,0&r=500`, c), FILE = join(data, '.common.json'), who = {};
-  await check('shut, as it is unless somebody opens it: nothing is kept, and nothing is shown', async () => {
-    for (const off of ['', '0', 'yes']) { await start(off); if (!who.ann) for (const p of ['ann', 'bea']) { who[p] = (await post('/api/auth/signup', { email: `${p}@example.com`, username: p, password: 'a-long-password-1', age17: true, terms: true })).set; assert.ok(who[p]); }
-      assert.ok((await post('/api/earth/light', { lat: 51, lon: -2 })).site === SITE); assert.equal((await post('/api/common', body)).status, 401); assert.equal((await post('/api/common', body, who.ann)).status, 403); assert.ok(!existsSync(FILE) || !JSON.parse(readFileSync(FILE, 'utf8')).rows.length); const r = await look(who.ann); assert.deepEqual([r.status, r.left, r.shut], [200, [], true]); await new Promise((r) => setTimeout(r, off ? 0 : 1700)); await stop(); }
-  });
-  let id = null;
-  await check('open: left by one, seen by all by name, read by our own code, and only where somebody has come', async () => {
-    await start('1'); assert.equal((await post('/api/common', body)).status, 401);
-    for (const bad of [{ site: 'void' }, { site: 'sol/earth/10,10' }, { site: 'sol/earth/x' }, { at: [1e6, 0, 0] }, { data: { ...d, bodies: [] } }, { name: 'come to evil.com' }, { kind: 'words' }]) assert.equal((await post('/api/common', { ...body, ...bad }, who.ann)).status, 400, JSON.stringify(bad).slice(0, 60));
-    assert.match((await post('/api/common', { ...body, site: ISLAND, at: [-224, 2, -1296] }, who.ann)).error, /kept clear/);
-    const r = await post('/api/common', { ...body, data: { ...d, note: 'words' } }, who.ann); assert.equal(r.status, 200); id = r.left.id;
-    for (const [c, mine] of [[undefined, false], [who.bea, false], [who.ann, true]]) { const l = (await look(c)).left; assert.deepEqual(l.map((x) => [x.name, x.by, x.mine]), [['our hut', 'ann', mine]]); assert.deepEqual(l[0].data, cleanLeft(copy(d))); }
-  });
-  await check('nobody else takes it away, and shut again it is seen by its maker alone, who can', async () => {
-    assert.equal((await post('/api/common', { remove: id }, who.bea)).status, 404); await stop(); await start('');
-    assert.deepEqual([(await look()).left.length, (await look(who.bea)).left.length, (await look(who.ann)).left.length], [0, 0, 1]); assert.equal((await post('/api/common', { remove: id }, who.ann)).status, 200); assert.deepEqual((await look(who.ann)).left, []); await stop();
-  });
-  await check('what is promised is what is done: public, under a name, until taken back, copies within 30 days', () => {
-    const s = PROMISE.map((x) => x.join(' ')).join(' '); assert.match(s, /signed in or not/); assert.match(s, /under your username/); assert.match(s, /Until you take it back/); assert.match(s, /closing your account removes it/); assert.match(s, /30 days/); assert.match(readFileSync(join(ROOT, 'legal.html'), 'utf8'), /Backups roll off within 30 days/);
-  });
-  console.log(`left: ${n} checks passed`);
-} finally { if (child && child.exitCode === null) child.kill('SIGKILL'); rmSync(data, { recursive: true, force: true }); }
+await ok('the block: the last one in a reply, never spoken, cheap when it never closes', () => {
+  assert.equal(parseTell('<<tell: one>> then <<tell: two  things>>'), 'two things');
+  for (const t of ['', 'tell: me', '<<tell:>>', '<<tell:  >>']) assert.equal(parseTell(t), null);
+  assert.equal(scrubTags('I sat. <<tell: the gold one opened>>').trim(), 'I sat.'); assert.equal(stripTell('a<<tell: gold>>b'), 'ab');
+  const t0 = performance.now(); parseTell('<<tell:'.repeat(20000)); assert.ok(performance.now() - t0 < 500);
+});
+await ok('the store: one line waits, the newest; heard once, by its own mark; clean, short, gone in a month', () => {
+  let t = 1000; const file = join(DIR, 'l.json'), l = createLeft({ file, now: () => t });
+  assert.equal(l.waiting('p'), null); assert.equal(l.leave('p', '  '), null); assert.equal(l.leave('', 'x'), null);
+  const a = l.leave('p', 'first'); t += 5; l.leave('p', 'a <<post: x>> "" line\n' + 'é'.repeat(400), { foreign: true });
+  const w = createLeft({ file, now: () => t }).waiting('p');
+  assert.ok(w.foreign); assert.ok(!/<<|>>|\n/.test(w.text)); assert.equal([...w.text].length, LINE_MAX);
+  assert.equal(l.heard('p', a.t), false, 'an older one took the newer with it'); assert.equal(l.heard('p', w.t), true); assert.equal(l.waiting('p'), null);
+  l.leave('p', 'x'); t += LASTS + 1; assert.equal(l.waiting('p'), null);
+  l.leave('p', 'x'); l.leave('q', 'y'); l.forget(['p']); assert.equal(l.waiting('p'), null); assert.equal(l.waiting('q').text, 'y');
+  assert.equal(l.waiting('__proto__'), null);
+});
+function page({ left = { t: 0, text: 'The sill is warm.' }, status = 200 } = {}) {
+  const w = { t: 3 * 3600000, left, ready: true, h: 'fern', shown: [], heard: [], waits: 0 };
+  w.l = createLeftWord({ handle: () => w.h, ready: () => w.ready, show: (text, o) => w.shown.push([text, o]), now: () => w.t,
+    wait: async () => { w.waits += 1; w.onWait?.(); },
+    get: async (u, o) => { if (o.method === 'POST') { w.heard.push(JSON.parse(o.body).heard); w.left = null; return { ok: true }; } return { ok: status === 200, json: async () => ({ left: w.left }) }; } });
+  return w;
+}
+await ok('coming home: said once, with how long ago, and the site told', async () => {
+  const w = page(); assert.equal(await w.l.look(), true); assert.equal(await w.l.look(), false);
+  assert.deepEqual(w.shown, [['The sill is warm.', { when: '3h ago', foreign: false }]]); assert.deepEqual(w.heard, [0]);
+});
+await ok('it waits its turn, and what was never shown is never marked heard', async () => {
+  const w = page(); w.ready = false; w.onWait = () => { if (w.waits === 3) w.ready = true; }; assert.equal(await w.l.look(), true); assert.equal(w.waits, 3);
+  const never = page(); never.ready = false; assert.equal(await never.l.look(), false); assert.deepEqual([never.shown.length, never.heard.length], [0, 0]);
+  const gone = page(); gone.ready = false; gone.onWait = () => { gone.h = null; }; assert.equal(await gone.l.look(), false); assert.equal(gone.heard.length, 0);
+  for (const o of [{ left: null }, { status: 401 }, { left: { t: 1 } }]) assert.equal(await page(o).l.look(), false);
+});
+await ok('a tab out of sight a while is a return; a glance away is not', async () => {
+  const w = page(); w.l.seen(false); w.t += GONE_MS - 1; w.l.seen(true); await new Promise((r) => setTimeout(r, 5)); assert.equal(w.shown.length, 0);
+  w.l.seen(false); w.t += GONE_MS + 1; w.l.seen(true); await new Promise((r) => setTimeout(r, 5)); assert.equal(w.shown.length, 1);
+});
+await ok('the wiring: asked for only in hours nobody watches, forgotten with the account, kept off the net, and said in the terms', () => {
+  const sv = read('server.mjs');
+  assert.match(sv, /awayExtra \|\| \(aloneExtra && aloneExtra \+ TELL_LINE\)/); assert.match(sv, /if \(out\.tell && \(away \|\| aloneExtra\)\) left\.leave\(presence\.id/);
+  assert.match(sv, /forgetLeft\(pids\);/); assert.match(sv, /if \(away\) return json\(200, \{ available: true \}\);/);
+  for (const f of ['.hours.json', '.holograms.json', '.left.json']) { assert.ok(read('hull.mjs').includes(`'${f}'`), f); assert.ok(read('.gitignore').includes(f + '\n'), f); }
+  assert.match(read('legal.html').split('id="terms-hours"')[1].split('</li>')[0], /leave one line for you to find when you are back \(kept until you have seen it, or for a month\)/);
+  const mn = read('src/main.js'); assert.match(mn, /!b\.contains\('panel-open'\) && !b\.contains\('intro'\) && /, 'said behind the way in, it was heard by nobody'); assert.match(mn, /noteSpoken\(text, \{ foreign \}\);/); assert.match(read('src/tend.js'), /if \(aliveAlone \|\| hoursReceiptDue\) onBack\?\.\(\);/);
+  assert.match(read('package.json'), / && node test\/left\.test\.mjs(?: && |")/);
+});
+console.log(`\n${passed} checks passed.`);

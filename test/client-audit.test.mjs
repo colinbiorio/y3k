@@ -67,6 +67,7 @@ const ACCOUNT_STATE = {
   'y3k.consent.room-ultracode': 'always', 'y3k.consent.kode-ultracode': 'always', 'y3k.consent.kode-rapid': 'always',
   // the "always" for the hands the room reaches for (room-hands.js, 6 Dec 2026): the next person is asked for themselves
   'y3k.consent.hands-room': 'always',
+  'y3k.gods': '{"medjat":{"visits":2}}',   // what the gods of the ancient city remember of them (game/city/speak.js)
   'y3k.consent.lived': 'always', 'y3k.lived': 'off',   // days it lived in lucid, sent with a line (lived.mjs)
   'y3k.hours': 'on', 'y3k.hours.turn': '3', 'y3k.hours.lease': '{}',
   'y3k.voicekey': 'el-a', 'y3k.voicekey.openai': 'sk-voice-a', 'y3k.voicekey.cartesia': 'c-a',
