@@ -28,6 +28,7 @@
 // follow CODE_ROLLOUT, the token is the account's own for 24 hours, and the raw
 // y3k-code/ folder stays a 403. The last check runs the real thing: npx, from
 // this server, with a registry that does not answer, printing the version.
+import { rowsOf } from './fakes/rows.mjs';
 import assert from 'node:assert';
 import { spawn, spawnSync, execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, existsSync, rmSync } from 'node:fs';
@@ -199,7 +200,7 @@ try {
     assert.equal((await post('/api/code/handoff', {}, { cookie: founder })).status, 404);
   });
 
-  const brainCalls = () => (existsSync(LOG) ? readFileSync(LOG, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+  const brainCalls = () => rowsOf(LOG);
 
   await ok('no key of yours and no page offering your sign-in: no note, the founder\'s no different, and nothing is called', async () => {
     const r = await post('/api/code/handoff', { presence: 'orion' }, { cookie: founder });
