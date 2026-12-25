@@ -102,7 +102,7 @@ globalThis.setInterval = realInterval; globalThis.clearInterval = realClear;
 const server = read('server.mjs'), route = server.slice(server.indexOf("reqPath === '/api/flow'"), server.indexOf("reqPath === '/api/voice/self'"));
 assert.match(server, /brain\|hologram\|flow\|/, 'it is counted with what spends');
 assert.ok(route.indexOf('agreed !== true') > 0 && route.indexOf('agreed !== true') < route.indexOf('chatStream'), 'refused without their yes');
-assert.match(route, /flowing\.get\(pres\.id\)\?\.abort\(\)/); assert.match(route, /res\.on\('close'/); assert.match(route, /apiUsage\.record/);
+assert.match(route, /flowing\.get\(way\)\?\.abort\(\)/); assert.match(route, /res\.on\('close'/); assert.match(route, /apiUsage\.record/);
 assert.match(read('legal.html'), /id="terms-flow"/); assert.match(read('src/main.js'), /terms: 'terms-flow'/);
 console.log('holo-flow: ok');
 process.exit(0);

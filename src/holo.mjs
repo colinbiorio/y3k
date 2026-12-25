@@ -76,7 +76,8 @@ const CONST = { pi: Math.PI, tau: Math.PI * 2, true: 1, false: 0 };
 const GL = { beat: 'gBeat', x: 'P.x', y: 'P.y', z: 'P.z', red: 'C.x', green: 'C.y', blue: 'C.z', hue: 'H.x', sat: 'H.y', glow: 'E.x', size: 'E.y', show: 'E.z',
   t: 't', s: 's', i: 'uI', r: 'uR.x', q: 'uR.y', w: 'uR.z', part: 'B.w', x0: 'B.x', y0: 'B.y', z0: 'B.z', seconds: 'dur',
   voice: 'uSense.x', them: 'uSense.y', thinking: 'uSense.z', near: 'uSense.w', nx: 'uWhere.x', ny: 'uWhere.y', quiet: 'uWhere.z', nz: 'uWhere.z',
-  loud: 'uMusic.x', low: 'uMusic.y', high: 'uMusic.z', hit: 'uMusic.w', face: 'uFace.x', smile: 'uFace.y', close: 'uFace.z', facex: 'uFaceAt.x', facey: 'uFaceAt.y', mood: 'uSelf.x', hour: 'uSelf.y', back: 'uSelf.z' };
+  loud: 'uMusic.x', low: 'uMusic.y', high: 'uMusic.z', hit: 'uMusic.w', face: 'uFace.x', smile: 'uFace.y', close: 'uFace.z', facex: 'uFaceAt.x', facey: 'uFaceAt.y', mood: 'uSelf.x', hour: 'uSelf.y', back: 'uSelf.z',
+  ox: 'uOther.x', oy: 'uOther.y', oz: 'uOther.z' };      // in a duet (duet.js): where the other one is
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
 class Odd extends Error {}
@@ -535,7 +536,7 @@ export function readLiving(text, { colorOf, luck = null } = {}) {
 // What a film can read besides, when none of its own names is that word: its sound as it is struck (holo-sound.mjs), and a
 // finger or a pointer on it, and where.
 // And a voice, its own or theirs, while they talk over it. And music, or whatever else can be heard, as song.mjs has it.
-const HERE = ['beat', 'near', 'nx', 'ny', 'nz', 'voice', 'them', 'loud', 'low', 'high', 'hit'];
+const HERE = ['beat', 'near', 'nx', 'ny', 'nz', 'voice', 'them', 'loud', 'low', 'high', 'hit', 'ox', 'oy', 'oz'];
 /** Somebody touching a film, for its rehearsal. */
 export const touching = (t) => { const u = (t + 5) % 6; return { near: u < 4 ? Math.min(1, u * 3) : Math.max(0, 1 - (u - 4) * 3), nx: 5 * Math.sin(t * 1.7), ny: 4 * Math.cos(t * 1.1), nz: 0 }; };
 /** Is a rule's condition so, now? m: t and the senses. */
