@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as L from '../src/game/ships/looks.js';
-import { SHIPS, DHOW_CARGO, shipBoxes, DHOW } from '../src/game/ships.js';
+import * as S from '../src/game/ships/seat.js';
+import { KIND, SHIPS, DHOW_CARGO, shipBoxes, DHOW } from '../src/game/ships.js';
 
 const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 let n = 0; const ok = (name, fn) => { fn(); n++; console.log('  ✓ ' + name); };
@@ -43,7 +44,7 @@ ok('the ship stands in what the sheet leaves: beside it on a wide screen, over i
 ok('every ship is drawn from the one kit, wears a look, and says which it wears', () => {
   for (const k of L.SHIP_KINDS) { const art = read(`src/game/ships/${k}.js`);
     assert.match(art, new RegExp(`shipKit\\('${k}', S, `), k); assert.ok(art.includes('{ lite = false, look = null }'), k); assert.ok(art.includes('FINS[K.look.fins]'), k + ': its fins are chosen');
-    assert.ok(art.includes('wear: K.wear, look: () => K.look'), k); assert.ok(art.includes('dispose: K.dispose'), k); }
+    assert.ok(art.includes('wear: K.wear, within: K.within, look: () => K.look'), k); assert.ok(art.includes('dispose: K.dispose'), k); }
 });
 ok("the dhow's crates are solid where they are drawn, and none stands where a body steps off the helm", () => {
   const boxes = shipBoxes('dhow').slice(-DHOW_CARGO.length);
@@ -63,5 +64,28 @@ ok('in space too: the ship there wears its look, and the shipyard opens there', 
   const view = read('src/game/view.js'), space = read('src/game/space/space.js');
   assert.ok(view.includes('look: (k) => looks[k]')); assert.ok(view.includes('K.space?.wear(kind, look);')); assert.ok(view.includes("if (K.space && k !== 'yard')")); assert.ok(space.includes('look: look(sh.kind)'));
   assert.ok(read('src/game/ships/hangar.js').includes('renderer.autoClear = true;'), 'space leaves the clearing to itself: the hangar clears its own');
+});
+ok("from the pilot's seat: an eye, a pane before it and a companion for each ship, all of them where they can be", () => {
+  assert.deepEqual(Object.keys(S.SEATS), L.SHIP_KINDS);
+  for (const k of L.SHIP_KINDS) { const e = S.eyeOf(k), m = S.mateOf(k), far = Math.hypot(m.p[0] - e[0], m.p[2] - e[2]); assert.ok(e[1] > KIND[k].seat[1] + 0.5, k); assert.ok(far > 0.6 && far < 5, k + ' ' + far); if (k !== 'dart') assert.ok(m.p[2] > e[2], k + ': where it can be seen');
+    for (const [aspect, fov] of [[1.6, 62], [0.46, 62], [0.46, 80]]) { const [, y, z, w] = S.paneAt(k, aspect, fov), t = Math.tan(fov * Math.PI / 360) * z; assert.ok(y < 0 && w / 2 < t * aspect, `${k} at ${aspect}: the whole pane is in the picture`); } }
+  assert.deepEqual(['flying', 'seated'].map((h) => L.SHIP_KINDS.filter((k) => S.SEATS[k].mate.how === h)), [['skiff'], ['dart']]);
+  const m = S.mateOf('dart'); m.p[0] = 9; assert.equal(S.mateOf('dart').p[0], KIND.dart.rear[0]);
+});
+ok('the head turns while it is held and comes back when it is let go; nearer than near is the seat', () => {
+  const h = { yaw: 0, pitch: 0 }; assert.equal(S.turnHead(h, [0.5, -0.2], true, 0.016), true); assert.deepEqual(h, { yaw: 0.5, pitch: -0.2 }); S.turnHead(h, [9, 9], true, 0.016); assert.deepEqual(h, { yaw: S.NECK.yaw, pitch: S.NECK.pitch });
+  for (let i = 0; i < 200; i++) S.turnHead(h, [0, 0], false, 1 / 60); assert.deepEqual(h, { yaw: 0, pitch: 0 });
+  assert.equal(S.stepIn(false, -1, false), false); assert.equal(S.stepIn(false, -1, true), true); assert.equal(S.stepIn(true, 0, false), true); assert.equal(S.stepIn(true, 1, true), false);
+});
+ok('the pane says how fast, where and how high', () => {
+  assert.deepEqual(S.paneOf({ line: '10,205 km from the Earth · 3.54 km/s', thr: 0.3 }), { big: '3.54 km/s', top: '10,205 km from the Earth', low: '', thr: 0.3 });
+  assert.deepEqual(S.paneOf({ v: 100, high: 1234, place: 'the island' }), { big: '360 km/h', top: 'the island', low: '1.2 km up', thr: 0 });
+  assert.equal(S.paneOf({ high: -3 }).low, '0 m up'); assert.deepEqual(S.paneOf({ line: '10,205 km from the Earth · going round it at 4.90 km/s' }), { big: '4.90 km/s', top: '10,205 km from the Earth', low: 'going round it', thr: 0 });
+});
+ok('the seat is in the view and in space, and one can always get out of it', () => {
+  const view = read('src/game/view.js'), space = read('src/game/space/space.js'), css = read('styles.css');
+  for (const s of ['id="game-seat"', "press('#game-seat'", 'eyeOf(', 'mateOf(', 'art?.within(seated)']) assert.ok(view.includes(s), s);
+  assert.ok(space.includes('seat = null')); assert.ok(css.includes('.game-seat[hidden] { display: none; }')); assert.ok(css.includes('.game-root:has(#game-ship-list:not([hidden])) :is(.space-open, .game-light) { visibility: hidden; }'), 'the ships list is not covered');
+  for (const k of L.SHIP_KINDS) assert.ok(read(`src/game/ships/${k}.js`).includes('group: K.group, body, wear: K.wear, within: K.within'), k);
 });
 console.log(`\n${n} checks passed.`);

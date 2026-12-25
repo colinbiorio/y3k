@@ -191,6 +191,20 @@ pale, or it could not be seen).
   it is back from wherever it had gone, nobody is at your back. No mind is asked for any of it; said a line there, its mind is told how many it has turned.
 - **What it wants to become**: it calls you to something it found.
 
+### From the pilot's seat (25 December 2026)
+
+- **In and out**: aboard, the closer key (at its nearest) or `#game-seat` sits one in the seat; the further key or the
+  button again is outside. Kept under `y3k.game.seat`. One seat for all five ships, on the island, in the void and in space.
+- `ships/seat.js` is the numbers (no page, no three): `SEATS` has, for each ship, where the eye is, where the pane stands
+  and where the companion is, all in the ship's own frame. The eye rides the ship's `body`, so it banks and tilts with it.
+- `ships/pane.js` is the pane of glass: throttle, speed, place, height, and a light in the companion's colour that swells
+  as it speaks. One plane and one canvas, drawn again five times a second at most and only when what it says has changed.
+- **V held** (the walk key) turns the head and not the ship; let go, it comes back.
+- **The companion** is `beside-art.js`, the same body of light that walks beside one: in the ship's frame here (`mateOf`).
+- In the seat the ship's glass is nearly clear (`within`, hull.js), what is in hand is put by, and the fight's buttons go.
+- In space the eye is `frame(inp, { seat })` (space/space.js). `node scripts/void-smoke.mjs seat gpu` looks at all of it
+  (`seat small gpu` at a phone's size). Not tried on a real phone.
+
 ### The five ships made again, and the shipyard (25 December 2026)
 
 Colin, with a picture of a low faceted ship under a grey sky:
