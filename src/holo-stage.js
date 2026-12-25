@@ -13,7 +13,7 @@
 //                because it never left it
 import * as THREE from 'three';
 import { HOLO_MAX_SCENES, SEAT, eyeAt, holoGlsl, isSo, goes, livingGlsl, movesGlsl, rehearse, rehearsing, talk, touching, lasts, whereAt } from './holo.mjs';
-import { standOn } from './make.mjs';
+import { MAKE_REACH, standOn } from './make.mjs';
 import { beatIn } from './holo-sound.mjs';
 import { FACE_POINTS, motesOnFace, onStage } from './meet.mjs';
 
@@ -170,7 +170,7 @@ const PLAIN = [0.86, 0.9, 1];
 // Where 24,000 motes stand before a scene moves them, in the stage's own numbers.
 export function standFor(scene, count, letters, far = null) {
   if (scene.stand === 'make') {
-    const s = standOn(scene.make, count, { letters, plain: PLAIN, number: scene.parts, apart: far && ((i, j) => !!far[i] && !!far[j] && far[i].some((v, k) => Math.abs(v - far[j][k]) > 1.5)) });
+    const s = standOn(scene.make, count, { letters, plain: PLAIN, number: scene.parts, within: scene.eye ? MAKE_REACH : undefined, apart: far && ((i, j) => !!far[i] && !!far[j] && far[i].some((v, k) => Math.abs(v - far[j][k]) > 1.5)) });
     if (s) {
       const skin = s.area * STAGE * STAGE / (4 * Math.PI);
       return { put: (i, o) => { for (let k = 0; k < 3; k++) o[k] = s.pos[i * 3 + k] * s.by + s.mid[k]; o[3] = s.part[i]; }, rgb: s.rgb, fine: s.fine, grain: Math.min(1.25, Math.max(0.42, 1.75 * Math.sqrt(skin))), sparse: Math.min(1.5, Math.max(0, 1.75 * Math.sqrt(skin) - 1.25)) };

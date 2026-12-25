@@ -1467,7 +1467,7 @@ void main(){
 const FRAG = /* glsl */`
 precision highp float;
 
-varying float vDay;
+uniform float uDay; varying float vDay;
 uniform float uDotFade,uPaint;
 // THE TRAIL'S TWO. uPre is 0 for the body and 1 for the trail pass: the trail
 // buffer accumulates with MAX, which ignores blend factors entirely, so its
@@ -1530,8 +1530,10 @@ void main(){
     float hi = max(col.r, max(col.g, col.b)); vec3 ink = mix(hsv2rgb(vec3(vHue, 0.78, 1.0)), col / max(hi, 1e-3), mix(0.35, 1.0, uPaint));   // a colour it was painted stays that colour
     col = mix(col, ink * ink * mix(0.10, 0.42, vShade), vDay); alpha = mix(alpha, edge * mix(0.62, 0.95, vShade) * uDotFade * vFlash * vDim, vDay);
   }
-  col = mix(col, vGuide.rgb, vGuide.a) * vGuideE.x;
-  alpha = mix(alpha, edge * 0.86, vGuide.a) * vGuideE.y;
+  // …and what a film paints is a colour there too: pale things in the sun were one white blot (25 Dec 2026, a biplane at noon)
+  float sunlit = mix(vGuideE.x, min(vGuideE.x, 1.3) * mix(0.42, 0.78, vShade), 0.9 * uDay * vGuide.a);
+  col = mix(col, vGuide.rgb, vGuide.a) * sunlit;
+  alpha = mix(alpha, edge * 0.86 * smoothstep(0.0, 0.3, vGuideE.x), vGuide.a) * vGuideE.y;      // a painted mote with no light in it is not there: it was a black hole in the sky
   alpha=max(alpha, edge*vRibbon*0.85*vDim*(1.0-vGuide.a));   // ribbons glow even through faded dots — but not through a dimmed part
   // THE MEMORY, LIT. Placed HERE, after alpha exists — inserting it earlier
   // references an undeclared identifier and the material fails to compile,

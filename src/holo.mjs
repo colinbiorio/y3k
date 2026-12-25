@@ -26,7 +26,7 @@
 // be is where it is, so a scene can have a small boat low on the left.
 import { roundLine } from './place.mjs';
 import { readSound, settled, soundText, SOUNDS_MAX } from './holo-sound.mjs';
-import { tidyPart, MAKE_MAX_PARTS, MAKE_MAX_MATHS, readMade } from './make.mjs';
+import { tidyPart, MAKE_MAX_PARTS, MAKE_MAX_MATHS, MAKE_REACH, readMade } from './make.mjs';
 
 export const HOLO_MAX_TEXT = 16000;
 export const HOLO_MAX_SCENES = 12;
@@ -197,11 +197,11 @@ function statement(line, ctx) {
   if ((m = /^turn\s+([xyz])\s*[:=]?\s+(.+?)(?:\s+about\s+(?:(-?[\d.]+)[\s,]+(-?[\d.]+)[\s,]+(-?[\d.]+)|([a-z]\w*)))?$/i.exec(src))) {
     const named = m[6] && cost.names?.[m[6].toLowerCase()];   // about a part: about where it begins, as a limb turns at its joint
     if (m[6] && !named) throw new Odd(`no part is called ${m[6].slice(0, 24)}`);
-    return withIf({ op: 'turn', axis: m[1].toLowerCase(), e: readExpr(m[2], vars, cost), at: named ? named.at : [3, 4, 5].map((k) => clampN(S(+m[k] || 0), -30, 30)) });
+    return withIf({ op: 'turn', axis: m[1].toLowerCase(), e: readExpr(m[2], vars, cost), at: named ? named.at : [3, 4, 5].map((k) => clampN(S(+m[k] || 0), -900, 900)) });
   }
   // A THING THAT GROWS, and A THING THAT TRAVELS (25 Dec 2026). A heart lesson by a real Claude spent forty lines on beating
   // and on blood, a stretch of the way at a time, ran out of lines, and nothing flowed. Both are one line now.
-  const about = (xyz, name) => { const k = name && cost.names?.[name.toLowerCase()]; if (name && !k) throw new Odd(`no part is called ${name.slice(0, 24)}`); return k ? k.at : xyz ? xyz.trim().split(/[\s,]+/).map((v) => clampN(S(+v || 0), -200, 200)) : [0, 0, 0]; };
+  const about = (xyz, name) => { const k = name && cost.names?.[name.toLowerCase()]; if (name && !k) throw new Odd(`no part is called ${name.slice(0, 24)}`); return k ? k.at : xyz ? xyz.trim().split(/[\s,]+/).map((v) => clampN(S(+v || 0), -900, 900)) : [0, 0, 0]; };
   if (scene && (m = new RegExp('^(?:grow|scale)\\s+(.+?)' + ABOUT, 'i').exec(src)) && !/^[-+*/]?=/.test(m[1])) return withIf({ op: 'grow', e: readExpr(m[1], vars, cost), at: about(m[2], m[3]) });
   if (scene && (m = new RegExp('^(?:follow|ride)\\s+([a-z]\\w*)\\s+(?:at\\s+)?(.+?)' + ABOUT, 'i').exec(src)) && !/^[-+*/]?=/.test(m[2])) {
     const way = ctx.ways?.[m[1].toLowerCase()]; if (!way) throw new Odd(`there is no way called ${m[1].slice(0, 24)}`);
@@ -342,7 +342,10 @@ export function readHolo(text, { colorOf, kept = {}, roomOf = () => null, pieces
     scenes.push({ seconds: r2(seconds), say: o.say, make: o.make, parts: o.parts || null, stand: o.make ? 'make' : o.stand || 'orb', room: o.room,
       arrive: r2(clampN(o.arrive ?? 1.8, 0.4, Math.max(0.4, seconds - 0.2))), lines: o.lines, eye: o.eye || null, around: round, strikes: o.strikes.filter((v) => v < seconds - 0.3), sounds: o.sounds.map((s) => settled(s, seconds)) });
   };
+  // a scene with an eye of its own may build as far away as it can go to look
+  const eyed = new Set(); let block = 0, nth = 0; for (const raw of lines) { if (/^\W*scene\b/i.test(raw)) block += 1; else if (/^\W*eye\b/i.test(raw)) eyed.add(block); }
   for (const raw of lines) {
+    if (/^\W*scene\b/i.test(raw)) nth += 1;
     const line = clean(raw).replace(/\s+about\s+(?:the\s+)?(?:middle|cent(?:er|re)|origin)\b(?=\s*(?:if\b|$))/i, '');      // which is where a turn is about with nothing said
     if (!line || /^(```|#|\/\/)/.test(line)) continue;
     let m;
@@ -378,9 +381,10 @@ export function readHolo(text, { colorOf, kept = {}, roomOf = () => null, pieces
           if (!before?.make || at.make) return; at.make = [...before.make]; at.parts = [...before.parts]; at.pieces = [...before.pieces]; at.made = before.made; Object.assign(names, last); Object.assign(at.ctx.ways, before.ways); at.old = new Set(before.parts);
         };
         if (at.stand === 'same') again();
+        const far = eyed.has(nth) ? MAKE_REACH : undefined;
         for (const piece of m[1].replace(/"[^"]*"/g, (w) => w.replace(/[;|]/g, '')).split('|')) {      // a word may hold what would end the part
           if (/^\s*same\s*$/i.test(piece)) { again(); continue; }
-          const nm = /^\s*([a-z][a-z0-9_]{0,23})\s*:\s*(.+)$/i.exec(piece), o = [], got = readMade(nm ? nm[2] : piece, colorOf, o)?.[0];
+          const nm = /^\s*([a-z][a-z0-9_]{0,23})\s*:\s*(.+)$/i.exec(piece), o = [], got = readMade(nm ? nm[2] : piece, colorOf, o, far)?.[0];
           if (o.length) note('part of this I could not read', o.join(' '));
           if (got?.k === 'math' && (at.make || []).filter((x) => x.k === 'math').length >= MAKE_MAX_MATHS) { note('too many equations', piece); continue; }
           if (!got || (at.make?.length || 0) >= MAKE_MAX_PARTS) { if (got) note('too many parts', piece); continue; }
@@ -390,7 +394,7 @@ export function readHolo(text, { colorOf, kept = {}, roomOf = () => null, pieces
           if (said && names[said] && at.old?.has(names[said].n)) { const was = names[said].n; at.old.delete(was); for (let k = at.make.length - 1; k >= 0; k--) if (at.parts[k] === was) { at.make.splice(k, 1); at.parts.splice(k, 1); at.pieces.splice(k, 1); } delete names[said]; }
           if (said && !names[said]) names[said] = { n, at: got.n.slice(got.k === 'tube' ? 1 : 0).slice(0, 3) };
           if (!said && !names[got.k] && !own(FN, got.k)) names[got.k] = { n, at: got.n.slice(got.k === 'tube' ? 1 : 0).slice(0, 3) };   // unnamed, it can be called what it is
-          at.pieces.push(tidyPart(nm ? nm[2] : piece, colorOf));
+          at.pieces.push(tidyPart(nm ? nm[2] : piece, colorOf, far));
           if (said && got.k === 'tube' && !at.ctx.ways[said]) { const w = wayOf(got.n.slice(1)); if (w) at.ctx.ways[said] = w; }
           at.made = n + 1; (at.make ||= []).push(got); (at.parts ||= []).push(said ? names[said].n : n);
         }

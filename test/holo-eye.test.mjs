@@ -96,4 +96,10 @@ ok('nothing but numbers and colours of it goes to other people', () => {
 ok('beside what moves, by so much', () => { const e = eyeAt(clean('scene 4s\neye by 0, 0, 9 at 8*s, 0, 0\nx += 1').scenes[0], 2); all(e.at, [4, 0, 9]); });
 ok('about the middle is about nothing in particular', () => clean('scene 4s\ngrow 2 about middle if q < .5\nturn y t about the centre'));
 ok('the page closed in the middle of one opens in their own room', () => { assert.match(readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), /enterRoom: \(env\) => applyRoom\(\{ env \}, false\)/); assert.match(page, /if \(s\?\.round\) around\(null\);/); });
+ok('what is built stands where it was put, however far, in a scene with an eye to go there with', () => {
+  const far = 'make lamp: ball 84 66 -198 1.6 gold | sea: math "x=60*(u/pi-1), z=60*(v/pi-1), y=0" 0 -5 0 1\nturn y t about 84 66 -198 if part == lamp', h = clean('scene 4s\neye 38, 44, -150 at 84, 60, -198\n' + far + '\nscene 4s\n' + far);
+  assert.deepEqual(h.scenes[0].make[0].n.slice(0, 3), [84, 66, -198]); assert.deepEqual(h.scenes[1].make[0].n.slice(0, 3), [20, 20, -20]);      // and with none, as it always was
+  assert.deepEqual(h.scenes[0].lines[0].at, [84, 66, -198]); const b = (s) => { const o = standOn(s.make, 3000, { within: 400 }), g = o.pos; let m = 0; for (let k = 0; k < g.length; k += 3) m = Math.max(m, Math.abs(g[k])); return m * o.by; };
+  assert.ok(b(h.scenes[0]) > 55, String(b(h.scenes[0])));
+});
 console.log(`\n${passed} checks passed.`);

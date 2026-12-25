@@ -22,7 +22,11 @@ top, and move "(latest)" to it.*
   - **It is told where it is,** what every room looks like, and that it may stay. One made in a place of its own plays there again.
   - The lesson says what the ten taught: fill the picture, move for a reason, make the world real, let the last scene live to
     its end. Its example is a new film.
-  - Mended: a film's sound written after a movement was lost; a boat built where a tower stands had a hole the shape of the
+  - **As far as it can fly, it can build.** Every number past twenty was quietly twenty, in `make` as in the body's own shapes: seas
+    ended in square edges, and a lamp meant for the top of a lighthouse hung in the air a street away. In a scene with an eye they
+    go to 400 (`MAKE_REACH`). While a film goes about in a place, the place stands square, by its own numbers.
+  - Under a bright sky what a film paints is colour and not light, as its body has been there since yesterday, and noon stays noon.
+  - Mended: a mote with no light in it was a black hole in the sky; a film's sound written after a movement was lost; a boat built where a tower stands had a hole the shape of the
     tower; a word behind something lost its letters; a page closed in the middle of a film opened in the film's room.
   The same ten wishes were written again and watched beside the first. 60 frames a second on the M2 Air, in a storm at the
   lighthouse too. A real phone has not been tried.

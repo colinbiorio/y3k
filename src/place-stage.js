@@ -14,8 +14,7 @@ import { EXPR_LIB } from './holo.mjs';
 import { eyeAt, landUp, WEATHERS } from './place.mjs';
 import { bearingTo, createWalk, footing, headed, readWalk, shorter, standBefore } from './walk.mjs';
 
-const HOUSE = 0.8, SET = 0.4;      // SET: a film that goes about in it is seen in it, so it stays lighter
-// HOUSE:     // how far a place's light goes down for a film
+const HOUSE = 0.8, SET = 0.3;      // how far a place's light goes down for a film; SET: one that goes about in it is seen in it, so noon stays noon
 const SKY_R = 92, FAR = 88, D = Math.PI / 180;
 const COARSE = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
 const rgb = (hex) => new THREE.Vector3(...[1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16) / 255));
@@ -381,9 +380,15 @@ export function createPlaceStage({ octCap, still = () => false, warm = null }) {
   // The motes are turned and carried until the place they are looked at from is where the person sits. So is all this, by the
   // same turning: a dragon goes round the lighthouse that is there. After the film has been worked out for this frame, not before.
   const F = new THREE.Matrix4(), base = new THREE.Matrix4(), ONE = new THREE.Vector3(1, 1, 1); let turned = false;
+  // While a film goes about in it, the place stands square, by its own numbers: its own slow sway and the step up over a rise come
+  // out, over a second. A lamp a film lit at the top of a lighthouse hung in the air a street away from it (25 Dec 2026).
+  const sq = { q: new THREE.Quaternion(), p: new THREE.Vector3(), go: 0, t: 0 }, E3 = new THREE.Euler();
   function seenFrom(pose, seat, camera) {
-    if (!place || !pose) { turned = false; return; }
-    if (!turned) turned = true;
+    if (!place || !pose) { turned = false; sq.go = 0; return; }
+    if (!turned) { turned = true; sq.t = u.uT.value; }
+    sq.go = Math.min(1, sq.go + Math.max(0, Math.min(0.1, u.uT.value - sq.t))); sq.t = u.uT.value;
+    const g = sq.go * sq.go * (3 - 2 * sq.go); sq.q.setFromEuler(E3.set(walk.pitch * D, walk.yaw * D, 0, 'XYZ')); sq.p.set(0, 0, 0);
+    group.quaternion.slerp(sq.q, g); group.position.lerp(sq.p, g);
     group.updateMatrix(); base.copy(group.matrix);
     // straight back to where they sit, and before that turned about the eye
     F.makeRotationFromQuaternion(pose.q); const e = pose.at.clone().applyQuaternion(pose.q); F.setPosition(-e.x, -e.y, seat - e.z);
@@ -391,7 +396,7 @@ export function createPlaceStage({ octCap, still = () => false, warm = null }) {
     if (camera) { inv.copy(group.matrixWorld).invert(); local.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(inv); u.uEye.value.copy(local); const d = new THREE.Vector3(0, 0, -1).transformDirection(inv); u.uAhead.value.set(d.x * 5, d.z * 5); for (const it of [...parts.values(), ...leaving]) if (it.key.startsWith('sky')) it.obj.position.copy(local); }
   }
   /** How low an eye may be at a point of the room, or null where there is no ground to be under. */
-  const lowAt = (x, y, z) => { if (!place || (!place.land && !place.sea)) return -1e3; const n = (lift || 0); const g = (a, b) => Math.max(place.land ? landUp(place.land, a + u.uGo.value.x, b + u.uGo.value.y, u.uT.value) : -40, place.sea ? place.sea.y : -40); let top = -40; for (const [ax, az] of ROUND) top = Math.max(top, g(x + ax, z + az)); return top - n + 0.6; };
+  const lowAt = (x, y, z) => { if (!place || (!place.land && !place.sea)) return -1e3; const n = (lift || 0) * (1 - sq.go); const g = (a, b) => Math.max(place.land ? landUp(place.land, a + u.uGo.value.x, b + u.uGo.value.y, u.uT.value) : -40, place.sea ? place.sea.y : -40); let top = -40; for (const [ax, az] of ROUND) top = Math.max(top, g(x + ax, z + az)); return top - n + 0.6; };
   // ---- going about in it (walk.mjs) -----------------------------------------------------------------------------------
   /** Where a line from the eye through that point meets the ground or the water, in the place's own numbers; or null for the sky. */
   function groundAt(ray) {

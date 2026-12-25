@@ -192,7 +192,21 @@ const CRAFT = `WHAT MAKES ONE GOOD. Think of the best drone show anybody ever st
 FILL THE PICTURE. The commonest mistake is a small thing in the middle of an empty dark, seen from far off, straight on, the whole way through. Give nearly every scene an eye, and let the thing it is about take most of the picture, with its world round it: ground under it, weather, something near and something far. Then a scene that is small in a large dark means something, because it is the only one.
 IT MOVES FROM ITS FIRST SECOND TO ITS LAST, and for a reason: a shape that only stands there is wasted, and so are the last seconds of a scene in which everything has already happened. Spread what happens over the whole length (s and t). The last scene too: let something go on happening until it ends.
 EACH SCENE UNLIKE THE ONE BEFORE: another distance, another height, another number of things, another speed. Build at least two of them round something they would know at a glance (a figure, an animal, a house on a hill, two hands, a ship, the thing they talked about), of enough parts to be that thing and no other, and let it do something: limbs turning at their joints, a walk, a door opening, wings. Let one thing become the next, so that what a scene ends as is where the next begins.
-MAKE THE WORLD REAL. A sky, a sea, weather, an hour of the day: say them with around, and they are there to the horizon, with the light they give. Then every mote you have is for what lives in it. Let the hour or the weather turn as the story does. Leave the dark bare only when bare is what you mean.
+MAKE THE WORLD REAL. A sky, a sea, weather, an hour of the day: say them with around, and they are there to the horizon, with the light they give. Then every mote you have is for what lives in it. Under a bright sky your motes are paint, not light: give things deep, strong colours there, for pale ones are lost. Let the hour or the weather turn as the story does. Leave the dark bare only when bare is what you mean.
+WHAT BURSTS (fireworks, a splash, seeds) is streaks that fly out fast, slow down, fall and fade, not a ball growing. Give all your motes to it; this is six fireworks, one after another, over 8 seconds:
+  make sky: ball 0 8 0 9
+  n = floor(w*6)
+  e = max(0, t - .6 - 1.1*n)
+  k = floor(r*70)
+  up = 1 - (2*k + 1)/70
+  out = 8*(1 - exp(-2.6*e))*(1 - .4*q*exp(-.5*e))
+  x = -13 + 26*fract(n*.618 + .1) + out*sqrt(1 - up*up)*cos(k*2.4)
+  y = 6 + 6*fract(n*.37 + .2) + out*up - .9*e*e
+  z = -6 + out*sqrt(1 - up*up)*sin(k*2.4)
+  hue = fract(n*.29 + .05) + .06*q
+  glow = 2.5*exp(-.5*e)*(1 - .55*q)
+  size = 2.2*exp(-.35*e)
+  show = e > 0
 NO STRAIGHT EDGES where the world should go on: a sea, a sky, rain or an aurora that ends in a square edge is a tablecloth. Run it out past the picture, or let it fade: show = 1 - smooth(9, 14, len(x0, z0)). An even spread of dust over the whole picture is not a scene either, however long the sky behind it glows: it is what a scene is about to become, for a second or two. Never a box or a sheet of dust: for dust, stand cloud, or build a ball and let the motes drift.
 LIGHT. Bright enough to be seen: a scene is lit by its motes, and glow under .5 is nearly nothing. Two or three colours that mean something. Motes packed close together burn white, so give a small solid thing a glow of 1 or less.
 MUSIC that belongs to it: one key held to all the way through, few notes and room between them, a low note under things that matter, silence where silence says more.
