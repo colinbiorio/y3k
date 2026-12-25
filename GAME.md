@@ -154,6 +154,7 @@ up, and performs in the air ahead: 24,000 of them (13,000 on a small device), 12
 
 - **It is the flow** (`src/holo-flow.js`, `flow.mjs`), with the same mind, sheet and terms, and its own stage (`src/holo-stage.js`)
   run on the game's renderer: the game's picture reads where each mote is. The mind is told the place and the light, in the game's own words.
+- **Once more.** When it is over it can be played again up there, or saved as a video with the land in it (`src/holo-again.js`).
 - **It adds no lamp.** A light put into the scene makes every material be built again. The sky's own fill light is tinted for the
   picture and put back after it, so the ground, the trees and the person take its colour. The sea has a second draw of the same motes,
   glittering at the water line.
@@ -333,10 +334,25 @@ of its name (`things/sail.js`).
   (`trim`), let out as she leans, and less of it is up in a hard wind. They lean out to the side that lifts. Pressed back, the
   sail flies loose, as it does with nobody at the helm. Straight into the wind nothing drives it, and the line says so.
 - **Truer besides:** a thing "on water" is set down where the water bears it (`afloatAt`), and canvas, drawn no thinner than two
-  centimetres, weighs what a cloth of three millimetres weighs. It weighed as much as planks before.
+  centimetres, weighs what a sailcloth weighs. It weighed as much as planks before.
 - **Tried:** a real Claude asked for a boat four ways made two sloops, a catamaran and a two-masted ship of 7.5 tonnes. All four
   sail with the wind (0.9 to 1.3 m/s in a wind of 6 m/s) and across it, and 50 degrees off it. `test/sail.test.mjs`.
 - **Left:** a mooring rope; waves do not lift a hull yet; no real phone tried.
+
+### What is tied (25 December 2026)
+
+A cord (`things/rope.js`, the `cord` line of a design in `build.mjs`) holds two places no further apart than it is long. It pulls
+and never pushes, and is solved with the touches, so whatever it is made fast to bears it and can break under it.
+
+- **From one place to another**: a swing, a wrecking ball. The board key sits a person on what hangs; they weigh on it, are
+  carried by it and face across its cords. Ahead leans with the swing and adds a little each way, up to a height that is wise.
+- **To the ground**: in water a stake under the boat, so it rides downwind of it; on land a stake that stands out from the
+  thing, as a tent's guy does.
+- **To the hand**: a kite. Its cloth is pressed by the wind at the slant it is slung at, so it climbs as well as pulls, and its
+  line runs out as it does. The wind is stronger higher up. It wants about 5 m/s, and falls when the line is let go. One thing
+  is simpler than life: what its bridle and tail do to steady it is given as a turn toward the slant, not worked out strand by strand.
+
+`rope-art.js` draws them: slack hangs, a kite has its tail. A cloth laid on a slope lies along it.
 
 ### What turns, bends and burns (25 December 2026)
 
@@ -2567,6 +2583,15 @@ a known planet. `where to` lists the nearest and finds the rest by name, and a s
   there weighs what it would, and nothing burns. The server keeps only the day a country was first lit.
 - **Not yet**: nobody can name these worlds (a name is words a stranger reads). No weather, rivers or clouds are on them; the
   lava does not burn.
+
+### The great sights (25 December 2026, `src/game/sights/`)
+
+Five real places between the stars, in the ship's list: the nearest black hole known (Gaia BH1), the one at the middle of the Galaxy
+(Sagittarius A*), the first pulsar found (B1919+21), two white dwarfs that circle in seven minutes (J1539+5027) and the Orion Nebula, with
+four places inside it to fly between. A target is `*id` or `*id:place`. They are not stars anybody lights: no server, nothing kept but
+where one's own ship is. The black holes bend everything behind them, by tables worked out from the real equations (`lens.mjs`). A ship
+holds still there instead of going round, and stops at three radii. What is measured, what is coloured in and what is made up is listed in
+`src/game/sights/README.md`, and the person's AI is told the same (`SIGHT_WORDS` in `there.mjs`).
 
 ### The voyage (25 December 2026, `src/game/space/voyage.mjs`, `ashore.mjs`)
 

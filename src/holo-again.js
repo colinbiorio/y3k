@@ -1,0 +1,129 @@
+// A PERFORMANCE THEY LOVED, ONCE MORE, and as a video to keep.
+//
+// When a flow is over a small card stands where its own did: play it again, or save it. It is played by the same stage
+// from what was written down of it (holo-tape.mjs), scene for scene and second for second, and nothing is asked of a mind.
+// A line goes to any moment of it, and a video begins where the line is and ends when they say so, or after three minutes.
+//
+// The video is made on this device and handed to the person (holo-video.mjs); it has the motes and their sound, and
+// nothing a microphone heard. The performance itself is held in the open page only: the video is what lasts.
+import { lasts } from './holo.mjs';
+import { createFilming, giving, kindOf } from './holo-video.mjs';
+import { roundAt, sceneAt, touchAt } from './holo-tape.mjs';
+
+export const VIDEO_MOST = 180, STANDS_S = 30;              // seconds a video may be: about 90 MB a minute · the card goes by itself after this
+const AHEAD = 20, STILL_MS = 3500;                          // seconds joined on before they are needed
+const clock = (s) => { const n = Math.max(0, Math.round(s)); return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`; };
+
+/** shelf: { tape, of }, one for every stage of the page: the last performance there was. whose(): who is signed in now. */
+export function createAgain({ stage, sound, shelf, note, here, whose = () => '', enterRoom = () => {}, around = () => {}, strike = () => {}, room = () => null, sky = false, talking = () => false, music = () => false, before = () => {}, canvas = () => null, eachFrame = () => {}, doc = document, now = () => performance.now() }) {
+  let up = false, until = 0, ui = null, run = null, made = null, timer = 0, stir = 0, loading = 0;
+  const tape = () => (shelf.tape && shelf.of === whose() ? shelf.tape : null);
+
+  function draw() {
+    if (!up || !tape()) { if (ui) ui.box.hidden = true; return; }
+    if (!ui) {
+      const el = (tag, cls, text) => { const n = doc.createElement(tag); n.className = cls; if (text) n.textContent = text; return n; };
+      const btn = (cls, text, label, on) => { const b = el('button', cls, text); b.type = 'button'; b.title = label; b.setAttribute('aria-label', label); b.addEventListener('click', on); return b; };
+      const box = el('section', 'holo'), pill = el('div', 'holo-pill'), title = el('span', 'holo-title'), time = el('span', 'holo-time'), line = el('input', 'holo-line');
+      box.setAttribute('aria-label', 'The performance, once more');
+      line.type = 'range'; line.min = 0; line.max = 1000; line.value = 0; line.setAttribute('aria-label', 'Where in it');
+      line.addEventListener('input', () => { if (run && !run.saving) { run.drag = true; put(+line.value / 1000); } });
+      line.addEventListener('change', () => { if (run && !run.saving) play(+line.value / 1000 * tape().seconds); });
+      const go = btn('holo-go', '▶', 'Play it again', () => press()), save = btn('holo-forget holo-save', 'save', 'Save it as a video', () => saving()), x = btn('holo-x', '✕', 'Close', () => close());
+      pill.append(go, title, line, time, save, x); box.append(pill); doc.body.append(box); ui = { box, go, title, time, line, save, x };
+    }
+    const S = !!run?.saving; ui.box.hidden = false; ui.box.dataset.state = run ? 'again' : 'kept'; if (S) ui.box.dataset.saving = ''; else delete ui.box.dataset.saving;
+    ui.title.textContent = S ? 'saving' : 'its performance'; ui.title.hidden = !!run && !S; ui.line.hidden = !run || S;
+    ui.go.hidden = S; ui.go.textContent = run && stage.playing ? '❚❚' : '▶'; ui.go.setAttribute('aria-label', run && stage.playing ? 'Pause' : 'Play it again');
+    ui.time.textContent = clock(run ? (S ? run.t - run.saveFrom : run.t) : tape().seconds);
+    ui.save.hidden = !kindOf() || !canvas(); ui.save.textContent = S ? 'done' : made ? 'keep it' : run ? 'save from here' : 'save';
+    ui.save.setAttribute('aria-label', S ? 'End the video here and keep it' : made ? 'Save the video, or send it' : run ? 'Save it as a video, from this moment on' : 'Save it as a video');
+    ui.x.setAttribute('aria-label', S ? 'Stop, and save nothing' : 'Close');
+  }
+  const put = (k) => { if (ui) { ui.line.style.setProperty('--at', String(k)); if (!run?.drag) ui.line.value = String(Math.round(k * 1000)); else ui.time.textContent = clock(k * tape().seconds); } };
+  const stand = () => { until = now() + STANDS_S * 1000; clearInterval(timer); timer = setInterval(watch, 1000); };
+  /** There is one to see again: the card says so for a while. */
+  function offer() { if (!tape() || !here()) return; made = null; up = true; stand(); draw(); }
+
+  function press() { if (!run) { play(0); return; } if (run.saving) return; stage.play(!stage.playing); draw(); }
+  const film = (scenes) => ({ title: 'flow', flows: true, again: true, scenes, sounds: [], moves: {}, get seconds() { return scenes.reduce((n, s) => n + lasts(s), 0); } });
+  /** From t seconds in. save: and make a video of it. */
+  async function play(t = 0, save = false) {
+    const T = tape(); if (!T || !stage.able() || !here()) return false;
+    const mine = ++loading, i = sceneAt(T, t = Math.max(0, Math.min(T.seconds - 0.5, t))), list = run?.list || T.scenes.map(({ s }) => (sky ? { ...s, eye: null } : { ...s }));
+    let kept = null; try { kept = await stage.load(film(list.slice(i, i + 2)), T.moves); } catch (e) { console.warn('[again]', e); }
+    if (mine !== loading || !here() || tape() !== T) { kept?.free(); return false; }
+    if (!kept) { note('This device cannot draw it.'); return false; }
+    if (!run) { before(); sound.start(); }
+    const was = run; run = { T, list, kept, next: Math.min(list.length, i + 2), busy: false, t, k: -1, struck: 0, home: was ? was.home : room(), moved: !!was?.moved, round: was?.round, saving: null, saveFrom: t, drag: false };
+    up = true; kept.open = true; stage.ghost = () => (run ? touchAt(T, run.t) : null);
+    stage.show(kept, t - T.scenes[i].at, tick); if (save) begin();
+    stir = now(); doc.body.classList.add('flowing'); clearInterval(timer); timer = setInterval(watch, 1000); draw(); pump(); return true;
+  }
+  // The next ones are joined on before they are wanted, as in the flow itself (holo-flow.js pump).
+  async function pump() {
+    const r = run; if (!r || r.busy) return; r.busy = true;
+    try {
+      while (run === r && r.next < r.list.length && r.kept.holo.seconds - stage.time < AHEAD) {
+        const on = r.list[r.next - 1]; let piece = null;
+        try { piece = await stage.load(film([on, r.list[r.next]]), r.T.moves, null, stage.carryOne(r.kept, on)); } catch (e) { console.warn('[again]', e); }
+        if (run !== r || stage.film !== r.kept) { piece?.free(); return; }
+        const joined = piece && stage.follow(r.kept, piece); if (!joined) { piece?.free(); stop(); note('This device cannot draw the rest of it.'); return; }
+        r.kept = joined; r.next += 1;
+      }
+    } finally { r.busy = false; }
+  }
+  function tick(v) {
+    const r = run; if (!r || v.gone || v.leaving) return;
+    const s = r.kept.holo.scenes[v.k]; if (!s) return;
+    const t = Math.min(lasts(s), stage.time - stage.from); r.t = r.T.scenes[s.n].at + t;
+    if (r.k !== s.n) { r.k = s.n; r.strikes = [...(s.strikes || [])].sort((a, b) => a - b); r.struck = r.strikes.filter((x) => x < t - 0.1).length; pump(); }
+    if (r.strikes[r.struck] <= t) { r.struck += 1; strike(); }
+    const w = roundAt(r.T, r.t); if (w && w !== r.round) { r.round = w; const to = w.room || (r.moved ? r.home : null); if (to && to !== room()) { r.moved = true; enterRoom(to); } around(w.around); }
+    sound.at({ holo: { scenes: { [s.n]: s }, sounds: [] }, k: s.n, t, T: r.t, playing: stage.playing, talking: !r.saving && talking(), music: !r.saving && music() });
+    put(r.t / r.T.seconds); const at = clock(r.saving ? r.t - r.saveFrom : r.t); if (!r.drag && ui && ui.time.textContent !== at) ui.time.textContent = at;
+    if (r.saving && r.t - r.saveFrom >= VIDEO_MOST) { note('A video is three minutes at the most, so it ends here.'); stop(true); return; }
+    if (s.n === r.list.length - 1 && t >= lasts(s) - 0.02) stop(true);
+  }
+  /** It is over, or they closed it. keep: a video that is being made is finished, and not thrown away. */
+  function stop(keep = false) {
+    loading += 1; const r = run; if (!r) return; run = null; sound.stop(); stage.ghost = null; doc.body.classList.remove('flowing', 'flowing-still');
+    if (stage.film === r.kept) stage.leave();
+    if (r.round) around(null); if (r.moved && r.home) enterRoom(r.home);
+    if (r.saving) filmed(r.saving, keep && r.t - r.saveFrom > 0.5);
+    stand(); draw();
+  }
+  function close() { if (run) { stop(); return; } hide(); }
+  function hide() { stop(); up = false; clearInterval(timer); draw(); }
+
+  // ---- the video -------------------------------------------------------------
+  function saving() {
+    if (run?.saving) { stop(true); return; }
+    if (made) { made.hand(); until = now() + STANDS_S * 1000; return; }
+    play(run ? run.t : 0, true);
+  }
+  function begin() {
+    const r = run; r.saving = createFilming({ canvas: canvas(), sound: sound.take(true), doc });
+    if (!r.saving) { sound.take(false); note('This browser cannot save it as a video.'); return; }
+    note('Saving it as a video while it plays. Press “done” to end it where you like. Leave this page open.');
+    eachFrame(() => { if (run === r && !doc.hidden) r.saving.drawn('', 0); });
+  }
+  async function filmed(v, whole) {
+    eachFrame(null); if (!whole) { v.cancel(); sound.take(false); note('Stopped, so no video was saved.'); return; }
+    const got = await v.done(); sound.take(false); if (!got) { note('The video could not be made this time.'); return; }
+    const g = giving(got, 'performance', doc);
+    if (g.held) { made = g; if (here()) { up = true; stand(); draw(); } note('Your video is ready. Press “keep it” to save it or send it.'); } else { g.down(); note(`Saved to your downloads: ${g.name}`); }
+  }
+
+  function watch() {
+    sound.away(doc.hidden);
+    if (!here() || !tape()) { hide(); return; }
+    if (run) { if (stage.film !== run.kept && !run.busy) { stop(); hide(); return; } doc.body.classList.toggle('flowing-still', stage.playing && now() - stir > STILL_MS); return; }
+    if (now() > until) hide();
+  }
+  const stirred = () => { stir = now(); if (run) doc.body.classList.remove('flowing-still'); };
+  for (const type of ['pointermove', 'pointerdown', 'keydown']) doc.addEventListener?.(type, stirred, { passive: true, capture: true });
+  doc.addEventListener?.('visibilitychange', () => { if (run) { sound.away(doc.hidden); run.saving?.pause(doc.hidden); } });
+
+  return { offer, play, stop: () => stop(), hide, get on() { return !!run; }, get has() { return !!tape(); }, get time() { return run ? run.t : 0; } };
+}

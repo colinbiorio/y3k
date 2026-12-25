@@ -35,6 +35,14 @@ export function linesOf(text, width, wide) {
 }
 export const fileName = (title, kind) => `${String(title || '').normalize('NFKD').replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '-').slice(0, 50).toLowerCase() || 'hologram'}.${/mp4/.test(kind) ? 'mp4' : 'webm'}`;
 
+/** What was made, to give to them. held: on a phone, which saves to its photos through its own share sheet, and that opens only from a press (hand). */
+export function giving(got, title, doc = document) {
+  const name = fileName(title, got.kind), file = typeof File === 'function' ? new File([got.blob], name, { type: got.blob.type }) : null;
+  const down = () => { const a = doc.createElement('a'), url = URL.createObjectURL(got.blob); a.href = url; a.download = name; doc.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); };
+  return { name, down, held: matchMedia('(pointer: coarse)').matches,
+    async hand() { if (file && navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], title }); return; } catch (e) { if (e?.name === 'AbortError') return; } } down(); } };
+}
+
 /** canvas: what the body is drawn on · sound: a MediaStream of the music, or null · font: the words' own
  *  → { drawn(words, sinceMs), pause(on), done() → { blob, kind } | null, cancel() }, or null when it cannot be done. */
 export function createFilming({ canvas, sound = null, font = 'sans-serif', doc = document, Rec = globalThis.MediaRecorder }) {

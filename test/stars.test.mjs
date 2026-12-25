@@ -115,9 +115,9 @@ await ok('its AI is told what it has of its own, and that life there is made up'
 });
 await ok('every file of space, the stars and the worlds can be read by a browser: a name said twice in one of them would keep the ship on the ground', async () => {
   const { spawn } = await import('node:child_process'), { readdirSync, readFileSync: read } = await import('node:fs'), at = (d) => new URL(`../src/game/${d}/`, import.meta.url);
-  const files = ['space', 'stars', 'worlds', 'earth', 'solar'].flatMap((d) => readdirSync(at(d)).filter((f) => /\.m?js$/.test(f)).map((f) => [`${d}/${f}`, new URL(f, at(d))])); assert.ok(files.length > 20);
+  const files = ['space', 'stars', 'sights', 'worlds', 'earth', 'solar'].flatMap((d) => readdirSync(at(d)).filter((f) => /\.m?js$/.test(f)).map((f) => [`${d}/${f}`, new URL(f, at(d))])); assert.ok(files.length > 20);
   const one = ([name, url]) => new Promise((done) => { const c = spawn(process.execPath, ['--input-type=module', '--check'], { stdio: ['pipe', 'ignore', 'pipe'] }); let err = ''; c.stderr.on('data', (x) => { err += x; }); c.on('close', (code) => done(code ? `${name}: ${err.slice(0, 300)}` : '')); c.stdin.end(read(url)); });
   const bad = []; for (let i = 0; i < files.length; i += 6) bad.push(...(await Promise.all(files.slice(i, i + 6).map(one))).filter(Boolean)); assert.deepEqual(bad, []);
 });
-await ok('nothing of the stars is fetched by a page whose ship stays in the air', () => { for (const f of ['src/game/view.js', 'src/there.mjs']) assert.doesNotMatch(readFileSync(new URL('../' + f, import.meta.url), 'utf8'), /from '[^']*stars\//); });
+await ok('nothing of the stars is fetched by a page whose ship stays in the air', () => { for (const f of ['src/game/view.js', 'src/there.mjs']) assert.doesNotMatch(readFileSync(new URL('../' + f, import.meta.url), 'utf8'), /from '[^']*(stars|sights)\//); });
 console.log(`stars: ${passed} checks passed`);

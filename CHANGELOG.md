@@ -11,6 +11,39 @@ top, and move "(latest)" to it.*
   there, who cannot be killed: a purple cloth in many empty garments, a ship with a horse's head who will take you round the island, and the
   twenty-two letters, who answer in words that stand in the air. How the city looked is mostly not known, and TYRE.md says what was chosen. All of it is
   drawn by code. Round things in both cities were drawn inside out and are mended (`city/build.js` body). Not tried on a real phone. Test: `test/tyre.test.mjs`.
+- **2026-12-25** — **The great sights between the stars** (`src/game/sights/`; GAME.md "The great sights"). Five real places a ship can fly
+  to, each where the real one is: the nearest black hole known, which bends the sky and shows its star twice; the great one at the middle of the
+  Galaxy, with its gas; the first pulsar ever found, turning at its true pace; two dead stars that circle each other in seven minutes; and the
+  Orion Nebula, to fly into and about in. All drawn by code, no new art files, nothing on the server. What is coloured in or made up is
+  said to be, and the person's AI is told which. Not tried on a real phone. Test: `test/sights.test.mjs`.
+- **2026-12-25** — **A turn in kode says how much it read again** (`src/code/state.js`, `src/code/render/items.js`). Under
+  each turn, beside its tokens, kode now says what the coder read again from the cache ("2.2M re-read"). Every step of
+  a turn reads the whole conversation again, and in a long conversation that is most of what the turn weighs against
+  the plan; until now only the new tokens were said, so a turn that looked small could be a heavy one. Said for Claude
+  Code, whose count is the whole turn's. The page only: no update of y3kode is needed, and turns already in a
+  conversation say theirs too. Test: `test/code-client.test.mjs`.
+- **2026-12-25** — **A part of the site that did not arrive says so, and opens when it can** (`src/not-here.mjs`, used by `src/later.mjs`,
+  `src/game/gate.js` and `src/social.js`). With the connection gone, chess, twenty questions, life and kode were an empty page and a line
+  that went away; a profile said it could not load and never tried again; and the world opened the old societies in place of the game, and
+  stayed there after the connection was back. Now the page itself says there is no connection, with a button to try again, and opens by
+  itself the moment the device is back on a network. A part that will not come although there is a network asks for a fresh page. The
+  societies are still opened where a device cannot draw the game. Tests: `test/later.test.mjs`, `test/game.test.mjs`.
+- **2026-12-25** — **Kites, swings, moorings and guy ropes** (`src/game/things/rope.js`, `rope-art.js`; GAME.md "What is tied"). Ask your AI for one.
+  A design has a new line, `cord`, that ties two places, or one place to a stake or to your hand. The board key sits you on a swing and lets go of a
+  kite; ahead swings you higher. A cloth on sloping ground lies along it, where a tent's ground sheet used to be made into a block of over a tonne.
+  A real Claude was asked for eight such things and all eight were built and held. Not tried on a phone. Test: `test/rope.test.mjs`.
+- **2026-12-25** — **The key takes a boat's paddle and its helm again** (`src/game/view.js` boardOrLeave). Since boats could be sailed the key
+  failed with an error on any boat, so nobody could paddle or steer one: it asked for the eye by a name that only a frame knows. The sailing had
+  been tried by calling the helm directly, never by the key. Now it has been tried by the key. Test: `test/sail.test.mjs`.
+- **2026-12-25** — **A performance once more, and as a video** (`src/holo-again.js`, `src/holo-tape.mjs`; `test/holo-again.test.mjs`).
+  A flow was gone the moment it stopped. Now a small card stands where its own did, for half a minute: play it again, or save it. `/again`
+  brings the last one back for as long as the page is open. It is played by the same stage from what was written down while it was watched:
+  the scenes, for how long each was on, what was round them, and where they touched it. No mind is asked and nothing is spent. A line goes to
+  any moment, and a video begins there and ends when they say so, or after three minutes; it is made on their device, with its sound. What a
+  microphone heard is in neither, nor what was said. It is held in the open page only, for whoever was signed in, and is sent nowhere. It works in the
+  game's sky too, and the video there has the land in it. At eight moments of a replay the motes were where they had been the first time, to
+  within a frame or two of movement, at computer and at phone size. Not tried on a real phone.
+- **2026-12-25** — **Nothing holds a picture while its AI performs** (`src/holo-code.mjs`, `src/holo-work.mjs`,
 - **2026-12-25** — **The night over the ancient city** (`src/game/city/night.js`, `overhead.js`, over `space/heavens.js`; CITY.md "Coming and
   going"). The stars over Karnak stood in their true places and could hardly be seen: a picture open for great fires has no room for them. Now they are
   drawn as an eye has them that has been out of the light a while, with the Milky Way over the temple, fewer beside a fire and all of them in the dark. Meteors fall at
@@ -34,18 +67,6 @@ top, and move "(latest)" to it.*
   small one could land ahead of a large one picked before it. Now that a message's pictures are drawn in your own words
   that order is seen: each joins before any picked after it, however long it took to read. The page only: no update of
   y3kode is needed. Test: `test/kode-drop.test.mjs`.
-- **2026-12-25** — **Nothing holds a picture while its AI performs** (`src/holo-code.mjs`, `src/holo-work.mjs`,
-  `src/holo-worker.js`, `src/sound-ready.js`; `test/holo-code.test.mjs`). In a flow, and in the show in the game's sky, a picture was
-  now and then held for a twentieth of a second to most of a second. Four causes, found by recording what the page and the card did in
-  each long picture, and each mended where it was. (1) Every scene was a program of its own, and a card holds the page at the first use
-  of a program, for longer the longer it is: a scene is now read as data, by one program that is made ready once. A scene too long for
-  it (over 200 steps; the longest of 549 that real Claudes wrote had 92) is still a program of its own. (2) What is worked out about a
-  scene before it is shown is done in a worker, and on the page only where there is none. (3) Chromium holds the page while it opens the
-  speakers for the first time: they are opened by a silent, muted sound at the first press, and a film begins without waiting for them.
-  (4) The game asked every new program for its errors, which waits for it, and the show's motes were made for the wrong scene and made
-  again in the first picture. On an M2 Air, in 30 to 45 seconds of scenes never drawn before: at home the longest wait went from 749 ms
-  to 50 (a quiet moment); with the processor slowed to a quarter, waits over 50 ms went from ten to three. In the game (the Mac busy) one
-  of about 0.2 s is left at the very start, and after it the longest was 40 ms in the last run. Not measured on a real phone.
 - **2026-12-25** — **The door opens a little sooner** (`src/doorstep.js`, `index.html`). The sign-in card waited for the 44 KB feel engine,
   which it does not use. It comes in with the rest of the house now. Measured on this computer as a slow phone on slow 4G, old and new in turn:
   about 2.6 s to 2.4 s; the rest of the site arrives when it did. Test: `test/doorstep.test.mjs`.
