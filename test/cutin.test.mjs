@@ -54,6 +54,13 @@ await ok('on its last words it finishes them, and a line begun over them is hear
 await ok('a voice over its own stops it before a word is understood; words decide, and with none it goes on', async () => {
   const s = createStartle(); let t = 0; const own = () => -34 + 8 * Math.sin(t++ * 0.9);
   for (let i = 0; i < 300; i++) assert.equal(s.feel(own()), false, 'its own echo'); let k = 0; while (!s.feel(-14)) k += 1; assert.equal(k, 2);
+  // remembered from one reply to the next: ten seconds in, a word barely over the loudest of its own is enough
+  const m = createStartle(); for (let i = 0; i < 400; i++) assert.equal(m.feel(own()), false); let n = 0; while (!m.feel(-23) && n < 9) n += 1; assert.equal(n, 2);
+  m.wrong(); let w = 0; while (!m.feel(-23) && w < 9) w += 1; assert.equal(w, 9, 'it was its own after all: it takes more now');
+  // the page knows what it plays: a voice no louder than its own, in one of its own pauses, is somebody's
+  const o = createStartle(), plays = (i) => (i % 40 < 28 ? -20 + 4 * Math.sin(i) : -65); for (let i = 0; i < 400; i++) assert.equal(o.feel(Math.max(-60, plays(i - 2) - 6), plays(i)), false, 'the room giving it back');
+  for (let i = 400; i < 438; i++) assert.equal(o.feel(Math.max(-60, plays(i - 2) - 6), plays(i)), false); let p = 0; while (!o.feel(-26, -65) && p < 9) p += 1; assert.equal(p, 2);
+  o.clear(); assert.equal(o.feel(-10, -65), false, 'the microphone was opened again: it learns anew');
   const quick = createStartle(); for (let i = 0; i < 5; i++) assert.equal(quick.feel(-10), false, 'before it knows its own level');
   const log = []; let ear = null; const c = createCutIn({ listen: (e) => { ear = e; return { stop() {} }; }, forIt: () => true });
   const begin = () => c.begin({ saying: () => SAYS, aloud: () => true, hold: () => log.push('hold'), carry: () => log.push('carry'), cut: (l) => log.push('cut ' + l) });

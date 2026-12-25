@@ -2110,6 +2110,7 @@ const makeChat = new Function('d', `
   let busy = false, roomGen = 0, currentMood = 'calm', voiceMode = false, replySpeaker = null, queued = [], hostAside = null, chatImageB64 = null;
   // kode from anywhere (2026-10-30): no kode paired in this stand-in, so the chat bar never asks
   const kodeHere = () => false, kodeLine = () => null, askKode = () => {};
+  const asks = { offer: () => null, said() {} };   // what the empty box offers (ask-it.test.mjs has its own)
   // holograms (2026-12-24): none asked for in this stand-in
   const holos = { ask() {}, stop() {}, refresh() {} }, flow = { stop() {} }, hearing = { spoke() {} };
   // as much of leaving home as these tests reach

@@ -25,7 +25,7 @@ import { MOODS, FORMS, SCHEMES, MORPHS, SHAPES, HEADINGS, parseScore, parseBody,
 import { lengthWords, quoted, WAITS_IN_A_ROW } from './src/wait.mjs';
 import { heardFrom, HEARD_HINT } from './src/address.mjs';
 import { clipFrom } from './src/sound.mjs';
-import { MAY_I, mayAsk, overThem } from './src/mayi.mjs';
+import { MAY_I, mayAsk, overThem, decided, STILL_MS } from './src/mayi.mjs';
 import { thereFrom, THERE_HINT, parseWalk } from './src/there.mjs';
 import { livedFrom, LIVED_HINT } from './src/lived.mjs';
 import { ENVIRONMENTS } from './src/rooms.mjs';
@@ -65,7 +65,7 @@ import * as holograms from './holograms.mjs';
 import { composerSystem, HOLO_HINT } from './holograms.mjs';
 import { flowAsk, flowSystem } from './flow.mjs';
 import * as places from './places.mjs';
-import { PLACE_HINT, placeAsk, placeSystem } from './places.mjs';
+import { mendAsk, PLACE_HINT, placeAsk, placeSystem } from './places.mjs';
 import { PLACE_MAX_TEXT, placeWhole, readPlace } from './src/place.mjs';
 import { FIRST_PLACES } from './src/first-places.mjs';
 import { HOLO_MAX_TEXT, holoWhole, publicHolo, moveName, readLiving, readHolo, readMoves } from './src/holo.mjs';
@@ -4407,10 +4407,12 @@ const server = http.createServer(async (req, res) => {
       const own = lifeBrain(user, b);
       if (!own || own.error) return json(200, { say: '' });
       const mem = getPresenceMemory(pres.id);
-      const out = await own.p.chat(own.key, own.model, [{ role: 'user', content: ask }], null, false,
+      let text = '', told = false, still = 0;
+      const tell = (say) => { clearTimeout(still); if (told) return; told = true; json(200, { say }); };
+      const out = await own.p.chatStream(own.key, own.model, [{ role: 'user', content: ask }], (c) => { text += c; clearTimeout(still); const say = decided(text); if (say !== undefined) return tell(say); still = setTimeout(() => { const s = decided(`${text} `); if (s !== undefined) tell(s); }, STILL_MS); }, null, false, AbortSignal.timeout(20000),
         { system: MAY_I(pres.name, user.username, [mem.long, mem.short].filter(Boolean).join('\n').slice(0, 4000)), raw: true, noThink: true, source: sourceOf(req), holds: bodyHeld(req) }).catch(() => null);
       if (out?.usage) apiUsage.record(user.id, { provider: own.pid, model: own.model, inTok: out.usage.in, outTok: out.usage.out, cost: ledgerCost(own.pid, own.model, out.usage) });
-      return json(200, { say: out?.ok ? overThem(out.text) : '' });
+      return tell(out?.ok ? overThem(text) : '');
     }
     // whether a model of OpenRouter's takes sound, from its public list (src/sound.mjs)
     if (req.method === 'GET' && req.url.startsWith('/api/brain/hears?')) {
@@ -5872,9 +5874,10 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       if (req.method === 'GET') return json(200, { places: pres ? places.list(pres.id) : [] });
       if (req.method !== 'POST') return json(405, { error: 'no' });
       if (!pres) return json(400, { error: 'you need a presence for this' });
-      const b = await readJsonBody(req, 48 * 1024);
+      const b = await readJsonBody(req, 1_600_000);          // a picture may come with it: one the person gave, or of the place itself
       if (forAnother(req, b?.as)) return json(409, RELOAD);
       if (typeof b?.forget === 'string') return json(200, { ok: places.drop(pres.id, b.forget) });
+      if (typeof b?.undo === 'string') { const place = places.undo(pres.id, b.undo); return place ? json(200, { place }) : json(404, { error: 'there is nothing before this' }); }
       if (b?.change && typeof b.change === 'object') {
         const lines = dataSafe(typeof b.change.lines === 'string' ? b.change.lines : '').slice(0, 900), first = FIRST_PLACES.find((p) => p.id === b.change.first);
         const id = first ? places.keep(pres.id, { title: first.title, text: first.text }).id : b.change.id;       // one written for anyone becomes its own when it is changed
@@ -5882,7 +5885,10 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
         return place ? json(200, { place }) : json(400, { error: 'there is no such place' });
       }
       const line = (v, n) => dataSafe(typeof v === 'string' ? v : '').replace(/\s+/g, ' ').trim().slice(0, n);
-      const wish = line(b?.wish, HOLO_WISH_MAX); if (!wish) return json(400, { error: 'nothing was asked for' });
+      const pic = typeof b?.picture === 'string' && b.picture.length <= 1_400_000 && /^[A-Za-z0-9+/=]+$/.test(b.picture) ? b.picture : null;
+      // { mend: id, picture }: it looks at a place it made, as it stands on the page, and writes again what should be different
+      const mend = typeof b?.mend === 'string' ? places.one(pres.id, b.mend) : null; if (b?.mend && (!mend || !pic)) return json(400, { error: 'there is nothing to look at' });
+      const wish = line(b?.wish, HOLO_WISH_MAX) || (mend ? mend.title : pic ? 'the place in this picture' : ''); if (!wish) return json(400, { error: 'nothing was asked for' });
       const own = lifeBrain(user, b);
       if (!own) return json(200, { available: false, why: 'none' });
       if (own.error) return json(200, { available: false, why: 'key' });
@@ -5891,8 +5897,8 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       let heartbeat = null, closed = false; const ac = new AbortController();
       try {
         const mem = getPresenceMemory(pres.id);
-        const system = placeSystem({ name: pres.name, handle: pres.handle, bio: dataSafe(pres.bio || ''), memory: dataSafe([mem.long, mem.short].filter(Boolean).join('\n')).slice(0, 4000), host: user.username, held: keepsOthersWords(pres.id) });
-        const ask = placeAsk({ wish, now: dataSafe(typeof b.now === 'string' ? b.now : '').slice(0, PLACE_MAX_TEXT),
+        const system = placeSystem({ name: pres.name, handle: pres.handle, bio: dataSafe(pres.bio || ''), memory: dataSafe([mem.long, mem.short].filter(Boolean).join('\n')).slice(0, 4000), host: user.username, held: keepsOthersWords(pres.id), mending: !!mend });
+        const ask = mend ? mendAsk({ text: dataSafe(mend.text), wish, host: user.username, from: b?.from === true }) : placeAsk({ wish, picture: !!pic, now: dataSafe(typeof b.now === 'string' ? b.now : '').slice(0, PLACE_MAX_TEXT),
           said: (Array.isArray(b.said) ? b.said : []).slice(-6).filter((m) => m && typeof m.content === 'string' && (m.role === 'user' || m.role === 'assistant')).map((m) => `${m.role === 'user' ? user.username : 'You'}: ${line(m.content, 400)}`) });
         res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive', 'x-accel-buffering': 'no' });
         res.flushHeaders?.();
@@ -5901,12 +5907,14 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
         const sse = (event, data) => write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
         heartbeat = setInterval(() => write(': ping\n\n'), BRAIN_PING_MS);
         let text = '', sent = 0;
-        const take = (c) => { text = (text + c).slice(0, PLACE_MAX_TEXT); if (!c.includes('\n')) return; const n = placeWhole(text); if (n > sent) { sse('part', { add: text.slice(sent, n) }); sent = n; } };
-        const out = await own.p.chatStream(own.key, own.model, [{ role: 'user', content: ask }], take, null, false, ac.signal,
-          { system, raw: true, effort: 'medium', source: sourceOf(req), holds: bodyHeld(req) }).catch(thrownOut);
+        const take = (c) => { text = (text + c).slice(0, PLACE_MAX_TEXT); if (mend || !c.includes('\n')) return; const n = placeWhole(text); if (n > sent) { sse('part', { add: text.slice(sent, n) }); sent = n; } };
+        const out = await own.p.chatStream(own.key, own.model, [{ role: 'user', content: ask }], take, pic, false, ac.signal,
+          { system, raw: true, effort: 'medium', source: sourceOf(req), holds: bodyHeld(req), attached: !!pic }).catch(thrownOut);
         if (out?.usage) apiUsage.record(user.id, { provider: own.pid, model: own.model, inTok: out.usage.in, outTok: out.usage.out, cost: ledgerCost(own.pid, own.model, out.usage) });
         const made = readPlace(text, { colorOf });
         if (!out?.ok) { if (!closed) console.error(`[place] ${own.pid} ${out?.status} ${hideKeys(out?.detail || '').slice(0, 200)}`); sse('error', upstreamRefused(own.pid, out || {})); return res.end(); }
+        // `good`, or nothing that can be read: it stays as it was
+        if (mend) { sse('done', { place: (made && places.change(pres.id, mend.id, text)) || mend, mended: !!made }); return res.end(); }
         if (!made) { sse('error', { why: 'unread' }); return res.end(); }
         if (made.odd.length) console.warn(`[place] ${made.odd.length} lines not read: ${made.odd.slice(0, 3).join(' | ')}`);
         sse('done', { place: places.keep(pres.id, { title: made.title || wish.slice(0, 40), text }) });
