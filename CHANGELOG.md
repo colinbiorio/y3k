@@ -11,6 +11,10 @@ top, and move "(latest)" to it.*
   there, who cannot be killed: a purple cloth in many empty garments, a ship with a horse's head who will take you round the island, and the
   twenty-two letters, who answer in words that stand in the air. How the city looked is mostly not known, and TYRE.md says what was chosen. All of it is
   drawn by code. Round things in both cities were drawn inside out and are mended (`city/build.js` body). Not tried on a real phone. Test: `test/tyre.test.mjs`.
+- **2026-12-25** — **kode says how much a whole conversation has read again** (`src/code/state.js`, `src/code/render/context-panel.js`).
+  In the context panel, beside "Makes room at", one line now says what the conversation has read again so far and over
+  how many turns ("So far this conversation has re-read 3M tokens over 2 turns."). It stands beside the one choice that
+  keeps it down. Said for Claude Code, as a turn's own is. The page only. Test: `test/code-client.test.mjs`.
 - **2026-12-25** — **The great sights between the stars** (`src/game/sights/`; GAME.md "The great sights"). Five real places a ship can fly
   to, each where the real one is: the nearest black hole known, which bends the sky and shows its star twice; the great one at the middle of the
   Galaxy, with its gas; the first pulsar ever found, turning at its true pace; two dead stars that circle each other in seven minutes; and the

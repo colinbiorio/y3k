@@ -1147,12 +1147,12 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     const limits = s.usage.limits || lastLimits();
     const busy = s.state === 'running';
     // everything it draws; the minute too, for "Resets in N min"
-    const key = JSON.stringify([s.sid, panel.details, busy, plan, s.usage.context, limits?.windows || null, S.compact, S.awake, Math.floor(Date.now() / 60000)]);
+    const key = JSON.stringify([s.sid, panel.details, busy, plan, s.usage.context, s.usage.reread?.tokens || 0, limits?.windows || null, S.compact, S.awake, Math.floor(Date.now() / 60000)]);
     if (key === panel.key) return;
     panel.key = key;
     const el = contextPanel({
       // (the room is Claude Code's: another coder's conversation is offered no choice that would do nothing)
-      ctx: s.usage.context, limits, plan, open: panel.details, busy, room: s.provider === 'claude' ? S.compact : null,
+      ctx: s.usage.context, limits, plan, open: panel.details, busy, room: s.provider === 'claude' ? S.compact : null, reread: s.usage.reread || null,
       // staying awake while there is work (y3kode 0.3.52): the engine keeps the switch, and says it back to every page
       awake: S.awake,
       onAwake: async (on) => {
