@@ -34,5 +34,5 @@ jobs:
         with:
           node-version: 24.14.0
       - run: |
-          docker run -d --name y --cpus=0.5 --memory=512m --memory-swap=512m -p 18744:18744 -e PORT=18744 -e DATA_DIR=/tmp/d -v "$PWD:/app" -w /app node:24 sh -c 'mkdir -p /tmp/d && node server.mjs'
-          sleep 8; ulimit -n 60000; node crowd.mjs . ${{ matrix.how }}; docker inspect y --format '{{.State.Status}} oom {{.State.OOMKilled}}'; docker logs y 2>&1 | tail -5
+          docker run -d --name y3k --cpus=0.5 --memory=512m --memory-swap=512m -p 18744:18744 -e PORT=18744 -e DATA_DIR=/tmp/d -v "$PWD:/app" -w /app node:24 sh -c 'mkdir -p /tmp/d && node server.mjs'
+          sleep 8; ulimit -n 60000; node crowd.mjs . ${{ matrix.how }}; docker inspect y3k --format '{{.State.Status}} oom {{.State.OOMKilled}}'; docker logs y3k 2>&1 | tail -5
