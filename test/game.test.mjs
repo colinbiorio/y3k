@@ -1337,6 +1337,12 @@ function door({ kept = {}, load } = {}) {
   return { gate, log, st, grid, toasts, made: () => made, loads: () => loads, deps: () => deps, names: () => log.map((l) => l[0]) };
 }
 
+await okAsync('slow to come, it says so; gone when it opens, and never said to somebody who left', async () => {
+  const slow = () => { let come; const d = door({ load: () => new Promise((res) => { come = () => res({ createGameView: () => ({ open() {}, close() {} }) }); }) }); return { d, come: () => come() }; }, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const a = slow(), b = slow(); a.d.gate.open(a.d.grid); b.d.gate.open(b.d.grid); await tick(); assert.equal(a.d.grid.innerHTML, '', 'not at once'); b.d.gate.close();
+  await wait(420); assert.match(a.d.grid.innerHTML, /role="status">the world is coming/); assert.equal(b.d.grid.innerHTML, ''); a.come(); await tick(); await tick(); assert.equal(a.d.grid.innerHTML, '');
+});
+
 await okAsync('the door: the void by default, made once, and each world one press from the other', async () => {
   const d = door();
   d.gate.open(d.grid); await tick();

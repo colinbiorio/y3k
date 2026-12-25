@@ -5,7 +5,10 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **It offers to build only where things are built** (`src/game/view.js` canBuild). In the ancient city, the
+- **2026-12-25** (latest) — **The game says it is coming** (`src/game/gate.js`). Over a slow connection its code takes eight
+  seconds and the ancient city half a minute, and the tap looked unheard. Now a line says that the world, or the city, is
+  coming. Tests: `test/game.test.mjs`.
+- **2026-12-25** — **It offers to build only where things are built** (`src/game/view.js` canBuild). In the ancient city, the
   town and space the message box no longer says "build a swing…".
 - **2026-12-25** — **Water that turns a wheel, and things that sound when they are struck** (`src/game/things/stream.js`,
   `voice.js`; GAME.md "Water that runs, and things that sound"). A design may have a stream, led from higher ground, that falls and pushes
