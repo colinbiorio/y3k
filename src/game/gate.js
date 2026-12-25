@@ -11,13 +11,13 @@ import { loadWhich, saveWhich } from './which.js';
 
 const pageStore = () => { try { return globalThis.localStorage || null; } catch { return null; } };
 
-export function createWorldGate({ societies, loadVoid = () => import('./view.js'), toast = () => {}, storage = pageStore() } = {}) {
+export function createWorldGate({ societies, loadVoid = () => import('./view.js'), toast = () => {}, storage = pageStore(), heart = null } = {}) {
   let which = loadWhich(storage), grid = null, isOpen = false, view = null, token = 0;
   async function openVoid() {
     const mine = ++token;
     grid.innerHTML = '';
     try {
-      if (!view) { const m = await loadVoid(); view = view || m.createGameView({ toast, storage, toSocieties: () => go('societies') }); }
+      if (!view) { const m = await loadVoid(); view = view || m.createGameView({ toast, storage, heart, toSocieties: () => go('societies') }); }
       if (mine !== token || !isOpen || which !== 'void') return;     // they left, or chose the other world, while it was fetched
       view.open(grid);
     } catch (err) {
@@ -43,5 +43,8 @@ export function createWorldGate({ societies, loadVoid = () => import('./view.js'
     which = to; saveWhich(storage, which);
     if (isOpen) { hide(); show(); }
   }
-  return { open, close, go, which: () => which, isOpen: () => isOpen };
+  return { open, close, go, which: () => which, isOpen: () => isOpen,
+    // where the person is in the game, for a line said there, and what the answer asks of the body beside them (../there.mjs)
+    eyes: (to) => (isOpen && which === 'void' ? view?.eyes?.(to) || null : null),
+    there: () => (isOpen && which === 'void' ? view?.there?.() || null : null), walk: (w) => { if (isOpen && which === 'void') view?.walk?.(w); } };
 }

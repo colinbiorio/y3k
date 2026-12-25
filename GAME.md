@@ -144,7 +144,47 @@ on the person's own computer, there is a third place, **the town it lives in**
   loosely" is a bun, "sleeves rolled" bares the arms, "stooped" bends the back. What is not said is left plain. They turn to
   whoever comes, their eyes first, and whoever said what is being read lifts a hand; one who said it and stands elsewhere
   walks over. They say what they said and no more: nobody there thinks. Four bodies at once at the most, made one at a time.
-- **What it wants to become**: the person's own AI walking beside them there; and a way to leave something for the life to find when it wakes, on the person's yes and its own.
+- **What it wants to become**: a way to leave something for the life to find when it wakes, on the person's yes and its own.
+
+### It walks with you (24 December 2026)
+
+"A person's presence travels with them, as their companion" was decided on 14 November. The person's own AI could be talked
+to in the game, by the same bar as everywhere, and answered from nowhere. Now it has a body there
+([`beside.js`](src/game/beside.js), the numbers; [`beside-art.js`](src/game/beside-art.js), the drawing;
+`test/beside.test.mjs`): the fifth kind, the orb's kin, hooded, in the orb's own two colours (worn deeper where the world is
+pale, or it could not be seen).
+
+- **Where it is.** At their right and a little ahead, in the void, on the island and in the town. It walks, runs and flies
+  as they do, and stands on the sea; left 45 m behind, it is simply there again. In a fight it stands 3.4 m behind them. It is not drawn
+  aboard a ship, at the speed of light, or while the body sheet is open. In the town it stays on their side of a picture.
+- **What it feels** is what the orb feels (`body.js` `heart()`): the mood goes over slowly, its core swells with its voice.
+  It turns to the person when either of them speaks, to one of the town's people who speaks, and to the person after five
+  quiet seconds.
+- **It is light:** walls do not hold it, nothing strikes it, it carries nothing. Walking beside you asks nothing of a mind.
+- **Together or alone** is under controls, company; together at first, and kept.
+- **Measured** on the M2 Air at 1440 x 900: 16.7 ms a frame, median, in the void, the town and on the island. The Mac was busy
+  with other work: on the island the slowest frames came to 33 ms and the game sometimes lowered its own sharpness, with it
+  and without it alike. It throws no shadow, which also spares the island's shadow maps. A phone was looked at only at a
+  phone's size on the same Mac.
+- **It knows where the two of you are** ([`src/there.mjs`](src/there.mjs), `test/there.test.mjs`). A line said in the game
+  carries the place, the light, the person's body and what it is doing, how high, what buildings and ships stand within
+  30 and 60 m, how many bots are on them, and on the island which way the four peaks lie and how far. Words from fixed
+  lists and a few numbers, which the server checks again; of the town, only that it is the town and how many people stand near.
+  It is told to describe nothing else as if it saw it.
+- **It moves its own body** by a silent word in its answer: `<<walk: ahead>>` (9 m on, and it waits looking back), `close`,
+  `wait`, `round`, `up`, `look Mount Gower`, `beside`. A fight, or 32 m between you, brings it back.
+- **Tried** with a real Claude through the real page: "go on ahead, see what is there and wait for me" and it went; "which
+  mountain is that?" and it named both and turned to one. Once it spoke of dunes nobody had told it of.
+- **It sees with its own eyes** (`eyes` in [`src/game/view.js`](src/game/view.js)). A line that asks what it sees
+  (`asksToSee`) carries one picture, 640 wide at most, from its own head: the way the person looks, toward a peak the line
+  names, or at the person ("can you see me from there?"; `looksTo`). It is drawn and the person's own view put back in the
+  same breath. Not in the town, whose pictures are of a life kept on that computer; not on a turn nobody spoke; and a
+  picture the person gave, or the camera they opened, comes first. A spoken line that brings such a picture goes without its
+  sound. A mind that cannot see pictures answers from the words alone.
+- **Tried** with a real Claude: sent up the beach and asked what it saw, it told of the rippled sand, the first stars, the
+  palms on its left and the one sharp spire, all in the picture; asked if it could see the person, it found a small figure in
+  a red robe under the palms.
+- **What it wants to become**: it calls you to something it found; it takes your side in a fight.
 
 ### The island's rocks, and what the sea leaves on its beaches (28 November 2026)
 

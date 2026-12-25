@@ -12,6 +12,7 @@
 // the service's own words, the page tells it once per service and reason (rate
 // and down only after three in a row), Settings → Voice keeps the last one
 // until that service speaks again.
+import { rowsOf } from './fakes/rows.mjs';
 import assert from 'node:assert';
 import { spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, existsSync, rmSync, writeFileSync } from 'node:fs';
@@ -677,7 +678,7 @@ async function boot() {
   return child;
 }
 const server = await boot();
-const sent = () => (existsSync(LOG) ? readFileSync(LOG, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+const sent = () => rowsOf(LOG);
 // everything that ever went out, kept across each clearing, for the last check
 const everSent = [];
 const clearLog = () => { everSent.push(...sent()); writeFileSync(LOG, ''); };

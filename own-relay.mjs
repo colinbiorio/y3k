@@ -114,6 +114,7 @@
 
 import { randomBytes } from 'node:crypto';
 import { cleanSpeed, cleanModel } from './speed.mjs';
+import { EYES, UNEYES } from './src/there.mjs';
 
 // Any signed-in account. The routes refuse a visitor with no session before
 // this is asked; it is checked again here so nothing reaches a channel without one.
@@ -269,12 +270,12 @@ export const UNSCREEN = '(A picture of their screen came with this message, but 
 // always goes, cut to its newest end if it alone is too long; the turns before
 // it ride along newest first while they fit, so a long conversation loses its
 // oldest turns first.
-export function toPrompt(messages, image, max = MAX_PROMPT, { carried = false, attached = false, screen = false } = {}) {
+export function toPrompt(messages, image, max = MAX_PROMPT, { carried = false, attached = false, screen = false, eyes = false } = {}) {
   const turns = (Array.isArray(messages) ? messages : [])
     .map((m) => ({ role: m?.role, text: textOf(m?.content) }))
     .filter((t) => t.text);
   const last = turns.length && turns[turns.length - 1].role === 'user' ? turns.pop() : null;
-  const sense = screen ? (carried ? SCREEN : UNSCREEN) : attached ? (carried ? SHOWN : UNSHOWN) : (carried ? SEEN : UNSEEN);
+  const sense = eyes ? (carried ? EYES : UNEYES) : screen ? (carried ? SCREEN : UNSCREEN) : attached ? (carried ? SHOWN : UNSHOWN) : (carried ? SEEN : UNSEEN);
   const tail = image ? [sense, NEWEST] : [NEWEST];
   const fixed = tail.join('\n').length + 1;
   let newest = last ? last.text : SILENCE;
@@ -701,7 +702,7 @@ export function createRelay({ timeoutMs = 190000, now = () => Date.now(), maxPag
     // one too large to carry (ask, MAX_IMAGE) is not carried, and the words say so: they said a frame
     // "comes with this message" over a turn whose picture ask() had let go
     const pic = (image) => { const s = typeof image === 'string' ? image : typeof image?.data === 'string' ? image.data : null; return s && s.length <= MAX_IMAGE ? s : null; };
-    const run = (paint, opts, messages, image, signal, onPart) => ask(user, { system: systemFor(paint, opts), prompt: toPrompt(messages, image, MAX_PROMPT, { carried: !!pic(image), attached: opts?.attached === true, screen: opts?.screen === true }), effort: effortFor(opts), houseEffort: houseEffort(opts), model: opts?.ownModel, signal,
+    const run = (paint, opts, messages, image, signal, onPart) => ask(user, { system: systemFor(paint, opts), prompt: toPrompt(messages, image, MAX_PROMPT, { carried: !!pic(image), attached: opts?.attached === true, screen: opts?.screen === true, eyes: opts?.eyes === true }), effort: effortFor(opts), houseEffort: houseEffort(opts), model: opts?.ownModel, signal,
       spare: opts?.spare, source: opts?.source, holds: opts?.holds, admit: opts?.admit, onPart, image: pic(image) });
     return {
       detect: () => false,
