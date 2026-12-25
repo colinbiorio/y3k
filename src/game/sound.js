@@ -16,13 +16,14 @@ export function shoreAt(wet, x, z) {
   return 140;
 }
 /** the weather of a moment, each 0..1. `h`: { place, shore (m), high (m over the ground), speed (m/s), night, talking } */
-export function weatherOf({ place = 'void', shore = 0, high = 0, speed = 0, night = false, talking = false } = {}) {
+export function weatherOf({ place = 'void', shore = 0, high = 0, speed = 0, night = false, talking = false, blows = null, rain = 0, roofed = false } = {}) {
   const up = clamp(high / 60, 0, 1), rush = clamp((speed - 5) / 40, 0, 1), far = Math.exp(-(shore + Math.max(0, high) * 0.7) / 55);
   return {
     sea: place === 'island' ? 0.1 + 0.9 * far : place === 'city' ? 0.3 * far : 0.22 * Math.exp(-Math.max(0, high) / 30),      // the void's water is an inch deep, and still; a river goes by quietly
-    wind: clamp((place === 'island' ? 0.16 : place === 'city' ? 0.1 : 0.05) + 0.4 * up + 0.75 * rush, 0, 1),
-    night: (place === 'island' || place === 'city') && night ? clamp(shore / 30, 0.15, 1) * (1 - up) : 0,             // crickets, among the palms
-    all: (talking ? 0.3 : 1) * Math.exp(-Math.max(0, high) / 9000),                            // the air thins, and past it there is none to carry a sound
+    wind: clamp((blows === null ? place === 'island' ? 0.16 : place === 'city' ? 0.1 : 0.05 : clamp(blows / 26, 0.03, 0.85) * (roofed ? 0.45 : 1)) + 0.4 * up + 0.75 * rush, 0, 1),
+    rain: clamp((rain / 75) ** 0.45, 0, 1.1) * (rain > 0.1 ? 1 : 0) * Math.exp(-Math.max(0, high) / 400),
+    night: rain > 0.5 ? 0 : (place === 'island' || place === 'city') && night ? clamp(shore / 30, 0.15, 1) * (1 - up) : 0,             // crickets, among the palms
+    roofed, all: (talking ? 0.3 : 1) * Math.exp(-Math.max(0, high) / 9000),                            // the air thins, and past it there is none to carry a sound
   };
 }
 /** where a sound stands to the one who hears: `yaw` the way they look. pan -1 left .. 1 right; dull 0..1, all behind; near 0..1 */
@@ -52,6 +53,7 @@ const S = {
   come: [['sine', 90, 260, 0.6, 0.18], ['hiss', 300, 1200, 0.5, 0.1, 0, 0.7]], broken: [['sine', 240, 45, 0.6, 0.36], ['hiss', 2400, 300, 0.6, 0.3, 0, 0.5], ['triangle', 1400, 500, 0.3, 0.08, 0.05]],
   // what is built, meeting something (things/): wood, stone, metal; and a joint letting go
   wood: [['triangle', 210, 120, 0.12, 0.3], ['hiss', 900, 300, 0.08, 0.2, 0, 0.9]], stone: [['sine', 120, 60, 0.16, 0.36], ['hiss', 1500, 400, 0.12, 0.26, 0, 0.8]], metal: [['triangle', 740, 700, 0.7, 0.16], ['sine', 1870, 1840, 0.5, 0.07], ['hiss', 2600, 1200, 0.05, 0.16, 0, 1]],
+  thunder: [['hiss', 170, 60, 3.4, 0.45, 0, 0.5], ['hiss', 90, 45, 4.6, 0.45, 0.35, 0.5], ['hiss', 240, 80, 1.1, 0.4, 0.15, 0.5]],
   crackle: [['hiss', 3400, 1500, 0.03, 0.3, 0, 0.8], ['hiss', 700, 300, 0.05, 0.12, 0.01, 0.8]], roar: [['hiss', 260, 200, 0.9, 0.16, 0, 0.5]], quench: [['hiss', 5200, 1800, 1.1, 0.3, 0, 0.4]], pour: [['hiss', 1900, 1500, 0.95, 0.12, 0, 0.35], ['hiss', 520, 430, 0.95, 0.14, 0, 0.5]],
   crack: [['hiss', 2600, 500, 0.14, 0.42, 0, 0.7], ['triangle', 260, 70, 0.16, 0.36], ['hiss', 1500, 400, 0.1, 0.24, 0.07, 0.8]],
   gold: [['sine', 330, 495, 0.4, 0.14], ['sine', 495, 742, 0.4, 0.07, 0.05]],
@@ -87,7 +89,9 @@ export function createGameSound({ make = () => new (window.AudioContext || windo
     out = gain(0, hold); hold.connect(gain(TOP, ctx.destination));
     const m = Math.floor(ctx.sampleRate * 3); noise = ctx.createBuffer(1, m, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < m; i++) d[i] = Math.random() * 2 - 1;
     // the weather, always going, each let up or down (step): the sea in two slow swells that never quite meet, the wind, the crickets
-    air = { sea: gain(0, out), wind: gain(0, out), night: gain(0, out) };
+    air = { sea: gain(0, out), wind: gain(0, out), night: gain(0, out), rain: gain(0, out) };
+    // rain: a wide hiss, and under it the drumming on whatever is near; under a roof the hiss is shut out and the drumming is left
+    { const h = gain(0.16, air.rain), b = band('bandpass', 3400, 0.35, h); hiss(b); const d = gain(0.3, air.rain), l = band('lowpass', 620, 0.4, d); slow(0.7, 0.05, d.gain); hiss(l); air.hiss = h.gain; }
     for (const [hz, f, v, side] of [[0.11, 520, 0.24, -0.55], [0.073, 900, 0.12, 0.6]]) { const wide = ctx.createStereoPanner(); wide.pan.value = side; wide.connect(air.sea); const g = gain(v, wide), b = band('lowpass', f, 0.3, g); slow(hz, v * 0.7, g.gain); slow(hz, f * 0.45, b.frequency); hiss(b); }
     const w = band('bandpass', 380, 1.1, gain(0.42, air.wind)); slow(0.13, 150, w.frequency); slow(0.31, 60, w.frequency); hiss(w); air.pitch = w.frequency;
     for (const [hz, beat] of [[4150, 17], [4620, 21.5]]) { const g = gain(0.006, air.night), o = ctx.createOscillator(); o.frequency.value = hz; o.connect(g); slow(beat, 0.006, g.gain); slow(0.21, 0.003, g.gain); o.start(); }
@@ -117,7 +121,8 @@ export function createGameSound({ make = () => new (window.AudioContext || windo
     step(w, waits = false) {
       if (!ctx) return; const t = ctx.currentTime;
       out.gain.setTargetAtTime(on && !waits ? w.all : 0, t, waits ? 0.08 : 0.2);
-      for (const k of ['sea', 'wind', 'night']) air[k].gain.setTargetAtTime(w[k], t, 0.5);
+      for (const k of ['sea', 'wind', 'night', 'rain']) air[k].gain.setTargetAtTime(w[k] || 0, t, 0.5);
+      air.hiss.setTargetAtTime(w.roofed ? 0.045 : 0.16, t, 0.3);
       air.pitch.setTargetAtTime(300 + 700 * w.wind, t, 0.4);
     },
     play,

@@ -191,6 +191,12 @@ only a page of the same account is given it. The coder is told whether it was
 shown, and nothing of the file. Nothing leaves the computer. The presence's
 hands do not have the tool.
 
+The person's own pictures are kept the same way (0.3.65): the first eight a
+message carries, in the same folder and within the same bounds, so the
+conversation draws them in the person's own words and still has them when it
+is opened again. Until then they were a count. A line the room or the switch
+sent keeps none, nor do the presence's hands.
+
 **Updating it.** When the site has a newer y3kode, *Update y3kode* in
 Settings → Brain asks you first, here and in the approval window. On a yes it
 fetches that version from the site it was started for, checks it is y3kode at
@@ -646,6 +652,7 @@ npm i -g ./y3k-code                       # puts `y3kode` and `y3k-code` on your
 | `github.mjs`, `mcp.mjs` | GitHub through the person's own `gh`; connectors |
 | `orb.mjs` | the coders' `orb` tool: a one-tool MCP server behind each session's own token (and the presence's `journal`, `noticed`, `recall`; `earlier` for all but its hands; for its hands, `look` and `push`) |
 | `earlier.mjs` | the search behind `earlier`: this conversation's own record, line by line, a few passages back |
+| `show.mjs` | the pictures a conversation draws: one the coder shows (`show`) and the person's own, checked by their first bytes, kept as copies within bounds, and given only to a page of their account (`picture.get`) |
 | `hands.mjs` | what a hands conversation asks you first: its ask and deny rules, and the hook that reads every command as the shell would (and asks about what it cannot read) |
 | `look.mjs` | which addresses are ever opened for a presence (public http(s) only), and the hands' look: a page as a picture, in a headless browser of its own |
 | `outward.mjs` | the hands' push: the folder's repository read from its files, your yes on the engine's card, that very commit pushed from a scratch repository with `gh`'s sign-in, and a pull request in the same yes |

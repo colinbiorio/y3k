@@ -2282,6 +2282,8 @@ body.gated .invite-card { display: none; }
 @media (max-width: 560px) { #wake { top: auto; bottom: calc(var(--hole-b, 0px) + 14px); gap: 10px; padding: 12px 16px; } }
 @media (max-width: 560px) { #arrive.first { top: auto; bottom: calc(var(--hole-b, 0px) + 14px); gap: 10px; padding: 12px 16px; } }
 @media (max-width: 560px) { body:has(:is(#wake, #arrive.first):not([hidden])) :is(#caption, #chat-history) { opacity: 0; } }
+/* …and with them what belongs to them: the dashes that fold them, and the air mark, which looked out from behind the card */
+@media (max-width: 560px) { body:has(:is(#wake, #arrive.first):not([hidden])) :is(.chat-fold, .chat-air) { visibility: hidden; } }
 @keyframes invite-in { from { opacity: 0; transform: translateY(-12px); } to { opacity: 1; transform: none; } }
 .invite-line { color: #dfe3ea; font-size: 0.92rem; }
 .invite-actions { display: flex; gap: 8px; align-items: center; flex: none; }
@@ -5951,6 +5953,14 @@ body.in-code .home-panel-head { display: none; }
 .code-root .pic-frame:disabled { cursor: default; }
 .code-root .pic-frame:focus-visible { outline: 2px solid rgba(255, 198, 230, 0.8); outline-offset: 2px; }
 .code-root .pic-img { display: block; max-width: 100%; max-height: 62vh; width: auto; height: auto; }
+/* The person's own pictures, in their own words (y3kode 0.3.65): small, at their side, and a press opens one large.
+   Each place has its width and its shape from the page (render/items.js picPlace), from what the engine read of the
+   picture, so it is there before the picture comes and nothing jumps; the picture fills it. */
+.code-root .us-pics { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin: 6px 0 4px; }
+.code-root .us-pic { position: relative; flex: 0 1 auto; align-self: auto; max-width: 100%; border-radius: 10px; }
+.code-root .us-pic .pic-img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; object-fit: cover; }
+.code-root .us-pic .pic-img:not([src]) { visibility: hidden; }
+.code-root .us-lost { margin: 2px 0 4px; }
 .code-root .pic-cap { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 0 4px; font-size: 0.86rem; }
 .code-root .pic-said { flex: 1 1 100%; overflow-wrap: anywhere; }
 .code-root .pic-name, .code-root .pic-why { font-size: 0.74rem; overflow-wrap: anywhere; }
@@ -6469,6 +6479,7 @@ body.alive:not(.dancing) .wait-chip {   /* (#win-monologue and #win-memory: thei
 .holo[hidden], .holo [hidden] { display: none; }
 body:has(.home-run:not([hidden])) .holo:not([data-state="playing"]) { margin-bottom: 58px; }
 body:is(.panel-open, .gated, .viewing, .in-code) .holo:not([data-state="playing"]) { display: none; }
+body.panel-open.in-void:not(.gated, .viewing) .holo[data-state="flow"]:not([hidden]) { display: flex; bottom: auto; top: calc(max(14px, env(safe-area-inset-top, 0px)) + 58px); }      /* in the game's sky (game/drones.js): under the bar, clear of the line at the foot */
 .holo-pill {
   pointer-events: auto; display: flex; align-items: center; gap: 4px; max-width: 100%; box-sizing: border-box; padding: 5px 6px; min-height: 44px;
   border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 999px; background: rgba(18, 20, 26, 0.74);
@@ -6519,6 +6530,8 @@ body.showing > *:not(#stage, .holo, .modal.open) { opacity: 0 !important; pointe
 body.flowing > *:not(#stage) { transition: opacity 0.9s ease; }
 body.flowing-still > *:not(#stage, .chat, #chat-history, .holo, .modal.open, .toast, :focus-within) { opacity: 0 !important; pointer-events: none !important; }
 body.flowing-still > :is(.chat, .holo):not(:focus-within) { opacity: 0.35; }
+body.flowing-still.in-void > #home-panel { opacity: 1 !important; pointer-events: auto !important; }      /* it is the game that is watched there (game/drones.js) */
+body.flowing-still.in-void :is(.game-bar, .game-hint) { opacity: 0.12; transition: opacity 0.9s ease; }      /* on a phone they stand over the show */
 @media (prefers-reduced-motion: reduce) { .holo-pill, .holo-words.in { animation: none; } }
 :root[data-motion="less"] :is(.holo-pill, .holo-words.in) { animation: none; }
 .home-run .hr-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: #4dd865; }
@@ -6711,6 +6724,13 @@ body.in-void:not(.airden) .chat-air { visibility: hidden; }
 .game-plan-btn kbd { font: inherit; font-size: 0.68rem; padding: 1px 6px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.2); color: #c9d2dc; background: rgba(0, 0, 0, 0.2); }
 @media (pointer: coarse) { .game-plan-btn { min-height: 44px; } }
 /* the thumb's buttons stand inside the panel's hole (on a phone its edge and the rail's glyphs are 58px in) */
+.game-way { position: absolute; top: 38%; width: 9px; height: 9px; margin: 0 10px; z-index: 2; pointer-events: none; opacity: 0; transition: opacity 0.6s ease;
+  background: linear-gradient(135deg, #ffe2a6, #c98a2b); box-shadow: 0 0 14px 3px rgba(226, 165, 66, 0.65); transform: rotate(45deg); }
+.game-way[data-to="-1"] { left: var(--hole-l, 0px); } .game-way[data-to="1"] { right: var(--hole-r, 0px); }
+.game-way:not([data-to="0"]) { opacity: 1; animation: game-way 1.8s ease-in-out infinite alternate; }
+@keyframes game-way { from { scale: 0.8; } to { scale: 1.35; } }
+:root[data-motion="less"] .game-way { animation: none; }
+.game-root:is(.in-space, .in-seat) .game-way { display: none; }
 .game-touch { position: absolute; right: calc(var(--hole-r, 0px) + 12px); bottom: calc(var(--hole-b, 0px) + 30px); z-index: 2;
   display: flex; align-items: flex-end; gap: 12px; }
 .game-tbtn { width: 62px; height: 62px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.18); color: #eceef2; font: inherit;
@@ -6720,6 +6740,7 @@ body.in-void:not(.airden) .chat-air { visibility: hidden; }
 /* the ring's three, smaller, beside the thumb's others */
 .game-tfight { display: flex; gap: 8px; align-items: flex-end; }
 .game-tfight .game-tbtn { width: 52px; height: 52px; font-size: 0.66rem; }
+.game-root.at-peace .game-tfight { display: none; }   /* view.js hud: they come with a fight, or with a weapon taken from the list */
 /* THE FIGHT over the picture: the mark the ring goes for (it swells and brightens as the ring is spun up, and breaks into
    dashes while it guards), how much the body has left (survival only), and a flush round the edges when it is hit */
 .game-hud { position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: 0; transition: opacity 0.3s; --charge: 0; --hp: 1; --hurt: 0; }

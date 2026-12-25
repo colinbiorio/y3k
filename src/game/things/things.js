@@ -207,7 +207,7 @@ export function createThings({ trunks = null, wind = [0, 0, 0], site = 'void', f
   T.flames = () => { if (!P.fire.lit && !T.list.some((t) => t.t < GROW + 0.5)) return []; const out = []; for (const b of P.bodies) b.parts.forEach((x, i) => { if (x.lit) out.push({ b, i, x, o: b.at[i], kw: poured(x) }); }); return out.sort((a, b) => b.kw - a.kw); };
 
   // ---- kept: plain data, one entry a thing, each with the place it belongs to
-  T.keep = () => T.list.map((t) => ({ v: 1, site, ...(t.off?.length ? { off: t.off } : {}), name: t.name, design: t.design, q0: t.q0.map(r5), broke: t.broke, n: t.bodies, bodies: bodies(t).map((b) => ({ of: b.parts.map((x) => x.i), joints: b.joints.map((j) => [b.parts[j.a].i, b.parts[j.b].i]), at: originOf(b).map(r3), q: b.q.map(r5), ...(b.parts.some((x) => x.burnt || x.lit) ? { fire: b.parts.map((x) => [r3(x.eaten || x.burnt), x.lit ? 1 : 0]) } : {}) })), ...(t.snaps ? { snaps: t.snaps } : {}) }));
+  T.keep = () => T.list.map((t) => ({ v: 1, site, ...(t.holds?.length || t.water?.length ? { water: t.holds || t.water } : {}), ...(t.off?.length ? { off: t.off } : {}), name: t.name, design: t.design, q0: t.q0.map(r5), broke: t.broke, n: t.bodies, bodies: bodies(t).map((b) => ({ of: b.parts.map((x) => x.i), joints: b.joints.map((j) => [b.parts[j.a].i, b.parts[j.b].i]), at: originOf(b).map(r3), q: b.q.map(r5), ...(b.parts.some((x) => x.burnt || x.lit) ? { fire: b.parts.map((x) => [r3(x.eaten || x.burnt), x.lit ? 1 : 0]) } : {}) })), ...(t.snaps ? { snaps: t.snaps } : {}) }));
   for (const k of Array.isArray(kept) ? kept.slice(0, MOST) : []) try {
     const d = k?.site === site && cleanBuild(k.design); if (!d || !P.room(d.pieces.length)) continue;
     const { list, joints, hinges } = assemble(d.pieces, d.turns), all = list.map((x, i) => ({ ...x, i })), num = (a, n) => Array.isArray(a) && a.length === n && a.every(Number.isFinite), used = new Set(), made = [];
@@ -217,7 +217,7 @@ export function createThings({ trunks = null, wind = [0, 0, 0], site = 'void', f
       if (Array.isArray(b.fire)) g.forEach((i) => { const [e, l] = b.fire[b.of.indexOf(i)] || [], x = all[i]; if (e > 0 && e < 1) { wane(x, Math.min(e, 0.85)); x.eaten = x.burnt; } x.lit = l === 1 && !!MATTER[x.of].burn; x.heat = x.lit ? 1 : 0; }); else for (const i of g) { all[i].lit = false; all[i].heat = 0; }
       made.push(bodyOf(g.map((i) => all[i]), own.map((j) => ({ ...j, a: g.indexOf(j.a), b: g.indexOf(j.b) })), b.at, b.q));
     }
-    if (made.length) { const t = { id: next++, name: d.name, design: d, t: GROW * 2, bodies: k.n || made.length, kg: Math.round(all.reduce((n, x) => n + x.m, 0)), broke: k.broke | 0, q0: num(k.q0, 4) ? k.q0 : [0, 0, 0, 1], dry: false, snaps: k.snaps | 0 }; P.dig(made); stand(t, made); P.hinges.push(...hinges.filter((h) => !k.off?.includes(h.n.join()))); }
+    if (made.length) { const t = { id: next++, name: d.name, design: d, t: GROW * 2, bodies: k.n || made.length, kg: Math.round(all.reduce((n, x) => n + x.m, 0)), broke: k.broke | 0, q0: num(k.q0, 4) ? k.q0 : [0, 0, 0, 1], dry: false, snaps: k.snaps | 0, water: Array.isArray(k.water) ? k.water.slice(0, 12).map((v) => Math.max(0, Math.min(9e5, +v || 0))) : null }; P.dig(made); stand(t, made); P.hinges.push(...hinges.filter((h) => !k.off?.includes(h.n.join()))); }
   } catch { /* what cannot be read is not there */ }
   return T;
 }

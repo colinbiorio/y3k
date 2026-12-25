@@ -10,7 +10,7 @@ export const leapOf = (N, g) => (N.laws.stands && N.leg ? Math.min(12, 1.5 * Mat
 /** how near a fire (kW) the skin can bear: where it falls to half a kW a square metre */
 export const hotTo = (kw) => Math.sqrt(0.3 * kw / (4 * Math.PI * 0.5));
 
-export function builtIn({ things, floor, g, met, free }) {
+export function builtIn({ things, floor, g, met, free, seats = null }) {
   const bodies = () => things()?.physics.bodies || [], B = {};
   const by = (x, z, r) => bodies().filter((b) => Math.hypot(b.p[0] - x, b.p[2] - z) < b.r + r);
   // a leg's width at the knee, the body's width at the height it is carried
@@ -51,10 +51,12 @@ export function builtIn({ things, floor, g, met, free }) {
     }
     return null;
   };
+  /** or a place in the crown of a tree, not the nearest one always: { tree, p } */
+  B.bough = (x, z, wide, far, taken, R = Math.random) => { const all = (seats?.(x, z, far) || []).filter((t) => t.y - floor(t.x, t.z) > 1.5); for (let k = 0; k < 6 && all.length; k++) { const t = all[Math.floor(R() * all.length)], a = R() * TAU, r = t.r * Math.sqrt(R()), p = [t.x + Math.sin(a) * r, t.y - r * 0.25, t.z + Math.cos(a) * r]; if (!taken.some((q) => Math.hypot(q.p[0] - p[0], q.p[2] - p[2]) < wide)) return { tree: true, p }; } return null; };
   /** where that is now, or null when it has gone, tipped or caught fire */
-  B.held = (P) => { const o = P.b.at[P.i]; if (!o || !P.b.parts[P.i] || P.b.parts[P.i].lit || !bodies().includes(P.b) || Math.hypot(...P.b.v) > 1.2) return null; const w = mv(o.m, P.at); return [o.p[0] + w[0], o.p[1] + w[1], o.p[2] + w[2]]; };
+  B.held = (P) => { if (P.tree) return P.p; const o = P.b.at[P.i]; if (!o || !P.b.parts[P.i] || P.b.parts[P.i].lit || !bodies().includes(P.b) || Math.hypot(...P.b.v) > 1.2) return null; const w = mv(o.m, P.at); return [o.p[0] + w[0], o.p[1] + w[1], o.p[2] + w[2]]; };
   /** what settles on something weighs on it */
-  B.weigh = (P, p, kg, dt, landing = false) => { const phys = things()?.physics; if (!phys) return; if (landing && P.b.m < kg * 60) { P.b.asleep = false; P.b.still = 0; } if (!P.b.asleep) phys.press(P.b, P.i, p, [0, -kg * (landing ? 0.6 : g * Math.min(dt, 0.05)), 0]); };
+  B.weigh = (P, p, kg, dt, landing = false) => { if (P.tree) return; const phys = things()?.physics; if (!phys) return; if (landing && P.b.m < kg * 60) { P.b.asleep = false; P.b.still = 0; } if (!P.b.asleep) phys.press(P.b, P.i, p, [0, -kg * (landing ? 0.6 : g * Math.min(dt, 0.05)), 0]); };
   /** the places under something built that it fits, near (x, z), the nearest first */
   B.dens = (x, z, N, far = 18) => {
     const out = [], tall = Math.max(0.12, (N.leg + N.girth * 2) * 1.05); for (const b of by(x, z, far).filter((b) => b.r > N.girth * 1.5 && !b.parts.some((p) => p.lit)).slice(0, 24)) { const n = Math.min(3, Math.ceil(b.r / Math.max(0.4, N.long))); for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) { const px = b.p[0] + i / (n + 0.5) * b.r, pz = b.p[2] + j / (n + 0.5) * b.r; if (Math.hypot(px - x, pz - z) > far || out.some((o) => Math.hypot(o[0] - px, o[2] - pz) < N.long * 0.8)) continue; const y = on(px, pz, N, floor(px, pz), by(px, pz, 0.1)), h = met([px, y + tall * 0.5, pz], [0, 1, 0], 6); if (h > 5 || h < tall * 0.5 || (y - floor(px, pz) < 0.004 && !free(px, pz)) || B.room(px, pz, N) < 0) continue; if ([[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([u, v]) => met([px + u * N.long * 0.4, y + tall * 0.8, pz + v * N.long * 0.4], [0, 1, 0], 6) > 5).length) continue; out.push([px, 0, pz]); if (out.length > 40) break; } }

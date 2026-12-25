@@ -4739,6 +4739,7 @@ export function createBody(container) {
   }
 
   const api = {
+    get lent() { return { letters: inkOf, senses, hears: () => hears(), held: askedStill }; },      // what its stage in the game's sky is made with (game/drones-art.js)
     // THE FRAME, MEASURED AGAIN NOW: for a page that moved #orb-frame without a class or a size changing (kode's
     // toolbar growing a row moves the room's centre). The next frame re-reads it, and refits if it moved.
     reframe() { glass.cls = null; },
