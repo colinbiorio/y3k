@@ -150,6 +150,12 @@ export function lineTo(o, d, far, { soft = 0 } = {}) {
 }
 export const inRock = (a, y, c, m = 0) => { const G = near(a, c); if (y < landAt(a, c)) return true; for (const b of G.boxes) if (inBox(b, a, y, c, m)) return true; for (const q of G.round) { const D = q.great ? GREAT : SMALL; if (y < D.abacus && Math.hypot(a - q.a, c - q.c) < D.r + m) return true; } return false; };
 // under the hall's roof: 1 well inside, 0 out in the open, eased through the gate
+/** which part of it a place is, in one word (../../there.mjs CITY_PARTS): for the one who walks beside somebody */
+export function partOf(a, y, c) {
+  const inside = (b, by = 0) => a > b.a0 - by && a < b.a1 + by && c > b.c0 - by && c < b.c1 + by;
+  if (y > 40) return 'over'; if (a < RIVER.shore) return 'river'; if (a < QUAY.a1 && Math.abs(c) < QUAY.c + 6) return 'landing'; if (a < PYLON.a0 && Math.abs(c) < 14) return 'way'; if (a < PYLON.a1 && Math.abs(c) < 8 && a >= PYLON.a0) return 'gate';
+  if (a >= HALL.a0 && a <= HALL.a1 && Math.abs(c) < HALL.c) return 'hall'; if (inside(LAKE, 14)) return 'lake'; if (inside(TOWN)) return 'temple'; return Math.abs(a - 60) < 420 && Math.abs(c - 60) < 460 ? 'town' : 'fields';
+}
 export function underRoof(a, y, c) { if (y > GREAT.roof) return 0; const s = Math.min((a - 3) / 9, (HALL.a1 - a) / 0.5, (HALL.c + 1 - Math.abs(c)) / 1.5); return Math.max(0, Math.min(1, s)); }
 
 // where a visitor first stands: off the landing, the gate ahead between the rams

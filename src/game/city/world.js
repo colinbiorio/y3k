@@ -19,7 +19,7 @@ export function createCityWorld() {
     solid: (p) => { const [a, c] = toCity(p[0], p[2]); return inRock(a, p[1], c, 0.02); },
     // the nearest wall to run along: the temple's have plenty
     wall(p) { const [a, c] = toCity(p[0], p[2]); let best = null; for (const b of near(a, c).boxes) { if (p[1] + 1 > b.y1 || p[1] < b.y0 - 0.2 || b.y1 - b.y0 < 3) continue; const cx = Math.max(b.x0, Math.min(a, b.x1)), cz = Math.max(b.z0, Math.min(c, b.z1)), da = a - cx, dc = c - cz, d = Math.hypot(da, dc); if (d > 1e-6 && d < BODY.rad + 0.7 && (!best || d < best.d) && (Math.abs(da) < 1e-6 || Math.abs(dc) < 1e-6)) { const [nx, nz] = toWorld(da / d, dc / d); best = { n: [nx, nz], d }; } } return best; },
-    wet: () => false,
+    wet: (x, z) => ground.depth(x, z) > 0.02,
     site: () => ({ did: 'blocked', b: { kind: 'temple' }, at: null }),
   });
 }

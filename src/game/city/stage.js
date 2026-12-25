@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { DROPS, createDrops } from '../rings.js';
 import { clock, ERA } from '../solar/clock.js';
-import { CITY, AXIS, RIVER, LAKE, HALL, columns, kings, fires, toCity, toWorld, underRoof, lineTo } from './plan.js';
+import { CITY, AXIS, RIVER, LAKE, HALL, columns, kings, fires, toCity, toWorld, underRoof, partOf, lineTo } from './plan.js';
 import { build, columnKit, kingBase } from './stone.js';
 import { createStatues } from './statues.js';
 import { town, storehouses, palmKit, figKit, boatKit, staffs, hills, ground, NOISE_GLSL } from './around.js';
@@ -222,6 +222,8 @@ export async function createCity({ renderer, lite = false, light = 'pale', own =
     live(dt, t, body) { bodyAt = body.p; if (!gods) return; const e = gods.update(dt, t, body, seer, dark); talk?.step(dt, e, page.can?.() ?? true); heard?.step(dt, e, gods, body, page.yaw?.() ?? 0); },
     /** Somebody asks to speak to whoever is near: true when there is one, and the field is open. */
     speak: () => !!talk?.open(), talking: () => !!talk?.on(), get talk() { return talk; },
+    /** For the one who walks beside them (view.js there): which part of the city p is in, and where each god near is on the ground. */
+    tell(p) { const [a, c] = toCity(p[0], p[2]), G = gods; return { at: partOf(a, p[1], c), gods: G ? [['nedjem', G.N.S.p], ['medjat', G.M.S.p], ['ashat', G.A.centre]].filter(([, q]) => Math.hypot(q.x - a, q.z - c) < 70).map(([id, q]) => ({ id, at: toWorld(q.x, q.z) })) : [] }; },
     // what the fight did this frame, before it is drawn: what comes at a god, and what she makes of it (view.js)
     fought(c, evs, body, aim) { if (talk && evs.some((e) => HANDS.has(e.type))) talk.hands(); gods?.fought(c, evs, body, aim); },
     dispose() { gone = true; clock.back(); rest(renderer); shades.dispose(); light3.dispose(); statues.dispose(); talk?.dispose(); gods?.dispose(); air?.dispose(); for (const t of sheets) t.dispose(); for (const g of geos) g.dispose(); for (const m of mats) m.dispose(); for (const o of Object.values(parts)) if (o.isInstancedMesh) o.dispose(); },
