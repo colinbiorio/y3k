@@ -374,15 +374,17 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
       try { mine.start(); } catch { rec = null; }
     }
     // its level, for a voice over its own (cutin.mjs createStartle): the meter the listen before it opened, read and not shown
-    const buf = new Float32Array(512);
+    let ears = null;   // (its own, a whole tick long: the meter's looks at a hundredth of a second)
+    const buf = new Float32Array(2048);
     const feel = onDb && !off ? setInterval(() => {
-      if (!meterAnalyser || off) return;
-      meterAnalyser.getFloatTimeDomainData(buf);
+      if (!meterSrc || off) return;
+      if (!ears) { ears = getCtx().createAnalyser(); ears.fftSize = 2048; meterSrc.connect(ears); return; }
+      ears.getFloatTimeDomainData(buf);
       let s = 0; for (let i = 0; i < buf.length; i++) s += buf[i] * buf[i];
       onDb(20 * Math.log10(Math.max(1e-6, Math.sqrt(s / buf.length))));
     }, 40) : 0;
     again = setTimeout(open, 120);   // (once the listen before it has let go of the microphone)
-    return { stop() { off = true; clearInterval(feel); clearTimeout(quiet); clearTimeout(again); const r = rec; rec = null; try { r?.abort ? r.abort() : r?.stop(); } catch { /* already over */ } } };
+    return { stop() { off = true; clearInterval(feel); if (ears) { try { meterSrc?.disconnect(ears); } catch { /* already let go */ } } clearTimeout(quiet); clearTimeout(again); const r = rec; rec = null; try { r?.abort ? r.abort() : r?.stop(); } catch { /* already over */ } } };
   }
 
   // A failed /api/voice/tts. When the service said no, the reason is kept for
@@ -499,6 +501,7 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
     let working = false;
     let cancelled = false;    // stop() called — abandon everything in flight
     let notified = false;     // onEnd fired once (from finish OR stop, never both)
+    let ownWave = null; const ownBuf = new Float32Array(2048);   // (loud(): its own, since the meter's is a hundredth of a second)
     let paused = false;       // hold() called: it waits, in the middle of a word, for carry() or stop()
     const kept = [];          // pushed while it waited
     const said = [];          // { text, at, long, upTo }: every piece, in order; `at` once its sound began
@@ -570,7 +573,7 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
           }
           if (cancelled) break; // stopped while the chunk was in flight — don't schedule it
           if (ctx.state === 'suspended' && !paused) await ctx.resume();
-          if (!analyser) { analyser = ctx.createAnalyser(); analyser.fftSize = 512; analyser.connect(ctx.destination); meterLoop(); }
+          if (!analyser) { analyser = ctx.createAnalyser(); analyser.fftSize = 512; analyser.connect(ctx.destination); meterLoop(); ownWave = ctx.createAnalyser(); ownWave.fftSize = 2048; analyser.connect(ownWave); }
           const src = ctx.createBufferSource();
           src.buffer = audioBuf;
           src.connect(analyser);
@@ -619,6 +622,13 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
       },
       /** its voice is sounding now */
       aloud: () => !paused && !cancelled && said.some((p) => p.at !== null && (p.long ? ctx.currentTime >= p.at && ctx.currentTime < p.at + p.long : p.upTo < p.text.length)),
+      /** how loud it is this moment, in dB, where the page plays it itself; undefined when the browser speaks */
+      loud() {
+        if (!ownWave || window.speechSynthesis?.speaking) return undefined;
+        ownWave.getFloatTimeDomainData(ownBuf);
+        let s = 0; for (const v of ownBuf) s += v * v;
+        return 20 * Math.log10(Math.max(1e-6, Math.sqrt(s / ownBuf.length)));
+      },
       /** everything given to it to say, spoken yet or not: what may come back from the speakers */
       saying: () => said.map((p) => p.text).join(' '),
       /** what it has not said aloud yet, of all it was given */

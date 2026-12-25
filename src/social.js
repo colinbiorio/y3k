@@ -87,7 +87,7 @@ export function createSocial({ watchHolo = () => {}, body, showCaption, getAccou
     },
     close() { wanted = null; if (societies) societies.close(); else play?.stop?.(); },
   };
-  const world = createWorldGate({ societies: worldView, toast: toastOnce });
+  const world = createWorldGate({ societies: worldView, toast: toastOnce, heart: () => body.heart() });
   // life (src/life.js): lucid on your own computer, watched from here; its words
   // in the presence's own voice, and the way to kode (main.js `life`)
   // `?life=<username>` watches someone's shared, published life (life.js):
@@ -164,6 +164,9 @@ export function createSocial({ watchHolo = () => {}, body, showCaption, getAccou
   };
   const notices = later(async () => (await import('./notices.js')).createNoticesView({ getAccount, onCount: bell,
     kodeWay: () => { const c = $('nav-code'); return c && !c.hidden ? () => showView('code') : null; } }), { sorry });
+  // (main.js asks for a look with this event: once someone is signed in, and when kode's page has just told the site
+  // something. An event and not a method of what this returns: that one long line is everybody's to change.)
+  window.addEventListener('y3k:notices-look', () => { notices.get().then((r) => r.watch(), () => {}); });
   const frequencies = later(async () => (await import('./frequencies.js')).createFrequencies({ toast: toastOnce }), { sorry });   // real physics is the invariant (9 Nov 2026)
 
   // --- avatars ---------------------------------------------------------------
@@ -1727,5 +1730,5 @@ export function createSocial({ watchHolo = () => {}, body, showCaption, getAccou
   function esc(s) { return String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 
   const codeBusy = () => !!codeView?.busy();
-  return { enterHome, leaveHome, showView, noticesLook: () => notices.get().then((r) => r.watch(), () => {}), lifeHear: (t) => lifeView.hear(t), twentyHear: (t) => twenty.hear(t), kodeSay, kodeRun, kodeAnswer, kodeStop, kodeHands, kodeHandsAnswer, kodeHandsStop, kodeHandsState, kodeShowHands, kodeCaption: (t, w) => (codeView ? codeView.caption(t, w) : false), codeBusy, openCompose, openProfile, refresh, watch, stopWatching, setRoomHandle, startHosting, stopHosting, isHosting, publishTurn, publishWords, publishRead, publishClip, publishGaze, publishReadEnd, publishMonologue, publishFeed, publishFeedEnd, publishAwake, publishSleep, publishJournal, publishWork, publishWorkEnd };
+  return { there: () => world.there(), gameEyes: (to) => world.eyes(to), walk: (w) => world.walk(w), enterHome, leaveHome, showView, lifeHear: (t) => lifeView.hear(t), twentyHear: (t) => twenty.hear(t), kodeSay, kodeRun, kodeAnswer, kodeStop, kodeHands, kodeHandsAnswer, kodeHandsStop, kodeHandsState, kodeShowHands, kodeCaption: (t, w) => (codeView ? codeView.caption(t, w) : false), codeBusy, openCompose, openProfile, refresh, watch, stopWatching, setRoomHandle, startHosting, stopHosting, isHosting, publishTurn, publishWords, publishRead, publishClip, publishGaze, publishReadEnd, publishMonologue, publishFeed, publishFeedEnd, publishAwake, publishSleep, publishJournal, publishWork, publishWorkEnd };
 }
