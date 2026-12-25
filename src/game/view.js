@@ -527,7 +527,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     const el = $('#game-build-list'), btn = $('#game-build'); if (!el || !btn) return;
     const open = show ?? el.hidden;
     if (open) {
-      listBots(false); listShips(false);
+      listBots(false); listShips(false); if (touch) say('');          // (on a phone the line under the bar would lie over the list)
       const near = K.world.near(K.body.p);
       const L = K.left, others = L ? L.tell(K.body.p, 40).slice(0, 6) : [], lb = (what, id, text, cls = 'game-build-down', said = '') => `<button type="button"${said ? ` aria-label="${esc(said)}"` : ''} class="login-alt ${cls}" data-left="${what}" data-id="${esc(String(id))}">${text}</button>`;
       const mine = K.world.things?.tell(K.body.p).slice(0, 6) || [], esc = (x) => x.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);

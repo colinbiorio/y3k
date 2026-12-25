@@ -28,7 +28,6 @@
   made by hand adds its own line there.
 - **On the page** (`left.js`): stood up within 400 m, solid, and moved by nothing. One that would stand up round somebody lets
   them out first. One hanging in the air is not shown. Build's list has leave, take back, hide, report.
-- **Its look cannot be checked by a filter.** A person reads the reports.
 
 ## The gods
 
