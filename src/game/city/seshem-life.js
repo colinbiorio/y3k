@@ -25,7 +25,7 @@ export const HAUNTS = [{ at: [-141, 4.6], yaw: -PI / 2, pose: 'lie' }, { at: [-1
 const TOUR = ['gate', 'hall', 'lake', 'south', 'khonsu', 'town', 'garden', 'geru'];
 
 /** `D`: his body (seshem.js), or for the suite anything with its `S` and `update`. `who`, `seen`, `tell`, `rand`: gods.js. */
-export function createSeshemLife({ D, who, seen, tell = () => {}, rand }) {
+export function createSeshemLife({ D, who, eye = null, seen, tell = () => {}, rand }) {
   const S = D.S, g = { mode: 'rest', haunt: HAUNTS[0], way: [], t: 30, heed: 0, met: false, by: 0, shown: [], lead: null, calm: 99, hits: 0, act: null, actT: 0, leap: null, joy: 0, wait: 0, back: 0, sing: 0, stuck: 0, wasAt: [0, 0], look: null }; let clock = 0, night = 0;
   S.ground = (a, c, y) => footing(a, c, y); const flat = (a, c) => Math.hypot(a - S.p.x, c - S.p.z), whoFar = () => flat(who.p.x, who.p.z), yawTo = (a, c) => Math.atan2(a - S.p.x, c - S.p.z), low = () => who.here && Math.abs(who.p.y - S.p.y) < 4;
   const face = (yaw, dt, most = 4) => { S.yaw = wrap(S.yaw + clamp(wrap(yaw - S.yaw), -most * dt, most * dt)); }, line = (of, more) => tell({ type: 'line', id: 'seshem', of, ...more }), sound = (of) => tell({ type: 'hound', of, at: S.p });
@@ -54,8 +54,13 @@ export function createSeshemLife({ D, who, seen, tell = () => {}, rand }) {
       if (d < 4 || !low()) { g.back = 2; g.wait = 0; send(...L.at); S.wag = 1; return; } if (!g.way.length || Math.hypot(who.p.x - g.way[g.way.length - 1][0], who.p.z - g.way[g.way.length - 1][1]) > 6) if (!send(who.p.x, who.p.z)) { over(); return; } run(dt, 7); return; }
     if (!g.way.length || flat(...L.at) < 0.5) { if (d > 11) { stand(dt); face(yawTo(who.p.x, who.p.z), dt); waiting(dt, d); return; } const id = g.lead; g.lead = null; g.mode = 'show'; g.t = 22; g.came = true; g.look = L.see; line('there', { place: id }); return; }
     const room = night > 0.5 || who.inHall ? 9 : 12, behind = wayLong([S.p.x, S.p.z], g.way) > wayLong([who.p.x, who.p.z], g.way) + 2;          // (somebody who has gone past him is no reason to wait)
-    if (d > room && !behind) { stand(dt); face(yawTo(who.p.x, who.p.z), dt); waiting(dt, d); return; } g.wait = Math.max(0, g.wait - dt * 3);
+    if (d > room && !behind) { if (aside(dt)) { g.moved = true; return; } stand(dt); face(yawTo(who.p.x, who.p.z), dt); waiting(dt, d); return; } if (g.moved) { g.moved = false; g.asideT = 0; send(...L.at); } g.wait = Math.max(0, g.wait - dt * 3);
     run(dt, d < 5 || behind ? Math.min(SWIFT, Math.max(3.2, who.speed + 2.2)) : Math.min(SWIFT, Math.max(1.5, who.speed + 0.5)));
+  }
+  // he does not wait where the one he waits for stands before him, to the eye behind their shoulder: he steps out to one side
+  function aside(dt) {
+    if (!eye || (g.asideT || 0) > 2.5) return false; const at = yawTo(eye.p.x, eye.p.z) + PI, by = Math.atan2(who.p.x - eye.p.x, who.p.z - eye.p.z), off = wrap(at - by), far = Math.hypot(who.p.x - eye.p.x, who.p.z - eye.p.z); if (far < 0.5 || Math.abs(off) > 1.0 / far) return false;
+    for (const s of off < -0.12 ? [-1, 1] : [1, -1]) { const q = [S.p.x + Math.cos(at) * s * 0.8, S.p.z - Math.sin(at) * s * 0.8]; if (!roomAt(...q) || (g.side && g.side !== s && g.moved)) continue; g.side = s; g.asideT = (g.asideT || 0) + dt; const y = yawTo(...q); face(y, dt, 7); S.pose = 'stand'; S.v += (2.4 - S.v) * ease(dt, 0.2); const st = S.v * dt, a = S.p.x + Math.cos(at) * s * st, c = S.p.z - Math.sin(at) * s * st; if (roomAt(a, c)) { S.p.x = a; S.p.z = c; } return true; } return false;
   }
   function waiting(dt, d) { S.prick = 1; S.wag = g.wait < 3 ? 0.6 : 0; if (who.speed > 0.8 && d < 60) g.wait += dt * 0.4; else g.wait += dt; if (g.wait > 9 && g.back === 0) { g.back = 1; sound('yap'); send(who.p.x, who.p.z); } else if (g.wait > 16 || d > 140) over(); }
   function over() { g.lead = null; g.back = 0; home(); }

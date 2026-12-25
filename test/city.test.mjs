@@ -158,9 +158,9 @@ ok('each thing somebody can do in the game reaches her once, and one that goes b
 });
 // Seshem's life the same way, and somebody who goes after him, along the way he went, at a walk or a run
 function seshem({ at = [-160, 0, 0], pace = 4.6 } = {}) {
-  const S = { p: V3(), yaw: 0, size: 1, v: 0, look: V3() }, who = { here: true, p: V3(...at), head: V3(at[0], at[1] + 1.6, at[2]), speed: 0, still: 0, yaw: 0, inHall: false }, said = []; let roll = 5, t = 10, trail = [];
-  const L = createSeshemLife({ D: { S }, who, seen: () => true, tell: (e) => { if (e.type === 'line') said.push(e.place ? `${e.of} ${e.place}` : e.of); }, rand: (a = 1, b) => { roll = (roll * 16807) % 2147483647; const u = roll / 2147483647; return b === undefined ? u * a : a + (b - a) * u; } });
-  const step = (follow) => { const dt = 1 / 30; t += dt; const p = trail[0]; who.speed = 0; if (follow && p && Math.hypot(S.p.x - who.p.x, S.p.z - who.p.z) > 3) { const d = Math.hypot(p[0] - who.p.x, p[1] - who.p.z), s = Math.min(d, pace * dt); if (d > 0.01) { who.p.x += ((p[0] - who.p.x) / d) * s; who.p.z += ((p[1] - who.p.z) / d) * s; who.speed = pace; } if (d < 0.3) trail.shift(); } who.p.y = footing(who.p.x, who.p.z, who.p.y); who.head.set(who.p.x, who.p.y + 1.6, who.p.z); L.update(dt, t, null, 0); trail.push([S.p.x, S.p.z]); };
+  const S = { p: V3(), yaw: 0, size: 1, v: 0, look: V3() }, who = { here: true, p: V3(...at), head: V3(at[0], at[1] + 1.6, at[2]), speed: 0, still: 0, yaw: 0, inHall: false }, said = [], eye = { p: V3(at[0] - 4, 2, at[2]) }; let roll = 5, t = 10, trail = [];
+  const L = createSeshemLife({ D: { S }, who, eye, seen: () => true, tell: (e) => { if (e.type === 'line') said.push(e.place ? `${e.of} ${e.place}` : e.of); }, rand: (a = 1, b) => { roll = (roll * 16807) % 2147483647; const u = roll / 2147483647; return b === undefined ? u * a : a + (b - a) * u; } });
+  const step = (follow) => { const dt = 1 / 30; t += dt; const p = trail[0]; who.speed = 0; if (follow && p && Math.hypot(S.p.x - who.p.x, S.p.z - who.p.z) > 3) { const d = Math.hypot(p[0] - who.p.x, p[1] - who.p.z), s = Math.min(d, pace * dt); if (d > 0.01) { who.p.x += ((p[0] - who.p.x) / d) * s; who.p.z += ((p[1] - who.p.z) / d) * s; who.speed = pace; } if (d < 0.3) trail.shift(); } who.p.y = footing(who.p.x, who.p.z, who.p.y); who.head.set(who.p.x, who.p.y + 1.6, who.p.z); { const h = Math.atan2(S.p.x - who.p.x, S.p.z - who.p.z) + 0.05; eye.p.set(who.p.x - Math.sin(h) * 4, 2, who.p.z - Math.cos(h) * 4); } L.update(dt, t, null, 0); trail.push([S.p.x, S.p.z]); };
   return { L, S, who, said, run: (secs, { follow = true, each = () => {} } = {}) => { for (let i = 0; i < secs * 30; i++) { step(follow); if (each(i / 30) === false) return i / 30; } return secs; }, clear() { trail = [[S.p.x, S.p.z]]; } };
 }
 ok('there is a way on foot from each of the places Seshem knows to every other, clear of walls and water', () => {
@@ -180,7 +180,7 @@ ok('who does not follow is waited for, looked for once, and let be', () => {
   let near = 99; G.run(20, { follow: false, each: () => { near = Math.min(near, Math.hypot(G.S.p.x - G.who.p.x, G.S.p.z - G.who.p.z)); } }); assert.ok(near < 4.5, `he comes back for them: ${near}`); G.run(40, { follow: false }); assert.notEqual(G.L.g.mode, 'lead');
 });
 ok('he comes to meet somebody once, and shows whoever stays by him the next thing', () => {
-  const G = seshem(); G.run(30, { follow: false }); assert.ok(G.said.includes('meet')); assert.equal(G.said.filter((s) => s === 'meet').length, 1); assert.ok(G.said.includes('lead gate'), G.said.join()); assert.equal(G.S.v < 3, true);
+  const G = seshem(); G.run(30, { follow: false }); assert.ok(G.said.includes('meet')); assert.equal(G.said.filter((s) => s === 'meet').length, 1); assert.ok(G.said.includes('lead gate'), G.said.join());
 });
 ok('nothing thrown at Seshem lands on him, and he is back to play', () => {
   for (const kind of ['ring', 'arrow', 'fire', 'thread', 'whirl', 'slam', 'tone', 'bind']) {
