@@ -12,6 +12,8 @@
 // line about it, which lands on its clippings shelf like anything else it
 // keeps: plainly labelled, fenced as data, a dozen a day at most.
 
+import { tellable, withoutWeb } from './src/notice-words.mjs';
+
 export const NOTE_PREFIX = 'from y3kode (a coding session): ';
 export const NOTE_MAX = 400;
 export const NOTES_PER_DAY = 12;
@@ -145,14 +147,15 @@ export function checkKept(kind, text) {
 
 // One line the coder leaves its person among their notifications (y3kode's `tell` tool; notices.mjs): a whole
 // sentence that stands on its own, with no secret and no path in it, as a kept line has none.
+// It is cleaned first, as it will be kept, and vetted then (src/notice-words.mjs tellable, which kode's page asks too,
+// before it sends); this file's own shapes are asked besides.
 export const TELL_BOUNDS = [8, 280];
+const TELL_SAYS = { 'too short': 'A line for them says something.', 'too long': `A line for them is ${TELL_BOUNDS[1]} characters at most.`,
+  'looks like a secret': 'That looks like a key or a password, and those are never sent.', 'a path': 'Say what, not where on the disk: no paths.' };
 export function checkTell(text) {
-  const t = line(text, 4000);
-  if (t.length < TELL_BOUNDS[0]) return { error: 'A line for them says something.', why: 'too short' };
-  if (t.length > TELL_BOUNDS[1]) return { error: `A line for them is ${TELL_BOUNDS[1]} characters at most.`, why: 'too long' };
-  if (looksSecret(t)) return { error: 'That looks like a key or a password, and those are never sent.', why: 'looks like a secret' };
-  if (PATHISH.test(t)) return { error: 'Say what, not where on the disk: no paths.', why: 'a path' };
-  return { text: t };
+  const v = tellable(text);
+  const why = v.why || (looksSecret(withoutWeb(v.text)) ? 'looks like a secret' : PATHISH.test(v.text) ? 'a path' : '');   // (its web addresses were vetted piece by piece)
+  return why ? { error: TELL_SAYS[why], why } : { text: v.text };
 }
 
 // So many a day per presence and kind, in memory (a deploy resets it; the stores bound the rest).

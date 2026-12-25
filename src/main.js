@@ -13,7 +13,7 @@ import * as merc from './mercury-buttons.js';
 import { createVoice, browserVoice, hearsHere, END_SILENCE_MS } from './voice.js';
 import { createCamera } from './camera.js';
 import { createSettings } from './settings.js';
-import { coderTells } from './notice-words.mjs';
+import { coderTells, tellable } from './notice-words.mjs';
 import { setWatched, mayI, brokeIn, respondStream, openingStream, openThread, newThread, getBrainConfig, setBrainConfig, turnMark, cutShort, wentOn, keepKeyFor, canLive, nothingChosen, resetHistory, checkOwnBrain, keyFields, onOwnPlan, noteSpoken, recentTurns, noBrain, firstOffered, firstOn, firstYes, PROVIDER_FAILED, OWN_FAILED, ownFailedLine, whyLine, signOut, claimBrowser, accountHere, reloadPage, reloaded, strangerInWindow, keptForAccount } from './brain.js';
 import { createAirden } from './airden.js';
 import { ownChoiceFor, startOwnBrain, ownLive, roomPick, roomChosen, setRoomModel, SAME_AS_KODE, SAME_AS_KODE_LABEL, sameAsKodeLine, roomEffortPick, setRoomEffort, MODEL_KEYS, noteAnswered, answeredModel, heardModels, lookAgain, engineCmd, siteSetup, setOwnChoice } from './own-brain.js';
@@ -1420,14 +1420,17 @@ const codeLink = {
   async tell(text, where = '') {
     if (!account) return { ok: false, why: 'signed out' };
     if (!coderTells()) return { ok: false, why: 'off' };
+    const line = tellable(text);   // vetted here first: what looks like a key or a path never leaves the computer to be refused
+    if (line.why) return { ok: false, why: line.why };
     try {
-      const r = await fetch('/api/notices', { method: 'POST', cache: 'no-store', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ as: account.id, do: 'tell', text, where }) });
+      const r = await fetch('/api/notices', { method: 'POST', cache: 'no-store', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ as: account.id, do: 'tell', text: line.text, where }) });
       const d = await r.json().catch(() => ({}));
       if (reloaded(d)) return { ok: false, why: 'offline' };   // this page is another account's now
       if (r.ok && d.ok) { social.noticesLook(); return { ok: true }; }
       return { ok: false, why: String(d.why || 'offline') };
     } catch { return { ok: false, why: 'offline' }; }
   },
+  tellOn: () => !!account && coderTells(),   // whether this browser has been given that yes (answerSelf lets another page answer first)
   // A NOTIFICATION FROM KODE'S PAGE (server.mjs /api/notices; src/code/away.mjs): THAT the coder stopped, asked or
   // finished while they were elsewhere. A kind and a few facts (a folder's name, a time), never a word of it.
   async notice(kind, facts = {}) {

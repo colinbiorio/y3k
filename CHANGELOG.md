@@ -46,6 +46,15 @@ top, and move "(latest)" to it.*
   **Off until its person turns it on**, with the switch on the notifications page
   in the browser kode runs in (`legal.html#terms-notices`). The line a presence
   leaves for its person (`left.mjs`) is among them too, added by the site itself.
+  Made over the same night, after two readers went through it: it holds what is
+  true now for each conversation (a coder waiting, an end nothing carries on,
+  the limit, a dropped connection, a pause) and tells it once they are away, so
+  what happens just after they walk out is still told, a night without the
+  provider is one notice and not one per retry, keep going carrying one
+  conversation on does not hide another's end, and a conversation that dies in
+  the middle of a turn is told. Seen means opened or touched: a notifications
+  page left open marks nothing. The switch is the account's yes and leaves the
+  browser with it on sign-out.
   Not yet: the coder's own words to its person, a notification outside the page
   (the browser's, a phone's), texts. Tested: `test/notices.test.mjs`; seen in a
   real browser, wide and at phone size (`.scratch/notices/notices-look.mjs`).

@@ -4,7 +4,9 @@
 //
 // One list, newest first: who it is from (kode and the folder, or their presence's name), what happened, and when,
 // said in this device's own clock (src/notice-words.mjs). What is new is marked while they look at it, and counted on
-// the bell until they have. The bell looks once a minute while the page is shown, and when it is shown again.
+// the bell until they have: SEEN MEANS OPENED OR TOUCHED, never a page left open with nobody at it (that page's own
+// look, once a minute or after kode's page posted, used to mark everything seen: their phone then showed nothing
+// new). The bell looks once a minute while the page is shown, and when it is shown again.
 // Nothing here is spoken, and no mind is asked: the words were made from facts.
 import { sayOf, fromOf, inKode, clock, kodeTells, setKodeTells, coderTells, setCoderTells } from './notice-words.mjs';
 import { ago } from './when.mjs';
@@ -17,7 +19,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 // getAccount(): who is signed in, or null · kodeWay(): the way to kode from this device (a function), or null where
 // there is none · onCount(n): the bell's number
 export function createNoticesView({ getAccount, kodeWay = () => null, onCount = () => {}, now = Date.now } = {}) {
-  let grid = null, list = [], unread = 0, loaded = false, failed = false, timer = 0, watching = false, asking = null;
+  let grid = null, list = [], unread = 0, loaded = false, failed = false, timer = 0, watching = false, asking = null, marking = false;
 
   // one call to the door: a read, or a change (`body`). → what it answered, or null (signed out, offline, another's page)
   async function ask(body) {
@@ -78,12 +80,13 @@ export function createNoticesView({ getAccount, kodeWay = () => null, onCount = 
   const kodeSwitch = () => aSwitch({ id: 'nt-kode-on', name: 'Let kode on this computer tell you here', on: kodeTells, set: setKodeTells,
     words: 'While nobody is at kode on this computer, it tells this site that the coder stopped, asked you something or finished, with the folder\'s name and the time. Never a word of the conversation.' });
   const coderSwitch = () => aSwitch({ id: 'nt-coder-on', name: 'Let the coder write to you here', on: coderTells, set: setCoderTells,
-    words: 'When it has a question for you, or has finished something you would want to know of, the coder may leave you one line here that it wrote for you: up to 280 characters, a few a day, and nothing else of the conversation.' });
+    words: 'When it has a question for you, or has finished something you would want to know of, the coder may leave you one line here that it wrote for you: up to 280 characters, a few a day, with the folder\'s name, and nothing else of the conversation.' });
 
   function draw() {
     if (!grid) return;
     const box = el('section', 'nt-page');
     box.setAttribute('aria-label', 'notifications');
+    for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchstart']) box.addEventListener(ev, seenNow, { passive: true });   // they are here
     if (!getAccount?.()?.id) box.append(el('p', 'nt-empty', 'Notifications are kept with your account. Sign in to see yours.'));
     else if (!loaded) box.append(el('p', 'nt-empty', failed ? 'The site did not answer. Try again in a moment.' : 'Looking…'));
     else if (!list.length) {
@@ -105,21 +108,28 @@ export function createNoticesView({ getAccount, kodeWay = () => null, onCount = 
     grid.replaceChildren(box);
   }
 
-  // Read them, show them with what is new still marked, and only then say they were seen: the bell goes quiet, and
-  // the marks stay for this look.
-  async function refresh() {
-    if (asking) return asking;
-    asking = (async () => {
-      const d = await ask(null);
-      failed = !d && !!getAccount?.()?.id;
-      draw();
-      if (d && unread && list.length) await ask({ do: 'seen', upTo: list[0].t });
-    })().finally(() => { asking = null; });
-    return asking;
+  // They are looking (they opened the page, or did something on it): what is shown is seen. The bell goes quiet; the
+  // marks stay as they were drawn, for this look. Never for a page that has been left (grid), nor one out of sight.
+  async function seenNow() {
+    if (marking || !grid || !unread || !list.length || document.visibilityState === 'hidden') return;
+    marking = true;
+    try { await ask({ do: 'seen', upTo: list[0].t }); } finally { marking = false; }
+  }
+  // Read them and show them, what is new marked as new. `mark`: they asked for this look themselves.
+  async function refresh(mark = false) {
+    if (!asking) {
+      asking = (async () => {
+        const d = await ask(null);
+        failed = !d && !!getAccount?.()?.id;
+        draw();
+      })().finally(() => { asking = null; });
+    }
+    await asking;
+    if (mark) await seenNow();
   }
 
   // the bell's own look: the count only, unless the page is open (then it is the page's)
-  const look = () => (grid ? refresh() : ask(null));
+  const look = () => (grid ? refresh(false) : ask(null));
   const shown = () => { if (document.visibilityState !== 'hidden') look(); };
   // Begin looking (once): now, each minute while the page is shown, and when it is shown again.
   function watch() {
@@ -132,7 +142,7 @@ export function createNoticesView({ getAccount, kodeWay = () => null, onCount = 
 
   return {
     // the contract of a view (social.js showView): open(grid), and close(), which every change of view calls
-    async open(g) { grid = g; draw(); await refresh(); },
+    async open(g) { grid = g; draw(); await refresh(true); },
     close() { grid = null; },
     watch, look,
     stop() { clearInterval(timer); timer = 0; watching = false; document.removeEventListener('visibilitychange', shown); },

@@ -22,7 +22,7 @@ export const WHYS = ['errors', 'ended'];
 // kind → the facts it may carry
 export const KINDS = {
   'kode.ask': ['where'],                      // the coder is waiting on an answer
-  'kode.limit': ['where', 'until', 'auto'],   // the plan's limit; `auto`: keep going carries on by itself then
+  'kode.limit': ['where', 'until', 'auto'],   // the plan's limit; `auto`: it carries on by itself then (keep going, or a line armed for the reset)
   'kode.paused': ['where', 'why'],            // keep going paused (WHYS)
   'kode.net': ['where', 'until'],             // the connection dropped; it tries again at `until`
   'kode.done': ['where', 'ok'],               // a turn ended and nothing carries on by itself
@@ -49,7 +49,7 @@ export const FROM_PAGE = Object.keys(KINDS).filter((k) => k.startsWith('kode.') 
 export const FROM_CODER = ['kode.tell'];
 
 // one short line of plain characters: no controls, no marks that turn text round or hide it
-export const plain = (s, max) => [...String(s ?? '').replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, ' ').replace(/\s+/g, ' ').trim()].slice(0, max).join('');
+export const plain = (s, max) => [...(typeof s === 'string' || typeof s === 'number' ? String(s) : '').replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, ' ').replace(/\s+/g, ' ').trim()].slice(0, max).join('');
 const when = (v) => (typeof v === 'number' && Number.isFinite(v) && v > 1.5e12 && v < 4.2e12 ? Math.round(v) : null);
 
 // → the facts of one notice, cleaned, or null for what is not one. Anything it does not name is dropped.
@@ -68,6 +68,42 @@ export function tidy(kind, facts) {
   }
   if (kind === 'kode.slept' && !(out.from && out.to && out.to > out.from)) { delete out.from; delete out.to; }   // both, or neither
   return out;
+}
+
+// --- a line the coder may leave (kode.tell) ----------------------------------------------------------------------------
+// Checked where it is written and again where it is kept: kode's page asks this before it sends (so a key never
+// leaves the computer only to be refused), and the site asks it before it keeps (code-handoff.mjs checkTell, with its
+// own shapes besides). It is CLEANED FIRST, as it will be kept, and vetted then: a hidden character between "password"
+// and "=" is a space by the time anyone reads it. A whole sentence; nothing shaped like a key or a password; no place
+// on a disk (a web address is not one). → { text } as it will be kept, or { why }
+export const TELL_MIN = 8;
+const SECRETS = [
+  /\b(?:sk|pk|rk)-[A-Za-z0-9_-]{16,}/, /\bgh[pousr]_[A-Za-z0-9]{20,}/, /\bgithub_pat_[A-Za-z0-9_]{20,}/, /\bxox[abprs]-[A-Za-z0-9-]{10,}/,
+  /\bAKIA[0-9A-Z]{16}\b/, /\bAIza[0-9A-Za-z_-]{30,}/, /\by3k[a-z]?_[A-Za-z0-9_-]{20,}/, /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
+  /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\./,
+  // a name for a secret, then its value: DB_PASSWORD=..., "token": "...", api-key = ...
+  /(?:password|passwd|pwd|secret|token|api[_-]?key|credential)s?["']?\s*[:=]\s*["']?[^\s"']{6,}/i,
+  // a name and a password inside an address: postgres://app:hunter2@db/prod
+  /[a-z][a-z0-9+.-]*:\/\/[^\s/@:]+:[^\s/@]+@/i,
+];
+const PATHS = [
+  /(?:^|[^A-Za-z0-9/:~])(?:~\/|\/(?:[\w.@-]+\/)+[\w.@-]*)/,   // ~/x, /a/b after anything that is not part of a word or an address
+  /(?:^|[^A-Za-z0-9])[A-Za-z]:[\\/]/,                           // C:\x, C:/x
+  /\bfile:\/\//i,
+];
+// an address on the web is vetted piece by piece (a webhook's last piece is a key; a long repository name is not)
+const WEB = /https?:\/\/[^\s]+/gi;
+export const withoutWeb = (t) => String(t ?? '').replace(WEB, ' ');
+export function tellable(text) {
+  const t = plain(typeof text === 'string' ? text.replace(/<<|>>|```/g, ' ') : '', 4000), n = [...t].length;
+  if (n < TELL_MIN) return { why: 'too short' };
+  if (n > TEXT_MAX) return { why: 'too long' };
+  if (SECRETS.some((re) => re.test(t))) return { why: 'looks like a secret' };
+  const keyish = (x) => /[A-Za-z]/.test(x) && /\d/.test(x);
+  for (const url of t.match(WEB) || []) for (const piece of url.split(/[/?&=.:#@,;]+/)) if (piece.length >= 24 && keyish(piece)) return { why: 'looks like a secret' };
+  for (const run of withoutWeb(t).match(/[A-Za-z0-9_+/=-]{32,}/g) || []) if (keyish(run)) return { why: 'looks like a secret' };
+  if (PATHS.some((re) => re.test(t))) return { why: 'a path' };
+  return { text: t };
 }
 
 // --- how one is said ------------------------------------------------------------------------------------------------
@@ -94,7 +130,7 @@ export function sayOf(n, now = Date.now()) {
   switch (n?.kind) {
     case 'kode.ask': return 'The coder is waiting for your answer.';
     case 'kode.limit':
-      if (n.auto && n.until) return `The work reached your plan's limit. Keep going carries on at ${at(n.until)}.`;
+      if (n.auto && n.until) return `The work reached your plan's limit. It carries on by itself at ${at(n.until)}.`;
       if (n.until) return `The work reached your plan's limit, which lifts at ${at(n.until)}.`;
       return 'The work reached your plan\'s limit.';
     case 'kode.paused':

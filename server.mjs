@@ -94,7 +94,7 @@ import { createRelay, LEDGER_MODEL as OWN_MODEL, ownWhy, ownChosen } from './own
 import { upstreamWhy } from './upstream-why.mjs';
 import { crossSiteRefused, BASE_HEADERS, appShellCsp, inlineScriptHashes, noteCspReport, sourceOf } from './security.mjs';
 import { HANDOFF_HINT, cleanNote, checkNote, createNoteCap, publicFace, NOTE_PREFIX, checkTurn, REMEMBER_PER_DAY,
-  checkKept, checkTell, createDayCaps, KEEP_PER_DAY, RECALL_PER_DAY, SELF_PER_DAY, LIST_PER_DAY, KEEP_STRIKE_MS } from './code-handoff.mjs';
+  checkKept, checkTell, looksSecret, createDayCaps, KEEP_PER_DAY, RECALL_PER_DAY, SELF_PER_DAY, LIST_PER_DAY, KEEP_STRIKE_MS } from './code-handoff.mjs';
 import { VOICE_MODEL, VOICE_MAX_IN, voicePrompt, faithful, rankOf, createVoiceCap, readVoiced } from './code-voice.mjs';
 import { COMPRESSIBLE, MIN_COMPRESS_BYTES, negotiate, notModified, describe, cached, encoded, appShell, byteRange, etagOf, light } from './delivery.mjs';
 import { POST_BODY_MAX, POST_TOO_LARGE, BRAIN_BODY_MAX, MAX_MEDIA } from './src/media-rules.mjs';
@@ -2285,21 +2285,24 @@ const server = http.createServer(async (req, res) => {
     if ((req.method === 'GET' || req.method === 'POST') && reqPath === '/api/notices') {
       const user = sessionUser(req);
       if (!user) return json(401, { error: 'sign in' });
-      const body = req.method === 'POST' ? await readJsonBody(req, 2 * 1024).catch(() => null) : { as: new URL(req.url, 'http://x').searchParams.get('as') };
+      // (a body too large, or not JSON, is answered as that by the handler's own catch: never with the word the pages reload on)
+      const body = req.method === 'POST' ? await readJsonBody(req, 2 * 1024) : { as: new URL(req.url, 'http://x').searchParams.get('as') };
       if (forAnother(req, body?.as)) return json(409, RELOAD);
       if (body?.as == null) return json(409, RELOAD);   // the page always says whose it is
       const jsonNS = (status, obj) => send(res, status, JSON.stringify(obj), { 'content-type': MIME['.json'], 'Cache-Control': 'private, no-store' });
       const theirs = () => ({ notices: notices.list(user.id), unread: notices.unread(user.id) });
       if (req.method === 'GET') return jsonNS(200, theirs());
-      if (body.do === 'add') { const n = notices.add(user.id, body.kind, body, { page: true }); return jsonNS(n ? 200 : 400, { ok: !!n, ...theirs() }); }
-      if (body.do === 'seen') { notices.seen(user.id, Number(body.upTo)); return jsonNS(200, { ok: true, ...theirs() }); }
-      if (body.do === 'remove') return jsonNS(200, { ok: notices.remove(user.id, String(body.id ?? '')), ...theirs() });
+      // a folder's NAME: no path in it and nothing shaped like a key, or it is left out
+      const folder = (v) => (typeof v === 'string' && !/[\\/]/.test(v) && !looksSecret(v) ? v : undefined);
+      if (body.do === 'add') { const n = notices.add(user.id, body.kind, { ...body, where: folder(body.where) }, { page: true }); return jsonNS(n ? 200 : 400, { ok: !!n, ...theirs() }); }
+      if (body.do === 'seen') { notices.seen(user.id, typeof body.upTo === 'number' ? body.upTo : NaN); return jsonNS(200, { ok: true, ...theirs() }); }
+      if (body.do === 'remove') return jsonNS(200, { ok: notices.remove(user.id, typeof body.id === 'string' ? body.id : ''), ...theirs() });
       if (body.do === 'clear') return jsonNS(200, { ok: notices.clear(user.id), ...theirs() });
       if (body.do === 'tell') {
         if (!codeOpenTo(user)) return jsonNS(404, { ok: false, error: 'not found' });
         const c = checkTell(body.text);
         if (c.error) return jsonNS(400, { ok: false, why: c.why, error: c.error });
-        const r = notices.tell(user.id, c.text, body.where);
+        const r = notices.tell(user.id, c.text, folder(body.where));
         if (r.ok) return jsonNS(200, { ok: true, ...theirs() });
         return jsonNS(r.why === 'cap' ? 429 : r.why === 'disk' ? 503 : 400, { ok: false, why: r.why, error: r.why === 'cap' ? 'That is enough lines for them today.' : 'It could not be kept.' });
       }
