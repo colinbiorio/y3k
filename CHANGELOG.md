@@ -18,6 +18,17 @@ top, and move "(latest)" to it.*
   everyone. Seas, sand, snow, lava in its cracks, orange haze; each with its own pull, air and light, and its planets and moons
   hung in the sky where they are, rings and all. Nothing burns there. The server keeps only the day a country was first lit. Its
   AI is told where they stand. Tests: `test/star-ground.test.mjs`.
+- **2026-12-25** — **An ancient city, and three gods who cannot be killed** (`src/game/city/`, `src/gods.mjs`,
+  `src/shapes.mjs`; GAME.md "Karnak, in Thebes, 974 BC"; `src/game/city/CITY.md`). Karnak is a place on the game's map, as it
+  stood in the year the game's sky shows: the landing on the Nile, the way of rams, the painted gate, the hall of 134 columns,
+  the lake, four gates going south, a brick town round it, fields, and the true line of the hills; by day, dusk and night. A ship
+  comes down to it from space, and leaves it for the wild country past its fields. Three gods live there: Nedjem, a cat; Ashat, a thousand
+  swallows of one mind; Medjat, who keeps the hall's writing. They are ours and stand for no god anybody worshipped. Every
+  weapon does something to each, and none does harm. R speaks to the one who is near: she thinks with the visitor's own
+  AI (`POST /api/god`, nothing from a key of the site's), and with none connected she only behaves. What she remembers of
+  somebody stays on that person's device and goes at sign-out. The AI that walks beside a visitor is told where in the city they
+  are. Fetched only by who goes there. Not tried on a real phone. Tests: `test/city.test.mjs`, `test/gods.test.mjs`.
+  Leaving the air over wild country no longer turns the view right round (`src/game/view.js` leaveAir).
 - **2026-12-25** — **What the coder wrote with y3k closed is not lost**
   (y3kode 0.3.62). The coder's journal line, a thing it noticed and a change to the
   checklist go to its person's page, which keeps them with their account. With no
