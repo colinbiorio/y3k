@@ -596,7 +596,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
       K.void.dispose(); K.townArt?.dispose(); K.townArt = null; K.folkArt?.dispose(); K.folkArt = null; hearTown(null); K.besideArt?.dispose(); K.besideArt = null; K.beside = null; K.journeyArt?.dispose(); K.journeyArt = null; K.thingsArt?.dispose(); K.thingsArt = null; keepThings();
       if (K.place === 'earth') { spotNow(); K.world.things = null; }
       if (E) { const w = K.worlds.earth = createWorld(); w.ground = E.ground; w.pull = E.body ? siteAt(E.site).g / 9.81 : 1; w.trunks = (x, z) => E.land.trees.near(x, z); K.earth = { ...E, again: (o) => { const land = E.make(o); w.trunks = (x, z) => land.trees.near(x, z); return land; } }; K.at.earth = null; }
-      K.void = made; K.place = name; K.world = K.worlds[name]; K.body.world = K.world;
+      K.void = made; K.place = name; K.world = K.worlds[name]; K.body.world = K.world; canBuild();
       made.scene.add(K.figure.group, K.hearth);
       K.fight = createFightArt(made.scene, { lite: K.lite }); K.fight.setDrop((x, z, a) => K.void.drop(x, z, a)); K.fight.away(name === 'town');
       const back = at?.kind ? null : K.at[name], a = SHAPE.arrive;
@@ -1042,6 +1042,8 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
 
   // ---- SPACE (space/space.js): a ship that climbs out of the air flies on among the worlds; the place it left waits under it
   let leaving = null;
+  // where nothing is built (the city, the town, space) the message box does not offer it (main.js asks)
+  const canBuild = () => document.body.classList.toggle('no-building', !!root && (!!K.space || K.place === 'city' || K.place === 'town'));
   async function leaveAir(asked = false) {
     if (K.space || leaving) return; leaving = true;
     try {
@@ -1051,14 +1053,14 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
       K.void.scene.remove(K.figure.group); K.at.ground = [...K.body.p]; if (K.aboard && K.aboard.p[1] > CLIMB && K.place !== 'earth') K.aboard.p[1] = CLIMB * 0.7;
       K.space = make({ renderer: K.renderer, root, storage, arts: SHIP_ARTS, look: (k) => looks[k], lite: K.lite, kind: sh?.kind || 'skiff', from, figure: K.figure, say, key: actKey, touch, onHome: (h) => { backDown(h); }, onGround: (h) => { comeDown(h); } });
       if (sh) { sh.thr = 0; sh.v = [0, 0, 0]; }
-      root.classList.add('in-space'); if (!from) say('', 0); standing = ''; still = 0; showMode();
+      root.classList.add('in-space'); canBuild(); if (!from) say('', 0); standing = ''; still = 0; showMode();
     } catch (e) { console.error('[space]', e); say('space could not be opened here', 5); if (K.aboard) K.aboard.p[1] = Math.min(K.aboard.p[1], (K.place === 'earth' ? AIR + (K.world.ground.lift || 0) : CLIMB) - 200); }
     finally { leaving = null; }
   }
   // out of space: `h` over the island with its ship under the hands, or (none) back to the body where the place had it
   function endSpace(stay = false) {
     const s = K.space; if (!s) return; K.space = null; s.dispose({ stay }); K.body.seated = K.aboard; if (K.aboard) carry(K.aboard, K.body); else if (K.at.ground) { K.body.p = [...K.at.ground]; K.body.was = [...K.body.p]; K.body.v = [0, 0, 0]; } K.figure.group.position.set(0, 0, 0); K.figure.group.quaternion.identity(); K.void.scene.add(K.figure.group);
-    root?.classList.remove('in-space'); K.eye.has = false; thrShown = -1; standing = ''; if (root) size();
+    root?.classList.remove('in-space'); canBuild(); K.eye.has = false; thrShown = -1; standing = ''; if (root) size();
     const el = $('.game-light'); if (el) { el.hidden = true; lightSaid = ''; }
   }
   // EARTH (earth/): down out of space anywhere but by the island; and on from one country's ground to the next
@@ -1557,7 +1559,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
       return { p: [...K.body.p], ground: floor };
     };
     showMode();
-    document.body.classList.add('in-void');        // styles.css: what the page puts away while the void is open
+    document.body.classList.add('in-void'); canBuild();        // styles.css: what the page puts away while the void is open
     root.dataset.place = K.place;
     if (st.place !== K.place) placeTo(st.place, false).then(inAgain); else inAgain();           // the island, where the person was last
     focusCanvas();
@@ -1583,7 +1585,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     save(); keepThings();
     if (K?.renderer) { K.renderer.domElement.remove(); K.renderer.setSize(1, 1, false); K.void.resize(1, 1, 1); }
     root.remove(); root = null; heard = null;
-    document.body.classList.remove('in-void');
+    document.body.classList.remove('in-void'); document.body.classList.remove('no-building');
   }
 
   // WHERE THE TWO OF THEM ARE, for a line said here (../there.mjs), and what its answer asks of the body beside them
