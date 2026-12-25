@@ -5,7 +5,10 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **Ask your AI for something alive** (`src/live.mjs`, `src/game/living/`; GAME.md "What it grows").
+- **2026-12-25** (latest) — **A great tree is in full leaf** (`src/game/living/plant-shape.js`). A real Claude asked for an old
+  oak wrote "900 leaves", and nine hundred leaves of 11 cm on a tree of 14 m cannot be seen: it stood bare. Hundreds on a
+  tree now mean at least as many as its wood would carry; a few are still a few.
+- **2026-12-25** — **Ask your AI for something alive** (`src/live.mjs`, `src/game/living/`; GAME.md "What it grows").
   A tree, a field of flowers, a fox, a whale, a creature nobody has seen: its AI writes the measures, and it lives by rules.
   A plant starts from a seed and grows by its soil, light, water and warmth; an animal weighs what its size makes it, stands
   only on legs that can carry it, flies only on wings broad enough in the air there is, gets hungry and tired, gets used to
