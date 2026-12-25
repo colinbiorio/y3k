@@ -20,7 +20,7 @@ import { createHash } from 'node:crypto';
 import { brotliDecompressSync, gunzipSync, brotliCompressSync } from 'node:zlib';
 import {
   negotiate, notModified, staticImports, maskSource, resolveSpecifier, moduleEntries, injectPreloads, namedPage,
-  describe, encoded, cached, settled, etagOf, tagFor, POLISH_MAX, light,
+  describe, encoded, cached, settled, etagOf, tagFor, POLISH_MAX, light, moduleGraph,
 } from '../delivery.mjs';
 import { inlineScriptHashes } from '../security.mjs';
 
@@ -114,6 +114,15 @@ await ok('preload links go in the head and move no inline-script hash', () => {
   const after = injectPreloads(moved, ['/src/main.js']);
   assert.ok(after.indexOf('</script>') < after.indexOf('rel="modulepreload"'), after);
   assert.ok(after.indexOf('rel="modulepreload"') < after.indexOf('<p>x</p>'), 'and right after it');
+});
+
+await ok('the front door asks for no more than it needs: a room somebody walks to later is fetched then', async () => {
+  const { paths } = await moduleGraph(ROOT, readFileSync(join(ROOT, 'index.html'), 'utf8'));
+  assert.ok(paths.length > 100, 'the graph was read');
+  // every file here is one more request from each newcomer. Over the limit, look for what one import brought along (the duet
+  // once brought a whole city: 24 files) and fetch it with import() where it is asked for, before raising the number.
+  assert.ok(paths.length <= 165, `${paths.length} files at the front door`);
+  assert.deepEqual(paths.filter((p) => /^\/src\/(duet\.js|gods\.mjs|game\/(city|island|world\.js|view\.js))/.test(p)), []);
 });
 
 await ok('comments stay home: strings, templates, regexes and line numbers are as they were, and a licence travels', () => {
