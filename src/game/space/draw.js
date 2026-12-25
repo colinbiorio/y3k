@@ -1,0 +1,348 @@
+// draw.js: SPACE, DRAWN (three.js). Each world is one flat square on the picture; a pixel asks where its own line of sight meets
+// the body's true shape, and draws what is there: its map (../solar/globemaps.js), lit by the Sun where the Sun is, in its own
+// air. The far ones are drawn first, so nothing needs a depth, and a moon the size of a grain and a planet that fills the picture
+// go through the same lines. Under a few pixels a world is a point, as bright as it would be.
+//
+// What is true: places, sizes, shapes, how each is turned, its face, its shadow side, eclipses, Saturn's rings and both their
+// shadows, the stars and the Milky Way. What is chosen: how bright the picture is (an eye that has got used to the light where it
+// is), and the fine grain of a ground nobody has been to, which is noise under the map's own (README.md, "first light").
+import * as THREE from 'three';
+import { GLOBE_MAPS, ringStrip, ringKappa, RING, phi } from '../solar/globes.js';
+import { MOON_MAPS } from '../solar/moonmaps.js';
+import { STARS, STAR_FIELDS } from '../solar/stars.js';
+import { CUBE } from '../solar/milkyway.js';
+import { BODIES, AU, OBLIQUITY } from '../solar/ephemeris.js';
+import { skyWay } from './sol.mjs';
+import { sub, len, dot, unit } from './flight.mjs';
+
+const HERE = new URL('./', import.meta.url).href, SOLAR = new URL('../solar/', import.meta.url).href;
+const rgb = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
+// THE AIR OF EACH, over its radius: H its scale height; ray and dust, how much of the light a straight way down meets, by colour
+// and in all; tint, the dust's own colour; g, how forward it throws light. The Earth's: 0.046, 0.108, 0.265 is clean air's own
+// (Bucholtz 1995). The others' are chosen to look as their pictures from space do.
+const AIRS = {
+  earth: { H: 8 / 6371, ray: [0.046, 0.108, 0.265], dust: 0.02, tint: [1, 1, 1], g: 0.75, top: 9, glow: 0.5 },
+  venus: { H: 5 / 6052, ray: [0.015, 0.02, 0.02], dust: 0.2, tint: [1, 0.93, 0.76], g: 0.7, top: 7 },
+  mars: { H: 11 / 3390, ray: [0.002, 0.004, 0.01], dust: 0.14, tint: [1, 0.72, 0.5], g: 0.65, top: 6 },
+  titan: { H: 42 / 2575, ray: [0.05, 0.1, 0.24], dust: 1.5, tint: [1, 0.66, 0.26], g: 0.5, top: 9 },
+  pluto: { H: 50 / 1188, ray: [0.0008, 0.0016, 0.0034], dust: 0.0008, tint: [0.7, 0.85, 1], g: 0.8, top: 5 },
+  triton: { H: 14.5 / 1353, ray: [0.002, 0.004, 0.008], dust: 0.002, tint: [0.8, 0.9, 1], g: 0.8, top: 5 },
+  uranus: { H: 28 / 25559, ray: [0.02, 0.09, 0.14], dust: 0.02, tint: [0.8, 1, 1], g: 0.5, top: 8 },
+  neptune: { H: 20 / 24764, ray: [0.02, 0.07, 0.16], dust: 0.02, tint: [0.7, 0.9, 1], g: 0.5, top: 8 },
+};
+const NOISE = `
+uint h3(ivec3 p) { uvec3 q = uvec3(p) * uvec3(1597334673u, 3812015801u, 2798796415u); uint n = (q.x ^ q.y ^ q.z) * 1597334673u; n ^= n >> 15; n *= 2246822519u; return n ^ (n >> 13); }
+float r1(ivec3 p) { return float(h3(p)) * (1.0 / 4294967295.0); }
+vec3 r3(ivec3 p) { uint n = h3(p); return vec3(float(n & 1023u), float((n >> 10) & 1023u), float((n >> 20) & 1023u)) / 1023.0; }
+// a value between the corners of a cell (-1..1), and which way it rises
+vec4 noised(vec3 x) {
+  vec3 i = floor(x), w = x - i; ivec3 p = ivec3(i);
+  vec3 u = w * w * w * (w * (w * 6.0 - 15.0) + 10.0), du = 30.0 * w * w * (w * (w - 2.0) + 1.0);
+  float a = r1(p), b = r1(p + ivec3(1,0,0)), c = r1(p + ivec3(0,1,0)), d = r1(p + ivec3(1,1,0)), e = r1(p + ivec3(0,0,1)), f = r1(p + ivec3(1,0,1)), g = r1(p + ivec3(0,1,1)), h = r1(p + ivec3(1,1,1));
+  float k0 = a, k1 = b - a, k2 = c - a, k3 = e - a, k4 = a - b - c + d, k5 = a - c - e + g, k6 = a - b - e + f, k7 = -a + b + c - d + e - f - g + h;
+  return vec4(-1.0 + 2.0 * (k0 + k1 * u.x + k2 * u.y + k3 * u.z + k4 * u.x * u.y + k5 * u.y * u.z + k6 * u.z * u.x + k7 * u.x * u.y * u.z),
+    2.0 * du * vec3(k1 + k4 * u.y + k6 * u.z + k7 * u.y * u.z, k2 + k5 * u.z + k4 * u.x + k7 * u.z * u.x, k3 + k6 * u.x + k5 * u.y + k7 * u.x * u.y));
+}
+// one size of crater: a bowl with a raised rim in some of the cells; its height and slope
+vec4 craters(vec3 x) {
+  vec3 i = floor(x - 0.5); vec4 o = vec4(0.0);
+  for (int k = 0; k < 8; k++) {
+    ivec3 c = ivec3(i) + ivec3(k & 1, (k >> 1) & 1, k >> 2); vec3 r = r3(c); float big = 0.16 + 0.3 * r.x * r.x;
+    vec3 d = x - (vec3(c) + 0.5 + (r - 0.5) * 0.5); float l = length(d), t = l / big; if (t > 1.6 || r.y > 0.62) continue;
+    float h, s; if (t < 1.0) { h = t * t * 1.25 - 1.0; s = 2.5 * t; } else { float e = exp(-(t - 1.0) * 5.0); h = 0.25 * e; s = -1.25 * e; }
+    o += vec4(h * big, d / max(l, 1.0e-4) * s) * (0.4 + 0.6 * r.z);
+  }
+  return o;
+}`;
+const TONE = `
+vec3 show(vec3 c) {
+  float m = max(c.r, max(c.g, c.b)); if (m > 0.0) { float t = m < 0.6 ? m : 0.6 + 0.4 * (1.0 - exp(-(m - 0.6) / 0.4)); c = mix(c * t / m, vec3(t), clamp((m - 1.2) * 0.12, 0.0, 0.85)); }
+  return mix(c * 12.92, 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
+}`;
+const QUAD = 'uniform vec4 uBox; void main() { gl_Position = vec4(uBox.xy + position.xy * uBox.zw, 0.0, 1.0); }';
+const BODY = `
+precision highp float; precision highp int; precision highp sampler2D;
+out vec4 outC;
+uniform vec2 uPx, uLens; uniform mat3 uTurn;
+uniform vec3 uO, uS, uSun; uniform float uC, uPix, uR;
+uniform int uKind; uniform bool uFar;
+uniform sampler2D uMap, uMap2; uniform vec3 uMean; uniform float uMapIn, uRho, uTexels;
+uniform float uE, uLaw, uGrain; uniform vec3 uShine, uShineTo;
+uniform vec3 uRay, uTint; uniform float uDust, uH, uTop, uG, uGlow;
+uniform sampler2D uRing; uniform float uRingK, uRingIn, uRingOut, uRingW, uSunR; uniform bool uRinged;
+uniform float uTime;
+const float PI = 3.14159265;
+${NOISE}${TONE}
+vec2 uvOf(vec3 P) { return vec2(atan(P.y, P.x) / (2.0 * PI) + 0.5, 0.5 - asin(clamp(P.z, -1.0, 1.0)) / PI); }
+float law(float mu0, float mu) { if (mu0 <= 0.0) return 0.0; return uLaw > 0.0 ? (uLaw + 0.5) * pow(mu0, uLaw) * pow(mu, uLaw - 1.0) : 2.0 * mu0 / (mu0 + mu); }
+// how much air a light coming in at the cosine m meets, over a straight way up from there (after C. Schueler's Chapman function)
+float slant(float X, float m) { float c = sqrt(1.5708 * X); if (m >= 0.0) return c / ((c - 1.0) * m + 1.0); float s = sqrt(max(0.0, 1.0 - m * m)); return 2.0 * c * exp(min(30.0, X * (1.0 - s))) - c / (1.0 - (c - 1.0) * m); }
+vec3 sunAt(vec3 p) {
+  float r = length(p), m = dot(p, uSun) / r, low = r * sqrt(max(0.0, 1.0 - m * m)), h = max(0.0, r - 1.0) / uH;
+  float seen = m < 0.0 ? smoothstep(1.0 - 0.4 * uH, 1.0 + 0.4 * uH, low) : 1.0;
+  return seen * exp(-(uRay + uDust) * exp(-h) * slant(r / uH, m));
+}
+vec4 ringAt(float r, float lod) { float u = (r - uRingIn) / (uRingOut - uRingIn); if (u <= 0.0 || u >= 1.0) return vec4(0.0, 0.0, 0.0, 1.0); vec4 s = textureLod(uRing, vec2(u, 0.5), lod); return vec4(s.rgb * uRingW, s.a); }
+void main() {
+  vec2 q = (gl_FragCoord.xy * uPx * 2.0 - 1.0) * uLens;
+  vec3 w = uTurn * normalize(vec3(q, -1.0)), d = w * uS;
+  float A = dot(d, d), B = dot(uO, d), tc = -B / A; vec3 Q = uO + tc * d; float b2 = dot(Q, Q), b = sqrt(b2);
+  float disc = uFar ? A * (1.0 - b2) : B * B - A * uC, root = sqrt(max(0.0, disc));
+  bool hit = disc > 0.0 && (tc > 0.0);
+  float tHit = hit ? (uFar ? tc - root / A : uC / (root - B)) : 1.0e9, far = length(uO);
+  float edge = tc > 0.0 ? clamp((1.0 - b) / (uPix * max(far, 1.0e-4)) + 0.5, 0.0, 1.0) : 0.0;
+  if (hit && far < 1.5) edge = 1.0;
+  if (!hit) edge = min(edge, 0.5);
+  vec3 col = vec3(0.0); float on = 0.0;
+  // ---- the ground, or the tops of the clouds, or the Sun
+  if (edge > 0.0) {
+    vec3 P = normalize(hit ? uO + tHit * d : Q), n = normalize(P * uS), G = normalize(P / uS); float t = hit ? tHit : tc;
+    float mu = max(dot(n, -w), 0.02), mu0 = dot(n, uSun), foot = uPix * max(t, 1.0e-5) / sqrt(mu);
+    vec2 uv = uvOf(G); on = edge;
+    if (uKind == 1) {                                      // the Sun: darker and redder to its edge, its face in grains
+      float m = sqrt(mu), g = 0.0, a = 1.0; for (int k = 0; k < 4; k++) { float fr = 40.0 * pow(2.7, float(k)); float s = 1.0 - smoothstep(0.2, 0.6, foot * fr); if (s <= 0.0) break; g += a * s * noised(G * fr + uTime * 0.02 * vec3(1.0, 0.7, 0.4)).x; a *= 0.7; }
+      col = vec3(1.0, 0.86, 0.62) * (0.35 + 0.65 * m) * vec3(1.0, 0.6 + 0.4 * m, 0.3 + 0.7 * m) * (1.02 + 0.16 * g) * uE;
+      float spot = smoothstep(0.66, 0.74, noised(G * 9.0 + 3.0).x) * smoothstep(0.62, 0.3, abs(G.z)); col *= 1.0 - 0.6 * spot * smoothstep(0.1, 0.5, noised(G * 38.0).x + 0.4);
+    } else {
+      float lod = max(0.0, log2(max(1.0e-6, foot * uTexels / (2.0 * PI))));
+      vec3 rho = mix(uMean, textureLod(uMap, uv, lod).rgb * uRho, uMapIn);
+      vec3 N = n; float wet = 0.0, cloud = 0.0, shade = 1.0;
+      if (uKind == 3 && uMapIn > 0.0) {                    // the Moon's own relief
+        vec3 e = normalize(vec3(-G.y, G.x, 1.0e-6)), nn = cross(G, e); vec2 s = textureLod(uMap2, uv, max(0.0, lod - 1.0)).rg * 2.0 - 1.0; N = normalize(e * s.x + nn * s.y + G * sqrt(max(0.0, 1.0 - dot(s, s))));
+      }
+      if (uKind == 2) {                                    // the Earth: sea, ground, and the clouds of a day
+        vec2 c = textureLod(uMap2, uv, lod).rg; wet = c.y * uMapIn; float cs = textureLod(uMap2, uvOf(normalize(G + uSun * 0.0016)), lod).r;
+        float f1 = 1.0 - smoothstep(0.15, 0.5, foot * 1500.0), grain = f1 > 0.0 ? f1 * (noised(G * 1500.0).x + 0.5 * noised(G * 3900.0).x) : 0.0;
+        cloud = clamp(c.x * (1.0 + 0.35 * grain) + 0.12 * grain * smoothstep(0.03, 0.3, c.x), 0.0, 1.0) * uMapIn; shade = 1.0 - 0.55 * cs * uMapIn * (1.0 - cloud);
+        rho = mix(rho * 1.5, vec3(0.004, 0.013, 0.034), wet);
+      }
+      // the grain of a ground nobody has been to: under what its map can hold, more of the same
+      if (uGrain > 0.0) {
+        float fr = uGrain, amp = 1.0, sum = 0.0; vec3 sl = vec3(0.0), at = G; float rough = uKind == 2 ? 0.35 * (1.0 - wet) : 1.0;
+        for (int k = 0; k < 7; k++) {
+          float s = 1.0 - smoothstep(0.18, 0.55, foot * fr); if (s <= 0.01) break;
+          vec4 o = noised(at * fr + float(k) * 17.3); sum += s * amp * o.x; sl += s * amp * o.yzw * (uKind == 2 ? 1.0 : 0.45);
+          if (uKind == 0 || uKind == 3) { vec4 c = craters(at * fr * 0.8 + float(k) * 5.1); sum += s * amp * c.x * 0.8; sl += s * amp * c.yzw * 2.2; }
+          fr *= 2.17; amp *= 0.86;
+        }
+        rho *= max(0.5, 1.0 + 0.05 * rough * sum); sl -= G * dot(sl, G); N = normalize(N - (uMapIn > 0.0 ? 0.15 : 0.09) * rough * sl);
+      }
+      if (uKind == 4) {                                    // a giant: its bands, torn a little by their own winds
+        float s = 1.0 - smoothstep(0.1, 0.5, foot * 160.0), a = noised(G * vec3(26.0, 26.0, 150.0)).x, c = noised(G * vec3(60.0, 60.0, 340.0) + a * 1.7).x;
+        rho *= 1.0 + 0.05 * s * c + 0.03 * noised(G * vec3(3.0, 3.0, 34.0)).x;
+      }
+      float mN = dot(N, uSun), lit = smoothstep(-0.02, 0.06, mu0);
+      vec3 sun = vec3(1.0), up = vec3(0.0);
+      if (uH > 0.0) { sun = sunAt(G * 1.00001); up = (vec3(1.0) - exp(-uRay * 2.0)) * smoothstep(-0.12, 0.25, mu0) * 0.3; }
+      if (uRinged && P.z * uSun.z < 0.0) { float u = -P.z / uSun.z; sun *= pow(ringAt(length((P + u * uSun * uS).xy), 0.0).a, 1.0 / max(abs(uSun.z), 0.02)); }
+      vec3 L = rho * (law(mN, mu) * lit * sun * shade + up);
+      if (uKind == 2) {
+        vec3 hv = normalize(uSun - w); float s = pow(max(dot(n, hv), 0.0), 260.0) * 0.55 + pow(max(dot(n, hv), 0.0), 30.0) * 0.07;      // the Sun on the sea, and off its waves
+        L += wet * (1.0 - cloud) * s * sun * lit; L = mix(L, vec3(0.95) * (max(mu0, 0.0) * 1.05 * sun + up * 0.9), pow(cloud, 0.8));
+      }
+      L += rho * uShine * max(0.0, dot(n, uShineTo));      // its planet's light on its dark side
+      col = L * uE;
+    }
+  }
+  // ---- the air: what it adds along the way, and what it takes
+  float cover = on; vec3 air = vec3(0.0), through = vec3(1.0);
+  if (uH > 0.0) {
+    float T = 1.0 + uH * uTop, dA = b2 - T * T;
+    if (dA < 0.0) {
+      float half_ = sqrt(-dA / A), t0 = max(0.0, tc - half_), t1 = hit ? tHit : tc + half_;
+      if (t1 > t0) {
+        float mid = clamp(tc, t0, t1), back = mid - t0, on_ = t1 - mid, od = 0.0; int NS = 14;
+        float c = dot(w, uSun), pr = 0.75 * (1.0 + c * c), pm = 1.5 * (1.0 - uG * uG) / (2.0 + uG * uG) * (1.0 + c * c) / pow(max(1.0 + uG * uG - 2.0 * uG * c, 1.0e-3), 1.5);
+        float share = back / max(back + on_, 1.0e-9); int nb = int(round(share * 14.0)); if (back > 1.0e-7) nb = max(nb, 3); if (on_ < 1.0e-7) nb = 14; else nb = min(nb, 11);
+        for (int k = 0; k < 14; k++) {
+          bool first = k < nb; float m = first ? float(nb) : float(14 - nb), i = first ? float(nb - 1 - k) : float(k - nb), u = (i + 0.5) / m, L = first ? back : on_;
+          float t = first ? mid - L * u * u : mid + L * u * u, dt = L * 2.0 * u / m; vec3 p = uO + t * d; float r = length(p), den = exp(-max(0.0, r - 1.0) / uH) * dt / uH;
+          vec3 beta = uRay + uDust; vec3 tr = exp(-beta * (od + 0.5 * den)); od += den;
+          vec3 S = sunAt(p); air += den * tr * (S * (uRay * pr + uDust * uTint * pm) + 0.12 * S * (uRay + uDust * uTint)) ;
+        }
+        air *= uE * uGlow; through = exp(-(uRay + uDust) * od);
+      }
+    }
+  }
+  float keep = dot(through, vec3(0.333)); col = col * on * through + air; cover = 1.0 - (1.0 - on) * keep;
+  // ---- the rings, before or behind
+  if (uRinged) {
+    float tr = -uO.z / d.z; vec3 R = uO + tr * d; float r = length(R.xy);
+    if (tr > 0.0 && (tr < tHit || on < 1.0)) {
+      vec4 s = ringAt(r, max(0.0, log2(max(1.0, uPix * tr / max(abs(w.z), 0.02) / (uRingOut - uRingIn) * 2048.0)) * 0.6));
+      if (s.a < 0.999) {
+        float m = max(abs(w.z), 1.0e-3), m0 = max(abs(uSun.z), 1.0e-3); bool lit = -w.z * uSun.z > 0.0;
+        float I = lit ? m0 / (4.0 * (m + m0)) * (1.0 - pow(s.a, 1.0 / m + 1.0 / m0)) : abs(m - m0) > 1.0e-3 ? m0 / (4.0 * (m - m0)) * (pow(s.a, 1.0 / m) - pow(s.a, 1.0 / m0)) : -log(max(s.a, 1.0e-6)) / (4.0 * m0) * pow(s.a, 1.0 / m0);
+        vec3 D = uSun * uS; float a = dot(D, D), bd = dot(R, D), hh = sqrt(max(0.0, dot(R, R) - bd * bd / a)), al = -bd / sqrt(a);
+        float dark = al < 0.0 ? 1.0 : smoothstep(-1.0, 1.0, (hh - 1.0) / (uSunR * al + uPix * tr)); 
+        vec3 ring = s.rgb * uRingK * max(I, 0.0) * dark * uE; float Tv = pow(s.a, 1.0 / m);
+        if (tr < tHit) { col = ring + Tv * col; cover = 1.0 - Tv * (1.0 - cover); } else { col += (1.0 - cover) * ring; cover = 1.0 - (1.0 - cover) * Tv; }
+      }
+    }
+  }
+  if (cover <= 0.0 && max(col.r, max(col.g, col.b)) <= 0.0) discard;
+  outC = vec4(show(col), clamp(cover, 0.0, 1.0));
+}`;
+const SKY = `
+precision highp float; out vec4 outC; uniform vec2 uPx, uLens; uniform mat3 uTurn; uniform sampler2D uMilk; uniform float uK, uLight; uniform vec3 uWay;
+void main() {
+  vec2 q = (gl_FragCoord.xy * uPx * 2.0 - 1.0) * uLens; vec3 v = normalize(vec3(q, -1.0)), d = uTurn * v, a = abs(d); vec3 c = vec3(0.0);
+  float face, s, t, m;
+  if (a.x >= a.y && a.x >= a.z) { m = a.x; face = d.x > 0.0 ? 0.0 : 1.0; s = d.x > 0.0 ? d.y : -d.y; t = d.z; }
+  else if (a.y >= a.z) { m = a.y; face = d.y > 0.0 ? 2.0 : 3.0; s = d.y > 0.0 ? -d.x : d.x; t = d.z; }
+  else { m = a.z; face = d.z > 0.0 ? 4.0 : 5.0; s = d.y; t = d.z > 0.0 ? -d.x : d.x; }
+  const float N = ${CUBE.N}.0, G = ${CUBE.G}.0; vec2 at = vec2(mod(face, 3.0) * (N + 2.0 * G) + G + (s / m + 1.0) * 0.5 * N, floor(face / 3.0) * (N + 2.0 * G) + G + (1.0 - t / m) * 0.5 * N);
+  vec3 e = textureLod(uMilk, at / vec2(3.0 * (N + 2.0 * G), 2.0 * (N + 2.0 * G)), 0.0).rgb;
+  c = ${CUBE.C0.toFixed(4)} * (exp(e * ${CUBE.LN.toFixed(6)}) - 1.0); float y = dot(c, vec3(0.3, 0.5, 0.2)); c *= smoothstep(45.0, 190.0, y) * 1.0 / 520.0; c = c * (0.35 + 0.9 * min(1.5, y / 420.0)) * uK;
+  // in the light: a glow where the way goes, and at its rim the colours of a prism
+  if (uLight > 0.0) {
+    float k = dot(v, uWay), an = degrees(acos(clamp(k, -1.0, 1.0)));
+    c += uLight * (vec3(0.50, 0.58, 0.95) * 0.5 * exp(-an * an / 60.0) + vec3(0.16, 0.18, 0.36) * exp(-an / 26.0) + vec3(0.02, 0.022, 0.05));
+    vec3 ring = exp(-pow((vec3(an) - vec3(24.6, 23.4, 22.2)) / 0.75, vec3(2.0))); c += uLight * 0.075 * ring;
+  }
+  outC = vec4(pow(c, vec3(1.0 / 2.2)), 1.0);
+}`;
+const POINT_V = `
+in float aMag; in vec3 aCol; uniform mat3 uEye; uniform vec2 uLens; uniform float uGain, uDpr, uLight; uniform vec3 uWay; out vec3 vC; out float vR;
+void main() {
+  vec3 v = uEye * position; if (v.z > -0.02) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 1.0; return; }
+  float f = uGain * pow(10.0, -0.4 * (aMag - 3.2)); float s = clamp(1.7 + 1.0 * pow(f, 0.42), 1.7, 9.0);
+  vC = aCol * min(1.6, f * 1.25) ; vR = s; gl_PointSize = s * uDpr * 1.6; gl_Position = vec4(v.xy / -v.z / uLens, 0.0, 1.0);
+}`;
+const POINT_F = `precision highp float; in vec3 vC; in float vR; out vec4 outC; void main() { float r = length(gl_PointCoord * 2.0 - 1.0); float a = exp(-r * r * 4.5) + 0.12 * exp(-r * 3.0) * step(4.0, vR); a *= 1.0 - smoothstep(0.8, 1.0, r); outC = vec4(pow(vC, vec3(0.8)) * a, 0.0); }`;
+const GLARE_F = `precision highp float; out vec4 outC; uniform vec2 uPx, uLens; uniform vec3 uTo; uniform float uAmt, uDisc;
+void main() { vec2 q = (gl_FragCoord.xy * uPx * 2.0 - 1.0) * uLens; vec3 v = normalize(vec3(q, -1.0)); float an = max(length(v - uTo) , uDisc * 0.9), x = an / 0.0047;
+  float g = uAmt * (0.95 / (1.0 + 0.03 * x * x) + 0.22 / (1.0 + 0.0016 * x * x) + 0.05 * exp(-an * 3.0)); outC = vec4(vec3(1.0, 0.95, 0.86) * g, 0.0); }`;
+const DUST_V = `in vec2 aEnd; uniform mat3 uEye; uniform vec2 uLens; uniform float uRun, uLen, uAmt; uniform vec3 uWay, uSide, uTop; out float vA; out vec3 vC;
+void main() { float L = 300.0, z = mod(position.z * L - uRun, L) - 40.0 + aEnd.x * uLen, r = 3.0 + 60.0 * position.y * position.y, a = position.x * 6.2831853; vec3 p = uWay * z + (uSide * cos(a) + uTop * sin(a)) * r, v = uEye * p;
+  vA = uAmt * smoothstep(-40.0, 0.0, z) * (1.0 - smoothstep(150.0, 260.0, z)) * (1.0 - 0.9 * aEnd.x); vC = 0.75 + 0.25 * cos(6.2831853 * (position.x * 3.0 + vec3(0.0, 0.33, 0.67)));
+  gl_Position = vec4(v.xy / uLens, 0.0, -v.z); }`;
+const DUST_F = 'precision highp float; in float vA; in vec3 vC; out vec4 outC; void main() { outC = vec4(vC * vA, 0.0); }';
+
+// a star's colour by its B-V (F. Ballesteros 2012's temperature, then a black body's own)
+export function starColour(bv) {
+  const T = 4600 * (1 / (0.92 * bv + 1.7) + 1 / (0.92 * bv + 0.62)), t = T / 100, c = (x) => Math.min(1, Math.max(0, x / 255));
+  const r = t <= 66 ? 1 : c(329.7 * Math.pow(t - 60, -0.1332)), g = t <= 66 ? c(99.47 * Math.log(t) - 161.12) : c(288.12 * Math.pow(t - 60, -0.0755)), b = t >= 66 ? 1 : t <= 19 ? 0 : c(138.52 * Math.log(t - 10) - 305.04);
+  return [r ** 1.6, g ** 1.6, b ** 1.6];
+}
+
+export function createSky3({ renderer, lite = false, ms = 946728000000 } = {}) {
+  const scene = new THREE.Scene(), cam = new THREE.Camera(), quad = new THREE.PlaneGeometry(2, 2), gone = [quad], tex = new Map();
+  scene.matrixWorldAutoUpdate = false;
+  const loader = new THREE.TextureLoader(), white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); white.needsUpdate = true; gone.push(white);
+  const shared = { uPx: { value: new THREE.Vector2(1, 1) }, uLens: { value: new THREE.Vector2(1, 1) } };
+  const mat = (vertexShader, fragmentShader, uniforms, more = {}) => { const m = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader, fragmentShader, uniforms: { ...shared, ...uniforms }, depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, toneMapped: false, ...more }); gone.push(m); return m; };
+  const put = (m, order, geo = quad, Kind = THREE.Mesh) => { const o = new Kind(geo, m); o.frustumCulled = false; o.renderOrder = order; scene.add(o); return o; };
+  // a picture, fetched when its world is first more than a point: nothing is read for a world nobody comes near
+  function picture(url, srgb = true) {
+    if (tex.has(url)) return tex.get(url);
+    const e = { t: white, in: 0, ready: false }; tex.set(url, e);
+    loader.load(url, (t) => { t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = THREE.RepeatWrapping; t.flipY = false; t.anisotropy = 4; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; renderer.initTexture?.(t); e.t = t; e.ready = true; }, undefined, () => { e.failed = true; });
+    return e;
+  }
+  // ---- the sky behind it all
+  const CE = Math.cos(OBLIQUITY), SE = Math.sin(OBLIQUITY);
+  // from these axes to the J2000 equator's (the Milky Way's picture is laid on that)
+  const TO_EQ = new THREE.Matrix3().set(1, 0, 0, 0, -SE, -CE, 0, CE, -SE);
+  const milk = loader.load(SOLAR + 'milkyway-cube.jpg'); milk.colorSpace = THREE.NoColorSpace; milk.flipY = false; milk.generateMipmaps = false; milk.minFilter = THREE.LinearFilter; gone.push(milk);
+  const skyU = { uTurn: { value: new THREE.Matrix3() }, uMilk: { value: milk }, uK: { value: 1 }, uLight: { value: 0 }, uWay: { value: new THREE.Vector3(0, 0, -1) }, uBox: { value: new THREE.Vector4(0, 0, 1, 1) } };
+  put(mat(QUAD, SKY, skyU, { transparent: false, blending: THREE.NoBlending }), 0);
+  const eyeU = { uEye: { value: new THREE.Matrix3() }, uGain: { value: 1 }, uDpr: { value: 1 }, uLight: skyU.uLight, uWay: skyU.uWay };
+  { const n = STARS.length / STAR_FIELDS, p = new Float32Array(3 * n), m = new Float32Array(n), c = new Float32Array(3 * n);
+    // each where its own motion had it in the year this is drawn (linear: good to a small part of a degree over 3,000 years)
+    const yr = (ms - 946728000000) / 31557600000, mas = 1 / 3600000;
+    for (let i = 0; i < n; i += 1) { const o = i * STAR_FIELDS, d = STARS[o + 2]; p.set(skyWay(STARS[o + 1] + STARS[o + 3] * mas * yr / Math.max(0.01, Math.cos(d * Math.PI / 180)), d + STARS[o + 4] * mas * yr), 3 * i); m[i] = STARS[o + 5]; c.set(starColour(STARS[o + 6]), 3 * i); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('aMag', new THREE.BufferAttribute(m, 1)); g.setAttribute('aCol', new THREE.BufferAttribute(c, 3)); gone.push(g);
+    put(mat(POINT_V, POINT_F, eyeU), 1, g, THREE.Points); }
+  // ---- the worlds that are points
+  const N = 64, pp = new Float32Array(3 * N), pm = new Float32Array(N).fill(40), pc = new Float32Array(3 * N), pg = new THREE.BufferGeometry();
+  pg.setAttribute('position', new THREE.BufferAttribute(pp, 3)); pg.setAttribute('aMag', new THREE.BufferAttribute(pm, 1)); pg.setAttribute('aCol', new THREE.BufferAttribute(pc, 3)); gone.push(pg);
+  put(mat(POINT_V, POINT_F, { ...eyeU, uGain: { value: 3 } }), 890, pg, THREE.Points);
+  // ---- the Sun's glare: in the eye, so over everything but what hides the Sun
+  const glareU = { uTo: { value: new THREE.Vector3() }, uAmt: { value: 0 }, uDisc: { value: 0.0047 }, uBox: { value: new THREE.Vector4(0, 0, 1, 1) } }, glare = put(mat(QUAD, GLARE_F, glareU), 900);
+  // ---- the grains that pass, in the light
+  const DN = lite ? 160 : 320, dp = new Float32Array(6 * DN), de = new Float32Array(4 * DN); for (let i = 0; i < DN; i += 1) { const s = [Math.random(), Math.random(), Math.random()]; dp.set([...s, ...s], 6 * i); de.set([0, 0, 1, 0], 4 * i); }
+  const dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.BufferAttribute(dp, 3)); dg.setAttribute('aEnd', new THREE.BufferAttribute(de, 2)); gone.push(dg);
+  const dustU = { uEye: eyeU.uEye, uRun: { value: 0 }, uLen: { value: 1 }, uAmt: { value: 0 }, uWay: { value: new THREE.Vector3(0, 0, 1) }, uSide: { value: new THREE.Vector3(1, 0, 0) }, uTop: { value: new THREE.Vector3(0, 1, 0) } }, dust = put(mat(DUST_V, DUST_F, dustU), 910, dg, THREE.LineSegments);
+  // Saturn's rings, as Voyager and Cassini measured them
+  let ringT = null;
+  function ringTex() { if (ringT) return ringT; const S = ringStrip(); ringT = new THREE.DataTexture(S.bytes, S.n, 1, THREE.RGBAFormat); ringT.magFilter = THREE.LinearFilter; ringT.minFilter = THREE.LinearMipmapLinearFilter; ringT.generateMipmaps = true; ringT.needsUpdate = true; gone.push(ringT); return ringT; }
+
+  const worlds = new Map();
+  function world(b) {
+    let W = worlds.get(b.id); if (W) return W;
+    const M = GLOBE_MAPS[b.id], air = AIRS[b.id], sun = b.kind === 'star', u = { uBox: { value: new THREE.Vector4() }, uTurn: { value: new THREE.Matrix3() }, uO: { value: new THREE.Vector3() }, uS: { value: new THREE.Vector3(1, b.radii[0] / b.radii[1], b.radii[0] / b.radii[2]) }, uSun: { value: new THREE.Vector3(0, 0, 1) }, uC: { value: 1 }, uPix: { value: 1e-3 }, uR: { value: b.r },
+      uKind: { value: sun ? 1 : b.id === 'earth' ? 2 : b.id === 'moon' ? 3 : b.giant ? 4 : ['venus', 'titan'].includes(b.id) ? 5 : 0 }, uFar: { value: true }, uMap: { value: white }, uMap2: { value: white }, uMean: { value: new THREE.Vector3(...(b.id === 'earth' ? [0.05, 0.09, 0.16] : b.id === 'moon' ? MOON_MAPS.rhoMean : M ? M.rhoMean.map((x, i) => x * (b.id === 'venus' ? [1.06, 0.98, 0.8][i] : 1)) : [1, 1, 1])) }, uMapIn: { value: 0 }, uRho: { value: b.id === 'earth' ? 1 : b.id === 'moon' ? MOON_MAPS.RHO_MAX : M ? M.RHO_MAX : 1 }, uTexels: { value: 2048 },
+      uE: { value: 1 }, uLaw: { value: b.id === 'earth' ? 1 : M && M.law === 'minnaert' ? M.k : 0 }, uGrain: { value: 0 }, uShine: { value: new THREE.Vector3() }, uShineTo: { value: new THREE.Vector3(0, 0, 1) },
+      uRay: { value: new THREE.Vector3(...(air ? air.ray : [0, 0, 0])) }, uTint: { value: new THREE.Vector3(...(air ? air.tint : [1, 1, 1])) }, uDust: { value: air ? air.dust : 0 }, uH: { value: air ? air.H : 0 }, uTop: { value: air ? air.top : 0 }, uG: { value: air ? air.g : 0 }, uGlow: { value: air?.glow ?? 0.8 },
+      uRing: { value: white }, uRingK: { value: 0 }, uRingIn: { value: RING.in }, uRingOut: { value: RING.out }, uRingW: { value: RING.wpScale }, uSunR: { value: 0 }, uRinged: { value: b.id === 'saturn' }, uTime: { value: 0 } };
+    if (u.uRinged.value) u.uRing.value = ringTex();
+    // the grain begins where the map ends (a map 2,048 across holds 326 waves a radian); with no map, from the large
+    if (b.solid && !['venus', 'titan'].includes(b.id)) u.uGrain.value = b.id === 'earth' ? 700 : b.id === 'moon' ? 260 : M?.file ? M.w / 9 : 2.5;
+    W = { b, u, pics: null, mesh: put(mat(QUAD, BODY, u), 10), pad: b.id === 'saturn' ? RING.out * 1.01 : 1 + (air ? air.H * air.top : 0) + 0.004, mean: M ? M.rhoMean : b.id === 'moon' ? MOON_MAPS.rhoMean : [0.3, 0.34, 0.42] };
+    worlds.set(b.id, W); return W;
+  }
+  function pictures(W) {
+    if (W.pics) return; const id = W.b.id, M = GLOBE_MAPS[id];
+    if (id === 'earth') { W.pics = [picture(HERE + 'maps/earth.jpg'), picture(HERE + 'maps/earth-clouds.jpg', false)]; W.u.uTexels.value = 4096; }
+    else if (id === 'moon') W.pics = [picture(SOLAR + MOON_MAPS.albedo.file), picture(SOLAR + MOON_MAPS.relief.file, false)];
+    else if (M?.file) { W.pics = [picture(SOLAR + M.file)]; W.u.uTexels.value = M.w; } else W.pics = [];
+  }
+  const TURN = new THREE.Matrix3(), EYE = new THREE.Matrix3(), COL = new THREE.Matrix3(), V = new THREE.Vector3(), read = { shown: [], light: 0 };
+  let gain = 1, starK = 1, used = 0;
+  // is another body between the eye and this one
+  const hidden = (sys, at, b, o, d) => sys.list.some((x) => { if (x === b) return false; const p = sub(x.at, at), k = dot(p, o) / d; return k > 0 && k < d && dot(p, p) - k * k < x.r * x.r; });
+  /** sys: updated; at: the eye (km); camera: three's own, for its turn and its lens; k: how much in the light, way: where it goes */
+  function draw(sys, at, camera, { dt = 0, light = 0, way = null, t = 0 } = {}) {
+    const size = renderer.getDrawingBufferSize(new THREE.Vector2()), H = Math.tan(camera.fov * Math.PI / 360), A = camera.aspect; shared.uPx.value.set(1 / size.x, 1 / size.y); shared.uLens.value.set(H * A, H);
+    const pix = 2 * H / size.y; eyeU.uDpr.value = Math.max(1, size.y / 900);
+    COL.setFromMatrix4(camera.matrixWorld); EYE.copy(COL).transpose(); eyeU.uEye.value.copy(EYE); skyU.uTurn.value.copy(TO_EQ).multiply(COL);
+    const dSun = Math.max(len(sub(at, sys.star.at)), 3e6); read.shown.length = 0; pm.fill(40);
+    // which are worlds and which are points; the light the eye gets used to
+    const rows = []; let bright = 0.02, np = 0, weigh = 0, most = 0;
+    for (const b of sys.list) {
+      const o = sub(b.at, at), d = len(o), rad = b.r / d, px = 2 * rad / pix, sun = b === sys.star, r = sun ? 1 : len(b.at), a = sun ? 0 : Math.acos(Math.max(-1, Math.min(1, dot(o, b.at) / (d * r))));   // a: the Sun, the body, the eye
+      const E = sun ? 1 : (dSun / r) ** 2 * b.sun, row = { b, o, d, px, a, E, W: null }; rows.push(row);
+      V.set(o[0], o[1], o[2]).applyMatrix3(EYE); row.v = [V.x, V.y, V.z]; read.shown.push(row);
+      if (px > 2.2 || sun) { row.W = world(b); if (px > 5) pictures(row.W); }
+      if (!sun && px < 5 && np < N && !hidden(sys, at, b, o, d)) {
+        const lit = (Math.sin(a) + (Math.PI - a) * Math.cos(a)) / Math.PI, al = Math.max(1e-6, lit * b.albedo * b.sun);
+        pp.set([o[0] / d, o[1] / d, o[2] / d], 3 * np); pm[np] = -26.74 - 2.5 * Math.log10(al * (b.r / d) ** 2 * (AU / r) ** 2) + Math.max(0, px - 2.2) * 2.5; const c = BODIES[b.id].color; pc.set(c ? rgb(c) : [1, 1, 1], 3 * np); np += 1;
+      }
+      if (!sun && px > 30) { const lit = (1 + Math.cos(a)) / 2, w = Math.min(1, rad * 1.5) ** 1.2 * (row.v[2] < d * 0.2 ? 1 : 0.2) * (0.06 + lit); const L = (row.W?.mean || [0.3, 0.3, 0.3]).reduce((s, x) => s + x, 0) / 3 * E; weigh += w; bright += w * L; most = Math.max(most, w); }
+    }
+    pg.attributes.position.needsUpdate = pg.attributes.aMag.needsUpdate = pg.attributes.aCol.needsUpdate = true;
+    // the eye: what it looks at most comes out in the middle of what it can see; stars fade beside a bright world
+    const s = rows.find((x) => x.b === sys.star), clear = sys.sunSeen(at, null), inSight = s.v[2] < 0 ? Math.max(0, -s.v[2] / s.d) ** 6 : 0;
+    const wantGain = weigh > 0.004 ? 0.62 / Math.pow(Math.max(0.05, bright / weigh), 0.72) : 1.7, wantStar = (1 - 0.72 * Math.min(1, most * 2.2)) * (1 - 0.45 * inSight * clear), k = dt > 0 ? 1 - Math.exp(-2.5 * dt) : 1;
+    if (!used) { gain = wantGain; starK = wantStar; used = 1; } gain += (wantGain - gain) * k; starK += (wantStar - starK) * k;
+    eyeU.uGain.value = 3.0 * starK; skyU.uK.value = 0.16 * starK; skyU.uLight.value = light;
+    if (way) { V.set(...way).applyMatrix3(EYE); skyU.uWay.value.copy(V).normalize(); dustU.uWay.value.set(...way); const side = unit([way[2] || 1e-6, 0, -way[0]]); dustU.uSide.value.set(...side); dustU.uTop.value.set(way[1] * side[2] - way[2] * side[1], way[2] * side[0] - way[0] * side[2], way[0] * side[1] - way[1] * side[0]); }
+    dustU.uRun.value = (dustU.uRun.value + dt * (20 + 260 * light)) % 3000; dustU.uLen.value = 2 + 26 * light; dustU.uAmt.value = 0.42 * light; dust.visible = light > 0.01;
+    for (const W of worlds.values()) W.mesh.visible = false;
+    rows.sort((x, y) => y.d - x.d);
+    rows.forEach((row, i) => {
+      const { b, o, d, W } = row; if (!W) return; const u = W.u;
+      const reach = b.r * W.pad / d; let box = [0, 0, 1, 1];
+      if (reach < 0.7) { if (row.v[2] > d * reach) return; const z = -row.v[2]; if (z > d * 0.15) { const sx = row.v[0] / z / (H * A), sy = row.v[1] / z / H, c = z / d, g = reach / Math.sqrt(1 - reach * reach) / (c * c) * 1.06 + 3 * pix; box = [sx, sy, g / (H * A), g / H]; if (Math.abs(sx) - box[2] > 1 || Math.abs(sy) - box[3] > 1) return; } }
+      W.mesh.visible = true; W.mesh.renderOrder = 10 + i; u.uBox.value.set(...box);
+      const F = sys.turn(b); TURN.set(F[0], F[1], F[2], F[3], F[4], F[5], F[6], F[7], F[8]); u.uTurn.value.copy(TURN).multiply(COL);
+      const e = [0, 1, 2].map((q) => -(F[3 * q] * o[0] + F[3 * q + 1] * o[1] + F[3 * q + 2] * o[2]) / b.radii[q]); u.uO.value.set(...e); u.uC.value = e[0] ** 2 + e[1] ** 2 + e[2] ** 2 - 1; u.uFar.value = d > 12 * b.r; u.uPix.value = pix; u.uTime.value = t % 10000;
+      const share = Math.min(1, Math.max(0, (row.px - 2.2) / 2.6));
+      if (b === sys.star) { u.uE.value = 1.2; } else {
+        const r = len(b.at), S = [0, 1, 2].map((q) => -(F[3 * q] * b.at[0] + F[3 * q + 1] * b.at[1] + F[3 * q + 2] * b.at[2]) / r); u.uSun.value.set(...S); u.uSunR.value = sys.star.r / r;
+        const deg = row.a * 180 / Math.PI, ph = GLOBE_MAPS[b.id] ? Math.sqrt(Math.max(0.05, phi(b.id, deg))) : 1; u.uE.value = row.E * gain * ph * share;
+        if (u.uRinged.value) u.uRingK.value = ringKappa(deg);
+        // a moon's night is lit by its planet's day, and a planet's a little by nothing
+        const p = sys.by[b.parent]; if (p && p !== sys.star) { const c = sub(p.at, b.at), pd = len(c), pl = (1 - dot(unit(c), unit(b.at).map((x) => -x))) / 2, m = world(p).mean, f = 0.67 * (p.r / pd) ** 2 * pl * 3; u.uShine.value.set(m[0] * f, m[1] * f, m[2] * f); u.uShineTo.value.set(...[0, 1, 2].map((q) => (F[3 * q] * c[0] + F[3 * q + 1] * c[1] + F[3 * q + 2] * c[2]) / pd)); }
+      }
+      if (W.pics?.length && W.pics.every((x) => x.ready)) { u.uMap.value = W.pics[0].t; if (W.pics[1]) u.uMap2.value = W.pics[1].t; u.uMapIn.value = Math.min(1, u.uMapIn.value + (dt > 0 ? dt / 0.6 : 1)); }
+    });
+    glareU.uAmt.value = clear * 1.05 * Math.min(1, 0.35 + 0.65 * Math.pow(AU / dSun, 0.35)); glareU.uTo.value.set(s.v[0] / s.d, s.v[1] / s.d, s.v[2] / s.d); glareU.uDisc.value = sys.star.r / dSun; glare.visible = clear > 0.001 && s.v[2] < s.d * 0.3;
+    read.light = clear; read.gain = gain; read.rows = rows;
+    renderer.autoClear = false; renderer.clear(); renderer.render(scene, cam);
+    return read;
+  }
+  function dispose() { for (const e of tex.values()) if (e.t !== white) e.t.dispose(); tex.clear(); for (const g of gone) g.dispose(); worlds.clear(); renderer.autoClear = true; }
+  return { draw, dispose, read };
+}
