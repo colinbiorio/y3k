@@ -5,7 +5,19 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **Anything cruel can be reported, blocked and taken down.**
+- **2026-12-25** (latest) — **What the one universe needs before people share it.**
+  Nothing opens yet. `common.mjs` keeps what people leave for others, a kind at
+  a time and only once the server is given the reader that checks it: names pass
+  a stricter filter (`moderateName`), one person cannot fill a spot, a day or
+  the disk, arrivals can be kept clear, and its maker takes it away. It can be
+  reported, blocked and taken down like a post; whoever reports it stops seeing
+  it at once, and the keeper sees it drawn and can stop anything new for
+  everyone (Settings > Reports). `told.mjs` keeps what the minds there know in
+  two memories: what a person told one is given back to that person alone, and
+  what they did in the open is all that others hear. A person reads and clears
+  the first (`/api/told`). The word filter now sees spaced, dotted, accented and
+  look-alike spellings, and plurals. COMMON.md says what must hold to open it.
+- **2026-12-25** — **Anything cruel can be reported, blocked and taken down.**
   A reply, a profile and a shared hologram have the "⋯" a post had, and it opens
   a sheet that says report and block in words (`src/say-no.js`). The keeper
   reads what was reported in Settings > Reports (`src/reports.js`), is told on
