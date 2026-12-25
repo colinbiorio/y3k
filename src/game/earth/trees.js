@@ -14,7 +14,7 @@ const SEAT = [[0.95, 0], [0.9, 0.1], [0.9, 0.04], [0.88, 0.2]];      // of its h
 const TALL = [[13, 22], [10, 19], [9, 15], [5, 8.5]], rnd = (s) => () => { s = Math.imul(s ^ (s >>> 15), 2246822519) + 0x9e3779b9 | 0; const t = s ^ (s >>> 13); return (t >>> 0) / 4294967296; };
 
 // ---- the sprays of leaves, painted once: four to a sheet (needles, broad leaves, a palm's frond, small dry leaves)
-function sheet() {
+export function sheet() {
   const S = 256, c = document.createElement('canvas'); c.width = S * 4; c.height = S; const g = c.getContext('2d'), R = rnd(77);
   const leaf = (x, y, a, l, w, col) => { g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = col; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(l * 0.45, -w, l, 0); g.quadraticCurveTo(l * 0.45, w, 0, 0); g.fill(); g.restore(); };
   const tone = (h, s, l) => `hsl(${h + R() * 14 - 7} ${s + R() * 12 - 6}% ${l * (0.6 + 0.75 * R())}%)`;
@@ -29,7 +29,7 @@ function sheet() {
 }
 
 // ---- one tree, a metre tall, its foot at nought: [wood geometry, leaf geometry]; `far`: only its sprays, few and large
-function tree(kind, far) {
+export function tree(kind, far) {
   const R = rnd(901 + kind * 37), wood = { p: [], n: [], i: [] }, leaf = { p: [], n: [], u: [], i: [] }, V = (x, y, z) => new THREE.Vector3(x, y, z);
   function limb(a, b, r0, r1, seg = 6) { const d = b.clone().sub(a).normalize(), s = Math.abs(d.y) > 0.9 ? V(1, 0, 0) : V(0, 1, 0), x = s.clone().cross(d).normalize(), z = d.clone().cross(x), at = wood.p.length / 3; for (const [c, r] of [[a, r0], [b, r1]]) for (let k = 0; k < seg; k++) { const t = k / seg * 6.2832, n = x.clone().multiplyScalar(Math.cos(t)).addScaledVector(z, Math.sin(t)); wood.p.push(c.x + n.x * r, c.y + n.y * r, c.z + n.z * r); wood.n.push(n.x, n.y, n.z); } for (let k = 0; k < seg; k++) { const e = (k + 1) % seg; wood.i.push(at + k, at + seg + k, at + e, at + e, at + seg + k, at + seg + e); } }
   // a spray: from `a`, along `d`, `w` wide and `l` long; lit as part of the crown it hangs in (its normal from the crown's middle)

@@ -2648,6 +2648,11 @@ spline, the banks, what stands there, the hours), `sky.js` the sky whose days pa
 `stage.js` all of it under way, `moored.js` the ship at Karnak, `came.js` the one thing kept (how far, and from where), on the device. It is a place of the
 game like the others (`road`), entered only by sailing; view.js's lines are marked `// ROAD`. What is known and what was guessed: `src/game/road/ROAD.md`.
 
+### Zhouyuan, 974 BC (26 December 2026, `src/game/zhou/`, `src/game/earth/cities.mjs`)
+
+The fourth ancient city, far from the other three: the walled city of the Zhou under Mount Qi in China, 34.49° N, 107.87° E. On the map it is *Zhouyuan*.
+What is known, likely and made is in [`ZHOU.md`](src/game/zhou/ZHOU.md).
+
 ### Babylon, 974 BC (25 December 2026, `src/game/babylon/`, `src/game/earth/cities.mjs`)
 
 The third ancient city, on the game's own Earth as Tyre is: 32.54° N, 44.42° E, on the Euphrates. On the map it is *Babylon*. What is known, likely and

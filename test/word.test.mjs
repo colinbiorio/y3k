@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { GODS, GOD_IDS } from '../src/god-names.mjs';
 import { godAsk, godSystem, readGod } from '../src/gods.mjs';
-import { CARRY_MAX, LEFT_MAX, LETTERS, LETTER_MAX, canWrite, hearsay, homeOfGod, letterForm, writes } from '../src/word-between.mjs';
+import { CARRY_MAX, LEFT_MAX, LETTERS, LETTER_MAX, canWrite, heardOf, hearsay, homeOfGod, letterForm, writes } from '../src/word-between.mjs';
 import { POST_KEY, createPost, handing, readPost } from '../src/game/city/post.mjs';
 import { drawn } from '../src/game/city/letter-pictures.js';
 
@@ -12,12 +12,12 @@ let passed = 0; const ok = (name, fn) => { fn(); passed += 1; console.log('  ok'
 const device = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) }; };
 
 ok('each has heard of the gods of the other two cities by name, as hearsay, and of none that is not there', () => {
-  for (const id of GOD_IDS) { const s = godSystem(id), h = hearsay(id); assert.ok(s.includes(h) && h.length > 100, id); for (const x of GOD_IDS) if (homeOfGod(x) !== homeOfGod(id)) assert.ok(h.includes(GODS[x].name), `${id} has not heard of ${x}`); assert.match(h, /That is all you know of them/); assert.ok(!/undefined|NaN/.test(s)); }
+  for (const id of GOD_IDS) { const s = godSystem(id), h = hearsay(id); assert.ok(s.includes(h) && h.length > 100, id); for (const x of GOD_IDS) if (homeOfGod(x) !== homeOfGod(id)) assert.equal(h.includes(GODS[x].name), heardOf(id, x), `${id} and ${x}`); assert.match(h, /That is all you know of them/); assert.ok(!/undefined|NaN/.test(s)); }
   assert.match(hearsay('medjat'), /You have never met them\./); assert.doesNotMatch(hearsay('oni'), /never met/); assert.equal(hearsay('amun'), '');
 });
 ok('who has words can write, on something of their own, and only to another city', () => {
-  assert.deepEqual(GOD_IDS.filter((x) => !writes(x)), ['ashat', 'sefer']); assert.equal(letterForm('ashat'), ''); assert.doesNotMatch(godSystem('sefer'), /^send:/m);
-  for (const id of Object.keys(LETTERS)) { const f = letterForm(id); assert.ok(f.includes(LETTERS[id].it), id); for (const x of GOD_IDS) assert.equal(f.includes(GODS[x].name), homeOfGod(x) !== homeOfGod(id), `${id} ${x}`); assert.match(drawn(id), /^<svg.*<\/svg>$/s); assert.ok(!/NaN|undefined/.test(drawn(id))); }
+  assert.deepEqual(GOD_IDS.filter((x) => !writes(x)), ['ashat', 'sefer', 'zhong', 'mu']); assert.equal(letterForm('ashat'), ''); assert.doesNotMatch(godSystem('sefer'), /^send:/m);
+  for (const id of Object.keys(LETTERS)) { const f = letterForm(id); assert.ok(f.includes(LETTERS[id].it), id); for (const x of GOD_IDS) assert.equal(f.includes(GODS[x].name), homeOfGod(x) !== homeOfGod(id) && heardOf(id, x), `${id} ${x}`); assert.match(drawn(id), /^<svg.*<\/svg>$/s); assert.ok(!/NaN|undefined/.test(drawn(id))); }
   assert.ok(canWrite('medjat', 'sefer') && !canWrite('medjat', 'nedjem') && !canWrite('ashat', 'oni') && !canWrite('medjat', 'amun') && !canWrite('constructor', 'oni'));
 });
 ok('a letter is read out of an answer however it is written, and only to somebody who can get it', () => {

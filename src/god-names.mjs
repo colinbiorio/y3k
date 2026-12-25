@@ -13,6 +13,11 @@ export const GODS = {
   massartu: { name: 'Massartu', home: 'babylon', called: 'the night watch, a robe with the night sky in it' },
   libittu: { name: 'Libittu', home: 'babylon', called: 'the mud bricks, who are the working people of the city, and one mind' },
   umamu: { name: 'Umamu', home: 'babylon', called: 'the beast nobody sees come in, a different animal each time' },
+  // ZHOU
+  zhong: { name: 'Zhong', home: 'zhou', called: 'three great bronze bells who hang from nothing, and answer in music' },
+  mu: { name: 'Mu', home: 'zhou', called: 'the face that is on every bronze' },
+  shu: { name: 'Shu', home: 'zhou', called: 'a field of millet with one mind' },
+  ji: { name: 'Ji', home: 'zhou', called: 'whoever does the work of the city, seen only as footprints' },
 };
 export const GOD_IDS = Object.keys(GODS);
 export const godName = (id) => GODS[id]?.name || '';
