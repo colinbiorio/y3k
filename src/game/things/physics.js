@@ -49,7 +49,7 @@ export function assemble(pieces, turns = []) {
   const of = list.map((_, i) => i), root = (i) => { while (of[i] !== i) i = of[i] = of[of[i]]; return i; }, met = new Set();
   for (const gap of [GAP, NEAR]) for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
     if (list[i].loose || list[j].loose || (gap === NEAR && (team[i] === team[j] ? root(i) === root(j) : met.has(team[i] + '|' + team[j])))) continue;
-    const tied = gap === NEAR && [i, j].some((k) => MATTER[list[k].of].look === 'cloth') ? 3 : 1;      // (cloth is laced to what is beside it)
+    const tied = gap === NEAR && [i, j].some((k) => MATTER[list[k].of].look === 'cloth') ? 5 : 1;      // (cloth is laced to what is beside it, with a hand's length of cord)
     let t = touch(at[i], at[j], gap * tied); if (!t) continue; if (team[i] === team[j]) of[root(i)] = root(j); else if (gap === GAP) met.add(team[i] + '|' + team[j]).add(team[j] + '|' + team[i]);
     if (gap === NEAR) t = touch(at[i], placed(list[j].hull, add(list[j].p, t.n, -Math.min(...t.points.map((q) => q.s))), list[j].q), GAP) || t;      // as wide as it would be, moved up to it
     let c = [0, 0, 0]; for (const p of t.points) c = add(c, p.p, 1 / t.points.length);
@@ -164,7 +164,7 @@ export function createPhysics({ floor = () => 0, sea = null, rub = 0.75, most = 
         const o = a.at[i], pts = [], g = (q, r, vi = -1) => { let y = P.floor(q[0], q[2]); if (q[1] - r > y + GAP) return; const dug = vi >= 0 && x.dug ? x.dug[vi] = Math.min(x.dug[vi], Math.max(0, y - q[1])) : 0; y -= dug; const n = steep(q), s = (q[1] - y) * n[1] - r; if (s < GAP) pts.push({ p: add(q, n, -r - s / 2), s, n }); };
         const rim = x.d.wheel && rimOf(x, o, steep(o.p)); if (x.hull.ball) g(o.p, x.hull.r); else if (rim) for (const q of rim) g(q, 0); else o.v.forEach((q, vi) => g(q, 0, vi));
         if (!pts.length) return; let n = [0, 0, 0]; for (const q of pts) n = add(n, q.n); n = unit(n);
-        const c = meet(a, i, null, 0, { n: mul(n, -1), points: few(pts, n) }, Math.sqrt(MATTER[x.of].rub * P.rub), MATTER[x.of].spring * 0.3); if (rim) c.roll = { x: [o.m[1], o.m[4], o.m[7]], r: ROLL * Math.max(x.d.n[6], x.d.n[7]), j: 0 }; else if (x.hull.ball && !a.joints.length) c.roll = { ball: true, r: (['stone', 'straw', 'clay', 'ice'].includes(MATTER[x.of].look) ? 0.35 : 0.09) * x.hull.r, j: [0, 0, 0] };          // a rough stone is no marble: it takes a slope of one in three
+        const c = meet(a, i, null, 0, { n: mul(n, -1), points: few(pts, n) }, x.dug ? 2.5 : Math.sqrt(MATTER[x.of].rub * P.rub), MATTER[x.of].spring * 0.3); if (rim) c.roll = { x: [o.m[1], o.m[4], o.m[7]], r: ROLL * Math.max(x.d.n[6], x.d.n[7]), j: 0 }; else if (x.hull.ball && !a.joints.length) c.roll = { ball: true, r: (['stone', 'straw', 'clay', 'ice'].includes(MATTER[x.of].look) ? 0.35 : 0.09) * x.hull.r, j: [0, 0, 0] };          // a rough stone is no marble: it takes a slope of one in three
       });
     }
     for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
@@ -229,7 +229,7 @@ export function createPhysics({ floor = () => 0, sea = null, rub = 0.75, most = 
       if (P.sea !== null) water(b, h);
       if (AIR) { const s = len(b.v), k = Math.min(0.5, 0.5 * AIR * b.face * s * h * b.im); if (s > 0.5) b.v = mul(b.v, 1 - k); }      // the air, on the side it shows
     }
-    if (AIR && (P.wind[0] || P.wind[2])) for (const b of new Set([...hung.map((k) => k.B), ...P.bodies.filter((b) => b.wetness > 0)])) if (!b.asleep) blow(b, h);
+    if (AIR) for (const b of new Set([...hung.map((k) => k.B), ...P.bodies.filter((b) => b.wetness > 0)])) if (!b.asleep) blow(b, h);
     const list = contacts(h); for (const k of hung) ready(k, h);
     for (const c of list) for (const s of c.pts) if (s.jn) hit(c, s, add(add(mul(c.n, s.jn), c.t[0], s.j1), c.t[1], s.j2), 1);
     for (let i = 0; i < ROUNDS; i++) solve(list, h, true);

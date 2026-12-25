@@ -15,7 +15,7 @@ const RAD = 0.3, TALL = 1.7, STEP_UP = 0.35, HAUL = 0.8;
 const DOWN = [0, -1, 0], r3 = (v) => Math.round(v * 1e3) / 1e3, r5 = (v) => Math.round(v * 1e5) / 1e5;
 
 /** `floor(x, z)`, `sea`: as physics.js; `here`: the place's pull, air and water; `kept`: what keep() gave */
-export function createThings({ wind = [0, 0, 0], site = 'void', floor = () => 0, sea = null, here, kept = null } = {}) {
+export function createThings({ trunks = null, wind = [0, 0, 0], site = 'void', floor = () => 0, sea = null, here, kept = null } = {}) {
   const P = createPhysics({ floor, sea, here }), T = { site, list: [], physics: P, events: P.events }; P.wind = [...wind]; let next = 1, stood = null, shoved = null, paddle = null, held = null, dropV = 0;
   // a piece that snapped is two from now on, in the design as well, so that it is kept so
   P.onsnap = (id, i, two) => { const t = T.at(id); if (!t || t.design.pieces.length >= MAX_PIECES) return -1; t.snaps = (t.snaps || 0) + 1; t.design = { ...t.design, pieces: [...t.design.pieces.map((p, k) => (k === i ? two[0] : p)), two[1]] }; return t.design.pieces.length - 1; };
@@ -42,6 +42,8 @@ export function createThings({ wind = [0, 0, 0], site = 'void', floor = () => 0,
     let of = groups(list, joints); const t = { id: next++, name: d.name, design: d, t: 0, bodies: of.length, kg: Math.round(list.reduce((n, b) => n + b.m, 0)), broke: 0, q0: null, dry: false };
     const at = (x, y, z, turn) => { const q = qaxis([0, 1, 0], turn), o = sub([x, y, z], turned(q, mid)); t.q0 = q; return of.map((g) => bodyOf(g.map((i) => ({ ...list[i], i })), inside(joints, g), o, q)); };
     const clear = (bs) => !bs.some((b) => P.bodies.some((c) => len(sub(b.p, c.p)) < b.r + c.r && b.at.some((o) => c.at.some((k) => o.lo < k.hi && k.lo < o.hi && touch(o, k, 0)))));
+    // not round a tree that stands there
+    const inWood = (x, z, turn) => { if (!trunks) return false; const c = Math.cos(turn), s = Math.sin(turn); for (let i = -hw; i <= hw + 1.9; i += 2) for (let j = -hd; j <= hd + 1.9; j += 2) { const a = Math.min(i, hw), b = Math.min(j, hd); for (const t of trunks(x + c * a + s * b, z - s * a + c * b)) { const u = t.x - x, w = t.z - z; if (Math.abs(c * u - s * w) < hw + (t.r || 0.4) + 0.1 && Math.abs(s * u + c * w) < hd + (t.r || 0.4) + 0.1) return true; } } return false; };
     let up = null; const near = (r, k, n) => { const a = yaw + Math.ceil(k / 2) * (k % 2 ? 1 : -1) * 2 * Math.PI / n; return [p[0] + Math.sin(a) * r, p[2] + Math.cos(a) * r, blows ?? a + Math.PI]; };
     if (d.on === 'water' && sea !== null) {
       // the nearest water, ahead first, deep enough for it to swim in
@@ -55,7 +57,7 @@ export function createThings({ wind = [0, 0, 0], site = 'void', floor = () => 0,
       const flat = Math.max(0.2, Math.hypot(hw, hd) * 0.08); let best = null;
       for (let r = away; r < away + 24 && !(best && (best.steep <= flat || r > away + 9)); r += 1.5) for (let k = 0; k < (r === away ? 1 : 12) && !(best?.steep <= flat); k++) {
         const [x, z, turn] = near(r, k, 12), g = under(x, z, turn), steep = g - low; if (best && steep >= best.steep) continue;
-        const top = onto(x, z, turn), y = Math.max(g, top, sea ?? -Infinity) + 0.004, bs = at(x, y, z, turn); if (clear(bs)) best = { bs, steep: top > g ? 0 : steep, x, y, z, turn, g };
+        const top = onto(x, z, turn), y = Math.max(g, top, sea ?? -Infinity) + 0.004, bs = at(x, y, z, turn); if (!(top > g) && inWood(x, z, turn)) continue; if (clear(bs)) best = { bs, steep: top > g ? 0 : steep, x, y, z, turn, g };
       }
       if (best) {
         up = best.bs;
@@ -166,6 +168,7 @@ export function createThings({ wind = [0, 0, 0], site = 'void', floor = () => 0,
 
   /** set it alight where it catches best, or put it out: true when there was something to light */
   T.kindle = (t) => { const c = tinder(bodies(t).filter((b) => b.wetness < 0.5)); return !!c && light(c.x); };
+  T.wet = (t) => bodies(t).some((b) => b.wetness >= 0.5 || b.parts.some((x) => x.soaked > 0));
   T.douse = (t) => { let n = 0; for (const b of bodies(t)) for (const x of b.parts) { if (x.lit) n += 1; x.lit = false; x.heat = 0; x.soaked = 20; } return n > 0; };
   T.burning = (t) => bodies(t).some((b) => b.parts.some((x) => x.lit));
   /** where it burns, for the eye: each piece's flames, the greatest first */

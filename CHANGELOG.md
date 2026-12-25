@@ -5,7 +5,13 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **First light on the Earth** (`src/game/earth/`; GAME.md "First light on the Earth"; NOTICE.md).
+- **2026-12-25** (latest) — **What your AI builds can turn, bend and burn** (`src/game/things/hinge.js`, `bend.js`, `fire.js`,
+  `fire-art.js`; GAME.md "What turns, bends and burns"). Carts roll, doors swing, and the wind turns a mill's sails. A plank
+  gives under a foot, and one too thin snaps. Wood, thatch and cloth burn as their stuff does, with flames, smoke and light,
+  and can be put out; nothing is lit unless it is asked for. The board key takes hold of a thing: a light one is carried, a
+  heavy one pulled. Legs reach down to uneven ground, and nothing is built round a tree. Its AI is told how in the same
+  answer (`<<kindle: name>>`, `<<douse: name>>`); nothing more is sent. Tests: `test/build-more.test.mjs`.
+- **2026-12-25** — **First light on the Earth** (`src/game/earth/`; GAME.md "First light on the Earth"; NOTICE.md).
   Come down out of space anywhere on the Earth and there is ground: its true heights, wild, with the woods, grass, sand and
   snow its climate gives, and no city, road or field of today. It is made when somebody first comes, kept by the server, and
   the same for everyone after; nothing is kept of who came. One flies on from country to country, lands, walks, builds, and
