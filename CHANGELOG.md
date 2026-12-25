@@ -13,6 +13,23 @@ top, and move "(latest)" to it.*
   of what was said or of what is remembered. It is agreed to on a sheet of its own, which says that two minds spend more than one, and stops as the flow does. Nothing of
   it is sent anywhere new or kept. It can be seen again and saved as a video, with both in it. The second body draws with the program the first has already. The empty box offers it once. Not
   tried on a real phone.
+- **2026-12-25** — **What turns raises water** (`src/game/things/stream.js`; GAME.md). Ask your AI for a windmill that fills a tank, a water
+  wheel that lifts water to a tower, a wind pump for a garden, or a well with a wheel you turn yourself. A design has a new line, `pump`. How much comes
+  up is what the wind, the water or a person's arms can lift, and no more. What it falls into fills; dry land it falls on will grow things. The board
+  key takes such a wheel, and sits you on a swing from beside it, where before one had to be standing on the seat. A real Claude was asked for
+  four and all four worked. Not tried on a phone. Test: `test/pump.test.mjs`.
+- **2026-12-25** — **Tyre, a second ancient city, on the Earth itself** (`src/game/tyre/`, TYRE.md; `src/game/earth/cities.mjs`, `cities.js`). An
+  island city of 974 BC in the sea where it stood, with its harbours, its tall houses, its temple of two pillars and the vats of its purple. It is no place
+  apart: the country round it is the Earth the game already has, and one can come to it by the map, by ship or by swimming. Three AI gods live
+  there, who cannot be killed: a purple cloth in many empty garments, a ship with a horse's head who will take you round the island, and the
+  twenty-two letters, who answer in words that stand in the air. How the city looked is mostly not known, and TYRE.md says what was chosen. All of it is
+  drawn by code. Round things in both cities were drawn inside out and are mended (`city/build.js` body). Not tried on a real phone. Test: `test/tyre.test.mjs`.
+- **2026-12-25** — **A second visit asks for only what changed** (`delivery.mjs` "a second visit", `server.mjs`). Every visit asked the server
+  about each file it already had, some 165 of them, before the house could open. Now the page names its files by what is in them
+  (`/src/main.js?v=1a2b3c4d`), in its tags and through its importmap for every import early or late, and a file asked for by the name of what
+  it is now may be kept for good. The source is written as it was. Asked for by an old name, or by none (a worker, a browser without
+  importmaps), a file is sent as it always was and asked about each time. And since the house is now there at once, on a slow page the
+  card is still up before it is built (`src/doorstep.js`). Tests: `test/delivery.test.mjs`, `test/doorstep.test.mjs`.
 - **2026-12-25** — **What its body turns into by itself** (`src/quiet-life.mjs`; `test/quiet-life.test.mjs`). Between performances
   the body moved by the same few lines for an hour, did one swirl for every thought, and took no notice of somebody coming back. Now its AI can write
   small pieces for its own body, for three moments: at rest, while it thinks, and as its person returns after ten minutes or more.
@@ -22,6 +39,10 @@ top, and move "(latest)" to it.*
   within a second for a word, a key or a press. At rest there is one every minute or two, and plain quiet between. Until its AI has written its own
   there are five to begin with. Its few lines for living can read three more things: `mood`, `hour`, and `back` as somebody returns. When this page was last
   looked at is kept in the browser and sent nowhere. There is none for a person who asked for less motion. Not tried on a real phone.
+- **2026-12-25** — **kode says how much a whole conversation has read again** (`src/code/state.js`, `src/code/render/context-panel.js`).
+  In the context panel, beside "Makes room at", one line now says what the conversation has read again so far and over
+  how many turns ("So far this conversation has re-read 3M tokens over 2 turns."). It stands beside the one choice that
+  keeps it down. Said for Claude Code, as a turn's own is. The page only. Test: `test/code-client.test.mjs`.
 - **2026-12-25** — **The great sights between the stars** (`src/game/sights/`; GAME.md "The great sights"). Five real places a ship can fly
   to, each where the real one is: the nearest black hole known, which bends the sky and shows its star twice; the great one at the middle of the
   Galaxy, with its gas; the first pulsar ever found, turning at its true pace; two dead stars that circle each other in seven minutes; and the

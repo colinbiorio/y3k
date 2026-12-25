@@ -103,7 +103,7 @@ import { crossSiteRefused, BASE_HEADERS, appShellCsp, inlineScriptHashes, noteCs
 import { HANDOFF_HINT, cleanNote, checkNote, createNoteCap, publicFace, NOTE_PREFIX, checkTurn, REMEMBER_PER_DAY,
   checkKept, createDayCaps, KEEP_PER_DAY, RECALL_PER_DAY, SELF_PER_DAY, LIST_PER_DAY, KEEP_STRIKE_MS } from './code-handoff.mjs';
 import { VOICE_MODEL, VOICE_MAX_IN, voicePrompt, faithful, rankOf, createVoiceCap, readVoiced } from './code-voice.mjs';
-import { COMPRESSIBLE, MIN_COMPRESS_BYTES, negotiate, notModified, describe, cached, encoded, appShell, byteRange, etagOf, light } from './delivery.mjs';
+import { COMPRESSIBLE, MIN_COMPRESS_BYTES, negotiate, notModified, describe, cached, encoded, appShell, byteRange, etagOf, light, byName } from './delivery.mjs';
 import { POST_BODY_MAX, POST_TOO_LARGE, BRAIN_BODY_MAX, MAX_MEDIA } from './src/media-rules.mjs';
 import { appBuilds, createDownloadTokens, engineTarball } from './code-download.mjs';
 import * as lifePub from './life-publish.mjs';
@@ -6200,7 +6200,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
     const ext = extname(filePath).toLowerCase();
     const st = await stat(filePath); // ENOENT here → the outer catch returns 404
     if (!st.isFile()) return send(res, 404, 'Not found');
-    const cache = cacheFor(ext, urlPath);
+    let cache = cacheFor(ext, urlPath);
     // HOW IT TRAVELS (delivery.mjs). index.html goes out with the preload list
     // of its whole module graph; every file carries a strong ETag (its
     // content's hash, which a deploy that did not change it cannot move), and
@@ -6212,6 +6212,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
     // a content-only tag would leave every returning visitor on the old policy
     // after a deploy that changed only the policy. Its own hashes are in the
     // content already; this adds the header's name and the policy's text.
+    if (cache === 'no-cache' && ext !== '.html' && byName(req.url, base.etag)) cache = 'public, max-age=31536000, immutable';   // asked for by the name of what it is (delivery.mjs)
     const known = ext === '.html' ? { ...base, etag: etagOf(base.etag + PAGE_POLICY_TAG) } : base;
     // The page's Last-Modified is the newest file in its graph (a module edit
     // is a new page too); any other file's is its own.

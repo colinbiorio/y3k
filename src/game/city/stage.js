@@ -19,6 +19,8 @@ import { createWater } from './water.js';
 import { createGods } from './gods.js';
 import { byFire, firelight } from './hearth.js';
 import { createNight } from './night.js';
+import { flames as burning } from './flames.js';
+export const flames = (time, glow, list = fires) => burning(time, glow, list);
 import { shadeOf } from '../space/events.mjs';
 
 // the hour (UTC) each named light begins at; time runs on from there
@@ -158,15 +160,6 @@ function banners(at) {
   const pos = [], nor = [], col = [], hang = [], idx = [], C = [[0.55, 0.07, 0.04], [0.86, 0.8, 0.66], [0.05, 0.13, 0.4], [0.06, 0.3, 0.17]], n = 14; let q = 0;
   at.forEach(([x, y, z], i) => { for (let b = 0; b < 2; b++) { const c = C[(i + b * 2 + (i > 3 ? 1 : 0)) % 4], len = 9 - b * 1.6, wide = 0.95, base = pos.length / 3; for (let k = 0; k <= n; k++) for (const e of [0, 1]) { pos.push(x - 0.1 - b * 0.12, y - (k / n) * len - b * 0.5, z + 0.24 + e * wide * (1 - 0.25 * k / n)); nor.push(1, 0, 0); col.push(...c); hang.push(k / n, q); } for (let k = 0; k < n; k++) { const a = base + 2 * k; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } q += 1.7; } });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('aHang', new THREE.Float32BufferAttribute(hang, 2)); g.setIndex(idx); g.computeBoundingSphere(); g.boundingSphere.radius += 8; return g;
-}
-// (`list`: [a, y, c, how large])
-export function flames(time, glow, list = fires) {
-  const g = new THREE.BufferGeometry(), pos = [], uv = [], seed = [], idx = []; list.forEach(([a, y, c, k = 1], i) => { const b = pos.length / 3; for (const [u, v] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) { pos.push(a, y - 0.05 * k, c); uv.push(u, v); seed.push(i * 3.7, k); } idx.push(b, b + 1, b + 2, b, b + 2, b + 3); });
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('aSeed', new THREE.Float32BufferAttribute(seed, 2)); g.setIndex(idx); g.computeBoundingSphere(); g.boundingSphere.radius += 3;
-  const m = new THREE.ShaderMaterial({ uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {}]), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: true, side: THREE.DoubleSide,
-    vertexShader: `attribute vec2 aSeed; varying vec2 vU; varying float vS; varying vec3 vViewPosition;\n#include <fog_pars_vertex>\nvoid main() { vU = uv; vS = aSeed.x; vec4 w = modelMatrix * vec4( position, 1.0 ); vec3 r = normalize( cross( vec3( 0.0, 1.0, 0.0 ), cameraPosition - w.xyz ) ); w.xyz += ( r * uv.x * 0.5 + vec3( 0.0, uv.y * 1.35, 0.0 ) ) * aSeed.y; vec4 mvPosition = viewMatrix * w; vViewPosition = - mvPosition.xyz; gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}`,
-    fragmentShader: `uniform float uTime; uniform float uGlow; varying vec2 vU; varying float vS; varying vec3 vViewPosition;\n#include <common>\n#include <fog_pars_fragment>\n${NOISE_GLSL}\nvoid main() { float t = uTime * 1.9 + vS; vec2 p = vec2( vU.x * ( 1.0 + 0.6 * vU.y ), vU.y ); p.x += ( cN( vec2( p.y * 3.0 - t * 1.6, vS ) ) - 0.5 ) * 0.9 * p.y; float n = cF( vec2( p.x * 2.6 + vS, p.y * 2.2 - t * 1.5 ) ); float body = 1.0 - smoothstep( 0.0, 0.62 * sqrt( max( 0.0, 1.0 - p.y ) ), abs( p.x ) ); float f = clamp( body * ( 1.25 - p.y ) - ( 1.0 - n ) * ( 0.35 + 0.9 * p.y ) + 0.12, 0.0, 1.0 ); vec3 c = mix( vec3( 1.0, 0.16, 0.02 ), vec3( 1.0, 0.62, 0.22 ), smoothstep( 0.1, 0.7, f ) ) * f * f; gl_FragColor = vec4( c * uGlow, 1.0 );\n#include <fog_fragment>\n#include <colorspace_fragment>\n}` });
-  m.uniforms.uTime = time; m.uniforms.uGlow = glow; const mesh = new THREE.Mesh(g, m); mesh.renderOrder = 6; return mesh;
 }
 
 // whether programs can be made ready aside (has(): three's own check warns in the console wherever they cannot)

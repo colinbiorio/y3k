@@ -52,16 +52,19 @@ export function levelOf(q, L) { let left = L / 1000 / (q.c * q.c), y = q.low; fo
 export function createRain(T, { floor }) {
   const P = T.physics, R = { pools: [], runs: [] }, known = new Map(); let wetT = 0, lookT = 0, leanT = 0;
   const sign = (bs) => bs.map((b) => [...b.p, ...b.q].map((v) => Math.round(v * 50)).join()).join('|') + bs.reduce((n, b) => n + b.parts.length, 0);
-  const near = (t) => { const bs = T.bodies(t); return P.bodies.filter((b) => bs.includes(b) || bs.some((a) => Math.hypot(a.p[0] - b.p[0], a.p[2] - b.p[2]) < a.r + b.r + 0.3)); };
+  // (what turns on a bearing holds no water, and would be looked at anew at every turn)
+  const still = (b) => !P.hinges.some((h) => h.B === b), standing = (t) => T.bodies(t).filter(still), near = (t) => { const bs = standing(t); return P.bodies.filter((b) => bs.includes(b) || still(b) && bs.some((a) => Math.hypot(a.p[0] - b.p[0], a.p[2] - b.p[2]) < a.r + b.r + 0.3)); };
   R.step = (dt, { rain = 0, wind = [0, 0, 0], leans = 0, snow = false } = {}) => {
     for (const b of P.bodies) b.bears = null; const bear = (b, i, x, F) => (b.bears ||= []).push({ i, x: [...x], F });
     if (!T.list.length) { R.pools = []; R.runs = []; known.clear(); return; }
     if ((wetT -= dt) <= 0) { wetT = 0.5; if (rain > 0 || P.bodies.some((b) => b.parts.some((x) => x.rained))) wets(P, rain * (snow ? 0.5 : 1), 0.5); }
     // the hollows and the edges: looked at when it first rains on a thing, and again when it has moved. One thing at a time
-    if ((lookT -= dt) <= 0 && (rain > 0.2 || R.pools.length || T.list.some((t) => t.water))) { lookT = 0.4;
+    if ((lookT -= dt) <= 0 && (rain > 0.2 || R.pools.length || T.water?.list.length || T.list.some((t) => t.water))) { lookT = 0.4;
       for (const id of known.keys()) if (!T.at(id)) known.delete(id);
-      for (const t of T.list) { const bs = T.bodies(t); if (t.t < 3 || !bs.length || bs.some((b) => b.wetness > 0.3 || Math.hypot(...b.v) > 0.4)) continue; const all = near(t), s = sign(all), k = known.get(t.id); if (k?.s === s) continue; const D = drains(all, floor), was = k?.pools || []; for (const q of D.pools) { const o = was.find((o) => Math.hypot(o.x - q.x, o.z - q.z) < 0.6 && o.L); q.L = Math.min(q.cap, o?.L ?? t.water?.shift() ?? 0); if (o) o.L = 0; } t.water = null; known.set(t.id, { s, pools: D.pools, runs: D.runs }); break; }
+      for (const t of T.list) { const bs = standing(t); if (t.t < 3 || !bs.length || bs.some((b) => b.wetness > 0.3 || Math.hypot(...b.v) > 0.4)) continue; const all = near(t), s = sign(all), k = known.get(t.id); if (k?.s === s) continue; const D = drains(all, floor), was = k?.pools || []; for (const q of D.pools) { const o = was.find((o) => Math.hypot(o.x - q.x, o.z - q.z) < 0.6 && o.L); q.L = Math.min(q.cap, o?.L ?? t.water?.shift() ?? 0); if (o) o.L = 0; } t.water = null; known.set(t.id, { s, pools: D.pools, runs: D.runs }); break; }
       const all = [...known.values()], seen = []; for (const k of all) for (const q of k.pools) if (!seen.some((o) => Math.hypot(o.x - q.x, o.z - q.z) < 0.25 && Math.abs(o.top - q.top) < 0.1)) seen.push(q); R.pools = seen; const off = []; for (const k of all) for (const r of k.runs) if (!off.some((o) => Math.hypot(o.x - r.x, o.z - r.z) < 0.2 && Math.abs(o.y - r.y) < 0.2)) off.push(r); R.runs = off; }
+    // a stream or a pump that lands in a hollow fills it
+    if (R.pools.length && T.water) for (const w of T.water.list) for (const x of [...w.hits.map((h) => h.x), w.end]) { const q = x && R.pools.find((q) => x[1] > q.low - 0.15 && x[1] < q.top + 0.3 && q.cells.some((c) => Math.abs(c[0] - x[0]) <= q.c && Math.abs(c[1] - x[2]) <= q.c)); if (q) { q.L = Math.min(q.cap, (q.L || 0) + w.q * dt); break; } }
     for (const q of R.pools) { const b = q.on?.b; if (!b || !P.bodies.includes(b)) { q.L = 0; continue; } if (rain > 0 && !snow) q.L = Math.min(q.cap, q.L + rain / 3600 * q.area * dt); if (Math.hypot(...b.v) > 0.8) q.L = Math.max(0, q.L - q.cap * dt); if (!q.L) continue; q.y = levelOf(q, q.L);
       // it weighs on what holds it
       if (q.L - (q.felt || 0) > 15) { q.felt = q.L; b.asleep = false; b.still = 0; } if (!b.asleep) bear(b, Math.min(q.on.i, b.parts.length - 1), [q.x, q.low, q.z], [0, -q.L * P.here.g, 0]); }
