@@ -8,7 +8,7 @@
 // that order, emmer, barley and flax, clover for the beasts. Made: the weeks, and which strip has what. Not here yet: the
 // flood itself, July to October, when all of this was a lake.)
 import * as THREE from 'three';
-import { RIVER, bend, hash, landAt, seasonOf, westOf } from './land.js';
+import { RIVER, SLIDE, bend, hash, landAt, seasonOf, westOf } from './land.js';
 import { NOISE_GLSL } from './noise.js';
 import { adopt } from './light.js';
 
@@ -77,7 +77,7 @@ function cropMaterial(U, grid) {
       // none on the dikes, in the ditches, between strips, in the town, on the banks or where the flood never came
       float has = step( 0.28 + 0.25 * num3, min( f.ed.x, f.ed.y ) ) * step( 7.4, f.dike ) * step( cityTown( g, n0 ), 0.02 ) * ( bk > ${f1(S + 13)} || bk < ${f1(W - 32)} ? 1.0 : 0.0 ) * ( 1.0 - step( 0.4, max( cityWest( g, bk, n0 ), cityEast( g, bk, n0 ) ) ) );
       // reeds at the water, in beds with gaps between; none by the landing
-      float reed = max( step( ${f1(W - 7)}, bk ) * step( bk, ${f1(W + 8.5)} ), step( ${f1(S - 5.4)}, bk ) * step( bk, ${f1(S - 1.2)} ) * step( 34.0, abs( g.y ) ) ) * step( 0.44, cN( g * 0.075 + 31.0 ) );
+      float reed = max( step( ${f1(W - 7)}, bk ) * step( bk, ${f1(W + 8.5)} ), step( ${f1(S - 5.4)}, bk ) * step( bk, ${f1(S - 1.2)} ) * step( 34.0, abs( g.y ) ) * step( 2.2, abs( g.y - ${f1(SLIDE)} ) ) ) * step( 0.44, cN( g * 0.075 + 31.0 ) );
       if ( reed > 0.5 ) { corn = clover = flax = old = 0.0; tall = 2.5; has = 1.0; }
       float edge = smoothstep( uGrid.z * 0.72, uGrid.z, far + 3.0 * ( num3 - 0.5 ) ), k = has * ( 1.0 - edge ) * smoothstep( uGrid.w * 0.7, uGrid.w, far + 0.001 + step( uGrid.w, 0.0 ) );
       float high = tall * k * ( 0.72 + 0.5 * num3 ) * ( 0.80 + 0.4 * n0 ), u = aUp.y, gust = cityGust( g );

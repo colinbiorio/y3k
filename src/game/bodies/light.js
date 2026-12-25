@@ -219,11 +219,11 @@ export function createLight(look, { lite = false, live = false, tints = null } =
     };
   } else if (wake === 'thread') {
     // a line of it paid out from between its shoulders, that sinks and lies on the water where it went
-    const n = 40, gap = 0.12, low = WATER + 0.012, P = new Float32Array(n * 3), line = tube(n, { seg: 5, radius: (u) => 0.0008 + 0.0075 * (1 - u) ** 0.6 });
+    const n = 40, gap = 0.12, P = new Float32Array(n * 3), line = tube(n, { seg: 5, radius: (u) => 0.0008 + 0.0075 * (1 - u) ** 0.6 });
     K.own(group, line.geo, M.bright, { cull: false }); shifted(P, n);
     let laid = false;
     thread = (dt) => {
-      const e = form.matrixWorld.elements, x = e[4] * 0.36 - e[8] * 0.1 + e[12], y = e[5] * 0.36 - e[9] * 0.1 + e[13], z = e[6] * 0.36 - e[10] * 0.1 + e[14];
+      const e = form.matrixWorld.elements, x = e[4] * 0.36 - e[8] * 0.1 + e[12], y = e[5] * 0.36 - e[9] * 0.1 + e[13], z = e[6] * 0.36 - e[10] * 0.1 + e[14], low = y < 0.6 ? y - 1.35 : WATER + 0.012;          // (by water that lies lower: the ancient city's)
       if (!laid) { for (let i = 0; i < n; i++) { P[i * 3] = x - e[8] * 0.02 * i; P[i * 3 + 1] = Math.max(low, y - 0.98 * gap * i); P[i * 3 + 2] = z - e[10] * 0.02 * i; } laid = true; }
       P[0] = x; P[1] = y; P[2] = z;
       for (let o = 3; o < n * 3; o += 3) {

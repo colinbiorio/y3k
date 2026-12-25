@@ -9,7 +9,7 @@
 // He never bites, never throws anybody off, and never takes anybody under.
 //
 // No page, no three: the suite walks him across the river (test/city.test.mjs). The frame is plan.js's.
-import { LAKE, RIVER, inLake, landAt, waterAt } from './land.js';
+import { LAKE, RIVER, SLIDE, inLake, landAt, waterAt } from './land.js';
 import { toCity, toWorld } from './plan.js';
 import { BELLY, LINE, backAt, halfAt } from './geru-shape.js';
 
@@ -21,21 +21,23 @@ export const BERTHS = {
   stair: { at: [-192.75, 10.6], yaw: PI, of: 'river' },          // along the landing's stair, his back a step from it
   south: { at: [-192.6, 41], yaw: 0, of: 'river' },          // when a ship lies at the landing
   far: { at: [-632.1, 18], yaw: 0, of: 'river' },          // under the west bank
-  bank: { at: [-182.8, 39.5], yaw: PI / 2, of: 'river', dry: true }, mid: { at: [-222, 14], yaw: 0.4, of: 'river', low: true },
+  bank: { at: [-185, SLIDE], yaw: PI / 2, of: 'river', dry: true }, mid: { at: [-222, 14], yaw: 0.4, of: 'river', low: true },
   lake: { at: [168, 77.95], yaw: PI / 2, of: 'lake' }, stones: { at: [178, 71.2], yaw: PI / 2, of: 'lake', dry: true },
 };
 // ---- his ways in the river, clear of the landing and of the boats moored by it: out by the north of them, home by the south
 const near = (p) => p[0] > -206;
 export function riverWay(from, to) {
   const b = BERTHS[to], way = []; let p = from;
+  if (near(p) && p[1] > 60) { way.push([-197, SLIDE], [-212, SLIDE - 4]); p = way[1]; }          // (down from the bank)
   if (near(p)) {
-    if (p[1] > 27 && (to === 'bank' || to === 'south')) return [[Math.min(p[0], -196), 39.6], b.at];
+    if (p[1] > 27 && to === 'south') return [[Math.min(p[0], -196), 39.6], b.at];
     if (p[1] > 27 && to === 'stair') return [[-195.6, 38], [-193.4, 29], b.at];
     if (p[1] > 27) way.push([-197, 39.6], [-210, 39.6]); else way.push([-193.6, 2], [-199, -3], [-210, -3]); p = way[way.length - 1];
   }
   if (to === 'far') { const c = p[1]; if (p[0] > -420) way.push([-420, c * 0.5 + 2]); way.push([-600, 3], [-629, 7]); return [...way, b.at]; }
   if (to === 'mid') return [...way, b.at];
   if (p[0] < -600) way.push([-627, 31], [-592, 38]); if (p[0] < -420) way.push([-420, 40]);
+  if (to === 'bank') return [...way, [-214, SLIDE], [-198, SLIDE], b.at];
   way.push([-213, 39.6], [-197, 39.6]); if (to === 'stair') way.push([-193.4, 29]); return [...way, b.at];
 }
 const ROUND = [[246, 80], [258, 91], [258, 137], [247, 146], [169, 146], [158, 137], [158, 91], [161, 81], [165, 78.2]];
