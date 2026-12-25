@@ -163,6 +163,12 @@ top, and move "(latest)" to it.*
   empty. The sheet that asks for the switch says all of this, and the terms have a line (`terms-awake`). Tests:
   `test/awake.test.mjs`, with a stand-in for caffeinate (no test holds this computer awake). Not tried: a night on a
   real Mac left alone.
+- **2026-12-25** — **The tests run on GitHub's machines, in four parts beside each other**
+  (`.github/workflows/tests.yml`, `scripts/test-part.mjs`, `test/test-part.test.mjs`). Colin's idea. The whole of `npm test`
+  takes about two minutes there; on the one Mac it takes eight, and took twenty-seven on a busy night. Push a commit to
+  `cloud/<anything>` and it is tried. It is given no key, can only read, and deploys nothing. The machines are ARM: on other
+  processors one of SOLAR.md's measurements differs in its last digit. What is macOS's own is still tried on a Mac.
+
 - **2026-12-24** — **A long conversation in kode makes room half as often** (y3kode 0.3.51; `y3k-code/engine.mjs`,
   `y3k-code/adapters/claude.mjs`, `src/code/code-view.js`). One conversation had made room 398 times. Over 101 of its
   stretches, each began again with 111,000 tokens already in a room that is full at 167,000, went eight steps in the middle
