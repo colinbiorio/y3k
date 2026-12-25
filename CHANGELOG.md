@@ -14,6 +14,14 @@ top, and move "(latest)" to it.*
   - What the light falls on cannot flash more than three times a second, however fast the show changes.
   - It asks first, by the flow's own sheet and terms. Leaving the game, or the sheet's five still minutes, ends it.
   Test: `test/drones.test.mjs`.
+- **2026-12-25** — **A stranger's walk, on a phone** (`src/game/view.js`, `src/game/journey.js`, `src/main.js`, `styles.css`). The whole
+  way from the front door to the island's shore, by taps and thumbs alone, and what stopped a newcomer mended:
+  - **The first light opens.** "Walk into it" did nothing until one had gone three metres off and come back, and the ring stands 1.7 m from it.
+  - **A gold spark** at the edge of the picture says where the light is while it is out of sight. Walking straight on went past it.
+  - **The fighting buttons come with a fight**, or with a weapon taken from the list. They stood over the AI beside the person.
+  - The walking line goes once they have walked, and a first machine is met with words a phone's buttons make sense of.
+  - "Another way" to give their AI a mind opens on the other ways. Two stray marks no longer show around the first card.
+  Tests: `test/journey.test.mjs`, `test/game.test.mjs`.
 - **2026-12-25** — **A sky where things happen** (`src/game/space/events.mjs`, `heavens.js`, `watch.js`; GAME.md "What happens
   in the sky"). Eclipses of the Sun and the Moon, close meetings of planets and showers of meteors, found from the clockwork for the
   place one stands on and the date 3,000 years back. By night the island and the wild Earth have the true stars, the planets and the
