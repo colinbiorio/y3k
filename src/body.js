@@ -1391,6 +1391,8 @@ void main(){
   vBehind = vec2(0.0);      // how bright it is behind this mote, and behind the middle of the picture, which is one answer for them all
 #ifndef CARRY_OUT
   if (uBehindOn > 0.0 && vGuide.a > 0.0) vBehind = vec2(behindAt(gl_Position.xy / gl_Position.w * 0.5 + 0.5), 0.2 * (behindAt(vec2(0.5)) + behindAt(vec2(0.3, 0.36)) + behindAt(vec2(0.7, 0.36)) + behindAt(vec2(0.3, 0.64)) + behindAt(vec2(0.7, 0.64))) + (aRand - 0.5) * 0.05);      // they do not all turn at the same moment as the sky does
+  // ink does not glow past its own edge as light does, so a far crowd by day was a faint haze on a phone: there each is a little larger
+  if (vBehind.x > 0.0 && gl_PointSize > 0.3) gl_PointSize = mix(gl_PointSize, max(gl_PointSize * 1.3, 2.6), vGuide.a * smoothstep(0.03, 0.15, vBehind.x));
 #endif
 
   // Independent per-node hue: a flowing field over the surface, widened by the

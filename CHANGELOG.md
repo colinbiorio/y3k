@@ -10,6 +10,7 @@ top, and move "(latest)" to it.*
   - **Each mote looks at what is behind it.** A gold boat before a gold dawn was as bright as the dawn, so it could not be seen. The place is
     drawn a second time, alone and 96 by 64, ten times a second, and only while a film plays before a bright sky (`behind`). Where a mote and what
     is behind it are nearly as bright as each other, the mote goes up, or down to a deep ink of its own colour. The dark is as it was.
+    There each is a little larger too: far crowds by day were a faint haze on a phone.
   - The light meter turns a crowd down that would glow over. Before a bright sky nothing glows and it only went black, so there it is mostly left out (`dayOf`).
   - **A scene ends when what it was about has flown away.** The rehearsal finds when the last of it leaves the picture or goes out (`gone`), and
     the flow goes on to the next scene then. A hologram, which is timed to its words and music, is not cut.
