@@ -28,6 +28,7 @@ import * as Ch from '../src/game/chooser.js';
 import { leave } from '../src/game/drape.js';
 import * as F from '../src/game/fine.js';
 import { shapeOf, normalsOf, ID } from '../src/game/figures/flesh-read.js';
+import { tell, told } from '../src/game/figures/told.js';
 import { LIGHTS, LIGHT_NAMES } from '../src/game/lights.js';
 import { createWorldGate } from '../src/game/gate.js';
 import { MODE_LINES, cellText, runOf } from '../src/game/menu.js';
@@ -46,7 +47,7 @@ import * as CB from '../src/game/combat.js';
 import * as GR from '../src/game/island/ground.js';
 import { SHAPE } from '../src/game/island/lordhowe-shape.js';
 import * as LF from '../src/game/island/life.js';
-import { inflateSync } from 'node:zlib';
+import { gzipSync, inflateSync } from 'node:zlib';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (f) => readFileSync(join(ROOT, f), 'utf8');
@@ -1014,6 +1015,16 @@ ok('the body of light is the same person the others are, and is seen from its ne
   assert.match(l, /its robe: from the waist/, 'it is always clothed');
 });
 
+ok('a person\'s corners are told small and come back to the last digit', () => {
+  for (const [T, step, list] of [[Int16Array, 3, [0, -32768, 32767, 5, 5, -5, 32767, -32768, 0]], [Uint16Array, 4, [65535, 0, 1, 2, 0, 65535, 9, 40000]], [Uint8Array, 1, [0, 255, 3, 57, 57]], [Uint8Array, 4, [255, 0, 0, 1, 0, 255, 9, 9]]]) { const a = T.from(list); assert.deepEqual(told(JSON.parse(JSON.stringify(tell(a, step))), step, T), a); }
+  assert.ok(gzipSync(readFileSync(new URL('../src/game/figures/flesh.js', import.meta.url))).length < 330000, 'small on the way: not as base64 again');
+});
+ok('the bodies come after the world: nothing in the view\'s own code waits for them', () => {
+  const seen = new Set(), walk = (f) => { if (seen.has(f)) return; seen.add(f); for (const m of read(f).matchAll(/(?:^|\n)\s*(?:import|export)\s[^'"\n;]*?from\s+'(\.[^']+)'/g)) walk(join('/', dirname(f), m[1]).slice(1)); };
+  walk('src/game/view.js'); assert.ok(seen.size > 40, 'the walk goes somewhere: ' + seen.size);
+  assert.deepEqual([...seen].filter((f) => /figures\/(flesh|flesh-read|person|presence)|bodies\/|game\/figure\.js/.test(f)), []);
+  const v = read('src/game/view.js'); assert.match(v, /if \(K\.figure\.soon && !K\.space && bodies\(\) && !dress\(\)\) K\.figure\.soon = false;/); assert.match(read('src/game/gate.js'), /await m\.ready\?\.\(\)/);
+});
 ok('each kind has a body of its own, and every option is named in it: none does nothing', () => {
   const figure = read('src/game/figure.js');
   for (const kind of K.KINDS) {
