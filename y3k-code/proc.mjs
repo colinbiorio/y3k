@@ -142,6 +142,14 @@ export function tempFile(dir, name, text) {
   return { path, remove: () => { try { rmSync(d, { recursive: true, force: true }); } catch { /* ignore */ } } };
 }
 
+// WHICH VERSION A TOOL IS, AND SO WHETHER IT IS HERE (0.3.61). A computer too busy to answer in time is not one without the
+// tool: the program was found, so it is here, its version not known yet (`slow`), and the engine asks again (engine.mjs
+// found). It was "not installed", for as long as y3kode ran.
+export async function versionOf(bin, opts) {
+  const v = await run(bin, ['--version'], opts);
+  return { installed: v.code === 0 || !!v.timedOut, bin, version: (v.stdout.match(/\d+\.\d+\.\d+/) || [null])[0], ...(v.timedOut ? { slow: true } : {}) };
+}
+
 // Run a short command to completion; resolves { code, stdout, stderr }, with timedOut: true when its time ended it
 // (code null). With group, see runGroup.
 // (0.3.39) `signal`, a plain run's only (with group it throws): when it aborts, the command is killed (code null), and

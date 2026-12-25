@@ -34,7 +34,7 @@ function newSession(sid, e = {}) {
     state: 'starting', ended: null, version: null, providerSessionId: e.providerSessionId || null,
     items: [],            // top-level transcript items, in order
     byKey: new Map(),     // 'm:<id>' | 't:<callId>' | 'p:<requestId>' → item
-    todos: [], agents: new Map(), files: [], mcp: [], tools: [],
+    todos: [], agents: new Map(), files: [], turnFiles: new Set(), mcp: [], tools: [],
     usage: { context: null, limits: null, cost: null, lastTurn: null, turns: 0, fastTurns: 0 },
     waiting: 0,           // permission/question/plan cards open
     unread: false,
@@ -249,7 +249,7 @@ export function turnToRemember(s, status = 'success') {
   if (!did && reply) did = reply.slice(0, 279) + '…';
   const ask = plainOf(s.items[u].text).slice(0, 240);
   if (!ask && !did) return null;
-  const files = s.changedThisTurn ? [...new Set((s.files || []).map((p) => String(p).split(/[\\/]/).pop()).filter(Boolean))].slice(0, 6) : [];
+  const files = [...new Set([...(s.turnFiles || [])].map((p) => String(p).split(/[\\/]/).pop()).filter(Boolean))].slice(0, 6);
   return { project: String(s.cwd || '').split(/[\\/]/).filter(Boolean).pop() || '', ask, did, files, outcome: status === 'success' ? 'done' : status === 'interrupted' ? 'stopped' : 'failed' };
 }
 
@@ -420,7 +420,7 @@ export function apply(S, e, { replay = false } = {}) {
       // counted from where this one ended.
       if (s.turn && (s.state === 'running' || s.state === 'waiting')) s.turn.queued++;
       else s.turn = openTurn(s, e.t);
-      s.state = 'running'; s.changedThisTurn = false; out.meta = true;
+      s.state = 'running'; s.turnFiles = new Set(); out.meta = true;
       break;
     case 'turn.ended': {
       s.usage.turns++;
@@ -536,6 +536,7 @@ export function apply(S, e, { replay = false } = {}) {
       if (it && launched) {
         if (it.status !== 'ok' && it.status !== 'error') { Object.assign(it, { status: 'running', background: true, output: it.tkind === 'task' ? null : e.output || null }); touch(it); }
         const a = it.agent; if (a) a.background = true;
+        out.meta = true;   // (the strip beside the composer lists it from now on: code-view.js besideTasks)
         break;
       }
       if (it) {
@@ -543,7 +544,7 @@ export function apply(S, e, { replay = false } = {}) {
         touch(it);
       }
       // what this turn's edits did, file by file, for its summary
-      if (s.turn && Array.isArray(e.diff) && e.status !== 'error' && e.status !== 'denied') for (const d of e.diff) countFile(s.turn, d);
+      if (Array.isArray(e.diff) && e.status !== 'error' && e.status !== 'denied') for (const d of e.diff) { if (s.turn) countFile(s.turn, d); if (d?.path) s.turnFiles.add(d.path); }
       break;
     }
 
@@ -692,12 +693,20 @@ export function apply(S, e, { replay = false } = {}) {
       break;
 
     case 'mode.changed': s.mode = e.mode; out.meta = true; break;
+    // the model nobody chose, said before the first line (0.3.56): one chosen, or already heard, stands
+    case 'model.is': if (!s.model && e.model) { s.model = e.model; out.meta = true; } break;
     case 'model.changed': s.model = e.model; out.meta = true; break;
     case 'effort.changed': s.effort = e.effort; out.meta = true; break;
     case 'fast.changed': s.fast = { asked: !!e.asked, state: e.state || null, why: e.why || null }; out.meta = true; break;
     case 'ultracode.changed': s.ultracode = { on: !!e.on, requested: !!e.requested, available: e.available !== false }; out.meta = true; break;
     case 'mcp.status': s.mcp = e.servers || []; out.meta = true; break;
-    case 'files.changed': s.files = e.paths || []; s.changedThisTurn = true; out.meta = true; break;
+    case 'files.changed': {
+      // The list is of the whole conversation (Claude Code's), and y3kode before 0.3.61 said it again after every step:
+      // only a name that is new to it is this turn's. A file edited again is told by its step's own diff (tool.result).
+      const had = new Set(s.files || []);
+      for (const p of e.paths || []) if (!had.has(p)) s.turnFiles.add(p);
+      s.files = e.paths || []; out.meta = true; break;
+    }
     case 'git.status': s.git = { branch: e.branch, ahead: e.ahead | 0, behind: e.behind | 0, files: e.files || [] }; s.branch = e.branch; out.meta = true; break;
     // Said to or by the presence from the Code screen. Local to this page —
     // never sent to the engine, never on the coder's transcript.

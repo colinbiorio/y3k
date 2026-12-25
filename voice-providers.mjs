@@ -18,6 +18,9 @@
 // what would leave the machine (speechRequest) without a network.
 // ============================================================================
 
+import { hasEnded, endsOf } from './src/voice-ends.mjs';
+import { toneOf, paceOf, readsTags } from './src/tone.mjs';
+
 export const VOICE_PROVIDERS = {
   elevenlabs: { name: 'ElevenLabs', hint: 'ElevenLabs API key', design: true },
   openai: { name: 'OpenAI', hint: 'OpenAI API key (sk-…)', design: false },
@@ -103,8 +106,10 @@ export const OPENAI_VOICES = ['marin', 'cedar', 'alloy', 'ash', 'ballad', 'coral
 const OPENAI_NEWER = new Set(['marin', 'cedar', 'ballad', 'verse']);
 const OPENAI_BEST = new Set(['marin', 'cedar']);
 
-// The one request that speaks `text`. Returns { url, init } for fetch.
-export function speechRequest({ provider, key, text, voiceId, model, settings = {} }) {
+// The one request that speaks `text`, in the tone its mind asked for if this voice has a way (src/tone.mjs).
+// Returns { url, init } for fetch.
+export function speechRequest({ provider, key, text, voiceId, model, settings = {}, tone = null }) {
+  const way = toneOf(tone);
   const p = providerOf(provider);
   const m = modelOf(p, model);
   const json = (headers, body) => ({ method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify(body) });
@@ -112,7 +117,9 @@ export function speechRequest({ provider, key, text, voiceId, model, settings = 
     const voice = OPENAI_VOICES.includes(voiceId) ? voiceId : 'marin';
     const useModel = OPENAI_NEWER.has(voice) && /^tts-1/.test(m) ? 'gpt-4o-mini-tts' : m;
     const body = { model: useModel, voice, input: text, response_format: 'mp3' };
-    const speed = within(settings.speed, 0.7, 1.2, 1.0);
+    const told = way && !/^tts-1/.test(useModel);   // told in words, or by its speed: never both
+    if (told) body.instructions = way.ask;
+    const speed = within(told ? settings.speed : paceOf(settings.speed, tone), 0.7, 1.2, 1.0);
     if (speed !== 1) body.speed = speed;
     return { url: `${OPENAI_BASE}/v1/audio/speech`, init: json({ authorization: `Bearer ${key}` }, body) };
   }
@@ -123,13 +130,13 @@ export function speechRequest({ provider, key, text, voiceId, model, settings = 
       voice: { mode: 'id', id: String(voiceId) },
       output_format: { container: 'mp3', sample_rate: 44100, bit_rate: 128000 },
     };
-    const speed = within(settings.speed, 0.7, 1.2, 1.0);
+    const speed = within(paceOf(settings.speed, tone), 0.7, 1.2, 1.0);
     if (speed !== 1) body.generation_config = { speed };
     return { url: `${CARTESIA_BASE}/tts/bytes`, init: json({ 'x-api-key': key, 'cartesia-version': CARTESIA_VERSION }, body) };
   }
   return {
     url: `${EL_BASE}/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_128`,
-    init: json({ 'xi-api-key': key }, { text, model_id: m, voice_settings: elevenSettings(m, settings) }),
+    init: json({ 'xi-api-key': key }, { text: way && readsTags(m) ? `${way.tag} ${text}` : text, model_id: m, voice_settings: elevenSettings(m, way ? { ...settings, speed: paceOf(settings.speed, tone) } : settings) }),
   };
 }
 
@@ -137,12 +144,13 @@ export function speechRequest({ provider, key, text, voiceId, model, settings = 
 // as one 502, 'voice service unavailable', so a bad key, an empty account and
 // a deleted voice all looked the same there: the presence's voice turned to
 // the browser's and nothing said why. refusalOf reads the service's answer
-// into one of five reasons:
+// into one of six reasons:
 //
 //   key      the key was refused
 //   credits  the account has nothing left to spend
 //   voice    no voice with that id on this account
 //   rate     too many requests at once; over within the minute
+//   ended    the service has closed its voices (src/voice-ends.mjs)
 //   down     a server error, no answer in time, or an answer not read here
 //
 // ElevenLabs puts a status in `detail` (quota_exceeded, voice_not_found),
@@ -151,9 +159,9 @@ export function speechRequest({ provider, key, text, voiceId, model, settings = 
 // service's own words: they can carry account details (a quota, a voice id).
 // An answer not recognised here is 'down', and its status code goes to
 // Settings → Voice only.
-export const REFUSALS = ['key', 'credits', 'voice', 'rate', 'down'];
+export const REFUSALS = ['key', 'credits', 'voice', 'rate', 'down', 'ended'];
 
-export function refusalOf(provider, status, bodyText) {
+export function refusalOf(provider, status, bodyText, now = Date.now()) {
   const p = providerOf(provider);
   const s = Number(status) || 0;
   if (!s || s >= 500) return 'down';
@@ -163,7 +171,7 @@ export function refusalOf(provider, status, bodyText) {
     const e = said?.error;
     if (s === 401) return 'key';
     if (s === 429) return e?.code === 'insufficient_quota' || e?.type === 'insufficient_quota' ? 'credits' : 'rate';
-    return 'down';
+    return hasEnded(p, now) ? 'ended' : 'down';
   }
   if (p === 'cartesia') {
     if (s === 401 || s === 403) return 'key';
@@ -192,6 +200,7 @@ export function refusalError(provider, reason) {
   if (reason === 'credits') return `${name} says the account is out of ${SPENT[p]}.`;
   if (reason === 'voice') return `${name} could not find that voice.`;
   if (reason === 'rate') return `${name} says too many requests are being made at once.`;
+  if (reason === 'ended' && endsOf(p)) return `${name} closed its voices on ${endsOf(p).day}.`;
   return `${name} could not speak that sentence.`;
 }
 
