@@ -5,7 +5,14 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **After y3kode restarts, the coder keeps its journal and its checklist** (y3kode 0.3.67; `y3k-code/engine.mjs`, `src/code/code-view.js`).
+- **2026-12-25** (latest) — **"Take me somewhere beautiful"** (`src/show.mjs`, `src/game/space/lead.mjs`; GAME.md "It is your guide"). Asked in the
+  game, a person's own AI chooses a place for them, says why, and the ship flies there by itself with both aboard: Mount Fuji, a fjord, the Earth over
+  the edge of the Moon, Saturn's night side, the Orion Nebula, twenty-two in all, and any planet or large moon by name. What it wants to have said on
+  arrival waits, and is said as the place opens; then it is quiet, and so is the ship. A hand on the keys takes the ship back. The way takes as long as
+  light does, and the AI says so first. It knows which of these they have been to and where they lingered: that is kept in the browser, and goes to
+  their AI with a line said in the game, as names from the list and nothing else. No star nobody has reached is ever chosen. Tried with real Claudes.
+  Not tried on a real phone. Test: `test/show.test.mjs`.
+- **2026-12-25** — **After y3kode restarts, the coder keeps its journal and its checklist** (y3kode 0.3.67; `y3k-code/engine.mjs`, `src/code/code-view.js`).
   With keep going on, a restart of y3kode picked the conversation up without its presence's memory, so the coder could
   no longer read or mark the checklist, or keep a journal line, until a new conversation was started. Now the engine
   asks the open page for the memory first and waits a few seconds. With no page open it goes on without, as before.
