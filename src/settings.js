@@ -36,7 +36,7 @@ import { getVoiceKey, setVoiceKey, voiceKeyHeader, readRefusal, noteRefusal, voi
 import { rankVoices, pickVoice, voiceLabel } from './voice-pick.mjs';
 import { kokoro, kokoroVoiceOf, KOKORO_VOICES, sizeLine, toWav } from './kokoro.js';
 import { ENVIRONMENTS } from './environments.js';
-import { standing, swatch } from './places.js';
+import { looks, setLooks, standing, swatch } from './places.js';
 import { PROFILES, stepLine } from './gfx.js';
 import { stats as paceStats } from './pace.js';
 
@@ -596,6 +596,7 @@ function kommandPane() {
       ['shelf', 'Shelf', 'texts for your presence'],
       ['kommands', 'Kommands', 'typed commands'],
       ['usage', 'Usage', 'API spending'],
+      ['reports', 'Reports', 'what people reported'],
       ['inherit', 'Inheritance', 'import airden files'],
     ];
     const pane = (id, inner) =>
@@ -774,7 +775,8 @@ function kommandPane() {
         pane('room',
           '<div class="muted">The environment your presence lives in and how it looks. Changes apply immediately and are saved in this browser.</div>' +
           '<form id="place-form" class="place-form"><label class="field"><input id="place-wish" type="text" maxlength="400" autocomplete="off" placeholder="A harbour at dusk, lamps on the water" aria-label="A place for your presence to make"></label><button type="submit">Make a place</button></form>' +
-          '<div class="muted">Your presence writes it, with the mind you chose for it, and keeps it. It can also make one while you talk.</div>' +
+          '<div class="muted">Your presence writes it, with the mind you chose for it, and keeps it. It can also make one while you talk, or from a picture you give it there.</div>' +
+          tog('place-looks', 'It looks at what it made', 'Once a place stands, a picture of it goes to your presence\u2019s mind, and it mends what did not come out. One more request for each place it makes.') +
           '<div id="env-picker" class="env-picker"></div>' +
           '<h4>Appearance</h4>' +
           '<label class="slider">Brightness <input id="room-brightness" type="range" min="0.5" max="2" step="0.05"></label>' +
@@ -886,6 +888,7 @@ function kommandPane() {
         // sign in, and the one person allowed to run it is ALREADY signed in
         // right here. A password typed into a script to reach a session the
         // browser is already holding is a step that should not exist.
+        pane('reports', '<div id="reports-list" class="reports"><p class="muted">…</p></div>') +   // the keeper's alone (src/reports.js)
         pane('inherit',
           '<div class="muted">Imports the files kept by the original airden into your presence. Journal lines go into its journal, complete pieces onto its shelf, and its observations into its record. Everything imported is marked as inherited, and nothing it already has is replaced.</div>' +
           '<div class="row"><label class="btn" for="inh-files">Choose airden files…</label>' +
@@ -1042,7 +1045,7 @@ function kommandPane() {
     // Hidden for EVERYONE until the answer comes back saying otherwise. The
     // guest branch below returns early, so hiding-on-not-founder would leave a
     // signed-out visitor looking at it; only revealing is safe.
-    hideTab('inherit');
+    hideTab('inherit'); hideTab('reports');
     // NO ANSWER IS NOT "NOBODY" (door.js). When the site does not say, the pane stays on what this page already
     // knows, and the site is asked again when the pane or the sheet is opened again.
     if (isSignedIn()) { $('auth-who').textContent = 'Signed in'; $('auth-sec').hidden = false; $('auth-none').hidden = true; }
@@ -1064,6 +1067,7 @@ function kommandPane() {
       // the inheritance is the keeper's alone — the rail entry does not exist
       // for anyone else, and the route refuses them anyway
       if (u.founder) showTab('inherit'), wireInheritance();
+      if (u.founder) { showTab('reports'); onPaneShown.reports = paintKeeper; if (shownPane === 'reports') paintKeeper(); }
       $('auth-sec').hidden = false;
       $('auth-none').hidden = true;
       // only a signed-in person has one to close, and the founder's is never
@@ -1094,6 +1098,8 @@ function kommandPane() {
     function tabOf(id) { return bodyEl.querySelector('.set-tab[data-pane="' + id + '"]'); }
     function hideTab(id) { const t = tabOf(id); if (t) { t.hidden = true; t.style.display = 'none'; } }
     function showTab(id) { const t = tabOf(id); if (t) { t.hidden = false; t.style.display = ''; } }
+
+    function paintKeeper() { import('./reports.js').then((m) => m.paintReports($('reports-list')), () => {}); }
 
     function wireInheritance() {
       const files = $('inh-files'), picked = $('inh-picked');
@@ -1370,6 +1376,7 @@ function kommandPane() {
       onComputerSwitched((on) => { compEl.checked = on; });
     }
     // the eclipse: a switch, not a slider, in the same record as the sliders
+    const looksEl = $('place-looks'); if (looksEl) { looksEl.checked = looks(); looksEl.addEventListener('change', () => setLooks(looksEl.checked)); }
     const eclEl = $('room-eclipse');
     if (eclEl) {
       eclEl.checked = Boolean(roomCfg.eclipse);

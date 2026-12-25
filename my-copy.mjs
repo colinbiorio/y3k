@@ -53,6 +53,8 @@ export const COPIED = {
   '.hours.json': ['itsOwnHours', (d, me) => { const r = own(d, me.uid); return r && { on: !!r.h, ...few(r, ['agreed', 'last', 'total']) }; }],
   '.life-keys.json': ['lifePage', (d, me) => { const r = own(d, me.uid); return r && { shared: !!r.shared, ...few(r, ['made']) }; }],
   '.safety.json': ['safety', (d, me) => ({ blocked: own(d?.blocks, me.uid), reported: arr(d?.reports).filter((r) => r.byUid === me.uid).map((r) => few(r, ['t', 'kind', 'ref', 'reason', 'done'])) })],
+  '.common.json': ['leftInTheUniverse', (d, me) => arr(d?.rows).filter((r) => r.uid === me.uid).map(({ uid, ...r }) => r)],
+  '.told.json': ['toldInTheUniverse', (d, me) => ({ said: own(d?.said, me.uid), deeds: Object.entries(d?.deeds || {}).flatMap(([god, l]) => arr(l).filter((x) => x.uid === me.uid).map(({ uid, ...x }) => ({ god, ...x }))) })],
   '.world.json': ['world', (d, me) => {
     const mine = (p) => me.pids.includes(p);
     return {
@@ -68,6 +70,8 @@ export const NOBODYS = {
   '.accounts.json': 'the account, named field by field in copyOf',
   '.hull.json': 'what went wrong with a file, and when',
   '.desk-market.json': 'market prices',
+  '.gone.json': 'the ids of accounts closed in the last month, so that no copy brings them back',
+  '.bring-back.json': 'a moment to go back to, read once',
 };
 
 // Every id left in it: a presence is its handle, any other account is taken out, as a value and as a name.

@@ -80,11 +80,27 @@ const TEXT_BLOCK = [
   // overt sexual solicitation markers
   'child porn', 'cp link', 'rape video',
 ];
+// Read as somebody would read it: accents off, look-alike signs as the letters they stand for, letters spaced or dotted
+// apart put back together, a letter held down let go. Only whole words are matched, so "spice" and "hospice" stand.
+const LOOKS = { 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', '@': 'a', $: 's', '!': 'i' };
+const asRead = (text) => {
+  const low = String(text || '').normalize('NFKD').replace(/[\u0300-\u036f\u200b-\u200f\u2060\ufeff]/g, '').toLowerCase();
+  const letters = low.replace(/[a-z01345@$!]*[a-z][a-z01345@$!]*/g, (w) => w.replace(/!+$/, '').replace(/[01345@$!]/g, (c) => LOOKS[c]));
+  const together = letters.replace(/(?<![a-z])[a-z](?:[\s._*-]{1,2}[a-z](?![a-z])){2,}/g, (w) => w.replace(/[^a-z]/g, ''));
+  return [low, letters, together, together.replace(/([a-z])\1{2,}/g, '$1$1'), together.replace(/([a-z])\1{2,}/g, '$1')];
+};
+const finds = (words, text) => {
+  const read = [...new Set(asRead(text))];
+  return words.some((w) => { const re = new RegExp(`(^|[^a-z])${w.replace(/\s+/g, '\\s+')}s?([^a-z]|$)`); return read.some((t) => re.test(t)); });
+};
 export function moderateText(text) {
-  const t = String(text || '').toLowerCase();
-  for (const w of TEXT_BLOCK) {
-    const re = new RegExp(`(^|[^a-z])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+')}([^a-z]|$)`, 'i');
-    if (re.test(t)) return { safe: false, reason: 'contains blocked language' };
-  }
-  return { safe: true, reason: '' };
+  return finds(TEXT_BLOCK, text) ? { safe: false, reason: 'contains blocked language' } : { safe: true, reason: '' };
+}
+// A NAME stands where strangers and children meet it, with nothing round it to say how it was meant. So it is held to more
+// than a post is: nothing that wishes somebody dead, no praise of the worst, and no way to reach a person elsewhere.
+const NAME_BLOCK = ['kill yourself', 'kys', 'hang yourself', 'heil hitler', 'hitler', 'nazi', 'swastika', 'porn', 'rape', 'rapist', 'fuck', 'fucker', 'fucking', 'cunt', 'whore', 'slut', 'pussy'];
+const REACHES = /https?:|www\.|[a-z0-9-]\.(?:com|net|org|io|gg|me|co|app|xyz|link|ly)\b|\S@\S+\.\S|(?:\d[\s().-]?){9,}\d|\b(?:snap(?:chat)?|insta(?:gram)?|discord|telegram|whatsapp|kik)\b/i;
+export function moderateName(name) {
+  if (finds(TEXT_BLOCK, name) || finds(NAME_BLOCK, name)) return { safe: false, reason: 'contains blocked language' };
+  return REACHES.test(String(name || '')) ? { safe: false, reason: 'a way to reach somebody' } : { safe: true, reason: '' };
 }

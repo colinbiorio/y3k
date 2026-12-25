@@ -41,16 +41,16 @@ const REASON_CAP = 400;
 const BLOCKS_PER_PERSON = 200;
 const REPORTS_PER_DAY = 20;   // one account's reports per real day
 const DAY = 86400000;
-const KINDS = new Set(['post', 'comment', 'presence', 'letter', 'mark', 'other']);
+const KINDS = new Set(['post', 'comment', 'presence', 'person', 'letter', 'mark', 'left', 'other']);
 
 // `blocksBy: 'id'` marks a store whose blocks are presence ids. A store from
 // before it holds handles until migrateBlocks() runs; a first run starts on ids.
 function load() {
   try {
     const s = JSON.parse(readFileSync(FILE, 'utf8'));
-    if (s && typeof s === 'object') return { reports: [], blocks: {}, sent: {}, ...s };
+    if (s && typeof s === 'object') return { reports: [], blocks: {}, sent: {}, aside: {}, ...s };
   } catch { /* first run */ }
-  return { reports: [], blocks: {}, sent: {}, blocksBy: 'id' };
+  return { reports: [], blocks: {}, sent: {}, aside: {}, blocksBy: 'id' };
 }
 const store = load();
 
@@ -73,6 +73,9 @@ export function report({ byUid, byName, kind, ref, reason }) {
   const k = KINDS.has(String(kind)) ? String(kind) : 'other';
   const why = clean(reason).slice(0, REASON_CAP);
   if (!why) return { error: 'say what is wrong, in a line' };
+  // said twice by the same person, it is one report
+  const same = store.reports.find((r) => !r.done && r.byUid === byUid && r.kind === k && r.ref === clean(ref).slice(0, 120) && r.ref);
+  if (same) { same.reason = why; persist(); return { ok: true }; }
   const day = Math.floor(Date.now() / DAY);
   const s = store.sent[byUid] || (store.sent[byUid] = { day, n: 0 });
   if (s.day !== day) { s.day = day; s.n = 0; }
@@ -102,6 +105,30 @@ export function resolveReport(id, note) {
   return { ok: true };
 }
 
+/** What this person has reported of one kind, for them alone to stop seeing: they need not wait for the keeper. */
+export const reportedBy = (uid, kind) => new Set(uid ? store.reports.filter((r) => r.byUid === uid && r.kind === kind && r.note !== 'fine').map((r) => r.ref) : []);
+
+/** Every open report of one thing, answered at once. */
+export function answer(kind, ref, note) {
+  const those = store.reports.filter((r) => !r.done && r.kind === kind && r.ref === ref);
+  for (const r of those) { r.done = true; r.note = clean(note).slice(0, REASON_CAP); r.doneAt = Date.now(); }
+  if (those.length) persist();
+  return those.length;
+}
+
+// --- SET ASIDE ---------------------------------------------------------------
+// The keeper's own answer to a person who keeps being cruel (24 Dec 2026). What a block does for one reader, for
+// everyone: nobody else sees them, their presence or anything either wrote, and nothing they send arrives. Nothing is
+// deleted, they are told so when they try to post, and it can be taken back. Only a person does this, never a count of
+// reports.
+export const isAside = (uid) => !!uid && !!store.aside[uid];
+export const asideList = () => Object.entries(store.aside).map(([uid, a]) => ({ uid, t: a.t })).sort((a, b) => b.t - a.t);
+export function setAside(uid, on) {
+  if (!uid) return;
+  if (on) store.aside[uid] ||= { t: Date.now() }; else delete store.aside[uid];
+  persist();
+}
+
 // --- BLOCKS ----------------------------------------------------------------
 // Every id here is a presence id. The caller resolves a handle to one first,
 // and maps ids back to today's handles when it shows a person their list.
@@ -117,6 +144,13 @@ export function isBlocked(uid, presenceId) {
 // What the read paths actually want: one allocation per request instead of a
 // scan per row.
 export function blockedSet(uid) { return new Set(blocksOf(uid)); }
+
+/** WHERE PEOPLE MEET FACE TO FACE a block holds both ways, and neither is told: somebody who has been blocked must not be
+ *  able to find, follow or stand beside whoever blocked them. { uid, pids }: a person and their presences. */
+export function apart(a, b) {
+  if (!a || !b || (a.uid && a.uid === b.uid)) return false;
+  return isAside(a.uid) || isAside(b.uid) || (b.pids || []).some((p) => isBlocked(a.uid, p)) || (a.pids || []).some((p) => isBlocked(b.uid, p));
+}
 
 export function setBlock(uid, presenceId, on) {
   if (!uid) return { error: 'sign in first' };
@@ -168,6 +202,7 @@ export function forget(uid, presenceIds = []) {
   if (!uid) return;
   delete store.blocks[uid];
   delete store.sent[uid];
+  delete store.aside[uid];
   const gone = new Set(presenceIds);
   if (gone.size) {
     for (const [k, list] of Object.entries(store.blocks)) {
