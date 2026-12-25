@@ -129,7 +129,7 @@ export function createHoloPlayer({ canvas = () => null, eachFrame = () => {}, st
     const alive = () => { clearTimeout(idle); idle = setTimeout(() => job?.abort(), 60000); };
     try {
       alive();
-      const r = await fetch('/api/hologram', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...ask, said: said(), ...fields() }), signal: job.signal });
+      const r = await fetch('/api/hologram', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...ask, room: room(), said: said(), ...fields() }), signal: job.signal });
       if (!(r.headers.get('content-type') || '').includes('event-stream')) { const j = await r.json().catch(() => ({})); if (refused(j)) { const d = draft; draft = null; drop(d); return; } why = j.why || 'none'; }
       else {
         const read = r.body.getReader(), dec = new TextDecoder(); let buf = '';

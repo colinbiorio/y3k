@@ -3269,7 +3269,7 @@ export function createBody(container) {
     { geometry: memEdgeGeo, count: MEM_EDGE_VERTS, uniforms: memLineMat.uniforms, vertexShader: LINE_VERT },
   ] });
   // What it wrote ahead, and the movements it keeps (holo-stage.js).
-  const stage = createHoloStage({ renderer, count: COUNT, uniforms, rig, able: () => carry.able, where: () => carry.where(),
+  const stage = createHoloStage({ renderer, count: COUNT, uniforms, rig, seat: () => win.dist, held: askedStill, floor: () => envs.lowAt, able: () => carry.able, where: () => carry.where(),
     letters: (t) => inkOf(t), build: (sc, target) => compileFor(sc, target, sc), senses });
   // WHAT IT FEELS OF WHO IS THERE (holo.mjs SENSES): its own voice and theirs from the meters this body has already,
   // their finger or pointer from where it was last seen, and the rest (typing, thinking, whose room) from the page.
@@ -4185,7 +4185,7 @@ export function createBody(container) {
     offWorld.lerp(fieldTarget.off, k);
     uniforms.uOffset.value.copy(offWorld).applyQuaternion(_invRig());   // rig-local, see offWorld
     carry.step(step, paceOf(morphK[0]));   // the change asked for since the last picture, begun or carried on
-    stage.step(step);
+    stage.step(step); envs.seenFrom(stage.pose, camera.position.z);
     applyEye(dt);              // the window, before anything reads the camera
     placeEclipse();            // behind the body, from the camera the window just set
     brandLayer.before();

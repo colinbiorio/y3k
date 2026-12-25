@@ -12,7 +12,7 @@
 //   a movement   a push on whatever the body is wearing: no form to go back to,
 //                because it never left it
 import * as THREE from 'three';
-import { HOLO_MAX_SCENES, holoGlsl, isSo, livingGlsl, movesGlsl, rehearse, rehearsing, talk, touching, lasts, whereAt } from './holo.mjs';
+import { HOLO_MAX_SCENES, SEAT, eyeAt, holoGlsl, isSo, livingGlsl, movesGlsl, rehearse, rehearsing, talk, touching, lasts, whereAt } from './holo.mjs';
 import { standOn } from './make.mjs';
 import { beatIn } from './holo-sound.mjs';
 import { FACE_POINTS, motesOnFace, onStage } from './meet.mjs';
@@ -44,9 +44,9 @@ const filmVert = (holo, moves, from) => HEAD + /* glsl */`
 uniform sampler2D uStandP, uStandC;
 uniform float uRows, uDur[${HOLO_MAX_SCENES}], uFit[${HOLO_MAX_SCENES}], uStill[${HOLO_MAX_SCENES}], uGrain[${HOLO_MAX_SCENES}];
 uniform int uStand[${HOLO_MAX_SCENES}];
-uniform int uK, uWas; uniform float uT, uWasT, uGo, uLife; uniform vec2 uBeat; uniform vec4 uSense; uniform vec3 uWhere;     // what it hears itself play, in this scene and in the one it is leaving
+uniform int uK, uWas; uniform float uT, uWasT, uGo, uLife; uniform vec2 uBeat; uniform vec4 uSense; uniform vec3 uWhere; uniform mat3 uEyeQ[2]; uniform vec4 uEye[2]; uniform float uSeat;     // what it hears itself play, in this scene and in the one it is leaving
 ${holoGlsl(holo, moves, from)}
-void mote(int k, float t, vec3 uR, float uI, out vec4 p, out vec4 c, out vec4 e){
+void mote(int j, int k, float t, vec3 uR, float uI, out vec4 p, out vec4 c, out vec4 e){
   ivec2 at = texel(); vec4 B, tint; int n = uStand[k];
   if (n < 0) { B = vec4(uIn * texelFetch(uBody, at, 0).xyz / ${STAGE.toFixed(6)}, 0.0); tint = vec4(0.86, 0.9, 1.0, 0.0); }
   else { at.y += n * int(uRows); B = texelFetch(uStandP, at, 0); tint = texelFetch(uStandC, at, 0); }
@@ -58,7 +58,14 @@ void mote(int k, float t, vec3 uR, float uI, out vec4 p, out vec4 c, out vec4 e)
   if (uStill[k] > 0.5) { E = vec3(1.0); C = tint.rgb; }
   // nothing alive is ever quite still
   P += 0.05 * sin(vec3(1.3, 1.1, 0.9) * uLife + uR * 6.2831853);
-  P *= uFit[k]; float far = length(P); if (far > 16.0) P *= 16.0 / far;
+  float far;
+  if (uEye[j].w > 0.5) {
+    // looked at from somewhere of its own (holo.mjs eyeAt): the stage is turned and carried until that place is where they
+    // sit, so near is near and far is far. What is behind them is not there, and what comes past their face does not fill it.
+    vec3 v = uEyeQ[j] * (P - uEye[j].xyz); float away = -v.z, near = clamp(away / uSeat, 0.0, 1.0);
+    P = v + vec3(0.0, 0.0, uSeat); E.z *= smoothstep(0.5, 2.0, away); E.y *= mix(sqrt(near), 1.0, 0.25);
+    far = length(P); if (away < 0.5 || far > 400.0) { E.z = 0.0; P = vec3(0.0, 0.0, uSeat - 0.5); }
+  } else { P *= uFit[k]; far = length(P); if (far > 22.0) P *= 22.0 / far; }
   p = vec4(P, clamp(E.y, 0.0, 4.0) * uGrain[k]);
   c = vec4(clamp(C, 0.0, 1.0), K); e = vec4(clamp(E.x, 0.0, 2.5), clamp(E.z, 0.0, 1.0), 0.0, 0.0);
 }
@@ -68,7 +75,7 @@ void main(){
   // to make a program ready as the program is long, and said twice it was twice as long
   vec4 p, c, e, q, d, f; int turns = uWas >= 0 ? 2 : 1;
   for (int j = 0; j < turns; j++) {
-    vec4 a, b, g; gBeat = j == 0 ? uBeat.x : uBeat.y; mote(j == 0 ? uK : uWas, j == 0 ? uT : uWasT, uR, uI, a, b, g);
+    vec4 a, b, g; gBeat = j == 0 ? uBeat.x : uBeat.y; mote(j, j == 0 ? uK : uWas, j == 0 ? uT : uWasT, uR, uI, a, b, g);
     if (j == 0) { p = a; c = b; e = g; } else { q = a; d = b; f = g; }
   }
   if (uWas >= 0) {
@@ -169,7 +176,7 @@ export function standFor(scene, count, letters) {
       return { put: (i, o) => { for (let k = 0; k < 3; k++) o[k] = s.pos[i * 3 + k] * s.by + s.mid[k]; o[3] = s.part[i]; }, rgb: s.rgb, grain: Math.min(1.25, Math.max(0.42, 1.75 * Math.sqrt(skin))) };
     }
   }
-  if (scene.stand === 'cloud') return { put: (i, o) => { for (let k = 0; k < 3; k++) o[k] = (hash01(i + 1, k) * 2 - 1) * [14, 9, 5][k]; o[3] = 0; }, rgb: null, grain: 1 };
+  if (scene.stand === 'cloud') return { put: (i, o) => { for (let k = 0; k < 3; k++) { const u = hash01(i + 1, k) * 2 - 1; o[k] = k ? u * [0, 9, 5][k] : 11 * u / (1 - 0.42 * u * u); } o[3] = 0; }, rgb: null, grain: 1 };
   return { put: (i, o) => { const y = 1 - 2 * i / (count - 1), r = Math.sqrt(Math.max(0, 1 - y * y)); o[0] = 5 * r * Math.cos(golden * i); o[1] = 5 * y; o[2] = 5 * r * Math.sin(golden * i); o[3] = 0; }, rgb: null, grain: 1 };
 }
 // A movement whose light would flash keeps its motion and loses its light.
@@ -184,7 +191,7 @@ const nextFrame = () => new Promise((r) => { requestAnimationFrame(() => setTime
 
 /** uniforms: the body's, whose guide this fills. where(): the body's own places as a texture (carry.js).
  *  build(scene, target): the programs, compiled without holding a frame. */
-export function createHoloStage({ renderer, count, uniforms, where, build, rig, letters, able, senses = () => null }) {
+export function createHoloStage({ renderer, count, uniforms, where, build, rig, letters, able, senses = () => null, seat = () => SEAT, held = () => false, floor = () => null }) {
   const rows = Math.ceil(count / WIDE), cam = new THREE.Camera(), geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3));   // the count alone: gl_VertexID names the mote
   let target = null;
@@ -250,6 +257,7 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
       }
       onStep?.((k + 0.5) / (list.length + 1)); await breathe();
       const o = [0, 0, 0, 0], r = await share(rehearsing({ ...s, sense: (t) => ({ ...talk(t), ...touching(t), beat: beatIn(holo, k, t, before_(holo, k) + t) }) }, moves, (id) => { at.put(id, o); return { x: o[0], y: o[1], z: o[2], part: o[3], c: at.rgb ? [at.rgb[id * 3], at.rgb[id * 3 + 1], at.rgb[id * 3 + 2]] : PLAIN }; }, count));
+      if (r.blind) s.eye = null;                 // it looked away from everything there was
       fit.push(r.fit); still.push(r.still ? 1 : 0);
       onStep?.((k + 1) / (list.length + 1)); await breathe();
     }
@@ -261,7 +269,7 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
     const pad = (a, v) => { a = [...a]; while (a.length < HOLO_MAX_SCENES) a.push(v); return a; };
     const sp = tex(P, Float32Array, THREE.FloatType), sc = tex(C, Uint8Array, THREE.UnsignedByteType);
     const p = program(filmVert(holo, moves, Math.max(0, begin - 1)), { uStandP: { value: sp }, uStandC: { value: sc }, uRows: { value: rows }, uDur: { value: pad(list.map((s) => s.seconds), 1) }, uFit: { value: pad(fit, 1) },
-      uStill: { value: pad(still, 0) }, uGrain: { value: pad(grain, 1) }, uStand: { value: pad(stand, 0) }, uK: { value: 0 }, uWas: { value: -1 }, uT: { value: 0 }, uWasT: { value: 0 }, uGo: { value: 1 }, uLife: { value: 0 }, uBeat: { value: new THREE.Vector2() }, uSense: { value: new THREE.Vector4() }, uWhere: { value: new THREE.Vector3() } });
+      uStill: { value: pad(still, 0) }, uGrain: { value: pad(grain, 1) }, uStand: { value: pad(stand, 0) }, uK: { value: 0 }, uWas: { value: -1 }, uT: { value: 0 }, uWasT: { value: 0 }, uGo: { value: 1 }, uLife: { value: 0 }, uBeat: { value: new THREE.Vector2() }, uEyeQ: { value: [new THREE.Matrix3(), new THREE.Matrix3()] }, uEye: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uSeat: { value: SEAT }, uSense: { value: new THREE.Vector4() }, uWhere: { value: new THREE.Vector3() } });
     const part = { begin, p, scenes: list, had, gone: false, free() { if (this.gone) return; this.gone = true; p.free(); sp.dispose(); sc.dispose(); } };
     // the parts that were there go over to the longer film with it
     const kept = { holo, parts: [...(before?.parts || []), part], fit, still, had, open: false, free() { for (const o of this.parts) o.free(); } };
@@ -271,6 +279,9 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
     onStep?.(1);
     return kept;
   }
+  // where a film is seen from, in the room's own numbers: what the stage above does to its motes, for the rest of the world
+  const pose = { at: new THREE.Vector3(), q: new THREE.Quaternion() }, from_ = { at: new THREE.Vector3(), q: new THREE.Quaternion() }, m44 = new THREE.Matrix4(); let moved = false;
+  const poseOf = (o, e, far) => { if (!e) { o.at.set(0, 0, far * STAGE); o.q.identity(); return; } const [a, b, c] = e.q; o.at.set(...e.at).multiplyScalar(STAGE); o.q.setFromRotationMatrix(m44.set(a[0], a[1], a[2], 0, b[0], b[1], b[2], 0, c[0], c[1], c[2], 0, 0, 0, 0, 1)); };
   function place(k) {
     const w = whereAt(k.holo, T), on = k.holo.scenes[w.k], was = w.was >= 0 ? k.holo.scenes[w.was] : null;
     const part = k.rolling ? k.parts.findLast((o) => o.scenes.includes(on) && (!was || o.scenes.includes(was))) : k.parts.findLast((o) => o.begin <= w.k), p = part.p, u = p.u;
@@ -278,8 +289,16 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
     u.uK.value = here; u.uT.value = w.t; u.uWas.value = past; u.uWasT.value = w.wasT; u.uGo.value = w.go;
     if (w.k === lag.k) u.uT.value += lag.s; else if (w.was === lag.k) u.uWasT.value += lag.s;
     u.uBeat.value.set(beatIn(k.holo, w.k, u.uT.value, T + slack), w.was < 0 ? 0 : beatIn(k.holo, w.was, u.uWasT.value, T + slack));
+    // where it is seen from. Somebody who asked for less motion is given one good look at each scene, and it stays there.
+    const far = seat() / STAGE, under_ = floor(), look = (j, s, t, beat) => { const e = s && eyeAt(s, held() ? s.seconds * 0.6 : t, { seat: far, beat, floor: under_ && ((x, y, z) => under_(x * STAGE, y * STAGE, z * STAGE) / STAGE) }); u.uEye.value[j].set(...(e ? e.at : [0, 0, 0]), e ? 1 : 0); if (e) u.uEyeQ.value[j].set(...e.q.flat()); return e; };
+    u.uSeat.value = far; const eye = look(0, on, u.uT.value, u.uBeat.value.x); const left = look(1, was, u.uWasT.value, u.uBeat.value.y);
+    // the same for whatever is round it: a place its AI wrote is flown through with the film (place-stage.js seenFrom)
+    poseOf(pose, eye, far); if (was) { poseOf(from_, left, far); const g = w.go * w.go * (3 - 2 * w.go); pose.at.lerpVectors(from_.at, pose.at, g); pose.q.slerpQuaternions(from_.q, pose.q, g); }
+    if (over < 1) { poseOf(from_, null, far); const g = over * over * (3 - 2 * over); pose.at.lerpVectors(from_.at, pose.at, g); pose.q.slerpQuaternions(from_.q, pose.q, g); }
+    moved = !!eye || !!left;
     // a finger on it, where it is on the film, which a hand may have turned
     at3.set(feel.nx, feel.ny, 0).applyQuaternion(q.copy(rig.quaternion).multiply(front).invert());
+    if (eye) { const k = eye.dist / far, [a, b, c] = eye.q, { x, y, z } = at3; at3.set(...eye.to.map((v, n) => v + k * (a[n] * x + b[n] * y + c[n] * z))); }
     u.uSense.value.set(feel.voice, feel.them, 0, feel.near); u.uWhere.value.copy(at3);
     u.uLife.value = life;
     return { ...w, k: w.k, here, past, p };
@@ -431,6 +450,8 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
     get touchable() { if (!film || leaving) return false; const s = film.holo.scenes[whereAt(film.holo, T).k]; return s.touch ??= /"v":"near"/.test(JSON.stringify(s.lines)); },
     hold(on) { hold = !!on; }, get slack() { return slack; }, get held() { return lag.k >= 0 && film && whereAt(film.holo, T).k === lag.k ? lag.s : 0; },
     leave() { if (film) leaving = true; },
+    /** Where the film that is on is seen from, or null while that is only the seat. */
+    get pose() { return film && moved ? pose : null; },
     get on() { return !!film; }, get leaving() { return leaving; }, get playing() { return playing && !!film && !leaving; }, get time() { return T; }, get film() { return film; },
     /** Do one of the movements it keeps, over whatever the body is. */
     move: start,

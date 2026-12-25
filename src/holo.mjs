@@ -30,14 +30,14 @@ import { tidyPart, MAKE_MAX_PARTS, MAKE_MAX_MATHS, readMade } from './make.mjs';
 export const HOLO_MAX_TEXT = 16000;
 export const HOLO_MAX_SCENES = 12;
 export const HOLO_MAX_SECONDS = 90;
-export const HOLO_MAX_LINES = 48;        // statements in one scene or movement
+export const HOLO_MAX_LINES = 80;        // statements in one scene or movement
 // HOW MUCH ONE FILM MAY ASK OF WHOEVER WATCHES IT (24 Dec 2026). A scene may do six movements and each may be as long as
 // a scene, so a few lines could keep another person's phone busy for minutes before the film began. Counted in pieces of
 // arithmetic a mote, times the seconds they are on. The heaviest real film so far is under 10,000.
 export const HOLO_MAX_WORK = 40000;
 const NOISE_WORK = 20;
 const weightOf = (e) => (!e ? 0 : (e.f === 'noise' ? NOISE_WORK : 1) + (e.a || []).reduce((n, x) => n + weightOf(x), 0));
-const lineWork = (l, moves) => 1 + weightOf(l.e) + weightOf(l.cond) + weightOf(l.by) + (l.op === 'do' ? moves[l.name].lines.reduce((n, x) => n + lineWork(x, moves), 0) : 0);
+const lineWork = (l, moves) => (l.op === 'follow' ? 30 : 1) + weightOf(l.e) + weightOf(l.cond) + weightOf(l.by) + (l.op === 'do' ? moves[l.name].lines.reduce((n, x) => n + lineWork(x, moves), 0) : 0);
 const MAX_NODES = 1400, MAX_NOISE = 8, MAX_VARS = 24, MAX_DEPTH = 40, MAX_DOS = 6;
 export const MOVE_MIN = 0.4, MOVE_MAX = 8, KEPT_MOVES = 32;
 const clampN = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -69,7 +69,7 @@ export const SENSES = ['voice', 'them', 'thinking', 'near', 'nx', 'ny', 'quiet',
 const CONST = { pi: Math.PI, tau: Math.PI * 2, true: 1, false: 0 };
 const GL = { beat: 'gBeat', x: 'P.x', y: 'P.y', z: 'P.z', red: 'C.x', green: 'C.y', blue: 'C.z', hue: 'H.x', sat: 'H.y', glow: 'E.x', size: 'E.y', show: 'E.z',
   t: 't', s: 's', i: 'uI', r: 'uR.x', q: 'uR.y', w: 'uR.z', part: 'B.w', x0: 'B.x', y0: 'B.y', z0: 'B.z', seconds: 'dur',
-  voice: 'uSense.x', them: 'uSense.y', thinking: 'uSense.z', near: 'uSense.w', nx: 'uWhere.x', ny: 'uWhere.y', quiet: 'uWhere.z',
+  voice: 'uSense.x', them: 'uSense.y', thinking: 'uSense.z', near: 'uSense.w', nx: 'uWhere.x', ny: 'uWhere.y', quiet: 'uWhere.z', nz: 'uWhere.z',
   face: 'uFace.x', smile: 'uFace.y', close: 'uFace.z', facex: 'uFaceAt.x', facey: 'uFaceAt.y' };
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
@@ -151,6 +151,39 @@ export function readExpr(src, vars = new Set(), cost = { nodes: 0, noise: 0 }) {
   return e;
 }
 
+// ---- the ways ----------------------------------------------------------------
+// A line through a few points, smooth, that things travel along: said by itself (way NAME: points), or any tube that was built
+// and named. Kept as even steps along it, so that half way is half way, for the card, for the rehearsal and for the eye.
+const WAY = 24, WAYS_MAX = 8;
+const ABOUT = '(?:\\s+about\\s+(?:((?:-?[\\d.]+[\\s,]+){2}-?[\\d.]+)|([a-z]\\w*)))?$';
+const bend = (a, b, c, d, u) => { const v = u * u, w = v * u; return 0.5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * v + (3 * b - a - 3 * c + d) * w); };
+export function wayOf(n) {
+  const P = []; for (let k = 0; k + 2 < n.length && P.length < 24; k += 3) P.push([n[k], n[k + 1], n[k + 2]].map((v) => clampN(S(v), -900, 900)));
+  if (P.length < 2) return null;
+  const round = P.length > 3 && Math.hypot(...P[0].map((v, k) => v - P.at(-1)[k])) < 0.01, L = P.length - 1;
+  const at = (k) => (round ? P[((k % L) + L) % L] : P[clampN(k, 0, L)]), fine = [];
+  for (let j = 0; j < L; j++) for (let u = 0; u < 16; u++) fine.push([0, 1, 2].map((k) => bend(at(j - 1)[k], at(j)[k], at(j + 1)[k], at(j + 2)[k], u / 16)));
+  fine.push(at(L)); const far = [0]; for (let j = 1; j < fine.length; j++) far.push(far[j - 1] + Math.hypot(...fine[j].map((v, k) => v - fine[j - 1][k])));
+  if (!(far.at(-1) > 1e-3)) return null;
+  const pts = []; let j = 1;
+  for (let i = 0; i < WAY; i++) { const want = far.at(-1) * i / (WAY - 1); while (j < far.length - 1 && far[j] < want) j++; const f = clampN((want - far[j - 1]) / Math.max(1e-6, far[j] - far[j - 1]), 0, 1); pts.push(fine[j].map((v, k) => r3(fine[j - 1][k] + (v - fine[j - 1][k]) * f))); }
+  return { pts, round };
+}
+const r3 = (v) => Math.round(v * 1000) / 1000;
+/** Where a way is, u of it along (0 to 1), and which way it is heading there. One that comes back to where it began goes on round. */
+export function wayAt(way, u) {
+  const n = WAY - 1, f = (way.round ? u - Math.floor(u) : clampN(S(u), 0, 1)) * n, j = Math.min(n - 1, Math.floor(f)), g = f - j;
+  const at = (k) => way.pts[way.round ? ((k % n) + n) % n : clampN(k, 0, n)], [a, b, c, d] = [at(j - 1), at(j), at(j + 1), at(j + 2)];
+  const go = [0, 1, 2].map((k) => 0.5 * ((c[k] - a[k]) + 2 * (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * g + 3 * (3 * b[k] - a[k] - 3 * c[k] + d[k]) * g * g)), l = Math.hypot(...go) || 1;
+  return { p: [0, 1, 2].map((k) => bend(a[k], b[k], c[k], d[k], g)), go: go.map((v) => v / l) };
+}
+/** What stood at the middle rides the way, its right side (+x) in front and its top up. */
+function ride(way, u, o) {
+  const { p, go: f } = wayAt(way, u); let z = [f[1] * 0 - f[2] * 1, f[2] * -0.05 - f[0] * 0, f[0] * 1 - f[1] * -0.05]; const l = Math.hypot(...z) || 1; z = z.map((v) => v / l);
+  const y = [z[1] * f[2] - z[2] * f[1], z[2] * f[0] - z[0] * f[2], z[0] * f[1] - z[1] * f[0]];
+  return p.map((v, k) => v + f[k] * o[0] + y[k] * o[1] + z[k] * o[2]);
+}
+
 // ---- the statements --------------------------------------------------------
 // One line: something set, something turned, something coloured, a movement done.
 function statement(line, ctx) {
@@ -164,6 +197,14 @@ function statement(line, ctx) {
     const named = m[6] && cost.names?.[m[6].toLowerCase()];   // about a part: about where it begins, as a limb turns at its joint
     if (m[6] && !named) throw new Odd(`no part is called ${m[6].slice(0, 24)}`);
     return withIf({ op: 'turn', axis: m[1].toLowerCase(), e: readExpr(m[2], vars, cost), at: named ? named.at : [3, 4, 5].map((k) => clampN(S(+m[k] || 0), -30, 30)) });
+  }
+  // A THING THAT GROWS, and A THING THAT TRAVELS (25 Dec 2026). A heart lesson by a real Claude spent forty lines on beating
+  // and on blood, a stretch of the way at a time, ran out of lines, and nothing flowed. Both are one line now.
+  const about = (xyz, name) => { const k = name && cost.names?.[name.toLowerCase()]; if (name && !k) throw new Odd(`no part is called ${name.slice(0, 24)}`); return k ? k.at : xyz ? xyz.trim().split(/[\s,]+/).map((v) => clampN(S(+v || 0), -200, 200)) : [0, 0, 0]; };
+  if (scene && (m = new RegExp('^(?:grow|scale)\\s+(.+?)' + ABOUT, 'i').exec(src)) && !/^[-+*/]?=/.test(m[1])) return withIf({ op: 'grow', e: readExpr(m[1], vars, cost), at: about(m[2], m[3]) });
+  if (scene && (m = new RegExp('^(?:follow|ride)\\s+([a-z]\\w*)\\s+(?:at\\s+)?(.+?)' + ABOUT, 'i').exec(src)) && !/^[-+*/]?=/.test(m[2])) {
+    const way = ctx.ways?.[m[1].toLowerCase()]; if (!way) throw new Odd(`there is no way called ${m[1].slice(0, 24)}`);
+    return withIf({ op: 'follow', way, e: readExpr(m[2], vars, cost), at: about(m[3], m[4]) });
   }
   if ((m = /^colou?r\s*[:=]?\s+(.+?)(?:\s+by\s+(.+))?$/i.exec(src))) {
     const c = colorOf(m[1].trim().toLowerCase());
@@ -195,6 +236,60 @@ function statement(line, ctx) {
   throw new Odd('that line says nothing I know');
 }
 
+// ---- where it is seen from ---------------------------------------------------
+// THE EYE (25 Dec 2026). Ten performances by a real Claude, watched from end to end, were all seen from one seat: straight
+// on, a long way off, whatever was in them. So a scene can say where it is looked at from, and that can move:
+//   eye 10*sin(s*3), 3, 10*cos(s*3) at 0, 1, 0
+// It is one place for all the motes, so it is worked out here once a frame and not by each of them, and it can read only
+// what is the same for all: the time, and what is heard.
+export const SEAT = 26.6;                // how far off a film is watched from when it says nothing, on a screen that is not a phone's
+/** The room with nothing in it, for a film: only the motes and the dark. */
+export const DARK = 'own:dark';
+export const DARK_PLACE = 'place The dark\nsky #010207 #02030a #04050e #010207\nstars .7\nfog .02 #02030a\nsound none';
+const EYE_READS = ['t', 's', 'seconds', 'beat'];
+const reads = (e, ok) => (e.k === 'var' ? ok(e.v) : (e.a || []).every((n) => reads(n, ok)));
+const swapped = (e, by) => (e.k === 'var' && by[e.v] ? by[e.v] : e.a ? { ...e, a: e.a.map((n) => swapped(n, by)) } : e);
+function three(text, ctx) {
+  const parts = ['']; let deep = 0;
+  for (const c of text.trim().replace(/^\((.*)\)$/, (all, in_) => (/^[^()]*(\([^()]*\)[^()]*)*$/.test(in_) && in_.includes(',') ? in_ : all))) {
+    if (c === ',' && !deep) { parts.push(''); continue; }
+    deep += c === '(' ? 1 : c === ')' ? -1 : 0; parts[parts.length - 1] += c;
+  }
+  const list = parts.length === 1 && /^(-?[\d.]+\s+){2}-?[\d.]+$/.test(parts[0].trim()) ? parts[0].trim().split(/\s+/) : parts;
+  if (list.length !== 3) throw new Odd('an eye is three numbers with commas between them');
+  return list.map((p) => {
+    const e = swapped(readExpr(p, ctx.vars, ctx.cost), ctx.same);
+    if (!reads(e, (v) => EYE_READS.includes(v))) throw new Odd('an eye is one place, so it can read only t, s, seconds and beat');
+    return e;
+  });
+}
+const alone = (text, ctx) => { const e = swapped(readExpr(text, ctx.vars, ctx.cost), ctx.same); if (!reads(e, (v) => EYE_READS.includes(v))) throw new Odd('an eye is one place, so it can read only t, s, seconds and beat'); return e; };
+function readEye(from, to, ctx) {
+  const along = (text) => { const m = /^(?:along|follow)\s+([a-z]\w*)\s+(?:at\s+|by\s+)?(.+)$/i.exec(String(text || '').trim()); if (!m) return null; const way = ctx.ways[m[1].toLowerCase()]; if (!way) throw new Odd(`there is no way called ${m[1].slice(0, 24)}`); return { way, e: alone(m[2], ctx) }; };
+  const a = along(from), b = along(to);
+  if (a || b) return { from: a || three(from, ctx), to: b || readEye('0, 0, 0', to, ctx).to };
+  const part = to && ctx.cost.names?.[to.trim().toLowerCase()];
+  return { from: three(from, ctx), to: part ? part.at.map((v) => ({ k: 'num', v })) : to ? three(to, ctx) : [0, 0, 0].map((v) => ({ k: 'num', v })) };
+}
+/** The eye of a scene at a moment. `seat`: how far off this screen's own seat is, for a narrow one is further back to see
+ *  as much, and stands as much further back from whatever is looked at. → { at, q } : where it stands, and the three rows
+ *  that turn the stage to it (right, up, towards the eye); or null when nothing was said. */
+export function eyeAt(scene, t, { seat = SEAT, beat = 0, floor = null } = {}) {
+  if (!scene.eye) return null;
+  const m = { t, s: clampN(t / scene.seconds, 0, 1), seconds: scene.seconds, beat }, read3 = (l) => (l.way ? wayAt(l.way, value(l.e, m)).p.map((v) => ({ k: 'num', v })) : l).map((e) => clampN(S(value(e, m)), -900, 900));
+  const to = read3(scene.eye.to), off = read3(scene.eye.from).map((v, k) => v - to[k]); let far = Math.hypot(...off);
+  if (far < 0.5) { off[2] += 0.5; far = Math.hypot(...off) || 1; }
+  let back = off.map((v) => v / far), dist = far * (seat / SEAT);
+  if (floor) {        // in a place, never under its ground: it goes up over a hill, and goes on looking where it looked
+    const p = to.map((v, k) => v + back[k] * dist), low = floor(...p);
+    if (p[1] < low) { p[1] = low; const d = p.map((v, k) => v - to[k]); dist = Math.hypot(...d) || 1; back = d.map((v) => v / dist); }
+  }
+  let right = [back[2], 0, -back[0]]; const flat = Math.hypot(...right);      // up is up; straight down, the top of the picture is away from them
+  right = flat < 1e-3 ? [1, 0, 0] : right.map((v) => v / flat);
+  const up = [back[1] * right[2] - back[2] * right[1], back[2] * right[0] - back[0] * right[2], back[0] * right[1] - back[1] * right[0]];
+  return { at: to.map((v, k) => v + back[k] * dist), to, dist, q: [right, up, back] };
+}
+
 // ---- the page of text ------------------------------------------------------
 const words = (s, n) => String(s || '').replace(/<<|>>/g, '').replace(/[\x00-\x1f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
 export const moveName = (s) => { const n = String(s || '').toLowerCase().replace(/[^a-z]/g, ''); return n.length >= 2 && n.length <= 14 ? n : null; };
@@ -215,20 +310,22 @@ export function holoWhole(text, so = null) {
   }
   return { n, cut, at };
 }
+// the ways a scene had, for the next that stands on the same
+const tubesOf = (o, before) => { const w = {}; if (o.stand === 'same' && !o.make) return before?.ways || w; (o.make || []).forEach((p, k) => { if (p.k !== 'tube') return; const n = Object.entries(o.named || {}).find(([, v]) => v.n === o.parts[k])?.[0]; if (n && !w[n]) { const v = wayOf(p.n.slice(1)); if (v) w[n] = v; } }); return w; };
 /** Read a composition. Forgiving, as every block here is: a line it cannot read is stepped over and
  *  named in `odd`, a scene with nothing in it still stands. `kept`: movements already in the library.
  *  → { title, scenes, moves, odd, seconds, eased } or null when no scene stands. `eased`: some of it was left out,
  *  for it asked too much (HOLO_MAX_WORK). */
 export function readHolo(text, { colorOf, kept = {}, roomOf = () => null, pieces = null } = {}) {
-  const odd = [], scenes = [], moves = {}, all = { ...kept };
+  const odd = [], scenes = [], moves = {}, all = { ...kept }, ways = Object.create(null);      // ways said above the first scene are every scene's
   const sounds = [];                       // heard through the whole film; a scene's own are its `sounds`
-  let title = '', at = null, total = 0, work = 0, eased = false, last = Object.create(null);
+  let title = '', at = null, total = 0, work = 0, eased = false, last = Object.create(null), before = null;
   const lines = String(text || '').slice(0, HOLO_MAX_TEXT).split(/\r?\n/);
   const note = (why, line) => { if (odd.length < 24) odd.push(`${why}: ${words(line, 80)}`); };
-  const open = (kind, seconds, say) => ({ kind, seconds, say, pieces: [], make: null, stand: null, room: null, arrive: null, lines: [], sounds: [], ctx: { colorOf, vars: new Set(), cost: { nodes: 0, noise: 0, names: Object.create(null), heard: kind === 'scene' }, scene: kind === 'scene', moves: all, dos: 0 } });
+  const open = (kind, seconds, say) => ({ kind, seconds, say, pieces: [], make: null, stand: null, room: null, arrive: null, lines: [], sounds: [], ctx: { colorOf, vars: new Set(), cost: { nodes: 0, noise: 0, names: Object.create(null), heard: kind === 'scene' }, scene: kind === 'scene', moves: all, dos: 0, same: Object.create(null), ways: kind === 'scene' ? { ...ways } : null }, made: 0 });
   const shut = () => {
     if (!at) return;
-    const { kind, ctx, pieces: said, ...o } = at; at = null; if (kind === 'scene') last = ctx.cost.names;
+    const { kind, ctx, pieces: said, old, ...o } = at; at = null; o.named = ctx.cost.names; if (kind === 'scene') { last = ctx.cost.names; if (o.stand === 'same' && !o.make && before) { o.ways = before.ways; } before = { make: o.make || (o.stand === 'same' ? before?.make : null), parts: o.make ? o.parts : o.stand === 'same' ? before?.parts : null, pieces: o.make ? said : o.stand === 'same' ? before?.pieces || [] : [], ways: tubesOf(o, before), made: o.made || before?.made || 0 }; }
     if (kind === 'movement') { if (o.lines.length) { const mv = { name: o.name, seconds: o.seconds, what: o.say, lines: o.lines, src: o.src }; moves[o.name] = mv; all[o.name] = mv; } return; }
     const seconds = Math.min(HOLO_MAX_SECONDS - total, clampN(Math.max(o.seconds || 0, wordsTake(o.say)) || 5, 1.5, 30));
     if (seconds < 1 || scenes.length >= HOLO_MAX_SCENES) { note('there is no time left for it', 'scene ' + (o.say || '')); return; }
@@ -238,7 +335,7 @@ export function readHolo(text, { colorOf, kept = {}, roomOf = () => null, pieces
     if (fits < o.lines.length) { eased = true; note('too much for one film', `${o.lines.length - fits} lines of scene ${scenes.length + 1}`); o.lines.length = fits; }
     pieces?.push(said);
     scenes.push({ seconds: r2(seconds), say: o.say, make: o.make, parts: o.parts || null, stand: o.make ? 'make' : o.stand || 'orb', room: o.room,
-      arrive: r2(clampN(o.arrive ?? 1.8, 0.4, Math.max(0.4, seconds - 0.2))), lines: o.lines, sounds: o.sounds.map((s) => settled(s, seconds)) });
+      arrive: r2(clampN(o.arrive ?? 1.8, 0.4, Math.max(0.4, seconds - 0.2))), lines: o.lines, eye: o.eye || null, sounds: o.sounds.map((s) => settled(s, seconds)) });
   };
   for (const raw of lines) {
     const line = clean(raw);
@@ -251,9 +348,19 @@ export function readHolo(text, { colorOf, kept = {}, roomOf = () => null, pieces
       continue;
     }
     if (/^scene\b/i.test(line) && (m = SCENE.exec(line))) { shut(); at = open('scene', +m[1] || 0, words(m[2].replace(/^["“]|["”]$/g, ''), 240)); continue; }
-    if ((m = /^sound\s*[:=]?\s+(.+)$/i.exec(line)) && at?.kind !== 'movement') {
+    if ((m = /^sound\s*[:=]?\s+(.+)$/i.exec(line))) {
+      if (at?.kind === 'movement') {
+        if (scenes.length || /^\s/.test(raw)) { note('a movement makes no sound', line); continue; }
+        shut();      // the film's own, written after a movement at the top (it was lost, and two films in three wrote it so)
+      }
       const s = readSound(m[1]), into = at ? at.sounds : sounds;
       if (s.odd) note(s.odd, line); else if (into.length >= SOUNDS_MAX) note('too many sounds', line); else into.push(at ? s : settled(s));
+      continue;
+    }
+    if ((m = /^way\s+([a-z]\w{0,23})\s*[:=]?\s*((?:-?[\d.]+[\s,]*)+)$/i.exec(line))) {
+      const w = wayOf(m[2].trim().split(/[\s,]+/).map(Number)), list = at?.kind === 'scene' ? at.ctx.ways : ways;
+      if (!w) note('a way needs two points or more, three numbers each', line); else if (Object.keys(list).length >= WAYS_MAX + 32) note('too many ways', line); else list[m[1].toLowerCase()] = w;
+      if (at?.kind === 'movement') shut();
       continue;
     }
     if (!at) { if (/=/.test(line)) note('it is outside any scene', line); continue; }
@@ -262,29 +369,44 @@ export function readHolo(text, { colorOf, kept = {}, roomOf = () => null, pieces
       if ((m = /^say\s*[:=]?\s+(.+)$/i.exec(line))) { at.say = words([at.say, m[1].replace(/^["“]|["”]$/g, '')].filter(Boolean).join(' '), 240); continue; }
       if ((m = /^make\s*[:=]?\s+(.+)$/i.exec(line))) {
         // `arm: cone …`: a part may be given a name, and parts of one name are one
-        const names = at.ctx.cost.names;
+        const names = at.ctx.cost.names, again = () => {      // everything the scene before stood on, to be added to
+          if (!before?.make || at.make) return; at.make = [...before.make]; at.parts = [...before.parts]; at.pieces = [...before.pieces]; at.made = before.made; Object.assign(names, last); Object.assign(at.ctx.ways, before.ways); at.old = new Set(before.parts);
+        };
+        if (at.stand === 'same') again();
         for (const piece of m[1].split('|')) {
+          if (/^\s*same\s*$/i.test(piece)) { again(); continue; }
           const nm = /^\s*([a-z][a-z0-9_]{0,23})\s*:\s*(.+)$/i.exec(piece), o = [], got = readMade(nm ? nm[2] : piece, colorOf, o)?.[0];
           if (o.length) note('part of this I could not read', o.join(' '));
           if (got?.k === 'math' && (at.make || []).filter((x) => x.k === 'math').length >= MAKE_MAX_MATHS) { note('too many equations', piece); continue; }
           if (!got || (at.make?.length || 0) >= MAKE_MAX_PARTS) { if (got) note('too many parts', piece); continue; }
-          const n = (at.make ||= []).length, name = nm?.[1].toLowerCase(), said = name && !own(FN, name) && !own(CONST, name) && !READS.includes(name) ? name : null;
+          const n = Math.max(at.made, at.make?.length || 0), name = nm?.[1].toLowerCase(), said = name && !own(FN, name) && !own(CONST, name) && !READS.includes(name) ? name : null;
           if (name && !said) note(`${name} is a word of mine already, so it cannot be a part`, piece);
+          // a part of the scene before, said again, is this one now
+          if (said && names[said] && at.old?.has(names[said].n)) { const was = names[said].n; at.old.delete(was); for (let k = at.make.length - 1; k >= 0; k--) if (at.parts[k] === was) { at.make.splice(k, 1); at.parts.splice(k, 1); at.pieces.splice(k, 1); } delete names[said]; }
           if (said && !names[said]) names[said] = { n, at: got.n.slice(got.k === 'tube' ? 1 : 0).slice(0, 3) };
           if (!said && !names[got.k] && !own(FN, got.k)) names[got.k] = { n, at: got.n.slice(got.k === 'tube' ? 1 : 0).slice(0, 3) };   // unnamed, it can be called what it is
           at.pieces.push(tidyPart(nm ? nm[2] : piece, colorOf));
-          at.make.push(got); (at.parts ||= []).push(said ? names[said].n : n);
+          if (said && got.k === 'tube' && !at.ctx.ways[said]) { const w = wayOf(got.n.slice(1)); if (w) at.ctx.ways[said] = w; }
+          at.made = n + 1; (at.make ||= []).push(got); (at.parts ||= []).push(said ? names[said].n : n);
         }
         continue;
       }
-      if (/^stand\s*[:=]?\s+same$/i.test(line)) at.ctx.cost.names = last;
+      if (/^stand\s*[:=]?\s+same$/i.test(line)) { at.ctx.cost.names = { ...last }; if (before) Object.assign(at.ctx.ways, before.ways); }
       if ((m = /^stand\s*[:=]?\s+(orb|cloud|body|same)$/i.exec(line))) { at.stand = m[1].toLowerCase(); continue; }
-      if ((m = /^room\s*[:=]?\s+(.+)$/i.exec(line))) { const r = roomOf(m[1].trim()); if (r) at.room = r; else note('there is no such room', line); continue; }
-      if ((m = /^arrive\s*[:=]?\s+(\d+(?:\.\d+)?)\s*s?$/i.exec(line))) { at.arrive = +m[1]; continue; }
+      if ((m = /^room\s*[:=]?\s+(.+)$/i.exec(line))) { const r = /^(?:the\s+)?(?:dark|darkness|nothing|void|empty|black)$/i.test(m[1].trim()) ? DARK : roomOf(m[1].replace(/\s*\(.*$/, '').trim()); if (r) at.room = r; else note('there is no such room', line); continue; }
+      if ((m = /^arrive\s*[:=]?\s+(\d+\.?\d*|\.\d+)\s*s?$/i.exec(line))) { at.arrive = +m[1]; continue; }
+      if ((m = /^(?:eye|camera)\s*[:=]?\s+(.+?)(?:\s+at\s+(.+))?$/i.exec(line)) && !/^\s*=/.test(m[1])) {
+        try { at.eye = readEye(m[1], m[2], at.ctx); } catch (e) { if (!(e instanceof Odd)) throw e; note(e.message, line); }
+        continue;
+      }
     }
     for (const one of line.split(';').map((v) => v.trim()).filter(Boolean)) {   // two on a line, as a programmer writes them
       if (at.lines.length >= HOLO_MAX_LINES) { note('too many lines', one); break; }
-      try { at.lines.push(statement(one, at.ctx)); at.src?.push(one); }
+      try {
+        const st = statement(one, at.ctx); at.lines.push(st); at.src?.push(one);
+        // a name for something that is the same for every mote can be read by the eye
+        if (st.op === 'set' && !WRITES.includes(st.v)) { const e = swapped(st.e, at.ctx.same); if (!st.cond && reads(e, (v) => EYE_READS.includes(v))) at.ctx.same[st.v] = e; else delete at.ctx.same[st.v]; }
+      }
       catch (e) { if (!(e instanceof Odd)) throw e; note(e.message, one); }
     }
   }
@@ -316,6 +438,8 @@ function lineText(l, called, moveOf) {
   if (l.op === 'do') return `do ${moveOf(l.name)} at ${plainNum(l.at)}${cond}`;
   if (l.op === 'color') return `color ${l.c}${l.by ? ' by ' + exprText(l.by, called) : ''}${cond}`;
   if (l.op === 'turn') return `turn ${l.axis} ${exprText(l.e, called)}${l.at.some(Boolean) ? ' about ' + l.at.map(plainNum).join(' ') : ''}${cond}`;
+  if (l.op === 'grow') return `grow ${exprText(l.e, called)} about ${l.at.map(plainNum).join(' ')}${cond}`;
+  if (l.op === 'follow') return `follow ${l.way.as} at ${exprText(l.e, called)} about ${l.at.map(plainNum).join(' ')}${cond}`;
   const more = '+-*/'.includes(l.e.k) && l.e.a[0].k === 'var' && l.e.a[0].v === l.v, e = exprText(more ? l.e.a[1] : l.e, called);
   if (!WRITES.includes(l.v) && !called.has(l.v)) called.set(l.v, `v${called.size + 1}`);
   return `${called.get(l.v) || l.v} ${more ? l.e.k : ''}= ${e}${cond}`;
@@ -335,10 +459,11 @@ export function publicHolo(text, { colorOf, roomOf, kept = {}, first = {} }) {
     const called = new Map(); out.push(`movement ${moved.get(n)} ${all[n].seconds}s`, ...all[n].lines.map((l) => '  ' + lineText(l, called)));
   }
   film.scenes.forEach((s, i) => {
-    const called = new Map();
+    const called = new Map(), used = [...new Set([...s.lines.filter((l) => l.way).map((l) => l.way), ...(s.eye ? [s.eye.from.way, s.eye.to.way] : [])].filter(Boolean))];
+    used.forEach((w, k) => { w.as = 'way' + String.fromCharCode(97 + k); });
     if (!i) out.push(...film.sounds.map(soundText));
     out.push(`scene ${s.seconds}s: "${s.say}"`, ...s.sounds.map((x) => '  ' + soundText(x)), ...pieces[i].map((p, k) => `  make p${s.parts[k]}: ${p}`), ...(s.make && !pieces[i].length ? ['  stand same'] : s.make ? [] : [`  stand ${s.stand}`]),
-      ...(s.room ? [`  room ${s.room}`] : []), `  arrive ${s.arrive}s`, ...s.lines.map((l) => '  ' + lineText(l, called, (n) => moved.get(n) || n)));
+      ...(s.room ? [`  room ${s.room}`] : []), `  arrive ${s.arrive}s`, ...used.map((w) => `  way ${w.as}: ${w.pts.flat().map(plainNum).join(' ')}`), ...(s.eye ? [`  eye ${[s.eye.from, s.eye.to].map((l) => (l.way ? `along ${l.way.as} ${exprText(l.e, called)}` : l.map((e) => exprText(e, called)).join(', '))).join(' at ')}`] : []), ...s.lines.map((l) => '  ' + lineText(l, called, (n) => moved.get(n) || n)));
   });
   const shared = out.join('\n'), back = readHolo(shared, { colorOf, roomOf, kept: first });
   if (shared.length > HOLO_MAX_TEXT || back?.scenes.length !== film.scenes.length || back.odd.length) return null;
@@ -386,9 +511,9 @@ export function readLiving(text, { colorOf } = {}) {
 // What a film can read besides, when none of its own names is that word: its sound as it is struck (holo-sound.mjs), and a
 // finger or a pointer on it, and where.
 // And a voice, its own or theirs, while they talk over it.
-const HERE = ['beat', 'near', 'nx', 'ny', 'voice', 'them'];
+const HERE = ['beat', 'near', 'nx', 'ny', 'nz', 'voice', 'them'];
 /** Somebody touching a film, for its rehearsal. */
-export const touching = (t) => { const u = (t + 5) % 6; return { near: u < 4 ? Math.min(1, u * 3) : Math.max(0, 1 - (u - 4) * 3), nx: 5 * Math.sin(t * 1.7), ny: 4 * Math.cos(t * 1.1) }; };
+export const touching = (t) => { const u = (t + 5) % 6; return { near: u < 4 ? Math.min(1, u * 3) : Math.max(0, 1 - (u - 4) * 3), nx: 5 * Math.sin(t * 1.7), ny: 4 * Math.cos(t * 1.1), nz: 0 }; };
 /** Is a rule's condition so, now? m: t and the senses. */
 export const isSo = (e, m) => value(e, m) > 0.5;
 /** Talk for a rehearsal: a voice in syllables, then the other's, a silence, a finger that comes and goes, a face that smiles. */
@@ -456,6 +581,8 @@ function run(lines, m, moves) {
       const a = value(l.e, m), c = Math.cos(a), s = Math.sin(a), [u, v] = NEXT[l.axis], k = { x: 0, y: 1, z: 2 };
       const p = m[u] - l.at[k[u]], q = m[v] - l.at[k[v]];
       m[u] = l.at[k[u]] + c * p - s * q; m[v] = l.at[k[v]] + s * p + c * q;
+    } else if (l.op === 'grow') { const g = clampN(S(value(l.e, m)), -50, 50); m.x = l.at[0] + (m.x - l.at[0]) * g; m.y = l.at[1] + (m.y - l.at[1]) * g; m.z = l.at[2] + (m.z - l.at[2]) * g;
+    } else if (l.op === 'follow') { [m.x, m.y, m.z] = ride(l.way, value(l.e, m), [m.x - l.at[0], m.y - l.at[1], m.z - l.at[2]]);
     } else if (l.op === 'color') { const by = l.by ? clampN(value(l.by, m), 0, 1) : 1; RGB(l.c).forEach((v, k) => { const n = ['red', 'green', 'blue'][k]; m[n] += (v - m[n]) * by; }); m.hue = -9; }
   }
 }
@@ -476,31 +603,35 @@ export function moteAt(lines, moves, { id, count, t, seconds, at, sense = null }
 // than three times a second: WCAG 2.3.1, as score.js flashPeriod holds the
 // flashes to) is mended by holding that scene's light still.
 export const BANDS = 6;
-/** `at(id)`: the mote's place in the scene's stand. → { fit, still } */
+const HALF = Math.tan(Math.PI / 8);       // half of what is seen from top to bottom, at one away
+const inView = (eye, m) => { const d = [m.x - eye.at[0], m.y - eye.at[1], m.z - eye.at[2]], [a, b, c] = eye.q.map((r) => r[0] * d[0] + r[1] * d[1] + r[2] * d[2]); return c < -0.8 && Math.abs(b) < -c * HALF && Math.abs(a) < -c * HALF * 1.3; };
+/** `at(id)`: the mote's place in the scene's stand. → { fit, still, blind }. blind: its eye would see next to nothing. */
 export function rehearse(...a) { const r = rehearsing(...a); for (;;) { const v = r.next(); if (v.done) return v.value; } }
 /** The same, a little at a time, for a page that is drawing something meanwhile. */
 export function* rehearsing(scene, moves, at, count, motes = 180) {
   const n = Math.min(motes, count), dt = 0.05, steps = Math.min(640, Math.ceil((scene.seconds + 1) / dt));
-  const ids = Array.from({ length: n }, (_, k) => Math.floor((k + 0.5) * count / n)), far = [], light = Array.from({ length: BANDS + 1 }, () => []);
+  const ids = Array.from({ length: n }, (_, k) => Math.floor((k + 0.5) * count / n)), far = [], light = Array.from({ length: BANDS + 1 }, () => []), saw = [];
   // how many motes between one rest and the next: about a millisecond of work, however heavy the scene
   const rest = Math.max(1, Math.floor(4000 / scene.lines.reduce((w, l) => w + (l.op === 'do' && !moves[l.name] ? 1 : lineWork(l, moves)), 20)));
   for (let j = 0; j < steps; j++) {
-    const sum = new Float64Array(BANDS + 1), t = j * dt, sense = scene.sense?.(t);
+    const sum = new Float64Array(BANDS + 1), t = j * dt, sense = scene.sense?.(t), eye = j % 8 === 0 ? eyeAt(scene, t) : null; let in_ = 0, lit = 0;
     for (const [k, id] of ids.entries()) {
       if (k && k % rest === 0) yield;
       const m = moteAt(scene.lines, moves, { id, count, t, seconds: scene.seconds, at: at(id), sense });
       const l = (0.21 * m.c[0] + 0.72 * m.c[1] + 0.07 * m.c[2]) * Math.min(1, m.glow) * m.show * Math.min(1.5, m.size * m.size);
       sum[Math.floor(k / n * BANDS)] += l * BANDS / n; sum[BANDS] += l / n;
-      if (j % 8 === 0 && m.show > 0.05 && m.size > 0.05) far.push(Math.hypot(m.x, m.y, m.z));
+      if (j % 8 === 0 && m.show > 0.05 && m.size > 0.05) { far.push(Math.hypot(m.x, m.y, m.z)); lit += 1; if (eye && inView(eye, m)) in_ += 1; }
     }
-    light.forEach((b, k) => b.push(sum[k]));
+    light.forEach((b, k) => b.push(sum[k])); if (eye && lit) saw.push(in_ / lit);
     yield;
   }
   far.sort((a, b) => a - b);
   // Walking in from the side and a hill whose foot is out of sight are how scenes are made. It is
   // brought in only when nearly all of it is out where nobody can see it.
   const reach = far.length ? far[Math.floor(far.length * 0.25)] : 0;
-  return { fit: reach > 9 ? r2(8 / reach) : 1, still: light.some((b) => flashes(b, dt) > 3) };
+  // a scene with an eye of its own says how far off everything is; one that looks at nothing for more than half of it is seen from the seat
+  saw.sort((a, b) => a - b); const blind = saw.length > 0 && saw[saw.length >> 1] < 0.03;
+  return { fit: scene.eye && !blind ? 1 : reach > 9 ? r2(8 / reach) : 1, ...(blind ? { blind } : {}), still: light.some((b) => flashes(b, dt) > 3) };
 }
 // The most flashes in any one second: a flash is a rise and a fall, each a tenth of full light or more.
 export function flashes(light, dt) {
@@ -544,6 +675,11 @@ function body(lines) {
       if (!names.has(l.v) && !WRITES.includes(l.v)) { names.set(l.v, 'v' + names.size); out.push(`float ${names.get(l.v)}=${e};`); }
       else out.push(`${c}{${names.get(l.v) || GL[l.v]}=${e};${/^(red|green|blue|hue|sat)$/.test(l.v) ? 'K=1.0;' : ''}}`);
     } else if (l.op === 'turn') out.push(`${c}{P=hTurn${l.axis}(P,${gl(l.e, names)},vec3(${l.at.map(num).join(',')}));}`);
+    else if (l.op === 'grow') out.push(`${c}{vec3 o=vec3(${l.at.map(num).join(',')});P=o+(P-o)*clamp(${gl(l.e, names)},-50.0,50.0);}`);
+    else if (l.op === 'follow') {
+      const n = WAY - 1, k = (d) => (l.way.round ? `(j+${d + n})%${n}` : `clamp(j+${d},0,${n})`);
+      out.push(`${c}{const vec3 W[${WAY}]=vec3[${WAY}](${l.way.pts.map((p) => `vec3(${p.map(num).join(',')})`).join(',')});float u=${gl(l.e, names)};float f=${l.way.round ? 'fract(u)' : 'clamp(u,0.0,1.0)'}*${n}.0;int j=min(${n - 1},int(f));P=hRide(W[${k(-1)}],W[${k(0)}],W[${k(1)}],W[${k(2)}],f-float(j),P-vec3(${l.at.map(num).join(',')}));}`);
+    }
     else if (l.op === 'color') out.push(`${c}{float b=${l.by ? `clamp(${gl(l.by, names)},0.0,1.0)` : '1.0'};C=mix(C,vec3(${RGB(l.c).map(num).join(',')}),b);H.x=-9.0;K=max(K,b);}`);
     else if (l.op === 'do') out.push(`${c}{do_${l.name}(t-${num(l.at)}, uI, uR, B.w, P, C, H, E, K);}`);
   }
@@ -583,6 +719,8 @@ float hNoise(float x,float y,float z){vec3 p=clamp(vec3(x,y,z),-1e6,1e6),f=floor
 vec3 hTurnx(vec3 p,float a,vec3 o){p-=o;float c=cos(a),s=sin(a);return o+vec3(p.x,c*p.y-s*p.z,s*p.y+c*p.z);}
 vec3 hTurny(vec3 p,float a,vec3 o){p-=o;float c=cos(a),s=sin(a);return o+vec3(s*p.z+c*p.x,p.y,c*p.z-s*p.x);}
 vec3 hTurnz(vec3 p,float a,vec3 o){p-=o;float c=cos(a),s=sin(a);return o+vec3(c*p.x-s*p.y,s*p.x+c*p.y,p.z);}
+vec3 hRide(vec3 a,vec3 b,vec3 c,vec3 d,float g,vec3 o){vec3 A=c-a,B=2.0*a-5.0*b+4.0*c-d,C=3.0*b-a-3.0*c+d;
+  vec3 p=b+0.5*(A*g+B*g*g+C*g*g*g),f=0.5*(A+2.0*B*g+3.0*C*g*g);f/=max(length(f),1e-6);vec3 z=cross(f,vec3(-0.05,1.0,0.0));z/=max(length(z),1e-6);return p+f*o.x+cross(z,f)*o.y+z*o.z;}
 vec3 hWheel(vec2 h){vec3 k=abs(fract(h.xxx+vec3(0.0,2.0/3.0,1.0/3.0))*6.0-3.0);return mix(vec3(1.0),clamp(k-1.0,0.0,1.0),clamp(h.y,0.0,1.0));}`;
 const usedBy = (scenes, moves) => [...new Set(scenes.flatMap((s) => s.lines.filter((l) => l.op === 'do').map((l) => l.name)))].filter((n) => moves[n]);
 /** The scenes as shader functions, and `hScene(k, …)` to call the k-th. */
