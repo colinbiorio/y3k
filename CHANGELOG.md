@@ -5,7 +5,12 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **Its places have eyes: a picture becomes the place, and it
+- **2026-12-25** (latest) — **Tests that failed only on a busy machine** (`test/fakes/rows.mjs`). `code-hands-engine` needed
+  a second try three times in one night, and a second try costs a landing its whole run. A test reads a stand-in's log while
+  the stand-in is still writing it, and sometimes got half a line. Eighteen test files read only the lines that have ended
+  now. That file's two minutes are for each check, not for all of it, and `outward` waits 30 s for its card, not 8. What a
+  test asks for is the same; nothing in y3kode changed.
+- **2026-12-25** — **Its places have eyes: a picture becomes the place, and it
   mends what it made.** Give your AI a picture and ask for it (`/place` with one attached,
   or in a talk) and it makes the place that is in it. The picture is drawn again small
   first, without what a camera writes into a file, such as where it was taken; it goes to

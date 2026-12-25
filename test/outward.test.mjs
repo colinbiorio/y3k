@@ -12,6 +12,7 @@
 // reader's pass (0.3.35): a merge's own files are listed, GitHub's commits the folder has not seen make the count an
 // upper bound, odd worktree layouts and borrowed objects are refused, the folder's commit-graph is not read, and a push
 // stopped at its time is checked with GitHub before anything is said.
+import { rowsOf } from './fakes/rows.mjs';
 import assert from 'node:assert';
 import { execFileSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -35,7 +36,7 @@ const ghLog = join(tmp, 'gh.log');
 const plain = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
 const gitEnv = { ...plain, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
 const sh = (cwd, ...a) => execFileSync(GIT, a, { cwd, env: gitEnv, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
-const until = async (fn, ms = 8000) => {
+const until = async (fn, ms = 30_000) => {   // (a busy machine took more than 8 s to a card that did come)
   const t = Date.now();
   for (;;) {
     const v = fn();
@@ -80,7 +81,7 @@ function door({ remote, env = {}, waitMs = 8000, pushMs = 0, gitBin = GIT } = {}
   });
   return { o, events, audit, emit: (ev) => events.push(ev) };
 }
-const ghCalls = () => (existsSync(ghLog) ? readFileSync(ghLog, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+const ghCalls = () => rowsOf(ghLog);
 const card = (events) => events.find((e) => e.type === 'permission.request');
 const resolved = (events) => events.find((e) => e.type === 'permission.resolved');
 

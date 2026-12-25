@@ -6,6 +6,7 @@
 // in an untrusted folder, the skip-everything mode is never passed, a parent
 // session's identity and other providers' keys never reach the child, and every
 // decision is recorded.
+import { rowsOf } from './fakes/rows.mjs';
 import assert from 'node:assert';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, statSync, existsSync, realpathSync, chmodSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -50,7 +51,7 @@ const waitFor = (pred, ms = 8000) => new Promise((resolve, reject) => {
   const t = setTimeout(() => { un(); reject(new Error('timed out waiting; last events: ' + events.slice(-6).map((e) => e.type).join(', '))); }, ms);
   const un = engine.subscribe((e) => { if (pred(e)) { clearTimeout(t); un(); resolve(e); } });
 });
-const fakeLog = () => (existsSync(LOG) ? readFileSync(LOG, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+const fakeLog = () => rowsOf(LOG);
 
 console.log('the command line:');
 
