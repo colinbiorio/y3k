@@ -11,7 +11,7 @@
 // reads them, in that device's own clock. Two kinds carry words, and neither is
 // a page's to make up: 'word', the line a presence left for its person
 // (left.mjs), which the site holds already and adds itself; and 'kode.tell', one
-// line the coder wrote FOR its person with its `tell` tool (y3kode 0.3.67), which
+// line the coder wrote FOR its person with its `tell` tool (y3kode 0.3.68), which
 // has a door and a switch of its own.
 //
 // The site (notices.mjs) and the page (src/notices.js, src/code/away.mjs) both

@@ -441,7 +441,7 @@ asked of the page on a journal line's road (`self.ask`, `self.claim`,
 items go with its memory into each conversation (`engine.mjs` selfBlock). Nothing
 of it is kept on this computer.
 
-**A line for its person (0.3.67).** Colin, 23 Dec 2026: "if you run into a
+**A line for its person (0.3.68).** Colin, 23 Dec 2026: "if you run into a
 question that you deem askable, you can send me a text, and i can respond from
 anywhere". The presence that codes here has a tool, `tell` (`orb.mjs`
 TELL_TOOL): one sentence, up to 280 characters, that its person finds among
