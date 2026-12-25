@@ -4,19 +4,18 @@
 // they stay sharp however few the corners are.
 import * as THREE from 'three';
 import { NOISE_GLSL } from './around.js';
+import { unpackFigures } from './pack.js';
 
+/** What sculpt.mjs packed (pack.js), as { name: { geometry, bones } }. */
 export function readFigures(buf) {
-  const v = new DataView(buf), n = v.getUint32(0, true), heads = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))), out = {}; let p = 4 + n;
-  for (const h of heads) {
-    const take = (T, i) => { const a = new T(buf, p, h.sizes[i] / T.BYTES_PER_ELEMENT); p += h.sizes[i] + ((4 - (h.sizes[i] % 4)) % 4); return a; }, idx = take(h.n < 65536 ? Uint16Array : Uint32Array, 0), q = take(Uint16Array, 1), nor = take(Int8Array, 2), t1 = take(Uint8Array, 3), t2 = take(Uint8Array, 4), line = take(Float32Array, 5), cut = take(Uint8Array, 6), bone = h.bones.length ? take(Uint8Array, 7) : null;
-    const pos = new Float32Array(3 * h.n); for (let i = 0; i < 3 * h.n; i++) { const k = i % 3; pos[i] = h.lo[k] + (q[i] / 65535) * (h.hi[k] - h.lo[k]); }
-    const g = new THREE.BufferGeometry(); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3, true)); g.setAttribute('aTint', new THREE.BufferAttribute(t1, 4, true)); g.setAttribute('aTint2', new THREE.BufferAttribute(t2, 4, true)); g.setAttribute('aLine', new THREE.BufferAttribute(line, 1)); g.setAttribute('aCut', new THREE.BufferAttribute(cut, 2, true));
-    if (bone) { const si = new Uint8Array(4 * h.n), sw = new Uint8Array(4 * h.n); for (let i = 0; i < h.n; i++) for (let k = 0; k < 4; k++) { si[4 * i + k] = bone[8 * i + k]; sw[4 * i + k] = bone[8 * i + 4 + k]; } g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4, true)); }
-    g.computeBoundingSphere(); g.computeBoundingBox(); out[h.name] = { geometry: g, bones: h.bones };
+  const out = {};
+  for (const m of unpackFigures(buf)) {
+    const g = new THREE.BufferGeometry(), set = (name, a, n, norm = false) => g.setAttribute(name, new THREE.BufferAttribute(a, n, norm)); g.setIndex(new THREE.BufferAttribute(m.idx, 1)); set('position', m.pos, 3); set('normal', m.nor, 3, true); set('aTint', m.t1, 4, true); set('aTint2', m.t2, 4, true); set('aLine', m.line, 1); set('aCut', m.cut, 2, true);
+    if (m.bone) { const si = new Uint8Array(4 * m.n), sw = new Uint8Array(4 * m.n); for (let i = 0; i < m.n; i++) for (let k = 0; k < 4; k++) { si[4 * i + k] = m.bone[8 * i + k]; sw[4 * i + k] = m.bone[8 * i + 4 + k]; } set('skinIndex', si, 4); set('skinWeight', sw, 4, true); }
+    g.computeBoundingSphere(); g.computeBoundingBox(); out[m.name] = { geometry: g, bones: m.bones };
   }
   return out;
 }
-export async function loadFigures(name) { const r = await fetch(new URL(`./art/${name}.bin`, import.meta.url).href); if (!r.ok) throw new Error(`${name} did not arrive (${r.status})`); return readFigures(await r.arrayBuffer()); }
 
 export const FIGURE_VERT = ['attribute vec4 aTint; attribute vec4 aTint2; attribute float aLine; attribute vec2 aCut; varying vec4 vTint; varying vec4 vTint2; varying float vLine; varying vec2 vCut; varying vec3 vFig; flat varying float vKind;', 'vTint = aTint; vTint2 = aTint2; vLine = aLine; vCut = aCut; vFig = position; vKind = aCut.y * 255.0;'];
 export const FIGURE_FRAG = `
