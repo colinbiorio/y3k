@@ -1,7 +1,7 @@
 // together.js — HOW ANIMALS LIVE WITH EACH OTHER. Numbers only. A few times a second each one learns who is near it: its own kind, who
 // would hunt it, what it could hunt. All the rest follows from that: they keep together, graze over fresh ground, start up when one
 // does, run from what hunts them, and call. A hunt is short, and most are lost; what is caught lies down as if asleep and goes back
-// to the earth. The last two of a kind always get away, and young come sooner where there are few and not at all where it is full.
+// to the earth. The last few of a kind always get away, and young come sooner where there are few and not at all where it is full.
 import { lifeOf } from '../../live.mjs';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), TAU = Math.PI * 2, far = (a, b) => Math.hypot(a.p[0] - b.p[0], a.p[2] - b.p[2]);
@@ -15,6 +15,9 @@ export function hunts(L, M) {
   if (N.legs && !N.laws.stands && !N.flies) return false;
   const pack = L.list.filter(alive).length; return m < k * (pack > 2 ? 3 : 1.1) && m > k * 0.002;
 }
+const full = (L) => clamp(L.d.many + 2, 4, 8);
+/** so few of them are left that they are too wary to be caught */
+export const spared = (L) => Math.max(2, Math.floor(full(L) / 2));
 /** each one's senses: q.sees = { mates: the nearest of its kind, threat, prey } */
 export function sense(T, dt) {
   T.sensed = (T.sensed ?? 0) - dt; if (T.sensed > 0) return; T.sensed = 0.3;
@@ -23,8 +26,8 @@ export function sense(T, dt) {
     const range = clamp(9 + L.nature.long * 5, 9, 45), s = q.sees = { mates: [], threat: null, prey: null }; if (!alive(q)) continue;
     s.mates = L.list.filter((o) => o !== q && alive(o)).map((o) => ({ q: o, m: far(o, q) })).sort((a, b) => a.m - b.m).slice(0, 5);
     // one that hunts is seen from far; one that has eaten, or lies down, may come quite near, as it is on any plain
-    for (const M of kinds) if (who.get(M).includes(L)) for (const o of M.list) { if (!alive(o)) continue; const m = far(o, q), on = o.mode === 'chase' || (o.mode === 'stalk' && m < range * 0.45) || m < range * (o.fed < 0.35 ? 0.4 : 0.15) + M.nature.long; if (on && m < range && (!s.threat || m < s.threat.m)) s.threat = { q: o, m, L: M }; }
-    if (L.d.eats !== 'plants' && q.fed < 0.5 && !(q.spent > 0)) for (const M of who.get(L)) { if (M.list.filter(alive).length <= 2) continue; for (const o of M.list) { const m = far(o, q); if (!alive(o) || o.alt > 0.4 && !L.nature.flies || L.t < 60 || M.t - (o.at || 0) < 150 || m > range * 2.5) continue; if (!s.prey || m < s.prey.m) s.prey = { q: o, m, L: M }; } }
+    for (const M of kinds) if (who.get(M).includes(L) && !(q.alt > 1.5 && !M.nature.flies)) for (const o of M.list) { if (!alive(o)) continue; const m = far(o, q), on = o.mode === 'chase' || (o.mode === 'stalk' && m < range * 0.45) || m < range * (o.fed < 0.35 ? 0.4 : 0.15) + M.nature.long; if (on && m < range && (!s.threat || m < s.threat.m)) s.threat = { q: o, m, L: M }; }
+    if (L.d.eats !== 'plants' && q.fed < 0.5 && !(q.spent > 0)) for (const M of who.get(L)) { if (M.list.filter(alive).length <= spared(M)) continue; for (const o of M.list) { const m = far(o, q); if (!alive(o) || o.alt > 0.4 && !L.nature.flies || L.t < 60 || M.t - (o.at || 0) < 150 || m > range * 2.5) continue; if (!s.prey || m < s.prey.m) s.prey = { q: o, m, L: M }; } }
   }
 }
 /** which way it goes among the others: toward `face`, but not into them, not far from them, and as they go */
@@ -53,6 +56,6 @@ export function roam(L, T, dt, ok, R = Math.random) {
 export function brood(L, T) {
   // those past their prime are not counted: the next ones are there before they go
   const all = lifeOf(L.d.years), here = L.list.filter(alive), young = here.filter((q) => L.t - (q.at || 0) < all * 0.65).length; if (here.length > 1 && young < 2) return 45;
-  const n = young, full = clamp(L.d.many + 2, 4, 8), total = T.list.reduce((s, M) => s + (M.kind === 'animal' ? M.list.length : 0), 0); if (n < 2 || n >= full || here.length >= full + 3 || total >= FULL) return null;
-  return clamp(all / 7, 60, 480) * (0.4 + 1.2 * n / full);
+  const n = young, fare = T.list.filter((M) => M.kind === 'animal' && hunts(L, M)).reduce((s, M) => s + M.list.filter(alive).length, 0), most = fare ? Math.min(full(L), Math.max(2, Math.floor(fare / 4))) : full(L), total = T.list.reduce((s, M) => s + (M.kind === 'animal' ? M.list.length : 0), 0); if (n < 2 || n >= most || here.length >= most + 3 || total >= FULL) return null;
+  return clamp(all / 7, 60, 480) * (0.4 + 1.2 * n / most) * clamp(0.5 * L.laws.kg ** 0.2, 0.4, 1.6);
 }
