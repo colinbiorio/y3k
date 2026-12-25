@@ -59,7 +59,7 @@ export function createAgain({ stage, sound, shelf, note, here, whose = () => '',
     const was = run; was?.side?.stop(); run = { T, list, kept, next: Math.min(list.length, i + 2), busy: false, t, k: -1, struck: 0, home: was ? was.home : room(), moved: !!was?.moved, round: was?.round, saving: null, saveFrom: t, drag: false };
     up = true; kept.open = true; stage.ghost = () => (run ? touchAt(T, run.t) : null);
     if (T.with) mate()?.look(true);
-    stage.show(kept, t - T.scenes[i].at + (guest ? (now() - asked) / 1000 : 0), tick);      // guest: the other one did not wait while this was made ready if (save) begin();
+    stage.show(kept, t - T.scenes[i].at + (guest ? (now() - asked) / 1000 : 0), tick); if (save) begin();      // guest: the other one did not wait while this was made ready
     stir = now(); if (!guest) doc.body.classList.add('flowing'); clearInterval(timer); if (!guest) timer = setInterval(watch, 1000); draw(); pump(); return true;
   }
   // The next ones are joined on before they are wanted, as in the flow itself (holo-flow.js pump).
