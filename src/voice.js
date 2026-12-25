@@ -7,6 +7,7 @@
 
 import { dominantHz } from './plate.mjs';   // what the sand plate hears: the voice's dominant frequency (2026-10-22)
 import { pickVoice } from './voice-pick.mjs';   // which of the device's voices is the free one (2026-11-18)
+import { endsOf, tellingOf, endingNotice, endedNotice } from './voice-ends.mjs';   // a service that is closing
 import { toneOf, paceOf } from './tone.mjs';   // how it says something
 import { kokoro, kokoroVoiceOf } from './kokoro.js';   // a free voice that lives on this device (2026-11-18)
 
@@ -28,18 +29,20 @@ export function voiceKeyHeader(provider) { const k = getVoiceKey(provider); retu
 // so a voice chosen from it, or any service's voice whose key was cleared, is
 // heard in the browser's voice instead of being asked of a service that can
 // only refuse every sentence of every reply.
-export const browserVoice = ({ voiceId, provider } = {}) => !voiceId || voiceId === 'browser' || (!kokoroVoiceOf(voiceId) && !getVoiceKey(provider));
+export const browserVoice = ({ voiceId, provider } = {}) => !voiceId || voiceId === 'browser' || (!kokoroVoiceOf(voiceId) && (!getVoiceKey(provider) || closed.has(provider)));
+const closed = new Set();     // services that said their voices are gone, in this tab: not asked again before every reply
+const TELLING = 'y3k.voice.ending';   // which telling this account has had (voice-ends.mjs)
 
 // WHY THE VOICE CHANGED (2026-10-08). Any other refused sentence went to the
 // browser's voice with a console.warn and nothing more, so someone whose own
 // ElevenLabs credits ran out heard their presence turn robotic on every reply
-// and was never told why. The route now says why, in one of five reasons
-// (voice-providers.mjs refusalOf): key, credits, voice, rate, down. Each is
+// and was never told why. The route now says why, in one of six reasons
+// (voice-providers.mjs refusalOf): key, credits, voice, rate, down, ended. Each is
 // told once per service and reason in this tab, through createVoice's
 // onNotice. 'rate' and 'down' pass by themselves, so they are told only once
 // three sentences in a row have been refused. The last refusal is kept, with
 // its time, for Settings → Voice, until a sentence speaks again.
-const REASONS = ['key', 'credits', 'voice', 'rate', 'down'];
+const REASONS = ['key', 'credits', 'voice', 'rate', 'down', 'ended'];
 // The names voice-providers.mjs gives the services, and what each account
 // spends (a test keeps both equal to the server's).
 export const VOICE_NAMES = { elevenlabs: 'ElevenLabs', openai: 'OpenAI', cartesia: 'Cartesia' };
@@ -76,7 +79,7 @@ export function noteRefusal(no) {
 // goes. Another service's stays: it is still that service's last answer.
 export function voiceSpoke(provider) {
   const p = serviceOf(provider);
-  inARow[p] = 0;
+  inARow[p] = 0; closed.delete(p);
   if (lastNo?.provider === p) noteRefusal(null);
 }
 
@@ -90,6 +93,7 @@ export function refusalNotice({ provider, reason }) {
   if (reason === 'credits') return `${name} says your account is out of ${SPENT[provider]}. ${using} until you top up or choose another in Settings → Voice.`;
   if (reason === 'voice') return `${name} could not find the voice you chose. ${using} until you choose another in Settings → Voice.`;
   if (reason === 'rate') return `${name} says too many requests are being made at once. ${using} until it accepts them again.`;
+  if (reason === 'ended' && endsOf(provider)) return endedNotice(provider, name);
   return `${name} could not speak the last three sentences. ${using} until it answers again.`;
 }
 
@@ -105,6 +109,7 @@ export function refusalLine(no) {
     : no.reason === 'credits' ? `out of ${SPENT[no.provider]}`
     : no.reason === 'voice' ? 'voice not found'
     : no.reason === 'rate' ? 'too many requests'
+    : no.reason === 'ended' ? 'its voices are closed'
     : no.upstream ? `error ${no.upstream}` : '';
   if (!what) return `Last try with ${name}, ${at}: no answer.`;
   return `Last answer from ${name}, ${at}: ${what}.`;
@@ -388,6 +393,14 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
     return { stop() { off = true; clearInterval(feel); if (ears) { try { meterSrc?.disconnect(ears); } catch { /* already let go */ } } clearTimeout(quiet); clearTimeout(again); const r = rec; rec = null; try { r?.abort ? r.abort() : r?.stop(); } catch { /* already over */ } } };
   }
 
+  // A voice that is closing, told while it still speaks: once, and once more in the last days
+  function tellEnding(provider) {
+    if (!endsOf(provider)) return;
+    try {
+      const due = tellingOf(provider, localStorage.getItem(TELLING)); if (!due) return;
+      localStorage.setItem(TELLING, due); onNotice?.(endingNotice(provider, VOICE_NAMES[provider]));
+    } catch { /* a private window: Settings says it */ }
+  }
   // A failed /api/voice/tts. When the service said no, the reason is kept for
   // Settings and told once (see WHY THE VOICE CHANGED above).
   async function refused(r) {
@@ -395,6 +408,7 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
     if (!no) return;
     const n = (inARow[no.provider] = (inARow[no.provider] || 0) + 1);
     noteRefusal(no);
+    if (no.reason === 'ended') closed.add(no.provider);
     if ((no.reason === 'rate' || no.reason === 'down') && n < 3) return;
     const k = `${no.provider}:${no.reason}`;
     if (told.has(k)) return;
@@ -593,7 +607,7 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
           if (way && way.gain !== 1) { const g = ctx.createGain(); g.gain.value = way.gain; src.connect(g); g.connect(analyser); } else src.connect(analyser);
           const at = Math.max(ctx.currentTime + 0.02, nextStart + (started ? piece.gap : 0));
           src.start(at);
-          if (!kv) voiceSpoke(provider);   // the service answered with sound: the kept refusal goes
+          if (!kv) { voiceSpoke(provider); tellEnding(provider); }   // the service answered with sound: the kept refusal goes
           nextStart = at + audioBuf.duration;
           piece.at = at; piece.long = audioBuf.duration;
           if (!started) { started = true; onStart?.(); }

@@ -5676,7 +5676,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       if (!r?.ok) {
         let said = '';
         if (r) said = await logUpstream(`voice/tts ${provider} ${model}`, r); else console.error(`[upstream] voice/tts ${provider} unreachable`);
-        // Why, in one of five words and a fixed sentence (voice-providers.mjs
+        // Why, in one of six words and a fixed sentence (voice-providers.mjs
         // refusalOf), so the page can say it; the service's own words stay in
         // the log above. `upstream` is its status code (0: no answer in time).
         const upstream = r?.status || 0;

@@ -32,6 +32,7 @@ import { enabled as computerEnabled, setEnabled as setComputerEnabled, onSwitche
 import { glassSelectAll } from './glass-select.js';
 import { getControls, setControl } from './controls.js';
 import { animate, reducedMotion } from './motion.js';
+import { endsOf, endsLine, hasEnded } from './voice-ends.mjs';
 import { getVoiceKey, setVoiceKey, voiceKeyHeader, readRefusal, noteRefusal, voiceSpoke, lastRefusal, watchRefusal, refusalLine, canHearHere, hearsHere, setHearsHere } from './voice.js';
 import { rankVoices, pickVoice, voiceLabel } from './voice-pick.mjs';
 import { kokoro, kokoroVoiceOf, KOKORO_VOICES, sizeLine, toWav } from './kokoro.js';
@@ -724,8 +725,10 @@ function kommandPane() {
           '<h4>Its voice</h4>' +
           '<div class="muted">The voice your presence speaks with. Choose a service and paste its API key, which is stored in this browser only and removed when you sign out. Without a key, the browser\'s built-in voice is used, or Kokoro, a free voice that runs on this device.</div>' +
           '<div class="row"><span>Service</span><select id="voice-provider">' +
-            Object.entries(VOICE_SERVICES).map(([id, v]) => '<option value="' + id + '">' + v.name + '</option>').join('') +
+            // one that is closing is not offered to anybody new
+            Object.entries(VOICE_SERVICES).filter(([id]) => !endsOf(id) || browsing === id || getVoiceKey(id)).map(([id, v]) => '<option value="' + id + '">' + v.name + (endsOf(id) ? (hasEnded(id) ? ' (closed)' : ` (until ${endsOf(id).day})`) : '') + '</option>').join('') +
           '</select></div>' +
+          '<div id="voice-ends" class="muted" role="status" hidden></div>' +
           '<label class="field"><input id="voice-key" aria-label="ElevenLabs API key" type="password" placeholder="ElevenLabs API key" autocomplete="off" spellcheck="false" /></label>' +
           '<div class="row" id="voice-model-row" hidden><span>Model</span><select id="voice-model"></select></div>' +
           '<div id="voice-status" class="muted"></div>' +
@@ -2351,6 +2354,7 @@ function kommandPane() {
       const svc = VOICE_SERVICES[p];
       const seq = ++listSeq;
       const list = $('voice-list');
+      const ends = $('voice-ends'); if (ends) { ends.textContent = endsLine(p, svc.name); ends.hidden = !ends.textContent; }
       $('design-sec').hidden = p !== 'elevenlabs';
       let data = { available: false, voices: [] };
       try { data = await fetch('/api/voice/list?provider=' + p, { headers: voiceKeyHeader(p) }).then((r) => r.json()); } catch { data = { available: false, voices: [], error: 'unreachable' }; }
