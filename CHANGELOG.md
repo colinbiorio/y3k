@@ -5,12 +5,16 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **Your own AI walks beside you in the game** (`src/game/beside.js`, `beside-art.js`,
-  `bodies/light.js`, `src/body.js` `heart`; GAME.md). It could already be talked to there and answered from nowhere. Now it
-  has a body in that world, one of light in the orb's own colours: it walks at the person's side in the void, on the island
-  and through the town, runs when they run, flies when they fly, stands back from a fight, turns to them when either
-  speaks, and holds itself as the orb feels. Under controls, company: together, or alone. It thinks nothing extra and
-  costs nothing. Tests: `test/beside.test.mjs`.
+- **2026-12-24** (latest) — **It knows where the two of you are** (`src/there.mjs`, `src/game/beside.js` `go`, `server.mjs`
+  THERE_HINT; GAME.md). A line said in the game goes with the place, the light, what the person is doing and what stands
+  near, and the answer can move its own body there: go on ahead and wait, come close, stay, once round, rise, look at a
+  mountain (`<<walk: ahead>>`). Only words from fixed lists travel, and of the town a life lives in only that it is the
+  town. No turn is taken for it. Tried with a real Claude. Tests: `test/there.test.mjs`.
+- **2026-12-24** — **Your own AI walks beside you in the game** (`src/game/beside.js`, `beside-art.js`,
+- **2026-12-24** — **The people it met, in bodies of their own** (y3kode 0.3.54; `y3k-code/walk.mjs`, `src/game/folk.js`,
+  `folk-art.js`, `bodies/human.js`). In the town a life has lived in, each person it spoke with stands by the place they last
+  met, dressed from the life's own few words about them. They turn to whoever comes, and the one who said what is being read
+  walks over and lifts a hand. Nobody there thinks, and nothing leaves the computer.
 - **2026-12-25** — **A hologram is ready sooner, and never asks too much.**
   Its arithmetic is made into functions once (`src/holo.mjs` `asFn`), its
   rehearsal rests about every millisecond of work, and one film may ask only so
@@ -96,10 +100,6 @@ top, and move "(latest)" to it.*
   effort, and the person's plan, never a key given to y3kode. The sign-in stays on the computer, and each person's thoughts go only
   to their own page, as here (airden's `own_relay.py` is this site's `own-relay.mjs`, brought over). Tests:
   `test/airden-thinks.test.mjs`.
-- **2026-12-24** — **The people it met, in bodies of their own** (y3kode 0.3.54; `y3k-code/walk.mjs`, `src/game/folk.js`,
-  `folk-art.js`, `bodies/human.js`). In the town a life has lived in, each person it spoke with stands by the place they last
-  met, dressed from the life's own few words about them. They turn to whoever comes, and the one who said what is being read
-  walks over and lifts a hand. Nobody there thinks, and nothing leaves the computer.
 - **2026-12-24** — **It can hear how you said it.** Once you agree (asked as the microphone opens; Settings → Voice →
   "Hear how I say it"), each line taken as said to it is measured on your own device (`src/sound.mjs`, `src/ear-worklet.js`):
   how high, loud and fast, beside your lines before it; where it stopped; which way it went at the end; whispered; held notes

@@ -160,14 +160,22 @@ pale, or it could not be seen).
 - **What it feels** is what the orb feels (`body.js` `heart()`): the mood goes over slowly, its core swells with its voice.
   It turns to the person when either of them speaks, to one of the town's people who speaks, and to the person after five
   quiet seconds.
-- **It is light:** walls do not hold it, nothing strikes it, it carries nothing. It asks nothing of a mind and sends nothing.
+- **It is light:** walls do not hold it, nothing strikes it, it carries nothing. Walking beside you asks nothing of a mind.
 - **Together or alone** is under controls, company; together at first, and kept.
 - **Measured** on the M2 Air at 1440 x 900: 16.7 ms a frame, median, in the void, the town and on the island. The Mac was busy
   with other work: on the island the slowest frames came to 33 ms and the game sometimes lowered its own sharpness, with it
   and without it alike. It throws no shadow, which also spares the island's shadow maps. A phone was looked at only at a
   phone's size on the same Mac.
-- **What it wants to become**: it knows where the two of you are and what stands there; it goes to look at something and
-  calls you; it takes your side in a fight.
+- **It knows where the two of you are** ([`src/there.mjs`](src/there.mjs), `test/there.test.mjs`). A line said in the game
+  carries the place, the light, the person's body and what it is doing, how high, what buildings and ships stand within
+  30 and 60 m, how many bots are on them, and on the island which way the four peaks lie and how far. Words from fixed
+  lists and a few numbers, which the server checks again; of the town, only that it is the town and how many people stand near.
+  It is told to describe nothing else as if it saw it.
+- **It moves its own body** by a silent word in its answer: `<<walk: ahead>>` (9 m on, and it waits looking back), `close`,
+  `wait`, `round`, `up`, `look Mount Gower`, `beside`. A fight, or 32 m between you, brings it back.
+- **Tried** with a real Claude through the real page: "go on ahead, see what is there and wait for me" and it went; "which
+  mountain is that?" and it named both and turned to one. Once it spoke of dunes nobody had told it of.
+- **What it wants to become**: it sees the picture itself; it calls you to something it found; it takes your side in a fight.
 
 ### The island's rocks, and what the sea leaves on its beaches (28 November 2026)
 

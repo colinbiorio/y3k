@@ -16,6 +16,11 @@ const TAU = 2 * Math.PI, turn = (d) => d - TAU * Math.round(d / TAU), ease = (r,
 export function createBeside() {
   const b = { p: null, v: [0, 0, 0], yaw: 0, grounded: true, flying: false, dashT: 0, speaks: 0, still: 0 };
   let way = 0;                                        // the way they are going, held through a glance aside
+  // what it was told to do by its own mind (../there.mjs WALKS), until it is done: { to, t, at: [x, z], see: [x, z] }
+  let act = null;
+  const HOLD = { round: 7, up: 9, look: 7 };           // s: how long each of these lasts
+  b.go = (to, see = null) => { act = b.p && to !== 'beside' ? { to, t: 0, at: null, see } : null; };
+  b.at = () => act?.to || 'beside';
   /** `body`: the person's (body.js); `floor(x, z)`: how high the ground is there; `speaking`: either of them is; `fight`;
    *  `other`: someone else who is speaking, [x, z]; `sheet`: the middle of a picture standing before them, [x, z], turned
    *  to them as the town's are: it stays on their side of it; `side`: nearer, where the picture is narrow. */
@@ -25,29 +30,38 @@ export function createBeside() {
     b.still = hv < 0.4 ? b.still + dt : 0;
     const to = hv > 0.6 ? Math.atan2(body.v[0], body.v[2]) : body.yaw;
     if (hv > 0.6 || b.still > 1.2) way += turn(to - way) * ease(hv > 0.6 ? 3 : 1.6, dt);
+    if (act) {
+      act.t += dt;
+      const off = b.p ? Math.hypot(b.p[0] - x, b.p[2] - z) : 0;
+      if (fight || act.t > (HOLD[act.to] || Infinity) || ((act.to === 'ahead' || act.to === 'wait') && (off > 32 || (act.to === 'ahead' && act.t > 5 && off < 3)))) act = null;
+    }
+    const by = act?.to;
+    if (by === 'close') side = 0.85;
     const s = Math.sin(way), c = Math.cos(way), ahead = fight ? -BACK : hv > 0.6 ? 0.15 : AHEAD;
     let tx = x - c * side + s * ahead, tz = z + s * side + c * ahead;                    // their right is (-cos, sin)
     if (sheet) {
       const nx = x - sheet[0], nz = z - sheet[1], n = Math.hypot(nx, nz), on = n > 0.01 ? ((tx - sheet[0]) * nx + (tz - sheet[1]) * nz) / n : 9;
       if (n < 5 && on < CLEAR) { tx += nx / n * (CLEAR - on); tz += nz / n * (CLEAR - on); }
     }
+    if (by === 'ahead' || by === 'wait') { act.at ||= by === 'wait' ? [b.p[0], b.p[2]] : [x + Math.sin(way) * 9 - c * 1.2, z + Math.cos(way) * 9 + s * 1.2]; [tx, tz] = act.at; }
+    if (by === 'round') { const a = way - Math.PI / 2 + TAU * Math.min(1, act.t / 6); tx = x + Math.sin(a) * 2; tz = z + Math.cos(a) * 2; }
     // how high: with them in the air or on a floor above the ground, else on its own ground
-    const under = floor(x, z), up = body.flying || y - under > (body.grounded ? 0.25 : 1.2), ty = up ? y : floor(b.p ? b.p[0] : tx, b.p ? b.p[2] : tz);
+    const under = floor(x, z), up = body.flying || y - under > (body.grounded ? 0.25 : 1.2), ty = up ? y : floor(b.p ? b.p[0] : tx, b.p ? b.p[2] : tz) + (by === 'up' ? 2.4 : 0);
     if (!b.p || Math.hypot(tx - b.p[0], ty - b.p[1], tz - b.p[2]) > LEFT) { b.p = [tx, up ? y : floor(tx, tz), tz]; b.v = [body.v[0], 0, body.v[2]]; b.yaw = way; return; }
     if (dt <= 0) return;
     // it goes to its place at a walk's ease: as fast as they go, and more the further it is behind; close enough is close enough
-    const dx = tx - b.p[0], dz = tz - b.p[2], d = Math.hypot(dx, dz), near = hv < 0.4 && d < 0.3;
-    const top = near ? 0 : Math.min(hv * 1.1 + 2.2 * d, 90), k = ease(5, dt);
+    const dx = tx - b.p[0], dz = tz - b.p[2], d = Math.hypot(dx, dz), near = (hv < 0.4 || act?.at) && by !== 'round' && d < 0.3;
+    const top = near ? 0 : by === 'ahead' || by === 'wait' ? Math.min(2.2 * d, 4.5) : Math.min(hv * 1.1 + 2.2 * d, 90), k = ease(5, dt);
     b.v[0] += ((d > 1e-6 ? dx / d : 0) * top - b.v[0]) * k; b.v[2] += ((d > 1e-6 ? dz / d : 0) * top - b.v[2]) * k;
     b.p[0] += b.v[0] * dt; b.p[2] += b.v[2] * dt;
     const was = b.p[1]; b.p[1] += (ty - b.p[1]) * ease(up ? 7 : 10, dt); b.v[1] = (b.p[1] - was) / dt;
-    b.flying = !!body.flying; b.grounded = !up || !!body.grounded;
+    b.flying = !!body.flying; b.grounded = by !== 'up' && (!up || !!body.grounded);
     // which way it faces: where it goes; standing, to whoever speaks; else, after a while, to them, and between times ahead
     const mine = Math.hypot(b.v[0], b.v[2]), seen = other && !speaking ? other : speaking || b.still > 5 ? [x, z] : null;
-    const want = mine > 1.2 ? Math.atan2(b.v[0], b.v[2]) : seen ? Math.atan2(seen[0] - b.p[0], seen[1] - b.p[2]) : way;
+    const want = by === 'look' && act.see ? Math.atan2(act.see[0] - b.p[0], act.see[1] - b.p[2]) : by === 'round' || ((by === 'ahead' || by === 'wait') && mine < 1.2) ? Math.atan2(x - b.p[0], z - b.p[2]) : mine > 1.2 ? Math.atan2(b.v[0], b.v[2]) : seen ? Math.atan2(seen[0] - b.p[0], seen[1] - b.p[2]) : way;
     b.yaw += turn(want - b.yaw) * ease(mine > 1.2 ? 6 : 2.6, dt);
   };
-  b.shift = (dx, dy, dz) => { if (b.p) { b.p[0] -= dx; b.p[1] -= dy; b.p[2] -= dz; } };
+  b.shift = (dx, dy, dz) => { if (b.p) { b.p[0] -= dx; b.p[1] -= dy; b.p[2] -= dz; } for (const q of [act?.at, act?.see]) if (q) { q[0] -= dx; q[1] -= dz; } };
   return b;
 }
 
