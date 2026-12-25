@@ -1235,7 +1235,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     K.body.light = null; K.body.v = [0, 0, 0]; shown(K.body, pos); K.figure.update(K.body, paused ? 0 : dt, pos); K.figure.group.visible = !inSeat();
     s.frame(paused || posing ? null : inp, { dt: paused ? 0 : dt, zoom: st.zoom, w: cv.clientWidth, h: cv.clientHeight, paused, seat: inShip(paused ? 0 : dt, s.art, s.sh.kind, { env: s.env, pale: false, camera: s.camera, say: paneOf({ line: s.line(), thr: s.thr }) }) ? { eye: eyeOf(s.sh.kind), ...head, lean: still0?.matches ? 0 : 1 } : null });          // SEAT
     if (!K.space) return;
-    gauge(paused ? null : inp); sound.step({ sea: 0, wind: 0, night: 0, all: 0 }, paused);
+    gauge(paused ? null : inp); { const h = s.hear(paused ? 0 : dt); sound.step({ sea: 0, wind: h.wind, night: 0, all: h.wind > 0.01 ? 1 : 0, roofed: true }, paused); if (h.boom > 0.03) sound.play('thunder', null, h.boom); }          // (only a giant's air is heard out here)
     if (now > lightT) { lightT = now + 120; const line = s.line(); if (line !== lightSaid) { lightSaid = line; const el = $('.game-light'); if (el) { el.textContent = line; el.hidden = !line; } } }
     if (sayUntil && now > sayUntil) sayUntil = 0;
     if (!sayUntil) { const h = hint(); if (h !== standing) { standing = h; const el = $('.game-hint'); if (el) { el.textContent = h; el.hidden = !h; seatHint(); } } } else standing = '';
@@ -1728,7 +1728,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
   // WHERE THE TWO OF THEM ARE, for a line said here (../there.mjs), and what its answer asks of the body beside them
   function there() {
     if (!root || !K || !heart) return null;
-    if (K.space) { const s = K.space.read(); return { place: 'space', light: st.light, body: st.kind, doing: s.journey ? 'light' : 'sail', near: [s.kind], space: { by: s.by, km: s.high, ...(s.journey ? { to: s.journey.to, left: s.journey.left } : {}), ...(K.space.voyage() ? { voyage: K.space.voyage() } : {}), ...(s.star.id !== 'sol' || s.cross ? { star: { ...s.star, ...(s.cross ? { to: s.cross.name, made: Math.floor(s.cross.made * 100), ...(s.cross.great ? { great: true } : {}) } : {}) } } : {}) } }; }          // SPACE
+    if (K.space) { const s = K.space.read(); return { place: 'space', light: st.light, body: st.kind, doing: s.journey ? 'light' : 'sail', near: [s.kind], space: { by: s.by, km: s.high, ...(s.air ? { air: s.air } : {}), ...(s.journey ? { to: s.journey.to, left: s.journey.left } : {}), ...(K.space.voyage() ? { voyage: K.space.voyage() } : {}), ...(s.star.id !== 'sol' || s.cross ? { star: { ...s.star, ...(s.cross ? { to: s.cross.name, made: Math.floor(s.cross.made * 100), ...(s.cross.great ? { great: true } : {}) } : {}) } } : {}) } }; }          // SPACE
     const b = K.body, p = b.p, hv = Math.hypot(b.v[0], b.v[2]), near = (x, z, m) => Math.hypot(x - p[0], z - p[2]) < m;
     return {
       place: K.place, light: st.light, body: st.kind, p: [...p], yaw: b.yaw, beside: !!K.beside?.p, at: K.beside?.at(),

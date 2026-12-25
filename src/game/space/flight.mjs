@@ -11,6 +11,7 @@
 //  - A JOURNEY (depart, along) is a way through space at c between two instants of the clock. It draws away over a few seconds
 //    and slows over a few, both added to the light's own time, never taken from it.
 import { C, AU } from './sol.mjs';
+import { levelAt } from '../giants/air.mjs';
 
 export const NOTCH = { first: 0.2, ninth: C / 10 }, ROOM = 0.7, LEAST = 0.02, TURN = 1.6;
 export const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], len = (a) => Math.hypot(a[0], a[1], a[2]);
@@ -44,7 +45,7 @@ export const aheadOf = (q) => turned(q, [0, 0, 1]);
 /** how fast a notch is (km/s) */
 export const notchSpeed = (thr) => (thr <= 0 ? 0 : thr >= 10 ? C : thr < 1 ? NOTCH.first * thr : NOTCH.first * Math.pow(NOTCH.ninth / NOTCH.first, (Math.min(9, thr) - 1) / 8));
 /** how low a ship may come over a body (km): there is no ground there yet */
-export const lowest = (b) => (b.floor ? b.floor : b.kind === 'star' ? b.r * 0.35 : b.id === 'earth' ? 9 : b.giant ? 120 : Math.max(1, Math.min(6, b.r * 0.012)));
+export const lowest = (b) => (b.deep ? -b.deep : b.floor ? b.floor : b.kind === 'star' ? b.r * 0.35 : b.id === 'earth' ? 9 : b.giant ? 120 : Math.max(1, Math.min(6, b.r * 0.012)));
 
 export function createFlight({ near = 'earth', rel = [0, 0, 7000], eye = [0, 0, 0, 1], kind = 'skiff' } = {}) {
   return { near, rel: [...rel], v: [0, 0, 0], eye: [...eye], q: shipFor(eye), thr: 0, bank: 0, idle: 0, orbit: null, journey: null, cross: false, kind, push: 0, low: false };
@@ -57,10 +58,17 @@ export function rules(sys, p) {
   for (const b of sys.list) if (b !== sys.star && b.reach < r && len(sub(p, b.at)) < b.reach) { best = b; r = b.reach; }
   return best;
 }
+/** how high a place is over a body (km): over a giant one may go down into, over the level its air weighs one bar at, flattened as it is */
+export function highOver(sys, b, p) { const o = sub(p, b.at), d = len(o); return b.deep && d < 3 * b.r ? d - levelAt(b, sys.turn(b), o) : d - b.r; }
+/** in a giant's air the ship goes along with it as it turns: wholly within, not at all from here up (km) */
+export const AIRY = [300, 2500];
+export const carried = (b, high) => (b.deep ? Math.min(1, Math.max(0, (AIRY[1] - high) / (AIRY[1] - AIRY[0]))) : 0);
+/** goes round with a giant's air for a moment, eye and ship and way alike; back: how wholly */
+export function ride(F, sys, b, high, dt) { const k = carried(b, high); if (k > 0) { const q = qaxis(sys.turn(b).slice(6, 9), b.spin * dt * k); F.rel = turned(q, F.rel); F.eye = qnorm(qmul(q, F.eye)); F.q = qnorm(qmul(q, F.q)); F.v = turned(q, F.v); } return k; }
 /** the nearest surface: { b, high } (km over it) */
 export function nearest(sys, p) {
   let b = null, high = Infinity;
-  for (const x of sys.list) { const h = len(sub(p, x.at)) - x.r; if (h < high) { high = h; b = x; } }
+  for (const x of sys.list) { const h = highOver(sys, x, p); if (h < high) { high = h; b = x; } }
   return { b, high };
 }
 
@@ -97,7 +105,7 @@ export function stepFlight(F, sys, inp, dt, { turn = 2 } = {}) {
   // the throttle: held, sprint opens it; back cuts it
   const [mx, mz] = inp.move || [0, 0];
   if (mz < -0.2) F.thr = Math.max(0, F.thr - dt * 14); else if (inp.sprint) F.thr = Math.min(10, F.thr + dt * (F.thr < 9 ? 3 : 0.8));
-  const ice = ringNear(sys, at).gap, room = Math.min(N.high, Math.max(0.12, ice)), most = Math.max(LEAST, room * ROOM), own = Math.min(most, Math.max(LEAST, room * 0.12)), top = Math.min(most, F.thr > 0 ? notchSpeed(F.thr) : own);
+  const ice = ringNear(sys, at).gap, deep = N.b.deep, room = Math.min(deep ? N.high + deep : N.high, Math.max(0.12, ice)), most = Math.max(LEAST, Math.min(room * ROOM, deep ? 2.2 + ROOM * Math.max(0, N.high - 40) : Infinity)), own = Math.min(most, Math.max(LEAST, deep && N.high < 200 ? 0.9 : room * 0.12)), top = Math.min(most, F.thr > 0 ? notchSpeed(F.thr) : own);
   const a = aheadOf(F.q), r = turned(F.q, [-1, 0, 0]), u = turned(F.q, [0, 1, 0]), f = F.thr > 0 ? 1 : mz > 0 ? mz : mz * 0.4, h = (inp.up ? 1 : 0) - (inp.down ? 1 : 0);
   const hands = F.thr > 0 || Math.abs(mx) > 0.05 || Math.abs(mz) > 0.05 || !!h;
   F.push += ((hands ? Math.min(1.3, Math.abs(f) + 0.3 * Math.abs(h) + 0.3 * Math.abs(mx) + F.thr * 0.03) : 0) - F.push) * (1 - Math.exp(-4 * dt));
@@ -107,9 +115,10 @@ export function stepFlight(F, sys, inp, dt, { turn = 2 } = {}) {
   for (let i = 0; i < 3; i += 1) F.v[i] += (go[i] - F.v[i]) * k;
   const v = len(F.v), cap = Math.min(C, most * 1.3); if (v > cap) for (let i = 0; i < 3; i += 1) F.v[i] *= cap / v;
   F.rel = add(F.rel, F.v, dt);
+  const with9 = F.near === N.b.id ? ride(F, sys, N.b, N.high, dt) : 0;
   // let go: it falls round the world it is by
   b = sys.by[F.near]; const d = len(F.rel);
-  if (hands || ice < 5) F.orbit = null;          // (among a planet's rings it goes round as they do: they stand still about it)
+  if (hands || ice < 5 || with9 > 0) F.orbit = null;          // (among a planet's rings it goes round as they do: they stand still about it)
   else if (F.idle > 1.2 && d < 40 * b.r && b.kind !== 'star' && !b.still) {
     if (!F.orbit) { const n = unit(F.rel); let w = sub(aheadOf(F.q), n.map((x) => x * dot(aheadOf(F.q), n))); if (len(w) < 0.05) w = cross(n, [0, 1, 0.01]); F.orbit = { axis: unit(cross(n, w)), in: 0 }; }
     F.orbit.in = Math.min(1, F.orbit.in + dt / 3);
@@ -119,8 +128,8 @@ export function stepFlight(F, sys, inp, dt, { turn = 2 } = {}) {
   }
   // as low as there is anything to see
   const M = nearest(sys, add(b.at, F.rel)), floor = lowest(M.b);
-  F.low = M.high < floor * 1.02;
-  if (M.high < floor) { const p = add(b.at, F.rel), n = unit(sub(p, M.b.at)), to = add(M.b.at, n, M.b.r + floor); F.rel = sub(to, b.at); const s = dot(F.v, n); if (s < 0) F.v = add(F.v, n, -s); }
+  F.low = M.high < (M.b.deep ? floor + 1.5 : floor * 1.02);
+  if (M.high < floor) { const p = add(b.at, F.rel), n = unit(sub(p, M.b.at)), to = add(p, n, floor - M.high); F.rel = sub(to, b.at); const s = dot(F.v, n); if (s < 0) F.v = add(F.v, n, -s); }
   return F;
 }
 export const orbitSpeed = (F, sys) => (F.orbit ? Math.sqrt(sys.by[F.near].gm / len(F.rel)) * F.orbit.in : 0);
@@ -189,7 +198,7 @@ const nums = (a, n, most = 1e12) => Array.isArray(a) && a.length === n && a.ever
 export function cleanFlight(k, sys) {
   if (!k || k.v !== 1 || !Object.prototype.hasOwnProperty.call(sys.by, k.near) || !nums(k.rel, 3, sys.sight ? 1e15 : 1e12) || !nums(k.eye, 4)) return null;
   const F = createFlight({ near: k.near, rel: k.rel, eye: qnorm(k.eye), kind: String(k.kind || 'skiff') }), J = k.journey;
-  const b = sys.by[k.near], d = len(F.rel); if (d < b.r + lowest(b)) F.rel = d > 1 ? F.rel.map((x) => x * (b.r * 2) / d) : [0, 0, b.r * 2];
+  const b = sys.by[k.near], d = len(F.rel); if (highOver(sys, b, add(b.at, F.rel)) < lowest(b) - 1e-3) F.rel = d > 1 ? F.rel.map((x) => x * (b.r * 2) / d) : [0, 0, b.r * 2];
   if (J && Object.prototype.hasOwnProperty.call(sys.by, J.to) && Array.isArray(J.path) && [2, 3].includes(J.path.length) && J.path.every((p) => nums(p, 3)) && nums(J.end, 3) && nums(J.ramp, 2) && [J.long, J.left, J.arrives].every(Number.isFinite)) {
     // no way of light takes less than light does
     const long = J.path.slice(1).reduce((s, p, i) => s + len(sub(p, J.path[i])), 0);
