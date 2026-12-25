@@ -401,6 +401,7 @@ export function createFightArt(scene, { lite = false } = {}) {
         if (ev.type === 'hit') { if (ev.kind === 'torch') burst(at, W_BODY, 3, 2.5, 1.5); else burst(at, ev.kind === 'parry' ? PLASMA : new THREE.Color(1, 0.9, 0.75), ev.kind === 'charged' ? 30 : 16, ev.kind === 'charged' ? 9 : 6); }
         else if (ev.type === 'spark') burst(at, ev.level ? levelCol(ev.level) : PLASMA, 10, 4);
         else if (ev.type === 'deflect' || ev.type === 'parry') burst(at, PLASMA, ev.type === 'parry' ? 26 : 12, 6);
+        else if (ev.type === 'ward') { burst(at, new THREE.Color(1, 0.86, 0.95), 30, 6, 1.5); burst(at, new THREE.Color(1, 1, 1), 12, 3, 1); }
         else if (ev.type === 'splash') { drop(at[0], at[2], ev.size || 0.15); burst([at[0], WATER + 0.02, at[2]], new THREE.Color(0.7, 0.85, 1), 6, 2.5, 2.5); }
         else if (ev.type === 'spawn') drop(at[0], at[2], 0.3);
         else if (ev.type === 'bind') burst(at, GOLD, 18, 4, 1);

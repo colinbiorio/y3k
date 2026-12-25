@@ -50,7 +50,7 @@ const SITE = `http://localhost:${sitePort}`;
 const server = spawn(process.execPath, ['server.mjs'], {
   cwd: ROOT, stdio: 'ignore',
   env: { ...process.env, PORT: String(sitePort), DATA_DIR: join(tmp, 'data'), FOUNDER_PASSWORD: PASSWORD, CODE_ROLLOUT: 'all', ANTHROPIC_API_KEY: '', RENDER: '',
-    Y3K_APP_DOWNLOADS: 'https://github.com/colinbiorio/y3k/releases/latest/download' },
+    Y3K_APP_DOWNLOADS: 'https://github.com/colinbiorio/yearthreethousand/releases/latest/download' },
 });
 for (let i = 0; i < 100; i++) { try { if ((await fetch(`${SITE}/api/health`)).ok) break; } catch { /* booting */ } await new Promise((r) => setTimeout(r, 150)); }
 // the person: an account like any other, made the way the entrance makes one

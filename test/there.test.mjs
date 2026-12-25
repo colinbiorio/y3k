@@ -20,7 +20,7 @@ const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const G = (o = {}) => ({ place: 'island', light: 'dusk', body: 'robot', p: [SHAPE.arrive.x, 2, SHAPE.arrive.z], yaw: SHAPE.arrive.facing, beside: true, at: 'beside', doing: 'walk', high: 0, bots: 0, near: [], folk: 0, ...o });
 
 ok('the lists are the game\'s own: its places, lights, bodies, buildings, ships and peaks', () => {
-  assert.deepEqual(Object.keys(T.PLACES), KEPT); assert.deepEqual(Object.keys(T.LIGHTS).sort(), [...LIGHT_NAMES].sort()); assert.deepEqual([...T.BODIES].sort(), [...KIND_IDS].sort());
+  assert.deepEqual(Object.keys(T.PLACES).sort(), ['space', ...KEPT].sort()); assert.deepEqual(Object.keys(T.LIGHTS).sort(), [...LIGHT_NAMES].sort()); assert.deepEqual([...T.BODIES].sort(), [...KIND_IDS].sort());
   for (const k of [...Object.keys(BUILT), ...Object.keys(SHIP)]) assert.ok(T.THINGS.includes(k), k);
   assert.deepEqual(SIGHTS, SHAPE.peaks.map((p) => [p.name, p.x, p.z]));
 });
@@ -81,6 +81,10 @@ ok('it goes only with a line said there, from its own person\'s home, and nothin
   const m = read('src/main.js'), s = read('server.mjs');
   assert.ok(m.includes('const there = hosting && browse ? thereOf(social.there()) : null;')); assert.equal(s.split('const thereHere = browses ? thereFrom(thereAsked) : null').length, 3);
   assert.ok(s.includes('if (there?.beside && out?.walk) o.walk = out.walk;'));
+});
+ok('in a fight it is told what its body does there, and only there', () => {
+  assert.match(THERE_HINT('Ann', thereOf(G({ bots: 2, turned: 3 }))), /2 bots are fighting Ann\. You strike nothing.*turned 3 so far/);
+  assert.ok(!THERE_HINT('Ann', thereOf(G({ bots: 2, turned: 0 }))).includes('so far')); assert.equal(thereOf(G({ bots: 0, turned: 3 })).turned, undefined); assert.equal(thereOf(G({ bots: 1, turned: 3, beside: false })).turned, undefined);
 });
 ok('its own eyes: only when asked what it sees, only beside them, never in the town', () => {
   for (const t of ['what do you see?', 'look at that', 'what is this place', 'isn’t it beautiful', 'What’s over there?', 'describe the view']) assert.ok(asksToSee(t), t);

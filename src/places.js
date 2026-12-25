@@ -8,13 +8,14 @@
 // A few lines in the language itself change the place they are in at once, and
 // nothing is asked of a mind for it: dusk can fall in the middle of a sentence.
 import { isChange, placeWhole, placeWith, readPlace } from './place.mjs';
+import { readWalk } from './walk.mjs';
 import { FIRST_PLACES } from './first-places.mjs';
 import { colorOf } from './tags.mjs';
 
 const HERE = 'y3k.place';        // the one they are in, so that a page that opens can put it up before it has asked anybody
 const DRAFT = 'own:new';
 const SETTLED_MS = 5000;         // from its last line to all of it standing (place-stage.js fades each piece in)
-const LOOKS = 'y3k.place.looks';
+const LOOKS = 'y3k.place.looks', WALKED = 'y3k.place.walked';
 /** Does it look at each place it makes, and mend it? One more call on its person's mind, so it can be turned off. */
 export const looks = () => { try { return localStorage.getItem(LOOKS) !== '0'; } catch { return true; } };
 export const setLooks = (on) => { try { localStorage.setItem(LOOKS, on ? '1' : '0'); } catch { /* private mode */ } };
@@ -62,7 +63,13 @@ export function createPlaces({ body, fields, said, note, enter, here = () => tru
     try { const j = await call('GET'); if (!Array.isArray(j?.places)) return; mine = j.places.map(mineOf); for (const p of mine) if (p.id !== room()) put(p.id, p.text); else if (p.text !== shown(p.id)) put(p.id, p.text); tell(); } catch { /* offline: what is here stays */ }
   }
   const shown = (id) => { try { const p = JSON.parse(localStorage.getItem(HERE) || 'null'); return p?.id === id ? p.text : null; } catch { return null; } };
-  function go(p) { put(p.id, p.text); store(p); enter(p.id); }
+  function go(p) { put(p.id, p.text); store(p); enter(p.id); canWalk(); }
+  // Said once in this browser, when a place has stood for a while and nobody has moved in it.
+  function canWalk() {
+    try { if (localStorage.getItem(WALKED)) return; } catch { return; }
+    setTimeout(() => { if (!here() || doc.hidden || !body.walk?.here || job) return; try { if (localStorage.getItem(WALKED)) return; localStorage.setItem(WALKED, '1'); } catch { return; } if (body.walk.here.out) return;
+      note(matchMedia('(pointer: coarse)').matches ? 'You can walk here. Drag to look about; tap twice where you want to go.' : 'You can walk here. Drag to look about; click twice where you want to go, or scroll.'); }, 9000);
+  }
 
   // ---- a few lines of the one that is on, written again -----------------------
   async function change(lines) {
@@ -122,7 +129,7 @@ export function createPlaces({ body, fields, said, note, enter, here = () => tru
     if (picture) picture = await redrawn(picture) || picture;
     const { done, why } = await write({ wish, now: now && !picture ? now.text : '', said: said(), ...(picture ? { picture } : {}) }, mineNow, (add) => { text += add; const n = placeWhole(text); if (n > cut) { cut = n; show(text.slice(0, n)); } });
     if (job === mineNow) job = null;
-    if (done) { const p = mineOf(done); mine = [p, ...mine].slice(0, 24); put(p.id, p.text); tell(); if (!up || room() === DRAFT) { if (here()) go(p); } note(`${p.title}. It is kept: it can be gone back to by name.`); setTimeout(() => look(p, wish, picture), SETTLED_MS); return true; }
+    if (done) { const p = mineOf(done); mine = [p, ...mine].slice(0, 24); put(p.id, p.text); tell(); if (!up || room() === DRAFT) { if (here()) go(p); } note(`${p.title}. It is kept: it can be gone back to by name.`); setTimeout(() => look(p, wish, picture), SETTLED_MS); canWalk(); return true; }
     if (up && room() === DRAFT) enter(leftFrom === DRAFT ? 'room' : leftFrom);          // half a place is not left standing
     note(why === 'key' ? 'It cannot make a place until it has a mind to think with.' : why === 'limit' ? 'Its plan or key is at its limit for now, so the place was not made.' : 'The place did not come out this time.');
     return false;
@@ -141,6 +148,14 @@ export function createPlaces({ body, fields, said, note, enter, here = () => tru
   async function ask(wish, picture = null) {
     const w = String(wish || '').trim(); if (!w && !picture) return false;
     if (/^(undo|as it was|put it back)$/i.test(w) && !picture) return undo();
+    // going somewhere in it (walk.mjs), alone or with lines that change it: `sun -20 2; walk pier`
+    if (!picture && /\bwalk\b/i.test(w)) {
+      const lines = w.split(/\n|;/).map((s) => s.trim()).filter(Boolean), rest = lines.filter((l) => !readWalk(l)), walks = lines.filter((l) => readWalk(l));
+      if (walks.length && (!rest.length || isChange(rest.join('\n')))) {
+        const went = here() && walks.map((l) => body.walk?.say(l)).some(Boolean); if (rest.length) return change(rest.join('\n')); if (went) return true;
+        if (find(room()) && walks.every((l) => !/\s\S+\s+\S+$/.test(l.replace(/\b(to|the)\s+/gi, '')))) { note('There is nothing here by that name.'); return false; }
+      }
+    }
     if (isChange(w) && await change(w)) return true;
     if (picture) return make(w.replace(/\s+/g, ' '), picture);
     const name = plain(w), known = [...mine, ...FIRST_PLACES].find((p) => plain(p.title) === name);
