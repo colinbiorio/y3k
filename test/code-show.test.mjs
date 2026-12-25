@@ -297,7 +297,8 @@ const A = 'A'.repeat(20) + 'aaaaaaaaaaaa', B = 'B'.repeat(20) + 'bbbbbbbbbbbb';
 
 try {
   await ok('the coder shows one from its folder; its own account\'s page is given it, and no other', async () => {
-    assert.equal(VERSION, '0.3.64');
+    // (an engine that has the tool: 0.3.64 or a later one; the number itself is pinned where the engine's is, consent.test)
+    assert.ok(VERSION.split('.').map(Number).reduce((a, n) => a * 1000 + n, 0) >= 3064, VERSION);
     assert.equal((await engine.handle({ cmd: 'workspace.open', path: repo })).ok, true);
     const r = await engine.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask', owner: A });
     assert.equal(r.ok, true, r.error);
