@@ -5,7 +5,14 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **What your AI builds can turn, bend and burn** (`src/game/things/hinge.js`, `bend.js`, `fire.js`,
+- **2026-12-25** (latest) — **Anything a newcomer asks for, and building on the Moon and Mars** (`src/build.mjs`,
+  `src/game/things/`; GAME.md "Fifty things asked for", "Building on the Moon and Mars"). Fifty different things were asked of
+  real Claudes, from a chair to a dragon, and what came out wrong was mended: every foot bears its own weight, stone drawn
+  into stone is one block, ropes hang freely, a rung drawn a hand off meets its ladder, and a joint a little too weak is braced
+  as the thing goes up, and said. Slides are slid down, a stretched cloth bounces whoever jumps on it, and a tower may be 40 m
+  high. On the Moon and Mars a thing weighs what it would there, nothing burns, sails stand still, and on the Moon nothing is
+  heard. Its AI is told so. Tests: `test/build-else.test.mjs`.
+- **2026-12-25** — **What your AI builds can turn, bend and burn** (`src/game/things/hinge.js`, `bend.js`, `fire.js`,
   `fire-art.js`; GAME.md "What turns, bends and burns"). Carts roll, doors swing, and the wind turns a mill's sails. A plank
   gives under a foot, and one too thin snaps. Wood, thatch and cloth burn as their stuff does, with flames, smoke and light,
   and can be put out; nothing is lit unless it is asked for. The board key takes hold of a thing: a light one is carried, a
