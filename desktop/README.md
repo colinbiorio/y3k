@@ -170,7 +170,7 @@ gh release create v1.1.0 dist/*.dmg dist/*.zip dist/*.exe dist/*.AppImage --draf
    `y3k://code` link in Safari with the app closed, and again with it open.
 5. `gh release edit v1.1.0 --draft=false`.
 
-Then `https://github.com/colinbiorio/y3k/releases/latest` is the download link
+Then `https://github.com/colinbiorio/yearthreethousand/releases/latest` is the download link
 (for anyone but the founder, only if the repository's releases are public).
 
 **The site's download button.** The y3kode screen opens with *y3kode is better
@@ -179,7 +179,7 @@ Windows x64 or Arm, Linux x64 or Arm), picks that build, and offers the other
 five. It needs one setting on the server — the folder the six files are in:
 
 ```sh
-Y3K_APP_DOWNLOADS=https://github.com/colinbiorio/y3k/releases/latest/download
+Y3K_APP_DOWNLOADS=https://github.com/colinbiorio/yearthreethousand/releases/latest/download
 ```
 
 `latest/download/<name>` always serves the newest release's file of that name,
