@@ -107,7 +107,7 @@ const ACCOUNT_KEYS = [THREAD_KEY, 'y3k.brain', KEYS_KEY, 'y3k.brainPick', 'y3k.b
   // (src/notice-words.mjs, src/code/away.mjs): each is a yes the next person here gives for themselves
   'y3k.notices.kode', 'y3k.notices.coder', 'y3k.kode.touched', 'y3k.notices.show', 'y3k.notices.shownT',
   'y3k.hearing.breakin',
-  'y3k.consent.sound-how', 'y3k.hearing.how', 'y3k.hearing.sound',   // that how a line was said may go with it (sound.mjs), or that it may not
+  'y3k.consent.sound-how', 'y3k.consent.sound-how2', 'y3k.hearing.how', 'y3k.hearing.sound',   // that how a line was said may go with it (sound.mjs), or that it may not
   'y3k.consent.lived', 'y3k.lived'];   // that what it lived in lucid may go with a line (lived.mjs), or that it may not
 const ACCOUNT_PREFIXES = ['y3k.voicekey'];   // y3k.voicekey and y3k.voicekey.<service> (voice.js)
 const OWNER_KEY = 'y3k.owner';
