@@ -427,8 +427,9 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
     const clocks = { graceMs: 100, idleMs: 300, retryMs: 500, restartMs: 200, busyMs: 150 };
     const allow = (en) => (e) => { if (e.type === 'permission.request') en.handle({ cmd: 'permission.answer', sid: e.sid, requestId: e.requestId, decision: 'allow', owner: 'account-a-tag-0001' }); };
     const names = async (en, id) => (await en.orb.rpc(id, rpc('tools/list'))).result.tools.map((t) => t.name);
+    const spawned = () => rowsOf(LOGB).filter((x) => x.kind === 'spawn');
     const WITH = ['orb', 'journal', 'noticed', 'recall', 'checklist', 'earlier', 'show'];
-    const first = createEngine({ store: createStore(dir), consent: fixedConsent(true), env: envB, bins: { claude: FAKE }, keep: clocks });
+    const first = createEngine({ store: createStore(dir), consent: fixedConsent(true), env: envB, bins: { claude: FAKE }, openUrl: async () => ({ ok: true }), keep: clocks });
     const seen = [];
     first.subscribe((e) => { seen.push(e); allow(first)(e); });
     assert.equal((await first.handle({ cmd: 'workspace.open', path: repo })).ok, true);
@@ -436,19 +437,24 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
     const st = await first.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask', self: SELF(), owner: A, owner: A });
     assert.equal(st.ok, true, st.error);
     await first.handle({ cmd: 'session.send', sid: st.sid, text: 'hello', owner: A });
-    await until(() => readIndex(createStore(dir)).find((x) => x.sid === st.sid)?.providerSessionId, 'its own id, to be picked up by');
+    // (its first turn whole: the coder has started and has a conversation of its own to be picked up by)
+    await until(() => spawned().length === 1 && readIndex(createStore(dir)).find((x) => x.sid === st.sid)?.providerSessionId, 'the coder started, with a conversation of its own to be picked up by');
     assert.deepEqual(await names(first, st.sid), WITH);
     await first.handle({ cmd: 'session.stop', sid: st.sid, owner: A });
-    await until(() => seen.some((e) => e.type === 'session.ended' && e.sid === st.sid), 'it ended');
+    await until(() => seen.some((e) => (e.type === 'session.ended' || (e.type === 'session.state' && e.state === 'ended')) && e.sid === st.sid), 'it ended');
     assert.equal((await first.handle({ cmd: 'keep.set', on: true, sid: st.sid, owner: A })).ok, true);
     first.shutdown();
     await new Promise((r) => setTimeout(r, 300));
+    const before = spawned().length;
 
     // the next engine: another account's page answers first and is refused; the account's own is taken
-    const next = createEngine({ store: createStore(dir), consent: fixedConsent(true), env: envB, bins: { claude: FAKE }, keep: clocks, selfWantMs: 4000 });
+    const next = createEngine({ store: createStore(dir), consent: fixedConsent(true), env: envB, bins: { claude: FAKE }, openUrl: async () => ({ ok: true }), keep: clocks, selfWantMs: 4000 });
     const live = [], answers = [];
+    let toolsBack = null;
     next.subscribe(async (e) => {
       live.push(e); allow(next)(e);
+      // (the stand-in coder ends with its turn: its tools are asked for as it starts, and the switch goes off so it is picked up once)
+      if (e.type === 'session.started' && e.prior === st.sid) { toolsBack = names(next, e.sid); next.handle({ cmd: 'keep.set', on: false, owner: A }); }
       if (e.type !== 'self.want' || answers.length) return;
       answers.push('asked');
       assert.equal(e.sid, st.sid, 'asked about the conversation it picks up');
@@ -460,31 +466,31 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
     const back = await until(() => live.find((e) => e.type === 'session.started' && e.prior === st.sid), 'picked up');
     await until(() => answers.length === 5, 'the answers');
     assert.deepEqual(answers.slice(1).map((r) => r.ok), [false, false, true, false], 'another account, no memory, the one taken, one too many');
-    assert.deepEqual(await names(next, back.sid), WITH, 'the memory\'s tools are the coder\'s again');
-    const spawns = await until(() => { const sp = rowsOf(LOGB).filter((x) => x.kind === 'spawn' && x.argv.includes('--append-system-prompt-file')); return sp.length && existsSync(fileArg(sp[sp.length - 1])) && sp; }, 'its private file');
-    const text = readFileSync(fileArg(spawns[spawns.length - 1]), 'utf8');
-    assert.match(text, /long: I came back after the restart\./);
-    assert.ok(!/Somebody else|Too late/.test(text));
+    assert.deepEqual(await toolsBack, WITH, 'the memory\'s tools are the coder\'s again');
+    // (the stand-in coder ends with its turn and its private file goes with it: the engine's own row says which memory it carries)
+    const again = await until(() => spawned().slice(before)[0], 'the coder picked up');
+    assert.ok(again.argv.includes('--append-system-prompt-file'), 'with its memory in a private file');
+    assert.equal(readIndex(createStore(dir)).find((x) => x.sid === back.sid)?.selfV, 'v2bbbbbb', 'the account\'s own answer, not another\'s nor a late one');
     const tail = await next.handle({ cmd: 'audit.tail', n: 200, owner: A });
     assert.ok(tail.entries.some((a) => a.kind === 'self.back' && a.got === true && a.sid === st.sid), 'the audit says it came back');
     const aDir = createStore(dir).auditDir;
     const audit = readdirSync(aDir).map((f) => readFileSync(join(aDir, f), 'utf8')).join('\n');
     assert.match(audit, /self\.back/);
-    assert.ok(!/I came back after the restart/.test(audit), 'the memory is never in the audit');
-    await next.handle({ cmd: 'keep.set', on: false, owner: A });
+    assert.ok(!/I came back after the restart|Somebody else entirely/.test(audit), 'the memory is never in the audit');
     await next.handle({ cmd: 'session.stop', sid: back.sid, owner: A });
-    await until(() => live.some((e) => e.type === 'session.ended' && e.sid === back.sid), 'it ended again');
-    assert.equal((await next.handle({ cmd: 'keep.set', on: true, sid: back.sid, owner: A })).ok, true);
+    await until(() => !next.hello().sessions.some((x) => x.sid === back.sid), 'it ended again');
+    const on2 = await next.handle({ cmd: 'keep.set', on: true, sid: back.sid, owner: A });
+    assert.equal(on2.ok, true, on2.error);
     next.shutdown();
     await new Promise((r) => setTimeout(r, 300));
 
     // and with nobody to answer (no page, or one where it is switched off): it goes on without, as before
-    const alone = createEngine({ store: createStore(dir), consent: fixedConsent(true), env: envB, bins: { claude: FAKE }, keep: clocks, selfWantMs: 700 });
+    const alone = createEngine({ store: createStore(dir), consent: fixedConsent(true), env: envB, bins: { claude: FAKE }, openUrl: async () => ({ ok: true }), keep: clocks, selfWantMs: 700 });
     const lone = [];
-    alone.subscribe((e) => { lone.push(e); allow(alone)(e); if (e.type === 'self.want' && !lone.said) { lone.said = true; alone.handle({ cmd: 'self.give', ask: e.id, none: true, owner: A }); } });
+    let toolsLone = null;
+    alone.subscribe((e) => { lone.push(e); allow(alone)(e); if (e.type === 'session.started' && e.prior === back.sid) { toolsLone = names(alone, e.sid); alone.handle({ cmd: 'keep.set', on: false, owner: A }); } if (e.type === 'self.want' && !lone.said) { lone.said = true; alone.handle({ cmd: 'self.give', ask: e.id, none: true, owner: A }); } });
     const b2 = await until(() => lone.find((e) => e.type === 'session.started' && e.prior === back.sid), 'picked up without');
-    assert.deepEqual(await names(alone, b2.sid), ['orb', 'earlier', 'show']);
-    await alone.handle({ cmd: 'keep.set', on: false, owner: A });
+    assert.deepEqual(await toolsLone, ['orb', 'earlier', 'show']);
     await alone.handle({ cmd: 'session.stop', sid: b2.sid, owner: A });
     alone.shutdown();
   });
