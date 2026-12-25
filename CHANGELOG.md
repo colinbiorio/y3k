@@ -5,7 +5,16 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **It offers to build only where things are built** (`src/game/view.js` canBuild). In the ancient city, the
+- **2026-12-25** (latest) — **The coder can show you a picture** (y3kode 0.3.64). Until now the coder in kode could only
+  say where a picture was: one written in a reply is drawn as a link. It has a tool, `show`, that names a picture file
+  on the computer. y3kode checks that it is a picture (png, jpg, gif or webp, told by its first bytes; 8 MB at most),
+  keeps a copy in its own folder, and the conversation draws it where it was shown, with a line about it. A press opens
+  it large, and Esc puts it away without stopping the work. The copy is kept so that what was shown stays what was
+  shown (a screenshot is written over by the next one): two hundred at most, a month each. Only a page of the account
+  the conversation belongs to is given it, the coder is handed nothing of the file back, and nothing leaves the
+  computer. The presence's hands do not have it. It needs "update y3kode". `y3k-code/show.mjs`, `y3k-code/orb.mjs`,
+  `src/code/render/items.js`; `test/code-show.test.mjs`.
+- **2026-12-25** — **It offers to build only where things are built** (`src/game/view.js` canBuild). In the ancient city, the
   town and space the message box no longer says "build a swing…".
 - **2026-12-25** — **Water that turns a wheel, and things that sound when they are struck** (`src/game/things/stream.js`,
   `voice.js`; GAME.md "Water that runs, and things that sound"). A design may have a stream, led from higher ground, that falls and pushes
