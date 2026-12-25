@@ -52,7 +52,7 @@ export const FRESH = {
   dart: { paint: 'graphite', trim: 'copper', marks: 'stripes', finish: 'satin', fins: 'blade', drive: 'blue' },
   dhow: { paint: 'clay', trim: 'gold', marks: 'plain', finish: 'weathered', fins: 'blade', drive: 'gold' },
   ark: { paint: 'snow', trim: 'steel', marks: 'orbits', finish: 'matte', fins: 'blade', drive: 'jade' },
-  carrier: { paint: 'sandstone', trim: 'bronze', marks: 'plain', finish: 'weathered', fins: 'blade', drive: 'blue' },
+  carrier: { paint: 'sandstone', trim: 'bronze', marks: 'plain', finish: 'matte', fins: 'blade', drive: 'blue' },
 };
 const kindIs = (k) => (SHIP_KINDS.includes(k) ? k : 'skiff');
 export const freshLook = (kind) => ({ ...FRESH[kindIs(kind)] });
