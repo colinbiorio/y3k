@@ -5,7 +5,13 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **The newest parts, tried as a stranger would.**
+- **2026-12-25** (latest) — **A hologram is ready sooner, and never asks too much.**
+  Its arithmetic is made into functions once (`src/holo.mjs` `asFn`), its
+  rehearsal rests about every millisecond of work, and one film may ask only so
+  much of whoever watches it (`HOLO_MAX_WORK`, four times the heaviest real one
+  so far). Past that the rest of a scene's movement is left out, and the page
+  says so in a line.
+- **2026-12-24** — **The newest parts, tried as a stranger would.**
   Recovery codes, the copy of your data, shared holograms, places, the endless
   performance and cutting in, on a private server with made-up people
   (`auth.mjs`, `server.mjs`). A recovery code now ends when the password it was
