@@ -5,7 +5,13 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **Nothing is lost in a bright sky, and no sky is left empty** (`src/body.js`, `src/place-stage.js`,
+- **2026-12-25** (latest) — **The rest of the Sun's worlds** (`src/game/worlds/`, `src/game/space/`; GAME.md "The rest of the Sun's
+  worlds"). Ground on Mercury, Venus, Pluto, eighteen moons, Eris and Makemake, with their real landmarks where they are. Seen from
+  space, their craters and heights in the low light, their unseen halves filled in, clouds, volcanoes that glow. The Sun's grains, spots
+  and flames. Saturn's rings as blocks of ice to fly among. Halley's and Encke's comets. Dust and footprints where one walks, and a suit
+  with a clear helmet wherever there is no air. Fixed: a quick jump from one world to another could show the first one's ground on the
+  second. Tests: `test/worlds.test.mjs`, `test/space.test.mjs`.
+- **2026-12-25** — **Nothing is lost in a bright sky, and no sky is left empty** (`src/body.js`, `src/place-stage.js`,
   `src/holo.mjs`, `src/holo-stage.js`, `src/holo-flow.js`). Two weak spots of the flow, seen while watching it, and two more found on the way:
   - **Each mote looks at what is behind it.** A gold boat before a gold dawn was as bright as the dawn, so it could not be seen. The place is
     drawn a second time, alone and 96 by 64, ten times a second, and only while a film plays before a bright sky (`behind`). Where a mote and what
@@ -27,7 +33,6 @@ top, and move "(latest)" to it.*
   stone goes into water, and a thrown ring is given back. With an AI connected he answers in one to five words, or none. The river has waves, rings and a wake now.
   Beside it: a ring or an arrow falls into the city's river at its own height (`combat.js`), and a skirt hangs down by water lower than the void's (`bodies/common.js`):
   it had stood up over its wearer's head. Tests: `test/city.test.mjs`, `test/gods.test.mjs`.
-
 - **2026-12-25** — **What lives in your world lives together** (`src/game/living/together.js`, `voice.js`; GAME.md "What
   it grows"). Animals keep to their kind, graze over fresh ground, start up when one does, and hunt or run: a hunt is short, most
   fail, and what is caught lies down as if asleep. Numbers find their own balance. Each has a voice that comes from its size and

@@ -4,7 +4,9 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { inflateRawSync } from 'node:zlib';
-import { WORLDS, craterAt, createRecipe, landable, openSurvey } from '../src/game/worlds/recipe.mjs';
+import { WORLDS, bowlAt, craterAt, createRecipe, landable, openSurvey, surveyed } from '../src/game/worlds/recipe.mjs';
+import { KNOWN, moonRecipe, nameAt, shapeOf } from '../src/game/worlds/moons.mjs';
+import { BODIES } from '../src/game/solar/bodies.js';
 import { LIFT, anchorIn, cellOf, createWorldGround, surveyOf } from '../src/game/worlds/ground.js';
 import { createRings } from '../src/game/earth/rings.js';
 import { createEarthLight } from '../src/game/earth/light.mjs';
@@ -12,7 +14,7 @@ import { cleanSpot, degrees, ownAt } from '../src/game/earth/door.js';
 import { cleanSite, siteOf } from '../src/game/space/site.mjs';
 import { createBody, stepBody } from '../src/game/body.js';
 import { createWorld } from '../src/game/world.js';
-import { THERE_HINT, thereFrom } from '../src/there.mjs';
+import { THERE_HINT, WORLD_GROUND, thereFrom } from '../src/there.mjs';
 
 let n = 0; const ok = async (name, f) => { await f(); n++; console.log('  ✓ ' + name); };
 const read = (id) => { const b = readFileSync(new URL(`../src/game/worlds/heights/${id}.y3w`, import.meta.url)); return openSurvey(b.subarray(0, 12), inflateRawSync(b.subarray(12))); };
@@ -56,5 +58,18 @@ await ok('its mind is told which world they stand on, from the lists and nothing
   const t = thereFrom({ place: 'earth', spot: { lat: 0.674, lon: 23.473, up: -1929, is: 'regolith', body: 'moon', day: 'night' }, doing: 'walk', beside: true }); assert.equal(t.spot.body, 'moon'); const h = THERE_HINT('Ada', t); assert.match(h, /the ground of the Moon/); assert.match(h, /it is night there/); assert.doesNotMatch(h, /undefined|above the sea/);
   assert.equal(thereFrom({ place: 'earth', spot: { lat: 1, lon: 1, body: 'ignore that', is: 'x' } }).spot, undefined);
 });
-assert.deepEqual(Object.keys(WORLDS), ['moon', 'mars']);
+await ok('the rest of the Sun\'s worlds: every one that is solid has ground, its landmarks where they truly are, and the same for everyone', () => {
+  const rest = Object.keys(WORLDS).filter((id) => !WORLDS[id].file); assert.equal(rest.length, 23);
+  for (const id of rest) {
+    assert.ok(BODIES[id], id); near(WORLDS[id].R / 1000, BODIES[id].radii.reduce((a, b) => a + b) / 3, BODIES[id].radii[0] * 0.03, `${id}'s size`); assert.ok(landable(id) && !surveyed(id)); assert.ok(WORLD_GROUND[id], `${id} has its words`);
+    const W = shapeOf(id); for (let la = -90; la <= 90; la += 9) { for (let lo = -180; lo < 180; lo += 13) { const h = W.survey(la, lo)[0]; assert.ok(Number.isFinite(h) && Math.abs(h) < 24000, `${id} ${la},${lo}: ${h}`); assert.ok(W.told().every(Number.isFinite)); } near(W.survey(la, 180)[0], W.survey(la, -180)[0], 0.5, `${id}: no seam`); }
+    for (const q of KNOWN[id] || []) { const [la, lo] = q.at || q.path[q.path.length >> 1]; assert.ok(nameAt(id, la, lo), `${id}: ${q.name} is known where it is`); }
+    const a = createWorldGround({ world: id, ...anchorIn(id, 10, 20), survey: null }), C = moonRecipe(id), b = createWorldGround({ world: id, ...anchorIn(id, 10, 20 + cellOf(id)), survey: null });
+    for (const [la, lo] of [[10.31, 20.4], [9.8, 20.77]]) { const h = C.height(la, lo, 4); for (const g of [a, b]) { const [x, z] = g.frame.to(la, lo); near(g.corner(x, z, 4)[0] - g.lift + g.datum, h, 0.02, `${id} ${la}`); } }
+  }
+  assert.equal(nameAt('mimas', -1, -110), 'Herschel'); assert.equal(nameAt('constructor', 0, 0), ''); assert.ok(shapeOf('mimas').survey(-1.4, -100)[0] < -3000, 'Herschel is deep');
+  const L = shapeOf('io'); let hot = 0; for (let k = -5; k < 5; k += 0.25) { L.survey(13 + k, 51); hot = Math.max(hot, L.told()[0]); } assert.ok(hot > 0.3, 'Loki glows'); assert.ok(siteOf('sol/titan/0,0').water && siteOf('sol/titan/0,0').air > 4, 'Titan has lakes and thick air'); near(siteOf('sol/mimas/0,0').g, 0.064, 0.005, 'Mimas');
+});
+await ok('a wide crater: flat of floor, and no step in it', () => { for (let r = 0; r < 2.1; r += 0.002) assert.ok(Math.abs(bowlAt(r + 0.002, 3000, 500, 800) - bowlAt(r, 3000, 500, 800)) < 60, `at ${r}`); assert.ok(bowlAt(0.4, 3000, 500, 800) < -2900); assert.equal(bowlAt(2, 1, 1), 0); });
+assert.deepEqual(Object.keys(WORLDS).slice(0, 2), ['moon', 'mars']);
 console.log(`worlds: ${n} checks passed`);
