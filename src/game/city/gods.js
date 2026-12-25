@@ -197,6 +197,8 @@ export async function createGods({ root, lite = false, sheets = null, lamp = nul
     },
     /** Who would hear somebody who spoke now: { id, name, d } or null. */
     near() { const S = N.S, dn = flat(S.p, who.p) - S.size * 0.3, dm = flat(M.S.p, who.p), da = who.indoor ? 999 : Math.max(0, A.centre.distanceTo(who.head) - 9); if (who.inHall && dm < 9 && dm < dn + 3) return { id: 'medjat', name: NAMES.medjat, d: dm }; if (dn < 6.5 && Math.abs(S.p.y - who.p.y) < 4) return { id: 'nedjem', name: NAMES.nedjem, d: dn }; if (da < 60) return { id: 'ashat', name: NAMES.ashat, d: da }; return null; },
+    /** What else is so just now, in the words their minds are told it with (gods.mjs SEEN). */
+    seen() { const S = N.S, w = []; if (S.p.y < 1 && flat(S.p, M.pts[33]) < 1.1 && S.v < 0.1) w.push('scroll'); if (S.size > 2.4) w.push('large'); if (n.warm) w.push('fire'); else if (S.pose === 'lie') w.push('lying'); if (S.p.y > 1.8) w.push('ram'); if (!who.indoor && A.centre.distanceTo(who.head) < 45) w.push('over'); return w; },
     /** Somebody speaks to one of them: she turns to them and waits. `secs`: how long. */
     heed(id, secs = 20) { if (id === 'nedjem') { n.heed = secs; if (n.mode === 'go' && !n.leap) { n.mode = 'rest'; n.way = []; N.S.v = 0; N.S.pose = 'sit'; } n.t = Math.max(n.t, secs + 5); } else if (id === 'medjat') { m.heed = secs; m.down = 0; } else s.heed = secs; },
     think(id, on) { if (id === 'medjat') { M.S.think = on ? 1 : 0; } else if (id === 'nedjem') N.S.tailMad = on ? 0.4 : 0; else if (on) s.heed = Math.max(s.heed, 6); said[id] = on ? 'thinking' : null; },

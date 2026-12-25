@@ -115,7 +115,7 @@ function flames(time, glow) {
   m.uniforms.uTime = time; m.uniforms.uGlow = glow; const mesh = new THREE.Mesh(g, m); mesh.renderOrder = 6; return mesh;
 }
 
-export async function createCity({ renderer, lite = false, light = 'pale', own = false, tell = null }) {
+export async function createCity({ renderer, lite = false, light = 'pale', own = false, page = null }) {
   const scene = new THREE.Scene(), root = new THREE.Group(), geos = [], mats = [], time = { value: 0 }, drops = createDrops(DROPS); root.rotation.y = -AXIS; scene.add(root); root.updateMatrixWorld(true);
   let sky = null; try { sky = await import('../sky.js'); } catch (e) { console.error('[city] the sky could not be fetched', e); }
   let name = HOURS[light] ? light : 'pale', bias = 0, indoor = 1, gone = false, adoptN = 0;
@@ -145,8 +145,9 @@ export async function createCity({ renderer, lite = false, light = 'pale', own =
   // ---- its light
   const shades = createShades({ renderer, scene, lite }), light3 = createFill(); let mixed = '', mixAt = -1, level = { at: 1, open: 1 }, bodyAt = [0, 0, 0];
   loadLight().then((h) => { if (!gone) { light3.set(h); mixed = ''; } }, () => { /* until it is reckoned, the plain shares stand in (light.js) */ });
-  // ---- its gods (gods.js), once their bodies have come; `tell` hears what they do (speak.js)
-  let gods = null, dark = 0, seer = null; createGods({ root, lite, lamp: light3 }).then((g) => { if (gone) { g.dispose(); return; } gods = g; if (sheets.length && painted) g.M.sheets(sheets); }, (e) => console.error('[city] its gods could not come', e));
+  // ---- its gods (gods.js), once their bodies have come; and, on a page, how they are spoken to (speak.js) and heard (sounds.js)
+  let gods = null, dark = 0, seer = null, talk = null, heard = null;
+  createGods({ root, lite, lamp: light3 }).then(async (g) => { if (gone) { g.dispose(); return; } gods = g; if (sheets.length && painted) g.M.sheets(sheets); if (!page) return; const [T, H] = await Promise.all([import('./speak.js'), import('./sounds.js')]); if (gone) return; talk = T.createTalk({ ...page, gods: g, light: () => name }); heard = H.createVoices(page.play); }).catch((e) => console.error('[city] its gods could not come', e));
   const lum = (v) => 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
   function adoptAll() { scene.traverse((o) => { if (!o.isMesh || o.userData.city || o.userData.citySeen) return; let lit = false; for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (m && !m.transparent && m.blending === THREE.NormalBlending && (adopt(m) || m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshToonMaterial)) lit = true; if (lit) { o.userData.citySeen = true; o.layers.enable(LAYER.moving); } }); }
 
@@ -175,10 +176,12 @@ export async function createCity({ renderer, lite = false, light = 'pale', own =
       // the eye: under the roof it opens, by fires at night it closes; it takes a second or two
       if (air) { const [a, c] = toCity(camera.position.x, camera.position.z), k = underRoof(a, camera.position.y, c), open = (lum(S3) + lum(K3) * Math.max(0, dir.y)) / x, here = Math.max(1e-7, light3.level(a, camera.position.y, c, k > 0.5) / x + (1 - k) * (lum(K3) / x) * Math.max(0, dir.y) * 0.8); level = { at: here, open, k }; const want = Math.max(-7, Math.min(7.5, -Math.log2(here / Math.max(1e-7, open)) * (here < open ? 0.72 : 0.62))); bias += (want - bias) * Math.min(1, dt * 1.6); air.bias = bias; }
     },
-    live(dt, t, body) { bodyAt = body.p; if (gods) for (const e of gods.update(dt, t, body, seer, dark)) tell?.(e, gods); },
+    live(dt, t, body) { bodyAt = body.p; if (!gods) return; const e = gods.update(dt, t, body, seer, dark); talk?.step(dt, e, page.can?.() ?? true); heard?.step(dt, e, gods, body, page.yaw?.() ?? 0); },
+    /** Somebody asks to speak to whoever is near: true when there is one, and the field is open. */
+    speak: () => !!talk?.open(), get talk() { return talk; },
     // what the fight did this frame, before it is drawn: what comes at a god, and what she makes of it (view.js)
     fought(c, evs, body, aim) { gods?.fought(c, evs, body, aim); },
-    dispose() { gone = true; clock.back(); rest(renderer); shades.dispose(); light3.dispose(); statues.dispose(); gods?.dispose(); air?.dispose(); for (const t of sheets) t.dispose(); for (const g of geos) g.dispose(); for (const m of mats) m.dispose(); for (const o of Object.values(parts)) if (o.isInstancedMesh) o.dispose(); },
+    dispose() { gone = true; clock.back(); rest(renderer); shades.dispose(); light3.dispose(); statues.dispose(); talk?.dispose(); gods?.dispose(); air?.dispose(); for (const t of sheets) t.dispose(); for (const g of geos) g.dispose(); for (const m of mats) m.dispose(); for (const o of Object.values(parts)) if (o.isInstancedMesh) o.dispose(); },
   };
   return V;
 }

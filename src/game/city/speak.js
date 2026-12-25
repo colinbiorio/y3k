@@ -1,0 +1,125 @@
+// speak.js — SPEAKING TO A GOD OF THE CITY. A line when one of them is near enough to hear; a small field to say something in;
+// her answer under the picture, or in the sky if she is Ashat. She thinks with the visitor's own AI (/api/god, ../../gods.mjs),
+// and only when somebody speaks to her, or, once they have spoken before, when they come back or stop fighting.
+//
+// WHAT SHE KEEPS OF SOMEBODY STAYS ON THEIR DEVICE: the last things said, the short lines she wrote about them, how often they
+// came. It goes with an ask and nowhere else, it leaves with the account (../../brain.js), and one press forgets it.
+//
+// With nothing connected to think on, no words are put in her mouth: what is said then is about her, never by her.
+import { canLive, keyFields, noBrain, reloaded, whyLine } from '../../brain.js';
+import { GOD_IDS, GOD_SAY_MAX, NOTES_MAX, PAST_MAX, godName } from '../../gods.mjs';
+import { when, yearWords } from '../solar/clock.js';
+import { HALL, PYLON } from './plan.js';
+
+const KEY = 'y3k.gods', VISIT = 30 * 60e3, clip = (s, n) => String(s || '').slice(0, n);
+const CSS = `
+.city-talk { position: absolute; left: 50%; translate: -50% 0; bottom: calc(var(--hint-b, 150px) + 46px); z-index: 4; width: min(86vw, 620px); display: grid; gap: 8px; justify-items: center; text-align: center; pointer-events: none; }
+.city-talk > [hidden] { display: none; }
+.city-said { margin: 0; padding: 12px 20px 13px; border-radius: 18px; background: rgba(12, 10, 8, 0.5); backdrop-filter: blur(16px) saturate(1.2); -webkit-backdrop-filter: blur(16px) saturate(1.2); color: #fff; font-size: 1.16rem; line-height: 1.42; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8); box-shadow: inset 0 0 0 1px rgba(231, 196, 120, 0.34); }
+.city-said b { display: block; margin-bottom: 3px; font-size: 0.74rem; font-weight: 600; letter-spacing: 0.08em; color: #ecce8e; }
+.city-said i { color: rgba(255, 246, 226, 0.92); font-size: 0.98rem; }
+.city-said.new { animation: city-said 0.7s ease both; } @keyframes city-said { from { opacity: 0; transform: translateY(6px); } }
+.city-mine { margin: 0; padding: 4px 12px; border-radius: 12px; background: rgba(12, 10, 8, 0.42); color: rgba(255, 255, 255, 0.86); font-size: 0.84rem; }
+.city-ask { pointer-events: auto; display: grid; gap: 8px; width: min(100%, 520px); padding: 12px 14px; border-radius: 18px; background: rgba(16, 13, 10, 0.74); backdrop-filter: blur(20px) saturate(1.3); -webkit-backdrop-filter: blur(20px) saturate(1.3); box-shadow: inset 0 0 0 1px rgba(231, 196, 120, 0.4); color: #f4ecdc; }
+.city-ask label { font-size: 0.86rem; color: #f0d79e; }
+.city-ask div { display: flex; gap: 8px; }
+.city-ask input { flex: 1; min-width: 0; padding: 10px 14px; border: 0; border-radius: 12px; background: rgba(255, 255, 255, 0.12); color: #fff; font: inherit; font-size: 1rem; outline: none; } .city-ask input::placeholder { color: rgba(255, 246, 226, 0.6); } .city-ask input:focus-visible { box-shadow: 0 0 0 2px #e7c478; }
+.city-ask button { pointer-events: auto; border: 0; border-radius: 12px; padding: 0 16px; min-height: 40px; background: #e7c478; color: #241a08; font: inherit; font-size: 0.9rem; font-weight: 600; cursor: pointer; } .city-ask button:focus-visible, .city-near:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.city-ask small { font-size: 0.76rem; line-height: 1.4; color: rgba(244, 236, 220, 0.82); } .city-ask small button { min-height: 0; padding: 2px 4px; background: none; color: #f0d79e; font-size: inherit; font-weight: 500; text-decoration: underline; }
+.city-ask ul { margin: 0; padding: 0; list-style: none; text-align: left; font-size: 0.84rem; line-height: 1.45; display: grid; gap: 2px; } .city-ask li::before { content: '\\2014\\00a0'; color: #e7c478; }
+.city-near { pointer-events: auto; border: 0; padding: 7px 14px; border-radius: 16px; background: rgba(16, 13, 10, 0.62); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); color: #f4ecdc; font: inherit; font-size: 0.8rem; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(231, 196, 120, 0.4); } .city-near b { color: #f0d79e; font-weight: 600; }
+body:has(#game-yard:not([hidden])) .city-talk { visibility: hidden; }
+@media (max-width: 560px) { .city-talk { bottom: auto; top: calc(var(--hint-t, 118px) + 46px); width: calc(100vw - var(--hole-l, 16px) - var(--hole-r, 16px) - 12px); } .city-said { font-size: 1rem; padding: 9px 14px 10px; } .city-ask button, .city-near { min-height: 44px; } }
+@media (prefers-reduced-motion: reduce) { .city-said.new { animation: none; } }`;
+
+// what is said about them, by nobody, as they are seen to do it. (Not their words: those take a mind.)
+const ABOUT = {
+  nedjem: { first: 'Nedjem is not hurt · she is larger than she was', more: 'Nedjem is larger again', large: 'you cannot kill her · you can only go on making her larger', paw: 'Nedjem has put out a paw', fire: 'it is warm there · Nedjem has gone to lie down in it' },
+  ashat: { first: 'it went through a thousand swallows and touched none of them', round: 'Ashat comes down to look at you' },
+  medjat: { caught: 'Medjat has caught it', gave: 'she has given it back', arrow: 'the arrow is not there any more · Medjat writes it down', bell: 'the bell went through what is written on her, as wind goes over water', fire: 'her papyrus took the light, and did not burn', other: 'Medjat held up her hand' },
+};
+const DID = {
+  nedjem: { sit: 'she sits and looks at you', lie: 'she lies down', wash: 'she washes a paw', yawn: 'she yawns', blink: 'she closes her eyes at you, slowly', 'turn away': 'she turns her back to you', come: 'she comes to sit beside you', go: 'she gets up and goes', grow: 'she is larger than she was', shrink: 'she is the size of a cat again' },
+  ashat: { round: 'she comes down around you', rise: 'she goes up, out of reach', scatter: 'she bursts apart, laughing' },
+  medjat: { kneel: 'she kneels', write: 'she writes', point: 'she points at the wall', greet: 'she bows her head', offer: 'she holds out her hands', stop: 'she raises her hand', come: 'she comes closer', go: 'she goes back to her walls' },
+};
+const LIGHT = { pale: 'early in the afternoon', dusk: 'just after sunset', night: 'at night, under the stars' };
+
+/** Where somebody stands, in the words the gods know (gods.mjs PLACE_IDS). */
+export function placeOf(a, y, c) {
+  if (y > 16) return 'air'; if (a > HALL.a0 && a < HALL.a1 + 1 && Math.abs(c) < HALL.c + 1) return 'hall'; if (a >= PYLON.a0 && a <= PYLON.a1 && Math.abs(c) < 5) return 'gate';
+  if (a < -158) return 'landing'; if (a < 0 && Math.abs(c) < 16 && a <= -40) return 'way'; if (a < 0 && a > -40 && Math.abs(c) < 40) return 'court'; return 'beyond';
+}
+
+const blank = () => ({ visits: 0, last: 0, notes: [], past: [] });
+/** What each keeps of this visitor, read from their device: nothing in it is trusted to be whole. */
+export function readKept(text) {
+  let o = null; try { o = JSON.parse(text || 'null'); } catch { /* it begins again */ } const out = {}, str = (s, n) => (typeof s === 'string' ? s.slice(0, n) : '');
+  for (const id of GOD_IDS) { const k = o?.[id] || {}; out[id] = { visits: Math.max(0, Math.min(9999, k.visits | 0)), last: Number.isFinite(k.last) ? k.last : 0, notes: (Array.isArray(k.notes) ? k.notes : []).map((n) => str(n, 160)).filter(Boolean).slice(-NOTES_MAX), past: (Array.isArray(k.past) ? k.past : []).map((p) => ({ you: str(p?.you, GOD_SAY_MAX), her: str(p?.her, 460) })).filter((p) => p.her).slice(-PAST_MAX) }; }
+  return out;
+}
+
+export function createTalk({ root, gods, say = () => {}, key = () => 'R', touch = false, focus = () => {}, free = () => {}, storage = null, light = () => 'pale', beside = () => false, ask = null, now = () => Date.now(), doc = globalThis.document } = {}) {
+  let kept = readKept(read()), busy = null, up = null, upTill = 0, near = null, nearT = 0, clock = 0, quiet = 0, done = {}, foughtAt = -99, fought = 0, told = {}, gone = false, nearSaid = '', shownNear = {};
+  function read() { try { return storage?.getItem(KEY); } catch { return null; } } const keep = () => { try { storage?.setItem(KEY, JSON.stringify(kept)); } catch { /* private window: she forgets with the page */ } };
+  const style = doc.createElement('style'); style.textContent = CSS; doc.head.appendChild(style);
+  const el = doc.createElement('div'); el.className = 'city-talk'; el.innerHTML = `<p class="city-mine" hidden></p><p class="city-said" role="status" hidden></p><button type="button" class="city-near" hidden></button>
+    <form class="city-ask" hidden autocomplete="off"><label for="city-say"></label><div><input id="city-say" type="text" maxlength="${GOD_SAY_MAX}" enterkeyhint="send" autocomplete="off"><button type="submit">say it</button></div><small></small><ul hidden></ul></form>`;
+  root.appendChild(el); const $ = (s) => el.querySelector(s), form = $('form'), input = $('input'), saidEl = $('.city-said'), mine = $('.city-mine'), nearEl = $('.city-near');
+
+  const put = (id, words, { about = '', secs = 6, plain = false } = {}) => { const b = doc.createElement('b'); b.textContent = plain ? 'the game stops here for a moment' : godName(id); saidEl.replaceChildren(b, ...(words ? [doc.createTextNode(words)] : []), ...(about ? [Object.assign(doc.createElement('i'), { textContent: words ? ` ${about}` : about })] : [])); saidEl.hidden = false; saidEl.classList.remove('new'); void saidEl.offsetWidth; saidEl.classList.add('new'); up = id; upTill = clock + secs; };
+  // she counts another visit when it has been half an hour; how long it had been, in seconds (0: never before)
+  const meet = (id) => { const k = kept[id], t = now(), been = k.last ? Math.max(0.1, (t - k.last) / 1000) : 0; if (t - k.last > VISIT) k.visits += 1; k.last = t; keep(); return been; };
+  const isOpen = () => !form.hidden;
+  let to = null;
+  function open(id = near?.id) {
+    if (!id || gone) return false; to = id; free(); gods.heed(id, 90); nearEl.hidden = true; form.hidden = false; const name = godName(id), can = canLive(); form.querySelector('label').textContent = can ? `say something to ${name}` : name; form.querySelector('div').hidden = !can; input.value = ''; input.placeholder = { nedjem: 'she may answer', ashat: 'she answers in the sky', medjat: 'she is listening' }[id];
+    foot(); if (can) input.focus({ preventScroll: true }); else { form.tabIndex = -1; form.focus({ preventScroll: true }); } return true;
+  }
+  function foot() {
+    const small = form.querySelector('small'), list = form.querySelector('ul'), k = kept[to], n = k.notes.length + k.past.length; list.hidden = true;
+    small.textContent = canLive() ? 'She thinks with your own AI. What she remembers of you stays on this device.' : `${noBrain(`To speak with ${godName(to)}`)} Until then she goes her own way here, and nobody puts words in her mouth.`;
+    if (n && canLive()) { small.append(' '); const b = doc.createElement('button'); b.type = 'button'; b.textContent = 'what she remembers'; b.onclick = () => { list.hidden = !list.hidden; if (list.hidden) return; list.replaceChildren(...[...k.notes, `you have come ${k.visits === 1 ? 'once' : `${k.visits} times`}`].map((t) => Object.assign(doc.createElement('li'), { textContent: t }))); const f = doc.createElement('button'); f.type = 'button'; f.textContent = 'forget me'; f.onclick = () => { kept[to] = blank(); keep(); foot(); input.focus({ preventScroll: true }); }; const li = doc.createElement('small'); li.append(f); list.append(li); }; small.append(b); }
+  }
+  function shut() { if (form.hidden) return; form.hidden = true; if (doc.activeElement && el.contains(doc.activeElement)) doc.activeElement.blur(); focus(); }
+  form.addEventListener('submit', (e) => { e.preventDefault(); const t = input.value.replace(/\s+/g, ' ').trim(); if (!t) { shut(); return; } const id = to; shut(); speak(id, t); });
+  el.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); shut(); } });
+  for (const ev of ['mousedown', 'pointerdown', 'click', 'wheel']) el.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
+  nearEl.addEventListener('click', () => open());
+
+  async function speak(id, text, why = 'said') {
+    if (busy || gone) return; busy = id; const been = meet(id), k = kept[id], G = gods, w = G.who; if (text) { mine.textContent = text; mine.hidden = false; }
+    G.heed(id, 60); G.think(id, true); saidEl.hidden = true; if (why === 'said') put(id, '', { about: { nedjem: 'she is thinking, or she is not', ashat: 'a thousand of her turn toward you', medjat: 'she is thinking' }[id], secs: 90 });
+    const body = { god: id, say: text, why, place: placeOf(w.p.x, w.p.y, w.p.z), year: yearWords(when()), light: LIGHT[light()] || '', done: Object.entries(done).flatMap(([g, d]) => Object.entries(d).map(([kind, n]) => ({ god: g, kind, n }))), past: k.past, notes: k.notes, visits: k.visits, last: k.past.length ? been : 0, still: w.still, seen: G.seen(), beside: !!beside() };
+    let r = null; try { r = ask ? await ask(body) : await fetch('/api/god', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...keyFields(), ...body }) }).then((x) => x.json()); } catch { r = { why: 'offline' }; }
+    busy = null; mine.hidden = true; G.think(id, false); if (gone || reloaded(r)) return;
+    if (!r?.available || !r.answer) { if (why !== 'said') { saidEl.hidden = true; return; } put(id, '', { about: r?.why === 'busy' ? 'she is still answering you' : r?.why === 'none' ? noBrain(`To speak with ${godName(id)}`) : whyLine(r?.why, r?.provider) || 'she did not answer just now · you can try again', secs: 9 }); return; }
+    const a = r.answer, long = Math.max(5, 3.5 + (a.say || a.plain || '').length / 13); if (a.plain) { put(id, a.plain, { secs: 60, plain: true }); G.answer(id, { acts: [], shapes: [], secs: 4 }); return; }
+    G.answer(id, { acts: a.acts, shapes: a.shapes, secs: long }); const did = a.acts.map((x) => DID[id][x]).filter(Boolean).join(', and ');
+    if (id === 'ashat') { const drew = a.shapes.map((x) => (typeof x === 'string' ? x : 'something of her own')).join(', then '); setTimeout(() => { if (!gone) put(id, a.means || '', { about: a.means ? '' : drew ? `she drew: ${drew}` : did, secs: 9 }); }, a.shapes.length ? 2600 : 0); if (a.shapes.length) saidEl.hidden = true; }
+    else put(id, a.say, { about: a.say && did && long > 6 ? '' : did, secs: long });
+    if (a.keep) k.notes = [...k.notes.filter((n) => n !== a.keep), clip(a.keep, 160)].slice(-NOTES_MAX);
+    k.past = [...k.past, { you: clip(text, GOD_SAY_MAX), her: clip(a.say || [a.shapes.length ? `you drew ${a.shapes.map((x) => (typeof x === 'string' ? x : 'lines of your own')).join(', ')}${a.means ? `, meaning: ${a.means}` : ''}` : '', did].filter(Boolean).join('; '), 460) }].slice(-PAST_MAX); k.last = now(); quiet = clock; keep();
+  }
+
+  return {
+    open: () => (isOpen() ? false : open()), isOpen, speak, kept: () => kept,
+    /** Every frame. `events`: what the gods did (gods.js). */
+    step(dt, events = [], can = true) {
+      clock += dt; for (const e of events) {
+        if (e.type === 'struck') { (done[e.id] ||= {})[e.kind] = (done[e.id][e.kind] || 0) + 1; foughtAt = clock; fought = (fought && fought.id === e.id) ? { id: e.id, n: fought.n + 1 } : { id: e.id, n: 1 }; if (isOpen()) shut(); }
+        if (e.type === 'line' && ABOUT[e.id]?.[e.of] && !busy && clock - (told[e.id + e.of] ?? -99) > 25) { told[e.id + e.of] = clock; say(ABOUT[e.id][e.of], 4); }
+      }
+      if (up && clock > upTill) { saidEl.hidden = true; up = null; } const w = gods.who, was = near; near = can ? gods.near() : null; if (near?.id !== was?.id) nearT = 0; nearT += dt;
+      if (isOpen() && (!can || (near?.id !== to && nearT > 2.5) || w.speed > 6)) shut();
+      // who could be spoken to: said for a while when she comes near, and kept there for a thumb, which has no key
+      const show = near && !isOpen() && !busy && !up && w.speed < 7 && clock - foughtAt > 4 && nearT > 0.6 && (nearT < 9 || (touch && near.id !== 'ashat')) && (near.id !== 'ashat' || !shownNear.ashat || nearT < 9 && clock - shownNear.ashat < 9);
+      if (show && near.id === 'ashat' && !shownNear.ashat) shownNear.ashat = clock; if (nearEl.hidden === !!show) nearEl.hidden = !show; if (show && nearSaid !== near.id) { nearSaid = near.id; const b = doc.createElement('b'); b.textContent = near.name; nearEl.replaceChildren(b, touch ? ' · speak to her' : ` · ${key()} to speak to her`); }
+      // of her own accord: when somebody she has spoken with comes back, and when they have stopped fighting; seldom
+      if (near && !busy && !isOpen() && canLive() && w.still > 1.6 && nearT > 2.2 && kept[near.id].past.length && clock - quiet > 45) {
+        const k = kept[near.id], id = near.id; if (now() - k.last > VISIT) { quiet = clock; speak(id, '', 'back'); } else if (fought?.id === id && fought.n > 1 && clock - foughtAt > 6 && clock - foughtAt < 60) { fought = 0; quiet = clock; speak(id, '', 'struck'); }
+      }
+    },
+    dispose() { gone = true; style.remove(); el.remove(); },
+  };
+}
