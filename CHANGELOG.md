@@ -5,7 +5,12 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **A chess challenge that cannot load says so** (`src/social.js`). On someone's page, "challenge to chess"
+- **2026-12-25** (latest) — **After y3kode restarts, the coder keeps its journal and its checklist** (y3kode 0.3.67; `y3k-code/engine.mjs`, `src/code/code-view.js`).
+  With keep going on, a restart of y3kode picked the conversation up without its presence's memory, so the coder could
+  no longer read or mark the checklist, or keep a journal line, until a new conversation was started. Now the engine
+  asks the open page for the memory first and waits a few seconds. With no page open it goes on without, as before.
+  Needs "update y3kode". Tests: `test/code-self-engine.test.mjs`.
+- **2026-12-25** — **A chess challenge that cannot load says so** (`src/social.js`). On someone's page, "challenge to chess"
   whose game did not arrive called a helper that had been removed, so nothing was said and the button stayed dead. It
   now says it did not load and gives the button back. Test: `test/later.test.mjs`.
 - **2026-12-25** — **Down into the giants** (`src/game/giants/`; GAME.md "Into the giants"). A ship can fall through the clouds of Jupiter,
