@@ -10,6 +10,7 @@
 // Pure: the page builds it (thereOf), the server believes only what is on the lists (thereFrom). test/there.test.mjs.
 import { BUILD_HINT, HOWS, MAX_PIECES, cleanBuild, writeBuild } from './build.mjs';
 import { GROW_HINT, LIFE_HOWS } from './live.mjs';
+import { toldFrom } from './show.mjs';
 import { when, yearWords } from './game/solar/clock.js';
 import { BODIES as WORLDS } from './game/solar/bodies.js';
 import { COMETS } from './game/space/comets.mjs';
@@ -139,6 +140,7 @@ export function thereOf(g) {
 export function thereFrom(t) {
   if (!t || typeof t !== 'object' || Array.isArray(t) || !has(PLACES, t.place)) return null;
   const o = { place: t.place, light: has(LIGHTS, t.light) ? t.light : 'pale', body: BODIES.includes(t.body) ? t.body : 'human', doing: has(DOING, t.doing) ? t.doing : 'stand', beside: t.beside === true };
+  const told = toldFrom(t.show); if (told) o.show = told;   // where they have been, of the places worth going to (show.mjs)
   const high = whole(t.high, 99999), bots = whole(t.bots, 12), folk = t.place === 'town' ? whole(t.folk, 4) : 0;
   if (t.eyes === true && o.beside && t.place !== 'town') o.eyes = true;
   if (high >= 2) o.high = high; if (bots) { o.bots = bots; if (o.beside && whole(t.turned, 99)) o.turned = whole(t.turned, 99); } if (folk) o.folk = folk;

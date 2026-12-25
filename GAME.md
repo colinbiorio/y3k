@@ -2617,6 +2617,25 @@ of the clouds first. In the air the ship is carried round as the world turns, an
 the one probe that fell into Jupiter; what is measured, what is thought and what is drawn in is listed in `src/game/giants/README.md`, and the
 person's AI is told the same (`AIR_WORDS` in `there.mjs`). The giants of other stars cannot be gone into yet.
 
+### It is your guide (25 December 2026, `src/show.mjs`, `src/game/space/lead.mjs`)
+
+There is more out there than anyone finds alone. So a person can ask their own AI to take them somewhere, and it does.
+
+- **The list** (`SHOWS`) holds places that were each looked at and are worth the way, and what is true of each as it stands here. A star nobody has
+  reached is not on it: to light one is a person's own choice. The large worlds are there too, for somebody who names one.
+- **The word** is `<<take: id | words>>`, at the end of a reply. `view.js take` puts the two of them in a ship if they are in none; `space.js leading`
+  goes the way a leg at a time, each leg what a hand would have chosen: to the light, out of it, round to where the place is seen from, or down.
+- **Where one stands** is reckoned (`lead.mjs vantage`): so far round from the Sun, so high over the equator; or low over one world with another
+  above its edge, the Sun low enough that the ground has its shadows; or with a great world behind a small one.
+- **The words after the bar** are said when the place opens, once, and go into the conversation as its own. No mind is asked anything on arrival. The
+  ship's own lines keep out of the way for a while, and its AI is told to let them look.
+- **The hands** always win: a push of the stick, a brake or another choice and the leading is over. Asked in words to stop, their AI writes `<<take: stay>>`. A long way goes on while they are gone, and the
+  words wait for it (kept with the flight).
+- **Where they have been** (`y3k.been`, this browser) is seconds at places of the list. Their AI is told ids: been, and stayed for two minutes or more.
+- **The site** reckons how long each way is from where they are, and which grounds are in the night (`waysFrom`), so the page carries none of it.
+- For somebody who only asks for beauty their AI is given two places to lean to, others every few minutes: without that, real Claudes took
+  everyone to the same fjord.
+
 ### The voyage (25 December 2026, `src/game/space/voyage.mjs`, `ashore.mjs`)
 
 A journey takes as long as light does, and goes on by the real clock while its person is away. Nothing is made up to fill it: all that is told is reckoned from the way (`space/voyage.mjs`).
