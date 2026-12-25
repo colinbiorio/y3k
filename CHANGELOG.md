@@ -5,7 +5,13 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **The moment of first light** (`src/game/stars/dawn.mjs`; GAME.md). Whoever comes to a star before anybody else now
+- **2026-12-25** (latest) — **The whole universe by thumb** (`src/game/thumbs.mjs`; GAME.md). On a phone one wide button now says the next thing there
+  is to do, and does it: board the skiff, up to space, go to the Moon, land on it, down to the ground, stop, call the skiff. In a ship the round ones are
+  rise and sink. A ship climbs out of the air by itself, and comes down by itself, till a thumb takes it back. "Home, the island" is one choice from
+  anywhere, another star too, on a keyboard as well. What a finger presses in the lists is a finger's size, nothing in space stands on anything else, and a
+  phone on its side has its own places for all of it. A new ground is got ready while the ship still flies over it. Not tried on a real phone. Test:
+  `test/thumbs.test.mjs`.
+- **2026-12-25** — **The moment of first light** (`src/game/stars/dawn.mjs`; GAME.md). Whoever comes to a star before anybody else now
   arrives in the dark, behind its first world. The light finds its worlds one after another, the near ones first, each with a soft note, and then the
   star rises as the ship is carried round to the day. A hand on the stick takes the ship at any time. A star says the day it was first lit; which
   ones were lit from this browser is kept in this browser. Also mended: a line of the ship's words could stay on the screen after its time. Not tried on a
