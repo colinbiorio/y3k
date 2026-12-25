@@ -7,6 +7,7 @@
 // lines before it since the microphone was opened, and that comparison is forgotten when it closes.
 //
 // Pure: samples in, numbers out. test/sound.test.mjs runs it on made-up sounds.
+import { sounds } from './laugh.mjs';
 export const RATE = 16000;
 const FRAME = 640, HOP = 160;              // 40 ms every 10 ms
 const LOW = 65, HIGH = 420;                // the pitches a speaking voice has, in Hz
@@ -61,10 +62,12 @@ export function measure(x, words = '') {
     const near = voiced.filter((f) => Math.abs(st(hz[f]) - out.pitch) < 11), end = near.slice(-18), before = near.slice(-43, -18);
     if (before.length >= 12) out.end = at(sort(end.slice(-9).map((f) => st(hz[f]))), 0.5) - at(sort(before.map((f) => st(hz[f]))), 0.5);
   }
-  const n = syllables(words); if (n >= 4) out.pace = n / Math.max(0.3, speaking / 100);
+  const loose = sounds(x), n = syllables(words); if (n >= 4) out.pace = n / Math.max(0.3, speaking / 100 - loose.reduce((t, g) => t + g.s, 0));   // (a laugh is no syllable)
   // something sounding under and between the words: held notes where nobody speaks
   let quiet = 0, tonal = 0; for (let f = 0; f < frames; f += 3) if (!loud[f] && level[f] > -62) { quiet += 1; const p = pitchOf(x, f * HOP); if (p.sure > 0.8) tonal += 1; }
   if (quiet >= 12 && tonal / quiet > 0.6) out.tones = true;
+  // let out between the words: a laugh, a sigh (laugh.mjs), and how far into the line
+  for (const g of loose) out[g.kind] ??= Math.max(0, Math.min(1, (g.at + g.s / 2 - a / 100) / ((b - a) / 100)));
   return out;
 }
 
@@ -79,7 +82,7 @@ export function createUsual(most = 12) {
       if (!m) return null;
       const r = (v, d = 1) => (Number.isFinite(v) ? Math.round(v * 10 ** d) / 10 ** d : null), than = (k) => { const u = mid(k); return u === null || !Number.isFinite(m[k]) ? null : r(m[k] - u); };
       const long = [...m.pauses].sort((p, q) => q.s - p.s)[0];
-      const out = { s: r(m.s), pace: r(m.pace), louder: than('loud'), higher: than('pitch'), faster: than('pace'), range: r(m.range), end: r(m.end), breath: m.voiced < 0.16, pauses: m.pauses.length, longest: long ? r(long.s) : 0, where: long ? r(long.at, 2) : 0, tones: !!m.tones };
+      const out = { s: r(m.s), pace: r(m.pace), louder: than('loud'), higher: than('pitch'), faster: than('pace'), range: r(m.range), end: r(m.end), breath: m.voiced < 0.16, pauses: m.pauses.length, longest: long ? r(long.s) : 0, where: long ? r(long.at, 2) : 0, tones: !!m.tones, laugh: r(m.laugh, 2), sigh: r(m.sigh, 2) };
       past.push(m); past = past.slice(-most);
       return out;
     },
@@ -92,7 +95,7 @@ export function howFrom(h) {
   const n = (v, lo, hi) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : null);
   const s = n(h.s, 0.1, 60); if (s === null) return null;
   return { s, pace: n(h.pace, 0, 20), louder: n(h.louder, -40, 40), higher: n(h.higher, -36, 36), faster: n(h.faster, -20, 20), range: n(h.range, 0, 48), end: n(h.end, -36, 36),
-    breath: h.breath === true, pauses: n(h.pauses, 0, 40) || 0, longest: n(h.longest, 0, 60) || 0, where: n(h.where, 0, 1) || 0, tones: h.tones === true };
+    breath: h.breath === true, pauses: n(h.pauses, 0, 40) || 0, longest: n(h.longest, 0, 60) || 0, where: n(h.where, 0, 1) || 0, tones: h.tones === true, laugh: n(h.laugh, 0, 1), sigh: n(h.sigh, 0, 1) };
 }
 const by = (v, unit) => `${Math.abs(v)} ${unit}${Math.abs(v) === 1 ? '' : 's'}`;
 /** what its mind is told of a line's sound: what stands out, and never a feeling's name */
@@ -107,15 +110,19 @@ export function howSaid(h) {
     if (h.end !== null) { if (h.end >= 3) out.push('rising at the end'); else if (h.end <= -3) out.push('falling at the end'); }
   }
   if (h.pauses) out.push(`${h.pauses === 1 ? 'one pause' : `${h.pauses} pauses, the longest`} of ${h.longest} s ${h.where < 0.34 ? 'near the start' : h.where > 0.67 ? 'near the end' : 'in the middle'}`);
+  const when = (v) => (v < 0.34 ? 'near the start' : v > 0.67 ? 'near the end' : 'in the middle');
+  if (Number.isFinite(h.laugh)) out.push(`a run of short, even bursts of voice ${when(h.laugh)}, the shape a laugh has`);
+  if (Number.isFinite(h.sigh)) out.push(`one long breath let out ${when(h.sigh)}, the shape a sigh has`);
   if (h.tones) out.push('with held notes sounding under it, which may be music or a machine');
   return out.join('; ');
 }
 
+// (on2: a laugh and a sigh came after the first yes, a plain 'on', so whoever gave that one is asked again, in the new words)
 // whether the person has agreed: true, false, or null when they have not been asked (src/main.js howAgreed)
 const HOW = 'y3k.hearing.how';
-export function howOn() { try { const v = localStorage.getItem(HOW); return v === 'on' ? true : v === 'off' ? false : null; } catch { return null; } }
-export function setHow(on) { try { localStorage.setItem(HOW, on ? 'on' : 'off'); } catch { /* private mode */ } return !!on; }
-export const HOW_SAID = 'With the microphone on, this page measures each line it takes as said to your presence: how high, loud and fast the voice is, where it pauses, whether it rises at the end, and whether something like music is sounding. Those few numbers go with your words to the mind you chose, through this site, which does not keep them. They are not used to tell who is speaking. For this, no sound leaves this device.';
+export function howOn() { try { const v = localStorage.getItem(HOW); return v === 'on2' ? true : v === 'off' ? false : null; } catch { return null; } }
+export function setHow(on) { try { localStorage.setItem(HOW, on ? 'on2' : 'off'); } catch { /* private mode */ } return !!on; }
+export const HOW_SAID = 'With the microphone on, this page measures each line it takes as said to your presence: how high, loud and fast the voice is, where it pauses, whether it rises at the end, whether there is something shaped like a laugh or a sigh, and whether something like music is sounding. Those few numbers go with your words to the mind you chose, through this site, which does not keep them. They are not used to tell who is speaking. For this, no sound leaves this device.';
 
 // THE SOUND ITSELF, for a mind that can take it (some of OpenRouter's can; Claude takes words and pictures). Off until the
 // person switches it on. The end of the line, CLIP_S seconds at most, as a small WAV in base64; null when nothing was near.

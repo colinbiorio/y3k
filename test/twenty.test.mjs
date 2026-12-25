@@ -24,6 +24,7 @@
 //     (main.js sendChat → social.twentyHear → hear) by the game's own rules.
 // The model, here, is this test: it is the person's own page (own-relay.mjs),
 // answering each turn the site hands it, as y3kode would.
+import { rowsOf } from './fakes/rows.mjs';
 import assert from 'node:assert';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -458,7 +459,7 @@ await ok('it is paid, behind the terms, and forgotten with the account; the life
   assert.ok(decl('cls').includes('|twenty)'), 'the paid class no longer names it');
   const gated = new RegExp(/const GATED = \/(.*)\/;/.exec(SERVER)?.[1] || '$^');
   assert.ok(gated.test('/api/twenty'), 'not behind the terms gate');
-  assert.match(route("reqPath === '/api/me/delete'", "reqPath === '/api/feed'"), /twentyGames\.forget\(uid\);/);
+  assert.match(route('function forgetEverything(', 'const server = http.createServer('), /twentyGames\.forget\(uid\);/);
   const life = read('test/life-brain.test.mjs');
   assert.ok(life.includes("twenty: route(\"reqPath === '/api/twenty'\", '// ===== THE WORLD')"), 'the doors that refuse a page for another account do not list it');
   assert.ok(life.includes("['/api/twenty', { op: 'start', mode: 'it' }]"), 'the stale tab walk does not knock on it');
@@ -821,7 +822,7 @@ try {
     // the scripted brain answers anything but airden with a line of speech, not JSON
     const r = await step(wren, { op: 'start', mode: 'it', key: 'sk-ant-wren' });
     assert.deepEqual([r.j.available, r.j.error], [false, 'it did not choose anything — try again']);
-    const calls = readFileSync(LOG, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+    const calls = rowsOf(LOG);
     assert.equal(calls.at(-1).key, 'sk-ant-wren');
     assert.match(calls.at(-1).system, /beginning a game of Twenty Questions/);
     assert.notEqual(JSON.stringify((await usage()).usage), was, 'the turn on their key is not on their ledger');

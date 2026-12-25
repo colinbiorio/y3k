@@ -7,6 +7,7 @@
 // reaches the page and the page's answer reaches the coder, a coder with no
 // page open is told so, Claude Code is given the tool and never asked about
 // it, and every word the tool teaches is one the page understands.
+import { rowsOf } from './fakes/rows.mjs';
 import assert from 'node:assert';
 import { request } from 'node:http';
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
@@ -204,7 +205,7 @@ await ok('Claude Code is handed the orb with its session\'s token, and is never 
   const r = await engine.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask' });
   assert.equal(r.ok, true, r.error);
   let spawn = null;
-  for (let i = 0; i < 100 && !spawn; i++) { spawn = (existsSync(LOG) ? readFileSync(LOG, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []).find((x) => x.kind === 'spawn'); if (!spawn) await new Promise((res) => setTimeout(res, 50)); }
+  for (let i = 0; i < 100 && !spawn; i++) { spawn = rowsOf(LOG).find((x) => x.kind === 'spawn'); if (!spawn) await new Promise((res) => setTimeout(res, 50)); }
   assert.ok(spawn, 'claude started');
   const at = spawn.argv.indexOf('--mcp-config');
   assert.ok(at > 0, 'an MCP config is passed');
