@@ -4505,7 +4505,8 @@ export function createBody(container) {
       .then(() => compileFor(bloomOff, rt, bloomOff))
       .then(() => compileFor(bloomOn2, null, bloomOn2))
       .then(() => compileFor(trailScene, rt, trailScene))
-      .then(() => compileFor(fadeScene, rt, fadeScene));
+      .then(() => compileFor(fadeScene, rt, fadeScene))
+      .then(() => stage.warm());          // the one program every scene is read by (holo-code.mjs)
   }
   // A world's programs (the env module builds one on first visit): the variant
   // in use first, the other after it. See createEnvironments' `warm`.
