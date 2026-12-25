@@ -43,10 +43,10 @@ const RANDOMS = 'vec3 uR = vec3(hHash(uint(gl_VertexID + 11)), hHash(uint(gl_Ver
 
 const NOTHING = [0, 0, 0, 0], pick = (names) => names.map((n) => [n, WHERE[n]]);
 // what each kind of program can read; the words are holo.mjs's own
-const FILM_READS = pick(['beat', 'voice', 'them', 'near', 'nx', 'ny', 'nz', 'loud', 'low', 'high', 'hit']), LIFE_READS = pick(['voice', 'them', 'thinking', 'near', 'nx', 'ny', 'quiet', 'face', 'smile', 'close', 'facex', 'facey']);
+const FILM_READS = pick(['beat', 'voice', 'them', 'near', 'nx', 'ny', 'nz', 'loud', 'low', 'high', 'hit']), LIFE_READS = pick(['voice', 'them', 'thinking', 'near', 'nx', 'ny', 'quiet', 'face', 'smile', 'close', 'facex', 'facey', 'mood', 'hour', 'back']);
 /** own: its scenes as words of its own (what needs more than the reader has, holo-code.mjs); otherwise it is the same program for every film. */
 const filmVert = (own, holo, moves, from) => HEAD + /* glsl */`
-uniform sampler2D uStandP, uStandC;
+uniform sampler2D uStandP, uStandC; uniform float uPlain;      // uPlain: what was given no colour keeps the body's own (quiet-life.mjs)
 uniform float uRows, uDur[${HOLO_MAX_SCENES}], uFit[${HOLO_MAX_SCENES}], uStill[${HOLO_MAX_SCENES}], uGrain[${HOLO_MAX_SCENES}], uSparse[${HOLO_MAX_SCENES}], uMeter[${HOLO_MAX_SCENES}];
 uniform int uStand[${HOLO_MAX_SCENES}];
 uniform int uK, uWas; uniform float uT, uWasT, uGo, uLife, uDaylight; uniform vec2 uBeat; uniform vec4 uSense; uniform vec3 uWhere; uniform mat3 uEyeQ[2]; uniform vec4 uEye[2]; uniform float uSeat; uniform vec3 uHeard;     // what it hears itself play, in this scene and in the one it is leaving
@@ -57,7 +57,7 @@ void mote(int j, int k, float t, vec3 uR, float uI, out vec4 p, out vec4 c, out 
   ivec2 at = texel(); vec4 B, tint; int n = uStand[k];
   if (n < 0) { B = vec4(uIn * texelFetch(uBody, at, 0).xyz / ${STAGE.toFixed(6)}, 0.0); tint = vec4(0.86, 0.9, 1.0, 0.0); }
   else { at.y += n * int(uRows); B = texelFetch(uStandP, at, 0); tint = texelFetch(uStandC, at, 0); }
-  vec3 P = B.xyz, C = tint.rgb, E = vec3(1.0); vec2 H = vec2(-9.0, 0.85); float K = n < 0 ? 0.0 : 1.0, fine = n < 0 ? 1.0 : tint.a, dur = uDur[k], s = clamp(t / dur, 0.0, 1.0);
+  vec3 P = B.xyz, C = tint.rgb, E = vec3(1.0); vec2 H = vec2(-9.0, 0.85); float K = n < 0 || (uPlain > 0.5 && distance(tint.rgb, vec3(0.86, 0.9, 1.0)) < 0.01) ? 0.0 : 1.0, fine = n < 0 ? 1.0 : tint.a, dur = uDur[k], s = clamp(t / dur, 0.0, 1.0);
   hScene(k, t, s, dur, uI, uR, B, P, C, H, E, K);
   if (H.x > -5.0) C = hWheel(H);
   if (!(dot(P, P) < 1e6)) P = B.xyz;
@@ -156,7 +156,7 @@ void main(){
 // How it lives: the last way and the new one, both going on while the one becomes the other.
 const livingVert = (own, was, now) => HEAD + /* glsl */`
 uniform float uAge, uAgeWas, uGo, uMuch;
-${own ? livingGlsl(was, now) : 'uniform vec4 uSense; uniform vec3 uWhere, uFace; uniform vec2 uFaceAt;\n' + readerGlsl(LIB, LIFE_READS) + `
+${own ? livingGlsl(was, now) : 'uniform vec4 uSense; uniform vec3 uWhere, uFace, uSelf; uniform vec2 uFaceAt;\n' + readerGlsl(LIB, LIFE_READS) + `
 uniform int uCodeAt[2];
 #define lvNow(t, s, dur, uI, uR, B, P, C, H, E, K) hDo(uCodeAt[1], t, s, dur, uI, uR, B, P, C, H, E, K)
 #define lvWas(t, s, dur, uI, uR, B, P, C, H, E, K) hDo(uCodeAt[0], t, s, dur, uI, uR, B, P, C, H, E, K)`}
@@ -195,7 +195,7 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
   let target = null;
   const into = () => (target ||= new THREE.WebGLMultipleRenderTargets(WIDE, rows, 3, { type: THREE.HalfFloatType, format: THREE.RGBAFormat,
     minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, stencilBuffer: false, generateMipmaps: false }));
-  const shared = { uBody: { value: null }, uIn: { value: new THREE.Matrix3() }, uOut: { value: new THREE.Matrix3() }, uCount: { value: count }, uTo: { value: new THREE.Vector2(WIDE, rows) }, uHeard: { value: new THREE.Vector3(9, 0, 0) },
+  const shared = { uBody: { value: null }, uPlain: { value: 0 }, uIn: { value: new THREE.Matrix3() }, uOut: { value: new THREE.Matrix3() }, uCount: { value: count }, uTo: { value: new THREE.Vector2(WIDE, rows) }, uHeard: { value: new THREE.Vector3(9, 0, 0) },
     uSong: { value: null }, uSongAt: { value: 0 }, uSongOn: { value: 0 }, uMusic: { value: new THREE.Vector4() } };
   // what it moves to, while a flow is on (song.mjs)
   let song = null, tune = null;
@@ -340,8 +340,8 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
   const TURN_S = 1.6;                       // one way of living becomes the next in this long
   let way = null, asked = 0, much = 0, stale = true, rest = 0;
   let ghost = null;                         // while a performance is seen again: where they touched it the first time (holo-tape.mjs)
-  const feel = { voice: 0, them: 0, thinking: 0, near: 0, nx: 0, ny: 0, quiet: 0, face: 0, facex: 0, facey: 0, smile: 0, close: 0 };
-  const live = { uAge: { value: 0 }, uAgeWas: { value: 0 }, uGo: { value: 1 }, uMuch: { value: 0 }, uSense: { value: new THREE.Vector4() }, uWhere: { value: new THREE.Vector3() }, uFace: { value: new THREE.Vector3() }, uFaceAt: { value: new THREE.Vector2() } };
+  const feel = { voice: 0, them: 0, thinking: 0, near: 0, nx: 0, ny: 0, quiet: 0, face: 0, facex: 0, facey: 0, smile: 0, close: 0, mood: 0.15, hour: 12, back: 0 };
+  const live = { uSelf: { value: new THREE.Vector3() }, uAge: { value: 0 }, uAgeWas: { value: 0 }, uGo: { value: 1 }, uMuch: { value: 0 }, uSense: { value: new THREE.Vector4() }, uWhere: { value: new THREE.Vector3() }, uFace: { value: new THREE.Vector3() }, uFaceAt: { value: new THREE.Vector2() } };
   /** From now on, this (null: nothing). */
   async function living(l) {
     const mine = ++asked;
@@ -394,6 +394,7 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
     if (s.near) { const n = feel.near < 0.12 ? 1 : 1 - Math.exp(-dt / 0.09); feel.nx += (S9(s.nx) - feel.nx) * n; feel.ny += (S9(s.ny) - feel.ny) * n; }      // a new touch begins where it is
     if (s.face) { feel.facex += (S9(s.facex) - feel.facex) * k; feel.facey += (S9(s.facey) - feel.facey) * k; }
     live.uFace.value.set(feel.face, feel.smile, feel.close); live.uFaceAt.value.set(feel.facex, feel.facey);
+    feel.mood += (to(s.mood) - feel.mood) * (1 - Math.exp(-dt / 2)); feel.hour = Number.isFinite(s.hour) ? s.hour : 12; feel.back += (to(s.back) - feel.back) * k; live.uSelf.value.set(feel.mood, feel.hour, feel.back);
     feel.quiet = feel.voice > 0.06 || feel.them > 0.06 || feel.thinking > 0.3 ? 0 : feel.quiet + dt;
     live.uSense.value.set(feel.voice, feel.them, feel.thinking, feel.near); live.uWhere.value.set(feel.nx, feel.ny, Math.min(feel.quiet, 1e4));
     return s;
@@ -409,8 +410,10 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
       if (go && !rest && !run.length && start(r.name)) rest = 4;
     }
   }
+  let later = null;
   function start(name) {
     const k = lib ? lib.names.indexOf(name) : -1;
+    if (k >= 0 && film?.holo.quiet) { leaving = true; later = name; return true; }      // what it does by itself makes way, and then it is done
     if (k < 0 || film) return false;
     if (run.length >= SLOTS) run.shift();
     run.push({ k, t: 0, long: lib.long[k] }); return true;
@@ -427,7 +430,7 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
     /** Take the stage with a loaded film, from its beginning or from a moment in it. */
     show(kept, from = 0, tick = null) {
       if (film && film !== kept) film.free();
-      film = kept; T = from; hold = false; lag = { k: -1, s: 0 }; slack = 0; playing = true; leaving = false; onTick = tick;
+      film = kept; later = null; T = from; hold = false; lag = { k: -1, s: 0 }; slack = 0; playing = true; leaving = false; onTick = tick;
       front.copy(rig.quaternion).invert();          // the stage faces them now, however the body had turned; a hand can still turn it
     },
     /** The film that is on has more written: the longer one goes on from where it is. kept.open: more is still
@@ -485,7 +488,7 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
     leave() { if (film) leaving = true; },
     /** Where the film that is on is seen from, or null while that is only the seat. */
     get pose() { return film && moved ? pose : null; },
-    get on() { return !!film; }, get leaving() { return leaving; }, get playing() { return playing && !!film && !leaving; }, get time() { return T; }, get film() { return film; },
+    get on() { return !!film; }, /** …and it is only something it turns into by itself. */ get quiet() { return !!film?.holo.quiet; }, get leaving() { return leaving; }, get playing() { return playing && !!film && !leaving; }, get time() { return T; }, get film() { return film; },
     /** Do one of the movements it keeps, over whatever the body is. */
     move: start,
     moving: () => run.length > 0,
@@ -505,7 +508,7 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
         else if (want) heed(dt);
       }
       else if (film) sense(dt);
-      if (film) listen(dt);
+      if (film && !film.holo.quiet) listen(dt); else if (film) { shared.uSongOn.value = 0; shared.uMusic.value.set(0, 0, 0, 0); }
       const lives = !!way && much > 0;
       if (glassy && !run.length && !lives) {        // what was going on is laid down first, as for a film
         front.copy(rig.quaternion).invert();       // a mirror faces whoever looks in it, however the body was turned
@@ -522,8 +525,8 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
           if ((hold || film.open && w.k === film.holo.scenes.length - 1) && T + dt >= end) { if (lag.k !== w.k) lag = { k: w.k, s: 0 }; T = Math.max(T, end - 1e-3); lag.s += dt; slack += dt; }
           else T = Math.min(film.holo.seconds, T + dt);
         }
-        over = Math.max(0, Math.min(1, over + (leaving ? -dt : dt) / LEAVE_S));
-        const w = place(film);
+        over = Math.max(0, Math.min(1, over + (leaving ? -dt * (film.holo.quiet ? 1.8 : 1) : dt) / LEAVE_S));
+        const w = place(film); shared.uPlain.value = film.holo.quiet ? 1 : 0;
         // the hand that turns the body turns the film; the turning it had when the film began is taken out
         shared.uOut.value.setFromMatrix4(m4.makeRotationFromQuaternion(front));
         shared.uIn.value.setFromMatrix4(m4.makeRotationFromQuaternion(q.copy(front).invert()));
@@ -532,7 +535,7 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
         draw(w.p);
         uniforms.uGuideMode.value = 1; uniforms.uGuide.value = over;
         onTick?.({ T, k: w.k, over, leaving, done: !film.open && T >= film.holo.seconds });
-        if (leaving && over <= 0) { const f = film; film = null; uniforms.uGuide.value = 0; f.free(); onTick?.({ gone: true }); onTick = null; }
+        if (leaving && over <= 0) { const f = film; film = null; uniforms.uGuide.value = 0; f.free(); onTick?.({ gone: true }); onTick = null; if (later) { const n = later; later = null; start(n); } }
         return;
       }
       for (const r of run) r.t += dt;
