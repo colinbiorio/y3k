@@ -20,7 +20,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { webcrypto } from 'node:crypto';
 import {
-  OR_AUTH, OR_KEYS, RETURN_PATH, PKCE_SLOT, KEY_SLOT, CONSENT, CONSENT_GUEST, CONSENT_KIND, SLOT_MS,
+  OR_AUTH, OR_KEYS, RETURN_PATH, PKCE_SLOT, KEY_SLOT, CONSENT, CONSENT_GUEST, CONSENT_KIND, SLOT_MS, BEGUN_MS,
   b64url, challengeOf, pkcePair, authUrl, isFreeModel, pickFreeModel, pickPaidModel, connectModel, oneClickHere,
   finishReturn, createWake,
 } from '../src/openrouter.js';
@@ -108,7 +108,7 @@ await ok('…and refused, with nothing kept and nothing asked, for another brows
     // for the planter's key and the presence would think on an account they can read (review, 2026-10-26)
     ['?code=PLANTED', (s) => started(s), 2000, /not for this browser/],
     ['?code=PLANTED&state=', (s) => started(s), 2000, /not for this browser/],
-    ['?code=C&state=STATE', (s) => started(s), 1000 + SLOT_MS + 1, /too long ago/],
+    ['?code=C&state=STATE', (s) => started(s), 1000 + BEGUN_MS + 1, /too long ago/],
     ['?code=C&state=STATE', () => {}, 2000, /too long ago, or in another browser/],
     ['?error=access_denied', (s) => started(s), 2000, /sent no key back/],
   ];
@@ -411,9 +411,9 @@ await ok('the key and its verifier are the person\'s, forgotten with them like e
 
 await ok('the room offers the click where nothing was chosen, Settings → Brain has it, and the key waits for the door', () => {
   const main = read('src/main.js');
-  assert.match(main, /if \(r\?\.nobrain && !priv\) showWake\(\);/, 'a turn with nothing chosen does not offer it');
+  assert.match(main, /if \(r\?\.nobrain && !priv\) showWake\(\{ asked: true \}\);/, 'a turn with nothing chosen does not offer it');
   // the line the card replaces is never said: not captioned, not in the column, not spoken (review, 2026-10-26)
-  assert.match(main, /const byCard = wake && !!result\?\.nobrain && wakeCanShow\(\);/);
+  assert.match(main, /const byCard = wake && !!result\?\.nobrain && wakeCanShow\(\{ asked: true \}\);/);
   assert.match(main, /if \(speech && !byCard\) showCaption\(speech, 'y3k'\);/);
   assert.match(main, /else if \(speech && !byCard\) pushSpeak\(speech\);/);
   // (6 Dec 2026: the turn carries where it may read from, and a page it read, after its presence: src/reading.js;
@@ -427,7 +427,7 @@ await ok('the room offers the click where nothing was chosen, Settings → Brain
   // the conversation column is as it was: nothing to take back
   assert.ok(!/dropLast/.test(main) && !/dropLast/.test(read('src/history.js')));
   // (2.5 s after the room is seen: an account comes in through the intro, src/intro.js, and the card waits for it)
-  assert.match(main, /else \(veil \? veil\.opened : Promise\.resolve\(\)\)\.then\(\(\) => setTimeout\(\(\) => \{ if \(!canLive\(\) && nothingChosen\(\) && !firstOn\(\) && !firstMinute\(\)\) showWake\(\); \}, 2500\)\);/, 'an account coming home to nothing is not offered it');
+  assert.match(main, /else \(veil \? veil\.opened : Promise\.resolve\(\)\)\.then\(\(\) => setTimeout\(\(\) => \{ if \(!canLive\(\) && nothingChosen\(\) && !firstOn\(\) && \(wakeFlow\.unfinished\(\) \|\| !firstMinute\(\)\)\) showWake\(\); \}, 2500\)\);/, 'an account coming home to nothing is not offered it');
   // taken only after whoever came in has claimed the browser: a key left for someone else is forgotten first
   const door = main.slice(main.indexOf('enterApp.now = function enterAppNow()'));
   assert.ok(door.indexOf('claimBrowser(account);') < door.indexOf('wakeFlow.take({ any: true });'), 'the key is taken before the door forgets what is not theirs');
@@ -447,6 +447,19 @@ await ok('the room offers the click where nothing was chosen, Settings → Brain
   const srv = read('server.mjs');
   assert.match(srv, /const free = typeof info\.is_free_tier === 'boolean' \? info\.is_free_tier : undefined;/);
   assert.match(srv, /return \{ ok: true, models, free, daily \};/);
+});
+
+await ok('somebody who left halfway is told so for an hour: only what they began, and only until it is answered', async () => {
+  const store = memStore(); let me = 'guest', t = 2000;
+  const w = createWake({ consent: async () => 'once', setBrainConfig() {}, who: () => me, store, win: { location: { origin: 'https://x' }, addEventListener() {} }, now: () => t });
+  assert.equal(w.unfinished(), false); started(store); assert.equal(w.unfinished(), true); me = 'ada'; assert.equal(w.unfinished(), false, 'another person is told'); me = 'guest';
+  t = 1000 + SLOT_MS * 3; assert.equal((await finishReturn({ search: '?code=C&state=STATE', store, fetchFn: async () => json({ key: 'sk-or-v1-late' }), now: () => t })).ok, true, 'half an hour spent making an account there loses the connection');
+  assert.equal(w.unfinished(), false); started(store); t = 1000 + BEGUN_MS + 1; assert.equal(w.unfinished(), false);
+});
+
+await ok('the card says what OpenRouter is before the press, and "not now" says what needs no mind', () => {
+  const main = read('src/main.js'); for (const s of [main, read('index.html')]) assert.match(s, /OpenRouter runs AI from many makers\. A free account there gives it one, and asks for no card\./);
+  assert.match(main, /sessionStorage\.setItem\(WAKE_LATER, '1'\);[^\n]*\n  showAround\(\);/); assert.match(main, /if \(!asked && sessionStorage\.getItem\(WAKE_LATER\)\) return false;/, 'somebody who speaks to it after "not now" gets a long line in place of the card');
 });
 
 console.log(`\n${passed} checks passed`);

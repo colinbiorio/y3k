@@ -17,6 +17,7 @@ export function createState() {
     keep: null,           // the switch (keep going): { on, sid, since, waiting, paused } from the engine's hello and keep.changed
     awake: null,          // staying awake while there is work (y3kode 0.3.52): { able, on, held, why, plugged } from the engine's hello and awake.changed
     compact: null,        // the room (y3kode 0.3.28): { window, own, choices, default } from the engine's hello and compact.changed
+    helpers: null,        // lighter helpers (2026-12-10): { model, own, choices } from the hello and helpers.changed
     // after a limit, go on by itself (y3kode 0.3.27, wake.mjs): sid → { state: 'offered' | 'armed', resetsAt, until, by },
     // from wake.changed and wake.status; and the account's own "always", as the engine keeps it
     wake: new Map(), wakeAlways: null, wakeSteps: null,   // (0.3.37: an entry's step { from, to }; the account's "always" for steps)
@@ -299,6 +300,13 @@ function answerOf(S, g, sid, now) {
   return a;
 }
 
+// the helpers' choice as the engine says it (hello's `helpers`, helpers.changed, helpers.set's answer), or null
+export function helpersOf(e) {
+  if (!e || !Array.isArray(e.choices)) return null;
+  const choices = e.choices.filter((c) => typeof c === 'string');
+  return { model: choices.includes(e.model) ? e.model : null, own: typeof e.own === 'string' && e.own ? e.own : null, choices };
+}
+
 // THE COST OF ONE TURN, NEVER ESTIMATED. Claude Code and OpenCode report the
 // session's running total, so a turn's cost is the total after it less the
 // total before. A tool that said no total during the turn gives none (null:
@@ -333,6 +341,9 @@ export function apply(S, e, { replay = false } = {}) {
     // staying awake while there is work (y3kode 0.3.52): the switch, and what the computer is held awake for now
     case 'awake.changed':
       S.awake = e.able ? { able: true, on: !!e.on, held: e.held || null, why: e.why || null, plugged: e.plugged ?? null } : null;
+      out.engine = true; return out;
+    case 'helpers.changed':
+      S.helpers = helpersOf(e);
       out.engine = true; return out;
     case 'keep.changed':
       S.keep = { on: !!e.on, sid: e.sid || null, since: e.since || null, waiting: e.waiting || null, paused: e.paused || null, fails: e.fails | 0,

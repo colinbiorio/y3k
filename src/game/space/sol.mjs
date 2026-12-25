@@ -2,6 +2,7 @@
 // Axes are three.js's own: x toward the equinox, y the ecliptic's north, z = -(the ecliptic's y). Kilometres, in doubles, from
 // the Sun's middle. A system of another star will answer the same questions.
 import { position, orientation, knowsRotation, equatorialToEcliptic, BODIES, IDS, AU, C } from '../solar/ephemeris.js';
+import { airOf, deepOf } from '../giants/air.mjs';
 import { COMETS, cometAt, poleOf } from './comets.mjs';
 
 export { AU, C };
@@ -17,7 +18,7 @@ export function createSol() {
   const Q = [0, 0, 0, 1], P = [0, 0, 0];
   const list = IDS.map((id) => {
     const b = BODIES[id];
-    return { id, name: b.name, kind: b.kind, parent: b.parent, r: b.radii[0], radii: b.radii, gm: b.gm, solid: b.kind !== 'star' && !GIANTS.has(id), giant: GIANTS.has(id), albedo: b.albedo ?? 1,
+    return { id, name: b.name, kind: b.kind, parent: b.parent, r: b.radii[0], radii: b.radii, gm: b.gm, solid: b.kind !== 'star' && !GIANTS.has(id), giant: GIANTS.has(id), albedo: b.albedo ?? 1, ...(airOf(id) ? { deep: deepOf(id), spin: airOf(id).spin * Math.PI / 180 / 86400 } : {}),          // deep: how far under its clouds' level (km) a ship may go down into a giant
       at: [0, 0, 0], frame: [1, 0, 0, 0, 1, 0, 0, 0, 1], reach: Infinity, sun: 1 };
   });
   list.find((b) => b.id === 'saturn').ring = [74500, 140220];          // km: the C ring's inner edge, the F ring's
