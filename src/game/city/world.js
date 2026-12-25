@@ -13,7 +13,9 @@ export function createCityWorld() {
   void plain;
   return Object.assign(w, {
     ground, city: true,
-    solve(s) { const land = solveCity(s), q = toCity(s.p[0], s.p[2]), water = waterAt(...q), deep = land < water; s.on = null; s.climb = null; s.swim = deep; s.depth = deep ? water - landAt(...q) : 0; return deep ? water : land; },
+    // `raft(a, y, c)`: what floats or lies there that can be stood on, or stands in the way (geru-life.js; gods.js puts it here)
+    raft: null, water: (x, z) => Math.min(0, ground.floor(x, z)),
+    solve(s) { let land = solveCity(s), q = toCity(s.p[0], s.p[2]); const on = w.raft?.(q[0], s.p[1], q[1]); if (on?.out) { [s.p[0], s.p[2]] = toWorld(...on.out); land = solveCity(s); q = toCity(s.p[0], s.p[2]); } else if (on && on.floor > land) land = on.floor; const water = waterAt(...q), deep = land < water; s.on = null; s.climb = null; s.swim = deep; s.depth = deep ? water - landAt(...q) : 0; return deep ? water : land; },
     eye: (from, to) => ground.clear(from, to),
     inside: () => null, sunAt: () => 1, built: () => false, within: () => false,
     solid: (p) => { const [a, c] = toCity(p[0], p[2]); return inRock(a, p[1], c, 0.02); },

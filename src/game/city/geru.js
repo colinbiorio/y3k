@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { createRig, toward, wrap, smooth01, ease, X, Y, Z } from './rig.js';
 import { NOISE_GLSL, BUMP_GLSL } from './noise.js';
-import { EYE, FORE, HIND, HEAD, NECK, TAIL } from './geru-shape.js';
+import { BELLY, EYE, LINE, FORE, HIND, HEAD, NECK, TAIL } from './geru-shape.js';
 
 const V = (...a) => new THREE.Vector3(...a), Q = () => new THREE.Quaternion(), rx = (a) => Q().setFromAxisAngle(X, a), ry = (a) => Q().setFromAxisAngle(Y, a), rz = (a) => Q().setFromAxisAngle(Z, a);
 const HITS = 4, f3 = (v) => v.toFixed(4);
@@ -97,7 +97,6 @@ function eyeMaterial(U) {
 export const VIEW = [0, 0.5, -0.4, 3.2];                   // for a probe: what to look at, and how wide
 const LEGS = [['L', 1, 1], ['R', -1, 1], ['L', 1, 0], ['R', -1, 0]], OFFS = [0.25, 0.75, 0, 0.5], JOINTS = 10, LONG = 0.29;          // fore left, fore right, hind left, hind right; when each goes in his walk: hind, then the fore of the same side
 const tailHalf = (z) => { const n = TAIL.length - 1; if (z >= TAIL[0][0]) return TAIL[0][3]; if (z <= TAIL[n][0]) return TAIL[n][3]; let i = 0; while (TAIL[i + 1][0] > z) i++; const u = (TAIL[i][0] - z) / (TAIL[i][0] - TAIL[i + 1][0]); return TAIL[i][3] + (TAIL[i + 1][3] - TAIL[i][3]) * u; };
-export const BELLY = 0.238, LINE = 0.605;                  // on his standing body: how high his belly is, and where the water comes to when he floats
 
 export function createGeru({ figure, lite = false }) {
   const group = new THREE.Group(), rig = createRig(figure.bones), g = figure.geometry, hits = Array.from({ length: HITS }, () => new THREE.Vector4(0, 0, 0, -99)), U = { uHit: { value: hits }, uNow: { value: 0 }, uWet: { value: 1 }, uDry: { value: 0 }, uNight: { value: 0 }, uBreath: { value: 0 } }, hideM = hideMaterial(U, lite), mesh = new THREE.SkinnedMesh(g, hideM), mats = [hideM], geos = [g]; mesh.add(rig.bones[0]); mesh.bind(rig.skeleton, new THREE.Matrix4()); mesh.frustumCulled = false; group.add(mesh);

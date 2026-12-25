@@ -4,6 +4,7 @@
 //
 // Known, of the largest of his kind: the head a seventh of the length, the tail near half of it; about seventeen rows of shields along
 // the back, six large ones on the neck; two crests on the tail that become one two thirds of the way down.
+export const BELLY = 0.238, LINE = 0.605;          // on his standing body: how high his belly is, and where the water comes to when he floats
 export const LONG = { nose: 2.62, tail: -3.4 };
 // the trunk and the tail: [z, how high its middle is, half its width, half its height]
 export const TRUNK = [[1.93, 0.578, 0.112, 0.066], [1.72, 0.588, 0.212, 0.172], [1.5, 0.578, 0.252, 0.2], [1.26, 0.566, 0.298, 0.23], [0.98, 0.552, 0.372, 0.264], [0.65, 0.54, 0.44, 0.29], [0.3, 0.536, 0.462, 0.297], [-0.05, 0.544, 0.418, 0.284], [-0.35, 0.558, 0.336, 0.256], [-0.62, 0.564, 0.268, 0.236]];
