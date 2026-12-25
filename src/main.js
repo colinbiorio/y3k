@@ -3460,7 +3460,7 @@ const first = createFirst({
 const asks = createAsks({
   box: (line) => { if (chatInput && saidBefore === null && chatInput.placeholder !== line) { chatInput.placeholder = line; autoGrow(chatInput); } },
   may: () => { const b = document.body.classList; return b.contains('in-home') && (!b.contains('panel-open') || b.contains('in-void')) && !b.contains('in-code') && !b.contains('in-life') && !b.contains('in-twenty') && !viewing() && !first.on && canLive(); },
-  at: () => (document.body.classList.contains('in-void') ? 'world' : 'home'),
+  at: () => (!document.body.classList.contains('in-void') ? 'home' : document.body.classList.contains('no-building') ? 'nowhere' : 'world'),
   who: () => account?.id ?? null,
   store: () => localStorage,
 });

@@ -7,6 +7,7 @@ import { groundWay } from './way.mjs';
 import { landable, worldAt } from '../worlds/recipe.mjs';
 import { keyOf, solid } from '../stars/ground.mjs';
 import { meet } from '../stars/down.js';
+import { OWN } from '../earth/door.js';
 import * as THREE from 'three';
 import { when, yearWords } from '../solar/clock.js';
 import { KIND, cleanShip } from '../ships.js';
@@ -25,6 +26,8 @@ import { createGather } from '../stars/gather.js';
 import { comeTo, createPainter, setOut, starsLit, turnBack } from '../stars/house.js';
 export const OUT = 14, HOME = 15, HOME_WIDE = 0.06;   // km up where it comes out; km up, and radians off, where the island takes it back
 const HOME_AT = readSite(ISLAND), FOV = 55, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), ease = (r, dt) => 1 - Math.exp(-r * dt);
+// what one is taken down to by itself: the island; and Karnak, as it stood (../city/)
+const DOWN = { home: { ...HOME_AT, row: 'home, the island', say: 'home, down to the island' }, city: { ...OWN.find((o) => o.place === 'city'), row: 'Karnak, in Thebes', say: 'down to Karnak, on the Nile' } };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const the = (n) => (/^the /.test(n) ? n : /^(Sun|Moon|Earth)$/i.test(n) ? `the ${n}` : n);
 
@@ -94,6 +97,7 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
     const tops = sys.list.filter((b) => !b.parent || b.parent === 'sun').sort((a, b) => len(a.at) - len(b.at));
     list.innerHTML = `<div class="space-head"><h3>where to</h3><small>${esc(yearWords(ms))} · the times are light's own</small><button type="button" class="space-x" data-x aria-label="close">×</button><button type="button" class="space-stars-open" data-stars>to the stars</button></div>
       <button type="button" class="space-row home" data-to="home"><b>home, ${sys === sol && !X ? 'the island' : 'the solar system'}</b><small>${sys !== sol || X ? lyWords(offTo(star('sol'))) : F.near === 'earth' && !F.journey ? 'down through the air' : 'first to the Earth'}</small></button>
+      ${sys === sol && !X && !wait ? `<button type="button" class="space-row home" data-to="city"><b>${DOWN.city.row}</b><small>${F.near === 'earth' && !F.journey ? 'down through the air' : 'first to the Earth'}</small></button>` : ''}
       ${X || wait ? '' : tops.map((b) => row(b) + sys.list.filter((m) => m.parent === b.id && b.id !== 'sun').map((m) => row(m, true)).join('')).join('')}
       <div class="space-head stars"><h3>the stars</h3><small>nobody has seen most of these: a star's worlds form while you fly there, and stay for everyone</small></div>
       <input class="space-find" type="search" placeholder="find a star" aria-label="find a star" autocomplete="off" spellcheck="false" maxlength="40" value="${esc(find)}"><div class="space-stars"></div>`; drawStars();
@@ -118,7 +122,7 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
   function choose(id) {
     if (id === 'home' && (sys !== sol || X)) { if (X?.id === 'sol') return; target = '*sol'; return go(); }
     const s = starOf(id); if (s) { if (s.id === sys.id && !X) return; target = id; if (X) return go(); say(`${s.name} · ${lyWords(offTo(s))} · ${told.lit.has(s.id) ? 'somebody has been there' : 'nobody has been there: its worlds form while you fly'} · ${goKey()} goes`, 9); keep(); return; }
-    if (id === 'home') { if (F.near === 'earth' && !F.journey) { target = null; return homeward(); } target = 'earth'; return go(); }
+    if (DOWN[id]) { if (sys !== sol || X) return; if (F.near === 'earth' && !F.journey) { target = null; return homeward(DOWN[id]); } target = 'earth'; return go(); }
     const b = sys.by[id]; if (!b || X) return; target = id;
     if (F.journey) return go();
     const d = gap(b); say(`${the(b.name)} · ${farWords(d)} · ${timeWords(d / C)} at the speed of light · ${goKey()} goes`, 9); keep();
@@ -197,13 +201,13 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
     }
   }
   function stop() { if (X) return turnRound(); const p = at(); F.at = null; giveUp(F, sys, p); say('out of the light', 3); keep(); }
-  // down to the island by itself: round the Earth and down through the air
-  function homeward() {
-    const R = len(F.rel), G = G0(), a = Math.acos(clamp(dot(unit(F.rel), G.up), -1, 1)), high = R - earth.r;
-    guide = { t: 0, T: 5 + 3 * a + 1.1 * Math.log10(1 + high / 10), a, high: Math.max(high, 20), from: unit(F.rel) }; F.thr = 0; F.orbit = null; F.v = [0, 0, 0]; armed = true; say('home, down to the island', 4);
+  // down to the island by itself (or to Karnak): round the Earth and down through the air
+  function homeward(d) {
+    const R = len(F.rel), G = groundWay(sys.turn(earth), d.lat, d.lon), a = Math.acos(clamp(dot(unit(F.rel), G.up), -1, 1)), high = R - earth.r;
+    guide = { d, t: 0, T: 5 + 3 * a + 1.1 * Math.log10(1 + high / 10), a, high: Math.max(high, 20), from: unit(F.rel) }; F.thr = 0; F.orbit = null; F.v = [0, 0, 0]; armed = true; say(d.say, 4);
   }
   function guided(dt) {
-    const g = guide; g.t += dt; const u = clamp(g.t / g.T, 0, 1), e = u * u * (3 - 2 * u), G = G0(), s = Math.sin(g.a);
+    const g = guide; g.t += dt; const u = clamp(g.t / g.T, 0, 1), e = u * u * (3 - 2 * u), G = groundWay(sys.turn(earth), g.d.lat, g.d.lon), s = Math.sin(g.a);
     const dir = s < 1e-4 ? G.up : unit(g.from.map((x, i) => (x * Math.sin((1 - e) * g.a) + G.up[i] * Math.sin(e * g.a)) / s));
     // over the ground first, then down
     const high = Math.exp(Math.log(g.high) + (Math.log(HOME - 3) - Math.log(g.high)) * e ** 1.4), was = F.rel; F.rel = dir.map((x) => x * (earth.r + high));

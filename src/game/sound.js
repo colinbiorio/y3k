@@ -19,9 +19,9 @@ export function shoreAt(wet, x, z) {
 export function weatherOf({ place = 'void', shore = 0, high = 0, speed = 0, night = false, talking = false } = {}) {
   const up = clamp(high / 60, 0, 1), rush = clamp((speed - 5) / 40, 0, 1), far = Math.exp(-(shore + Math.max(0, high) * 0.7) / 55);
   return {
-    sea: place === 'island' ? 0.1 + 0.9 * far : 0.22 * Math.exp(-Math.max(0, high) / 30),      // the void's water is an inch deep, and still
-    wind: clamp((place === 'island' ? 0.16 : 0.05) + 0.4 * up + 0.75 * rush, 0, 1),
-    night: place === 'island' && night ? clamp(shore / 30, 0.15, 1) * (1 - up) : 0,             // crickets, among the palms
+    sea: place === 'island' ? 0.1 + 0.9 * far : place === 'city' ? 0.3 * far : 0.22 * Math.exp(-Math.max(0, high) / 30),      // the void's water is an inch deep, and still; a river goes by quietly
+    wind: clamp((place === 'island' ? 0.16 : place === 'city' ? 0.1 : 0.05) + 0.4 * up + 0.75 * rush, 0, 1),
+    night: (place === 'island' || place === 'city') && night ? clamp(shore / 30, 0.15, 1) * (1 - up) : 0,             // crickets, among the palms
     all: (talking ? 0.3 : 1) * Math.exp(-Math.max(0, high) / 9000),                            // the air thins, and past it there is none to carry a sound
   };
 }

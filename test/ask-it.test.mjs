@@ -29,7 +29,7 @@ ok('left alone for a few lines it makes way, and when all are gone the box is pl
 });
 ok('in the game it offers to build, and nothing of the home\'s; back home the home\'s are where they were', () => {
   const s = rig({ at: 'world' }); s.a.show(); assert.match(s.line, /build/); assert.match(s.a.offer(), /^build/);
-  s.a.said('could you build a treehouse?'); assert.equal(s.line, PLAIN); s.at = 'home'; s.a.show(); assert.equal(s.line, ASKS[0].hint);
+  s.at = 'nowhere'; s.a.show(); assert.equal(s.line, PLAIN, 'where nothing is built it offers nothing'); assert.equal(s.a.offer(), null); s.at = 'world'; s.a.show(); s.a.said('could you build a treehouse?'); assert.equal(s.line, PLAIN); s.at = 'home'; s.a.show(); assert.equal(s.line, ASKS[0].hint);
 });
 ok('no mind, no account, or nowhere to keep it: the plain box, and nothing is counted', () => {
   for (const o of [{ may: false }, { who: null }, { broken: true }]) { const s = rig(o); s.a.show(); s.a.said('hello'); assert.equal(s.line, PLAIN); assert.equal(s.a.offer(), null); assert.deepEqual(s.kept, {}); }

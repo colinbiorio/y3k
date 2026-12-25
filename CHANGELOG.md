@@ -5,7 +5,9 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **The ground of other stars' worlds** (`src/game/stars/ground.mjs`, `down.js`; GAME.md "The other
+- **2026-12-25** (latest) — **It offers to build only where things are built** (`src/game/view.js` canBuild). In the ancient city, the
+  town and space the message box no longer says "build a swing…".
+- **2026-12-25** — **The ground of other stars' worlds** (`src/game/stars/ground.mjs`, `down.js`; GAME.md "The other
   stars"). A ship can come down on any made world that has ground, and walk, build, swim and climb out again. The ground is made
   from the same numbers as the face seen from space, so the coast one saw is the coast one lands on, and it is the same for
   everyone. Seas, sand, snow, lava in its cracks, orange haze; each with its own pull, air and light, and its planets and moons
@@ -18,6 +20,17 @@ top, and move "(latest)" to it.*
   twenty questions its last words fade as they do at home, and on the white they have a dark behind them. The message box offers
   something to build while in the game, and the home's offers only at home. A phone is told how to walk, and the standing hint
   says the map is behind the controls. The wall walk of `scripts/void-smoke.mjs` watches the whole leap: it looked too late.
+- **2026-12-25** — **An ancient city, and three gods who cannot be killed** (`src/game/city/`, `src/gods.mjs`,
+  `src/shapes.mjs`; GAME.md "Karnak, in Thebes, 974 BC"; `src/game/city/CITY.md`). Karnak is a place on the game's map, as it
+  stood in the year the game's sky shows: the landing on the Nile, the way of rams, the painted gate, the hall of 134 columns,
+  the lake, four gates going south, a brick town round it, fields, and the true line of the hills; by day, dusk and night. A ship
+  comes down to it from space, and leaves it for the wild country past its fields. Three gods live there: Nedjem, a cat; Ashat, a thousand
+  swallows of one mind; Medjat, who keeps the hall's writing. They are ours and stand for no god anybody worshipped. Every
+  weapon does something to each, and none does harm. R speaks to the one who is near: she thinks with the visitor's own
+  AI (`POST /api/god`, nothing from a key of the site's), and with none connected she only behaves. What she remembers of
+  somebody stays on that person's device and goes at sign-out. The AI that walks beside a visitor is told where in the city they
+  are. Fetched only by who goes there. Not tried on a real phone. Tests: `test/city.test.mjs`, `test/gods.test.mjs`.
+  Leaving the air over wild country no longer turns the view right round (`src/game/view.js` leaveAir).
 - **2026-12-25** — **What the coder wrote with y3k closed is not lost**
   (y3kode 0.3.62). The coder's journal line, a thing it noticed and a change to the
   checklist go to its person's page, which keeps them with their account. With no
