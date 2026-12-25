@@ -289,6 +289,53 @@ installDom();
     cv.close();
   });
 
+  // IN THE ORDER THEY WERE PICKED (25 Dec 2026). Each is read on its own, and a large picture takes longer than a small
+  // one picked after it: they joined the message as each finished. Now that a message's pictures are drawn in the
+  // person's own words (y3kode 0.3.65) their order is seen, so each joins before any picked after it.
+  await ok('several at once join in the order they were picked, however long each takes to read, and are sent so', async () => {
+    toasts.length = 0; sent.length = 0;
+    const Reader = globalThis.FileReader;
+    let release = null;   // (the first is slow to read, as a large picture is: held until this is called)
+    globalThis.FileReader = class extends Reader {
+      readAsDataURL(blob) { if (/^slow/.test(blob.name || '')) release = () => super.readAsDataURL(blob); else super.readAsDataURL(blob); }
+    };
+    try {
+      const cv = await viewWith('order');
+      cv.open();
+      await settle();
+      cv._feed({ sid: 'd3b', type: 'session.started', provider: 'claude', cwd: '/tmp/d3b', mode: 'ask' });
+      await settle();
+      const pic = (name, tail) => new File([PNG, Buffer.from(tail)], name, { type: 'image/png' });
+      const b64 = (tail) => Buffer.concat([PNG, Buffer.from(tail)]).toString('base64');
+      const srcs = () => [...$$('div.cv-attach span.cv-att img')].map((i) => i.getAttribute('src'));
+      drag('drop', $('div.cv-dock div.cv-composer'), [pic('slow.png', 'one'), pic('quick.png', 'two'), new File(['notes'], 'notes.txt', { type: 'text/plain' }), pic('last.png', 'three')]);
+      await settle();
+      assert.deepEqual(srcs(), ['two', 'three'].map((t) => 'data:image/png;base64,' + b64(t)), 'the quick ones are on while the slow one is read');
+      assert.equal(typeof release, 'function', 'the slow one was never read');
+      release();
+      await settle();
+      assert.deepEqual(srcs(), ['one', 'two', 'three'].map((t) => 'data:image/png;base64,' + b64(t)), 'not in the order they were picked');
+      // (and the file keeps its place among them: after the second picture, before the last)
+      assert.deepEqual([...$$('div.cv-attach span.cv-att')].map((c) => (c.classList.contains('file') ? 'file' : 'picture')), ['picture', 'picture', 'file', 'picture']);
+      // one picked later still goes after them all
+      drag('drop', $('div.cv-dock div.cv-composer'), [pic('more.png', 'four')]);
+      await settle();
+      assert.deepEqual(srcs(), ['one', 'two', 'three', 'four'].map((t) => 'data:image/png;base64,' + b64(t)));
+      $$('span.cv-att.file')[0].querySelector('button').click();   // (the file comes off: this check is of the pictures)
+      tick();
+      const ta = $('textarea.cv-input');
+      ta.value = 'four of them';
+      ta.dispatch('input');
+      ta.dispatch('keydown', { key: 'Enter' });
+      await settle();
+      const out = sent.filter((o) => o.cmd === 'session.send');
+      assert.equal(out.length, 1, 'nothing was sent');
+      assert.deepEqual(out[0].attachments.map((a) => a.data), ['one', 'two', 'three', 'four'].map(b64));
+      assert.deepEqual(toasts, []);
+      cv.close();
+    } finally { globalThis.FileReader = Reader; }
+  });
+
   // AS MANY AS THE PERSON LIKES (29 Nov 2026): y3kode takes four pictures in one message, so the first four go in it
   // and the rest are saved in the conversation's folder (files.put, 0.3.14) and named in the message, in order.
   await ok('six pictures go with one message: four in it as pictures, two saved in the folder and named in it; an engine without files.put says what it needs and loses nothing', async () => {
@@ -613,19 +660,22 @@ await ok('code-view.js: kode\'s listeners live with the room, take what dropTarg
   assert.match(view, /if \(s\.state === 'ended' && s\.providerSessionId && !viewingSid && text !== '\/clear' && text !== '\/new'\) \{/, 'send continues another kind of conversation than the drop takes');
   const take = view.slice(view.indexOf('  function takeDropped(files'), view.indexOf('  async function send(s, ta) {'));
   assert.match(take, /for \(const f of files\) addAny\(f\);/, 'a drop does not go where a pasted file goes');
-  assert.match(view, /function addAny\(file\) \{\n\s+if \(\/\^image\\\/\/\.test\(file\.type \|\| ''\)\) return addImage\(file\);/, 'a picture is not a picture any more');
+  assert.match(view, /function addAny\(file\) \{\n\s+const seq = \+\+picked;\n\s+if \(\/\^image\\\/\/\.test\(file\.type \|\| ''\)\) return addImage\(file, seq\);/, 'a picture is not a picture any more');
+  // (each takes its number as it is picked and joins before any picked after it, 25 Dec 2026: the order is seen now)
+  assert.match(view, /const at = attachments\.findIndex\(\(b\) => b\.seq > seq\);\n\s+attachments\.splice\(at < 0 \? attachments\.length : at, 0, \{ \.\.\.a, seq \}\);/, 'several picked at once join as each finishes reading again');
+  assert.ok(!/attachments\.push\(/.test(view), 'something joins the message past the order it was picked in');
   assert.ok(!/\bfetch\(|\/api\/|link\.talk|link\.sendBack/.test(take), 'a dropped picture goes somewhere besides the composer');
   assert.match(view, /const r = await cmd\(\{ cmd: 'session\.send', sid: s\.sid, text: said \|\| '\(image\)', handoff, attachments: pics\.length \? pics\.map\(\(a\) => \(\{ type: 'image', mediaType: a\.mediaType, data: a\.data \}\)\) : undefined \}\);/);
   assert.match(view, /const \{ inline: pics, saved \} = splitPictures\(images\(\), \{ max: versionAtLeast\(hello\?\.version, MANY_ENGINE\) \? INLINE_MAX : INLINE_IMAGES \}\);/, 'the message carries every picture itself again, past what y3kode takes');
 });
 await ok('a picture that does not fit is redrawn to fit, not turned away; and none is counted: no cap on pictures or files (29 Nov)', () => {
-  const add = view.slice(view.indexOf('  async function addImage(file) {'), view.indexOf('  // ANY FILE JOINS THE NEXT MESSAGE TOO'));
+  const add = view.slice(view.indexOf('  async function addImage(file, seq) {'), view.indexOf('  // ANY FILE JOINS THE NEXT MESSAGE TOO'));
   // (slice 4: and one past the long edge the models read is drawn at it)
   assert.match(add, /if \(!fitsAsIs\(file\) \|\| \(px && Math\.max\(px\.w, px\.h\) > KODE_SIDE\)\) \{/);
   assert.match(add, /pic = await shrinkPicture\(file, \{ side: KODE_SIDE, maxBytes: Math\.floor\(\(KODE_B64_MAX \* 3\) \/ 4\) \}\);/);
   assert.match(add, /mediaType: pic\.type/);
   assert.ok(!/file\.size > 5 \* 1024 \* 1024/.test(add), 'the old 5MB-of-file refusal is back');
-  const file = view.slice(view.indexOf('  function addFile(file) {'), view.indexOf('  const sizeText ='));
+  const file = view.slice(view.indexOf('  function addFile(file, seq) {'), view.indexOf('  const sizeText ='));
   assert.ok(!/images\(\)\.length >=|files\(\)\.length >=|at most'\)/.test(add + file), 'a count is back');
   assert.ok(!/toast\('(four images|eight files) at most'\)/.test(view), 'a count\'s toast is back');
   assert.match(file, /if \(\(file\.size \|\| 0\) > FILE_MAX\)/, 'the per-file size went with the count');
