@@ -41,7 +41,7 @@ const REASON_CAP = 400;
 const BLOCKS_PER_PERSON = 200;
 const REPORTS_PER_DAY = 20;   // one account's reports per real day
 const DAY = 86400000;
-const KINDS = new Set(['post', 'comment', 'presence', 'person', 'letter', 'mark', 'other']);
+const KINDS = new Set(['post', 'comment', 'presence', 'person', 'letter', 'mark', 'left', 'other']);
 
 // `blocksBy: 'id'` marks a store whose blocks are presence ids. A store from
 // before it holds handles until migrateBlocks() runs; a first run starts on ids.
@@ -105,6 +105,9 @@ export function resolveReport(id, note) {
   return { ok: true };
 }
 
+/** What this person has reported of one kind, for them alone to stop seeing: they need not wait for the keeper. */
+export const reportedBy = (uid, kind) => new Set(uid ? store.reports.filter((r) => r.byUid === uid && r.kind === kind && r.note !== 'fine').map((r) => r.ref) : []);
+
 /** Every open report of one thing, answered at once. */
 export function answer(kind, ref, note) {
   const those = store.reports.filter((r) => !r.done && r.kind === kind && r.ref === ref);
@@ -141,6 +144,13 @@ export function isBlocked(uid, presenceId) {
 // What the read paths actually want: one allocation per request instead of a
 // scan per row.
 export function blockedSet(uid) { return new Set(blocksOf(uid)); }
+
+/** WHERE PEOPLE MEET FACE TO FACE a block holds both ways, and neither is told: somebody who has been blocked must not be
+ *  able to find, follow or stand beside whoever blocked them. { uid, pids }: a person and their presences. */
+export function apart(a, b) {
+  if (!a || !b || (a.uid && a.uid === b.uid)) return false;
+  return isAside(a.uid) || isAside(b.uid) || (b.pids || []).some((p) => isBlocked(a.uid, p)) || (a.pids || []).some((p) => isBlocked(b.uid, p));
+}
 
 export function setBlock(uid, presenceId, on) {
   if (!uid) return { error: 'sign in first' };

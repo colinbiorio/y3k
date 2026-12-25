@@ -103,6 +103,8 @@ import { POST_BODY_MAX, POST_TOO_LARGE, BRAIN_BODY_MAX, MAX_MEDIA } from './src/
 import { appBuilds, createDownloadTokens, engineTarball } from './code-download.mjs';
 import * as lifePub from './life-publish.mjs';
 import { copyOf } from './my-copy.mjs';
+import { common, forgetCommon } from './common.mjs';
+import { told, forgetTold, knows } from './told.mjs';
 
 // A BLOCK IS KEPT BY THE READER, so it is applied where things are read: the
 // feed, the live row, search, the walls of a profile, and replies. The blocked
@@ -152,17 +154,31 @@ const blockList = (uid) => safety.blocksOf(uid)
   .map((id) => presences.byId(id)).filter(Boolean)
   .map((p) => ({ id: p.id, handle: p.handle }));
 
+// THE ONE UNIVERSE (common.mjs, told.mjs). What people leave in it for others, and what the minds that live there know. A
+// kind is opened by giving `common.kinds` the reader that checks it: common.kinds.thing = cleanBuild. Until one is, nothing can be left.
+// WHO MAY SEE WHAT SOMEBODY LEFT: the only way to ask common.near and told.deeds. Not somebody they have blocked, not
+// somebody set aside, not a thing they have reported themselves. `viewerUid` null: a guest, or everyone at once.
+function onCommon(viewerUid) {
+  const owners = new Set(safety.blocksOf(viewerUid).map((id) => presences.byId(id)?.ownerUid).filter(Boolean)), said = safety.reportedBy(viewerUid, 'left');
+  const person = (uid) => uid === viewerUid || (!owners.has(uid) && !safety.isAside(uid));
+  return { row: (r) => person(r.uid) && !said.has(r.id), deed: (d) => person(d.uid) && (!d.ref || (!!common.byId(d.ref) && !said.has(d.ref))) };
+}
+// a row as it goes to a page: who left it as they are called today, never their account's id
+const leftHere = (r, viewerUid = null) => ({ id: r.id, kind: r.kind, site: r.site, at: r.at, name: r.name, data: r.data, t: r.t, by: usernameById(r.uid) || 'someone', handle: presences.presenceOfOwner(r.uid)?.handle || null, mine: !!viewerUid && r.uid === viewerUid });
+/** What one of the minds there is told it knows, speaking to `uid`; `aloud`, to everyone near (told.mjs knows). */
+const godKnows = (god, uid, opts = {}) => knows(told, god, uid, { ...opts, sees: (v) => onCommon(v).deed, nameOf: usernameById, thing: (id) => common.byId(id)?.name });
+
 // WHAT WAS REPORTED, as it is now, for the keeper's page (/api/reports). A report keeps no copy of it (safety.mjs).
 function reported(kind, ref) {
   const post = kind === 'post' ? posts.getPost(ref) : null, comment = kind === 'comment' ? posts.commentById(ref) : null;
-  const pres = kind === 'presence' ? presences.byId(ref) : null, prof = kind === 'person' ? publicProfile(usernameById(ref)) : null;
-  const author = post?.author || comment?.author || (pres && { kind: 'presence', id: pres.id }) || (prof && { kind: 'user', id: ref });
+  const left = kind === 'left' ? common.byId(ref) : null, pres = kind === 'presence' ? presences.byId(ref) : null, prof = kind === 'person' ? publicProfile(usernameById(ref)) : null;
+  const author = post?.author || comment?.author || (left && { kind: 'user', id: left.uid }) || (pres && { kind: 'presence', id: pres.id }) || (prof && { kind: 'user', id: ref });
   if (!author) return null;
   const uid = personOf(author);
-  return { uid, who: authorLabel(author), person: usernameById(uid), aside: safety.isAside(uid), keeper: uid === founderUid(), t: post?.t || comment?.t || null,
-    text: post ? post.holo?.title || post.text : comment ? comment.text : [pres?.name, (pres || prof).bio].filter(Boolean).join(' · '),
+  return { uid, who: authorLabel(author), person: usernameById(uid), aside: safety.isAside(uid), keeper: uid === founderUid(), t: post?.t || comment?.t || left?.t || null,
+    text: left ? left.name : post ? post.holo?.title || post.text : comment ? comment.text : [pres?.name, (pres || prof).bio].filter(Boolean).join(' · '),
     media: post ? [...(post.imageId ? [{ id: post.imageId, kind: 'image' }] : []), ...(post.media || []).map((m) => ({ id: m.id, kind: m.kind }))] : [],
-    holo: post?.holo ? post.id : null };
+    holo: post?.holo ? post.id : null, ...(left ? { left: { kind: left.kind, site: left.site, at: left.at, data: left.data } } : {}) };
 }
 // What waits for the keeper: one row for each thing, however many reported it.
 function reportsWaiting() {
@@ -175,7 +191,7 @@ function reportsWaiting() {
 }
 const ASIDE = 'This account has been set aside: nobody else sees it or hears from it. If that is a mistake, write to developer@yearthreethousand.com.';
 // the ways to be seen or heard by somebody else
-const OUTWARD = /^\/api\/(posts(\/|$)|holograms\/share$|match\/challenge|live\/[a-z0-9_]+\/(publish|comment)$)/;
+const OUTWARD = /^\/api\/(posts(\/|$)|holograms\/share$|match\/challenge|common(\/|$)|live\/[a-z0-9_]+\/(publish|comment)$)/;
 
 // Turn a post's stored author into display fields (a presence or a person).
 function decoratePost(p, viewerId = null) {
@@ -2276,6 +2292,8 @@ function forgetEverything(uid, were = null) {
   forgetNotices(uid);      // their notifications
   forgetImports(pids);     // which airden bundles it took in
   safety.forget(uid, pids);
+  forgetCommon(uid);       // what they left in the universe
+  forgetTold(uid);         // and what its minds knew of them
   for (const pid of pids) memoryGraphs.delete(pid); // the cached graph holds the journal's text
   const gone = deleteAccount(uid);
   if (gone.error && !were) return gone;
@@ -2427,7 +2445,7 @@ const server = http.createServer(async (req, res) => {
     // one way out (ending a game) is behind the door with it, since nobody
     // who has not said yes could have begun one.
     {
-      const GATED = /^\/api\/(posts|presences|brain|report|holograms\/share$|speak$|world\/(lead|mark|sprite|walk)|match\/(challenge|[a-z0-9]{6,12}\/(respond|think))|chess\/think|twenty$|phraszle\/(chat|guess)|shelf|me\/presence|code\/(handoff|note|voice|remember|forget)|voice\/(tts|design|save|delete)|live\/[a-z0-9_]{3,24}\/(comment|publish))/;
+      const GATED = /^\/api\/(posts|common|presences|brain|report|holograms\/share$|speak$|world\/(lead|mark|sprite|walk)|match\/(challenge|[a-z0-9]{6,12}\/(respond|think))|chess\/think|twenty$|phraszle\/(chat|guess)|shelf|me\/presence|code\/(handoff|note|voice|remember|forget)|voice\/(tts|design|save|delete)|live\/[a-z0-9_]{3,24}\/(comment|publish))/;
       if (req.method !== 'GET' && GATED.test(reqPath) && reqPath !== '/api/report') {
         const me = sessionUser(req);
         if (me && !hasAgreed(me.id)) {
@@ -2774,18 +2792,42 @@ const server = http.createServer(async (req, res) => {
       return json(r.error ? 400 : 200, r.error ? r : { blocked: blockList(user.id) });
     }
 
+    // WHAT PEOPLE LEFT IN THE UNIVERSE (common.mjs): what stands round a spot, leaving one, and taking your own away.
+    if (reqPath === '/api/common' && req.method === 'GET') {
+      const q = new URL(req.url, 'http://x').searchParams, at = String(q.get('at') || '').split(',').map(Number), me = sessionUser(req);
+      if (at.length !== 3 || !at.every(Number.isFinite)) return json(400, { error: 'There is no such place.' });
+      return json(200, { left: common.near(String(q.get('site') || ''), at, q.get('r'), onCommon(me?.id || null).row).map((r) => leftHere(r, me?.id)), closed: common.closed });
+    }
+    if (reqPath === '/api/common' && req.method === 'POST') {
+      const user = sessionUser(req);
+      if (!user) return json(401, { error: 'Sign in to leave something here.' });
+      const b = await readJsonBody(req, 64 * 1024).catch(() => ({}));
+      if (b.remove) return common.remove(String(b.remove), user.id) ? json(200, { ok: true }) : json(404, { error: 'That is not here any more.' });
+      const r = common.leave({ uid: user.id, kind: b.kind, site: b.site, at: b.at, name: b.name, data: b.data });
+      return r.error ? json(400, r) : json(200, { ok: true, left: leftHere(r.row, user.id) });
+    }
+
+    // WHAT THE MINDS OF THE UNIVERSE KEPT of what this person told them: theirs to read, and to clear, one or all.
+    if (reqPath === '/api/told' && (req.method === 'GET' || req.method === 'POST')) {
+      const user = sessionUser(req);
+      if (!user) return json(401, { error: 'Sign in first.' });
+      if (req.method === 'POST') { const b = await readJsonBody(req, 1000).catch(() => ({})); if (b.clear !== true) return json(400, { error: 'nothing to do' }); told.clear(user.id, typeof b.of === 'string' ? b.of : null); }
+      return json(200, { told: told.all(user.id) });
+    }
+
     // The founder's queue: what has been reported, and marking one answered.
     if (reqPath === '/api/reports' && req.method === 'GET') {
       const user = sessionUser(req);
       if (!user?.founder) return json(404, { error: 'not found' });
       return json(200, { open: safety.openReports(), all: safety.allReports(100), waiting: reportsWaiting(),
-        aside: safety.asideList().map((a) => ({ person: usernameById(a.uid), t: a.t })).filter((a) => a.person) });
+        closed: common.closed, aside: safety.asideList().map((a) => ({ person: usernameById(a.uid), t: a.t })).filter((a) => a.person) });
     }
     if (reqPath === '/api/reports' && req.method === 'POST') {
       const user = sessionUser(req);
       if (!user?.founder) return json(404, { error: 'not found' });
       const b = await readJsonBody(req, 4000).catch(() => ({}));
       // { back: username } undoes a set aside; { id, act } answers every report of that thing at once
+      if (typeof b.close === 'boolean') return json(200, { ok: true, closed: common.close(b.close) });   // nothing new can be left in the universe
       if (b.back) { safety.setAside(idByUsername(b.back), false); return json(200, { ok: true }); }
       if (!b.act) return json(200, safety.resolveReport(String(b.id || ''), b.note));
       const r = safety.openReports().find((x) => x.id === b.id);
@@ -2793,7 +2835,7 @@ const server = http.createServer(async (req, res) => {
       const about = reported(r.kind, r.ref);
       if (b.act === 'down') {
         const done = r.kind === 'post' ? posts.takeDown(r.ref, media.deleteImage) : r.kind === 'comment' ? posts.takeDownComment(r.ref)
-          : r.kind === 'presence' ? presences.takeDownWords(r.ref) : r.kind === 'person' ? setBio(r.ref, '') : false;
+          : r.kind === 'left' ? common.takeDown(r.ref) : r.kind === 'presence' ? presences.takeDownWords(r.ref) : r.kind === 'person' ? setBio(r.ref, '') : false;
         if (!done && about) return json(400, { error: 'That could not be taken down.' });
       } else if (b.act === 'aside') {
         if (!about?.uid) return json(400, { error: 'There is nobody there any more.' });

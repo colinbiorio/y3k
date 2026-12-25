@@ -54,6 +54,18 @@ top, and move "(latest)" to it.*
   their picture when mended and one garden came out plainer, which is why there is an
   undo. 60 frames a second with mist on an M2 Air. Not tried on a real phone, or with a
   free model.
+- **2026-12-25** — **What the one universe needs before people share it.**
+  Nothing opens yet. `common.mjs` keeps what people leave for others, a kind at
+  a time and only once the server is given the reader that checks it: names pass
+  a stricter filter (`moderateName`), one person cannot fill a spot, a day or
+  the disk, arrivals can be kept clear, and its maker takes it away. It can be
+  reported, blocked and taken down like a post; whoever reports it stops seeing
+  it at once, and the keeper sees it drawn and can stop anything new for
+  everyone (Settings > Reports). `told.mjs` keeps what the minds there know in
+  two memories: what a person told one is given back to that person alone, and
+  what they did in the open is all that others hear. A person reads and clears
+  the first (`/api/told`). The word filter now sees spaced, dotted, accented and
+  look-alike spellings, and plurals. COMMON.md says what must hold to open it.
 - **2026-12-25** — **Anything cruel can be reported, blocked and taken down.**
   A reply, a profile and a shared hologram have the "⋯" a post had, and it opens
   a sheet that says report and block in words (`src/say-no.js`). The keeper

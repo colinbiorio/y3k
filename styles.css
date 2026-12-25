@@ -6153,6 +6153,8 @@ html[data-gfx="smooth"] .code-root .it:is(.as, .us, .tl, .or, .pm, .qs, .pl) { b
 .reports { display: grid; gap: 12px; }
 .report { padding: 12px 14px; border-radius: 14px; background: rgba(255, 255, 255, 0.04); overflow-wrap: anywhere; }
 .report h4 { margin: 0 0 6px; } .report p { margin: 6px 0 0; } .report a { color: #9fc4ff; } .report .row { margin-top: 10px; display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 8px; align-items: center; }
+.report-drawn { display: flex; gap: 12px; margin: 8px 0; }
+.report-sketch { width: 50%; max-width: 220px; height: 150px; }
 .report-what { margin: 0; padding: 0 0 0 10px; border-left: 2px solid rgba(200, 208, 218, 0.3); max-height: 14em; overflow-y: auto; white-space: pre-line; }
 .consent-terms { display: inline-block; margin-top: 12px; font-size: 0.78rem; color: var(--muted); }
 :root[data-motion="less"] .consent-scrim { animation: none; }
