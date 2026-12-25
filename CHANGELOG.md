@@ -10,6 +10,26 @@ top, and move "(latest)" to it.*
   sleep under a roof, run to one when they are frightened, and keep off a fire by its heat. What you sow is grazed and comes up
   again, and a fence can be asked for round it. Its AI is told how high each can leap and how wide each is spread. Tests:
   `test/living.test.mjs`.
+- **2026-12-25** — **The rest of the Sun's worlds** (`src/game/worlds/`, `src/game/space/`; GAME.md "The rest of the Sun's
+  worlds"). Ground on Mercury, Venus, Pluto, eighteen moons, Eris and Makemake, with their real landmarks where they are. Seen from
+  space, their craters and heights in the low light, their unseen halves filled in, clouds, volcanoes that glow. The Sun's grains, spots
+  and flames. Saturn's rings as blocks of ice to fly among. Halley's and Encke's comets. Dust and footprints where one walks, and a suit
+  with a clear helmet wherever there is no air. Fixed: a quick jump from one world to another could show the first one's ground on the
+  second. Tests: `test/worlds.test.mjs`, `test/space.test.mjs`.
+- **2026-12-25** — **Nothing is lost in a bright sky, and no sky is left empty** (`src/body.js`, `src/place-stage.js`,
+  `src/holo.mjs`, `src/holo-stage.js`, `src/holo-flow.js`). Two weak spots of the flow, seen while watching it, and two more found on the way:
+  - **Each mote looks at what is behind it.** A gold boat before a gold dawn was as bright as the dawn, so it could not be seen. The place is
+    drawn a second time, alone and 96 by 64, ten times a second, and only while a film plays before a bright sky (`behind`). Where a mote and what
+    is behind it are nearly as bright as each other, the mote goes up, or down to a deep ink of its own colour. The dark is as it was.
+    There each is a little larger too: far crowds by day were a faint haze on a phone.
+  - The light meter turns a crowd down that would glow over. Before a bright sky nothing glows and it only went black, so there it is mostly left out (`dayOf`).
+  - **A scene ends when what it was about has flown away.** The rehearsal finds when the last of it leaves the picture or goes out (`gone`), and
+    the flow goes on to the next scene then. A hologram, which is timed to its words and music, is not cut.
+  - `color brown by basket` after `hue = …` took the hue from everything, baskets or not: forty balloons were white. Now the rest keep theirs.
+  - A sun said to be very large was duller than the sky it stood in. It is the brightest thing there.
+- **2026-12-25** — **A lighter front door** (`index.html`, `styles.css`, `icon-tab.png`). Every first load fetched the
+  italic font for marks with no words in them, and a 57 kB picture for the browser tab. The tab has a 5 kB one of its own, and
+  the italic comes when there is something in italics. 88 kB less of 1,130. Test: `test/download-glyph.test.mjs`.
 - **2026-12-25** — **Beside you on the river too** (`src/game/view.js`). The Nile of the ancient city lies four metres lower
   than every other water in the game, and a person's own AI stayed at the old height: on the way over it hung in the sky above
   them. It stands by the water now. Test: `test/city.test.mjs`.
