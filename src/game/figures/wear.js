@@ -95,6 +95,8 @@ export function dress(t, kind, c) {
     glow.push(shell((q) => (q.arm < 0.5 ? -0.05 : Math.min(q.d - fore - 0.05, wrist - 0.035 - q.d, (2.35 - q.a) * 0.045)), 0.011, 5));                                                                 // the forearms
     glow.push(shell((q) => (q.leg < 0.5 ? -0.05 : Math.min(kneeY - 0.045 - q.y, q.y - 0.15, (1.75 - q.a) * 0.05)), 0.012, 5)); shell((q) => (q.leg < 0.5 ? -0.05 : Math.min(0.05 - Math.hypot(q.y - kneeY - 0.005, (q.a) * 0.045), 1)), 0.014, 5); shell((q) => (q.leg < 0.5 ? -0.05 : Math.min(0.87 - q.y - 0.05 * q.a, q.y - kneeY - 0.085, (1.35 - q.a) * 0.075)), 0.012, 6);
     boot('#1c1e24', 0.16); t.wear({ mat: hide('#1a1c21'), edge: (q) => (q.arm > 0.4 ? -0.05 : Math.min(q.y - 1.035, 1.082 - q.y)), off: 0.012, soft: 8, trim: { r: 0.003 }, solid: false }); horizon({ out: 0.142, off: 0.020, inlay: '#23262d' }); limbs();
+    // where there is no air (./helmet.js): gloves, and the neck closed up to the helmet's ring
+    if (c.sealed) { t.wear({ mat: hide('#d9d3c6', { uneven: 0.3 }), edge: (q) => (q.arm < 0.5 ? -0.05 : q.d - wrist + 0.045), off: 0.0042, soft: 2 }); t.wear({ mat: hide(dark), edge: (q) => (q.arm > 0.4 ? -0.05 : Math.min(0.10 - q.neck, 0.6 - q.head)), off: 0.006, soft: 6 }); }
     after.push(() => { for (const l of glow) t.cord(t.lines(l, -0.0055), thread, { r: 0.0013, lift: -0.004, run: true }); });
   } else if (kind === 'jacket') {
     // a short jacket of dyed wool, open over linen; trousers of slate, boots, a scarf with its ends hanging

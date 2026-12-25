@@ -15,6 +15,12 @@ top, and move "(latest)" to it.*
   - **It cannot flash**: no number of it can rise twice in 0.36 seconds, whatever is played, and every scene is rehearsed with music as fast as that.
   - While music of theirs plays, the flow's own sounds go nearly quiet.
   - A scene that bursts and leaves a few sparks is over too (`gone`): it was ten seconds of nearly nothing.
+- **2026-12-25** — **The rest of the Sun's worlds** (`src/game/worlds/`, `src/game/space/`; GAME.md "The rest of the Sun's
+  worlds"). Ground on Mercury, Venus, Pluto, eighteen moons, Eris and Makemake, with their real landmarks where they are. Seen from
+  space, their craters and heights in the low light, their unseen halves filled in, clouds, volcanoes that glow. The Sun's grains, spots
+  and flames. Saturn's rings as blocks of ice to fly among. Halley's and Encke's comets. Dust and footprints where one walks, and a suit
+  with a clear helmet wherever there is no air. Fixed: a quick jump from one world to another could show the first one's ground on the
+  second. Tests: `test/worlds.test.mjs`, `test/space.test.mjs`.
 - **2026-12-25** — **Nothing is lost in a bright sky, and no sky is left empty** (`src/body.js`, `src/place-stage.js`,
   `src/holo.mjs`, `src/holo-stage.js`, `src/holo-flow.js`). Two weak spots of the flow, seen while watching it, and two more found on the way:
   - **Each mote looks at what is behind it.** A gold boat before a gold dawn was as bright as the dawn, so it could not be seen. The place is
@@ -26,6 +32,9 @@ top, and move "(latest)" to it.*
     the flow goes on to the next scene then. A hologram, which is timed to its words and music, is not cut.
   - `color brown by basket` after `hue = …` took the hue from everything, baskets or not: forty balloons were white. Now the rest keep theirs.
   - A sun said to be very large was duller than the sky it stood in. It is the brightest thing there.
+- **2026-12-25** — **A lighter front door** (`index.html`, `styles.css`, `icon-tab.png`). Every first load fetched the
+  italic font for marks with no words in them, and a 57 kB picture for the browser tab. The tab has a 5 kB one of its own, and
+  the italic comes when there is something in italics. 88 kB less of 1,130. Test: `test/download-glyph.test.mjs`.
 - **2026-12-25** — **Beside you on the river too** (`src/game/view.js`). The Nile of the ancient city lies four metres lower
   than every other water in the game, and a person's own AI stayed at the old height: on the way over it hung in the sky above
   them. It stands by the water now. Test: `test/city.test.mjs`.
@@ -34,7 +43,6 @@ top, and move "(latest)" to it.*
   stone goes into water, and a thrown ring is given back. With an AI connected he answers in one to five words, or none. The river has waves, rings and a wake now.
   Beside it: a ring or an arrow falls into the city's river at its own height (`combat.js`), and a skirt hangs down by water lower than the void's (`bodies/common.js`):
   it had stood up over its wearer's head. Tests: `test/city.test.mjs`, `test/gods.test.mjs`.
-
 - **2026-12-25** — **What lives in your world lives together** (`src/game/living/together.js`, `voice.js`; GAME.md "What
   it grows"). Animals keep to their kind, graze over fresh ground, start up when one does, and hunt or run: a hunt is short, most
   fail, and what is caught lies down as if asleep. Numbers find their own balance. Each has a voice that comes from its size and

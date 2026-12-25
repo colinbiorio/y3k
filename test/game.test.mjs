@@ -1031,7 +1031,7 @@ ok('each kind has a body of its own, and every option is named in it: none does 
     const Name = kind.id[0].toUpperCase() + kind.id.slice(1), src = read(`src/game/bodies/${kind.id}.js`) + ({ human: ['person', 'wear', 'hair'], robot: ['automaton', 'wear'] }[kind.id] || []).map((f) => read(`src/game/figures/${f}.js`)).join('\n');   // (the human is put together in figures/)
     assert.ok(figure.includes(`import { create${Name} } from './bodies/${kind.id}.js';`), 'figure.js has the ' + kind.id);
     assert.ok(new RegExp(`\\b${kind.id}: create${Name}\\b`).test(figure), 'and makes it');
-    assert.ok(src.includes(`export function create${Name}(look, { lite = false${{ human: ', as = null', light: ', live = false, tints = null' }[kind.id] || ''} } = {})`), kind.id + ' is made from a look');   // (`as`: a person of the town, folk.js; `live`: the person's own AI, beside.js)
+    assert.ok(src.includes(`export function create${Name}(look, { lite = false${{ human: ', as = null, sealed = false', light: ', live = false, tints = null' }[kind.id] || ''} } = {})`), kind.id + ' is made from a look');   // (`as`: a person of the town, folk.js; `live`: the person's own AI, beside.js)
     for (const c of kind.choices) {
       assert.ok(new RegExp(`\\blook\\.${c.id}\\b`).test(src), `the ${kind.id} reads its ${c.id}`);
       if (c.swatch) continue;                          // a colour is looked up in its table (kinds.js), not named
@@ -1309,7 +1309,7 @@ ok('while the sheet is open the body poses: the hands are not read, it is made a
   assert.ok(view.includes('stand = null; pose = 0; camera.clearViewOffset();'), 'and the picture is put back');
   // a body that cannot be made is said, and the one that was stays
   assert.ok(view.includes("toast('that body could not be made'); return false;"));
-  assert.ok(view.includes('K.figure = made; K.worn = worn(st); K.size = null; standT = 0;'), 'a new body is measured again');
+  assert.ok(view.includes('K.figure = made; K.worn = worn(st, sealed); K.size = null; standT = 0;'), 'a new body is measured again');
   assert.match(view, /kind: st\.kind, look: \{ \.\.\.st\.looks\[st\.kind\] \}, posing: !!chooser\?\.isOpen\(\), facing: K\.body\.yaw, seen: seen\(\)/, 'what the smoke reads');
   const smoke = read('scripts/void-smoke.mjs');
   assert.ok(smoke.includes('<desk|pad|phone|bodies|fine>')); assert.ok(smoke.includes('every option put on once'));

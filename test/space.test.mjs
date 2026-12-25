@@ -5,6 +5,8 @@ import { createSol, AU, C, sunSeen } from '../src/game/space/sol.mjs';
 import * as F from '../src/game/space/flight.mjs';
 import { siteName, cleanSite, readSite, standable, siteOf, ISLAND } from '../src/game/space/site.mjs';
 import { ERA, createClock, yearWords, when } from '../src/game/solar/clock.js';
+import { COMETS, awake, cometAt, tailOf } from '../src/game/space/comets.mjs';
+import { known, lies, relief } from '../src/game/space/relief.mjs';
 import { orientation, relative } from '../src/game/solar/ephemeris.js';
 import { thereOf, thereFrom, THERE_HINT, YEAR } from '../src/there.mjs';
 let passed = 0; const ok = (name, fn) => { fn(); passed += 1; console.log(`  ✓ ${name}`); };
@@ -61,5 +63,18 @@ ok('its AI is told where the ship is, in words from lists and numbers alone', ()
 ok('nothing of space is fetched by a page whose ship stays in the air, and a view of it lets go of what it made', () => {
   const v = read('src/game/view.js'), d = read('src/game/space/door.js'); assert.doesNotMatch(v, /from '\.\/space\/(space|draw|sol|flight)/); assert.match(d, /import\('\.\/space\.js'\)/); assert.doesNotMatch(d, /^import/m);
   assert.match(v, /if \(K\.space\) \{ inSpace\(now, dt, inp, paused, posing\); return; \}/); assert.match(v, /endSpace\(true\);/); assert.match(read('src/game/menu.js'), /id: 'space'/);
+});
+ok('two comets on their paths: Halley\'s far out and asleep, Encke\'s awake, and both to be flown to', () => {
+  for (const [id, lo, hi] of [['halley', 0.5875, 35.3], ['encke', 0.336, 4.1]]) { let a = 99, b = 0, last = null; for (let k = 0; k < 6000; k += 1) { const p = cometAt(id, COMETS[id].T + k * 86400000 * 5), r = F.len(p) / AU; assert.ok(Number.isFinite(r)); a = Math.min(a, r); b = Math.max(b, r); if (last) assert.ok(F.len(F.sub(p, last)) / (5 * 86400) < 80, 'no jump on its way'); last = p; } assert.ok(Math.abs(a - lo) < 0.02 && b < hi + 0.2 && b > hi * 0.95, `${id} ${a} ${b}`); }
+  const h = sys.by.halley, e = sys.by.encke; assert.equal(awake(F.len(h.at)), 0); assert.ok(awake(F.len(e.at)) > 0.05); assert.ok(tailOf(e, F.len(e.at)).gas > 1e6); assert.ok(F.standOff(e) > e.r * 10); assert.equal(standable('halley'), false);
+  assert.match(THERE_HINT('Ada', thereFrom({ place: 'space', space: { by: 'encke', km: 90 } })), /Encke/);
+});
+ok('a ship slows for a planet\'s rings, and stands still among them', () => {
+  const s = sys.by.saturn, f = sys.turn(s), at = (r, h) => [0, 1, 2].map((k) => s.at[k] + f[k] * r + f[6 + k] * h); assert.ok(Math.abs(F.ringNear(sys, at(100000, 40)).gap - 40) < 0.5); assert.equal(F.ringNear(sys, at(100000, 40)).b, s); assert.ok(F.ringNear(sys, at(66000, 0)).gap > 8000, 'the gap inside them'); assert.equal(F.ringNear(sys, sys.by.earth.at).b, null);
+  const go = (h) => { const g = F.createFlight({ near: 'saturn', rel: F.sub(at(100000, h), s.at) }); g.thr = 9; for (let i = 0; i < 30; i += 1) F.stepFlight(g, sys, { look: [0, 0], move: [0, 0] }, 1 / 60); return F.len(g.v); }; assert.ok(go(1) < go(5000), 'slower near them');
+});
+ok('the lie of a ground, for the eye in space: whole, without a seam, and only where the picture knows nothing is it filled in', () => {
+  assert.ok(lies('io') && !lies('venus') && !lies('constructor')); const w = 128, h = 64, g = new Uint8Array(w * h); for (let j = 0; j < h; j += 1) for (let i = 0; i < w; i += 1) g[j * w + i] = i < w / 2 ? 128 : 90 + ((i * 7919 + j * 104729) % 90); const K = known(g, w, h); assert.ok(K.b[32 * w + 20] < K.b[32 * w + 96], 'a flat half is known for one');
+  const R = relief('callisto', 128); let x = R.next(); while (!x.done) x = R.next(); const D = x.value; assert.ok(D.length >= 128 * 64 * 4); let step = 0, n = 0; for (let j = 8; j < 56; j += 1) { step += Math.abs(D[4 * j * 128] - D[4 * (j * 128 + 127)]); n += Math.abs(D[4 * (j * 128 + 64)] - D[4 * (j * 128 + 63)]); } assert.ok(step < n * 3 + 200, `seam ${step} ${n}`);
 });
 console.log(`space: ${passed} checks passed`);
