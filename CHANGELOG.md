@@ -11,6 +11,12 @@ top, and move "(latest)" to it.*
   the same for everyone after; nothing is kept of who came. One flies on from country to country, lands, walks, builds, and
   climbs out again; the map takes one back to where one last stood. `GET /api/earth/z/x/y`, `POST /api/earth/light`.
   Tests: `test/earth.test.mjs`.
+- **2026-12-25** — **From the pilot's seat** (`src/game/ships/seat.js`, `pane.js`; GAME.md). Each of the five
+  ships can be flown from inside, over the island, in the void and among the worlds: step in with the closer key or the
+  button "from the seat", out with the further key or "from outside", and it is remembered. A pane of glass before the eye
+  says how fast, where and how high. V held turns the head while the ship goes on. The person's AI is aboard now, inside or
+  seen from outside: standing by the helm, in the dart's back seat, or flying at the skiff's wing. On a phone in space the
+  ships list is no longer covered by "where to". Tests: `test/shipyard.test.mjs`; `void-smoke.mjs seat`.
 - **2026-12-25** — **The five ships made again, and a shipyard** (`src/game/ships/`, `src/game/shipyard.js`;
   GAME.md). Every ship is now put together from plates over a frame, with gaps, worn edges, windows set down in their
   walls, vents, fins and bare machinery, and keeps the size, seat and engines it had. From the ships list, **customize

@@ -39,6 +39,7 @@ export function createDartArt({ lite = false, look = null } = {}) {
     // the cockpit's inside wall, from the rim down to its floor
     const inside = LINES.slice(5, 10).map(([z, , , , , o]) => [[o, RIM, z], [o * 0.94, -0.3, z]]);
     for (let i = 0; i < inside.length - 1; i++) { const [a, b] = inside[i], [c, d] = inside[i + 1]; F.quad([a, b, d, c], FRAME, [0.6, 0, 0, 0.6]); F.quad([[0, -0.3, a[2]], [0, -0.3, c[2]], d, b], FRAME); }
+    { const [a, b] = inside.at(-1); F.quad([[0, RIM, a[2]], a, b, [0, -0.3, b[2]]], FRAME); }          // closed at its front: from the seat it would be seen through
     for (let i = 5; i < 9; i++) F.bar([LINES[i][5], RIM + 0.012, LINES[i][0]], [LINES[i + 1][5], RIM + 0.012, LINES[i + 1][0]], 0.022, 0.022, { n: 6, stuff: TRIM });
     // the strake: a long thin blade growing out of the nose into the wing
     F.blade({ root: [[0.36, 0.0, 3.7], [0.72, 0.0, -1.2]], tip: [[1.22, 0.02, -0.5], [1.26, 0.02, -1.2]], thick: 0.1, tipThick: 0.03, strips: 4 });
@@ -79,7 +80,7 @@ export function createDartArt({ lite = false, look = null } = {}) {
   const gear = createGear(body, GEAR.dart, S.keel, K.hull); gear.geos.forEach(K.geo);
   let open = 1;
   return {
-    group: K.group, wear: K.wear, look: () => K.look, triangles: F.count,
+    group: K.group, body, wear: K.wear, within: K.within, look: () => K.look, triangles: F.count,
     update(s, { t = 0, dt = 0, aboard = false, night = 0 } = {}) {
       K.place(s, t, night);
       gear.update(s.gear ?? 1);

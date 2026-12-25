@@ -159,7 +159,7 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
     return touch ? 'the stick flies it · it turns where you look · where to, for the worlds' : `${a}${target ? `${goKey()} goes to ${the(sys.by[target].name)} · ` : ''}${key('forward')} flies · it turns where you look · 1 to 9 the throttle · ${key('back')} brakes · ${key('board')} where to`;
   }
   /** One frame. inp: the hands (or null: it waits); o: { dt, zoom, w, h, throttleTo } */
-  function frame(inp, { dt, zoom: z = 0, w, h, paused = false }) {
+  function frame(inp, { dt, zoom: z = 0, w, h, paused = false, seat = null }) {
     if (gone) return; clock += dt; ms = when(); sys.update(ms);
     const S = KIND[F.kind];
     if (inp && !paused) {
@@ -196,6 +196,11 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
     // the ship is shaken a little at the light's edge, and stands still in it
     const sh3 = Math.sin(light * Math.PI) * 0.012 * S.length; hull.position.set(-off[0] + sh3 * Math.sin(clock * 61), -off[1] + sh3 * Math.sin(clock * 47 + 1), -off[2]);
     const q = qmul(F.q, qaxis([0, 0, 1], F.bank)); hull.quaternion.set(...q);
+    // from its pilot's seat (../ships/seat.js): the eye is in the ship, leans as it leans, and turns as the head does
+    if (seat) {
+      camera.near = 0.06; camera.updateProjectionMatrix(); const o = turned(q, seat.eye); hull.position.set(-o[0], -o[1], -o[2]);
+      camera.quaternion.set(...qmul(qmul(F.eye, qaxis([0, 0, 1], -F.bank * seat.lean)), qmul(qaxis([0, 1, 0], seat.yaw), qaxis([1, 0, 0], seat.pitch)))); camera.updateMatrixWorld();
+    }
     sh.thr = F.thr; sh.thrust = F.push; art.update(sh, { t: clock, dt, aboard: true, night: 0.6 });
     // ---- its light: the Sun's, as much of it as is in sight; the world it is by; the light's own glow
     const N = nearest(sys, p), seen = sys.sunSeen(p, null), s = unit(p).map((x) => -x), nb = N.b === sys.star ? null : N.b;
@@ -218,6 +223,6 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
     gone = !stay; keep(); gone = true; list.removeEventListener('click', onList); list.removeEventListener('keydown', onKey); open.removeEventListener('click', onOpen); hud.remove(); list.remove(); open.remove(); root.classList.remove('space-listing');
     if (figure) hull.remove(figure.group); for (const x of mats) x.m.envMapIntensity = x.k; art.dispose(); env.dispose(); sky.dispose(); renderer.autoClear = true;
   }
-  return { frame, back, again: () => again(1e-6), dispose, hint, line, ship, wear, choose, go, showList, camera, sh, flight: F, sys, set thr(v) { if (F.journey && v < 9.5) stop(); F.thr = clamp(v, 0, 10); }, get thr() { return F.journey ? 10 : F.thr; }, get light() { return light; }, get homing() { return homing || coming > 0; }, get listing() { return !list.hidden; },
+  return { frame, back, again: () => again(1e-6), dispose, hint, line, ship, wear, get art() { return art; }, env: env.texture, choose, go, showList, camera, sh, flight: F, sys, set thr(v) { if (F.journey && v < 9.5) stop(); F.thr = clamp(v, 0, 10); }, get thr() { return F.journey ? 10 : F.thr; }, get light() { return light; }, get homing() { return homing || coming > 0; }, get listing() { return !list.hidden; },
     read: () => ({ near: F.near, high: beside(at()).high, by: beside(at()).b.id, v: len(F.v), thr: F.thr, target, aim, journey: F.journey ? { to: F.journey.to, ...along(F.journey, ms), at: undefined, way: undefined } : null, guide: !!guide, light, orbit: !!F.orbit, kind: F.kind, line: line(), at: at(), gain: sky.read.gain }) };
 }

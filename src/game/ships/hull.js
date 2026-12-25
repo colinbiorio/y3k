@@ -142,7 +142,7 @@ export function shipKit(kind, S, { lite = false, look = null, unit = 0.1, size =
   const driveU = { uTime: { value: 0 }, uOn: { value: 0 }, uDrive: U.uDrive };
   const swirl = keep(new THREE.ShaderMaterial({ uniforms: driveU, vertexShader: UV_VERT, fragmentShader: SWIRL, side: THREE.DoubleSide }));
   const plume = keep(new THREE.ShaderMaterial({ uniforms: driveU, vertexShader: PLUME_VERT, fragmentShader: PLUME, side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-  const tex = glowTexture();
+  const tex = glowTexture(), clears = []; let inside = false;
   const mesh = (g, m = hull, to = body) => { geos.push(g); const o = new THREE.Mesh(g, m); to.add(o); return o; };
   const K = {
     group, body, hull, swirl, U, driveU, tex, mesh, keep, lite, look: cleanLook(kind, look),
@@ -189,12 +189,22 @@ export function shipKit(kind, S, { lite = false, look = null, unit = 0.1, size =
       for (const g of glows) g.material.color.setRGB(...DRIVES[l.drive].map((v) => 0.25 + 0.75 * v));
     },
     // glass that is seen through: a canopy, a dome
-    clear(tint = [0.72, 0.85, 0.92], opacity = 0.2) { return keep(new THREE.MeshStandardMaterial({ color: new THREE.Color(...tint), roughness: 0.04, metalness: 0.15, transparent: true, opacity, envMapIntensity: 1.7, side: THREE.DoubleSide, depthWrite: false })); },
-    screen: (g, to = body) => mesh(g, K.paneMat ||= keep(new THREE.MeshBasicMaterial({ color: new THREE.Color(0.62, 0.8, 1.0) })), to),
-    dispose() { for (const g of geos) g.dispose(); for (const m of mats) m.dispose(); tex.dispose(); },
+    clear(tint = [0.72, 0.85, 0.92], opacity = 0.2) { const m = keep(new THREE.MeshStandardMaterial({ color: new THREE.Color(...tint), roughness: 0.04, metalness: 0.15, transparent: true, opacity, envMapIntensity: 1.7, side: THREE.DoubleSide, depthWrite: false })); clears.push([m, opacity]); return m; },
+    // seen from its seat (seat.js): the glass is nearly not there, so what is outside is seen as it is
+    within(on) { if (on === inside) return; inside = on; for (const [m, o] of clears) m.opacity = on ? o * 0.14 : o; },
+    screen: (g, to = body) => mesh(g, K.paneMat ||= keep(new THREE.MeshBasicMaterial({ map: readings(), color: new THREE.Color(0.62, 0.8, 1.0) })), to),
+    dispose() { for (const g of geos) g.dispose(); for (const m of mats) m.dispose(); tex.dispose(); K.paneMat?.map.dispose(); },
   };
   K.wear(K.look);
   return K;
+}
+
+// what the little screens on a dash show: a round scope, and rows of readings
+function readings() {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 64; const g = c.getContext('2d'); g.fillStyle = '#0a1426'; g.fillRect(0, 0, 128, 64); g.strokeStyle = '#5f8fd0'; g.lineWidth = 1.5;
+  for (const r of [9, 17, 25]) { g.beginPath(); g.arc(34, 32, r, 0, 7); g.stroke(); } g.beginPath(); g.moveTo(34, 5); g.lineTo(34, 59); g.moveTo(7, 32); g.lineTo(61, 32); g.stroke();
+  g.fillStyle = '#e6f0ff'; g.fillRect(42, 20, 4, 4); for (let i = 0; i < 6; i++) { g.fillStyle = i % 3 ? '#4d77b4' : '#bcd6ff'; g.fillRect(72, 9 + i * 8, 14 + ((i * 29) % 34), 3); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
 // A SEAT AND WHAT IS BEFORE IT, the same hands' reach in every ship: `at` is the seat (ships.js), `floor` how high the deck

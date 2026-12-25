@@ -62,6 +62,8 @@ import { createArkArt } from './ships/ark.js';
 import { createCarrierArt } from './ships/carrier.js';
 import { loadLooks, saveLooks, reshapes } from './ships/looks.js';
 import { createShipyard } from './shipyard.js';
+import { eyeOf, mateOf, turnHead, stepIn, paneOf } from './ships/seat.js';          // SEAT
+import { createPane } from './ships/pane.js';
 import { createCombat, comingAt, stepCombat, spawnBot, clearBots, sendAway, shiftCombat, chooseWeapon, nextWeapon, LEVELS, PLAYER, WEAPONS } from './combat.js';
 import { createFightArt } from './fight.js';
 import { createLightArt } from './light.js';
@@ -146,7 +148,7 @@ function tip(figure, at, yaw, k, roll = 0, ship = null) {
 let kept = null;
 function stage(lite, st) {
   if (kept && (kept.renderer.getContext().isContextLost() || kept.lite !== lite)) {
-    kept.figure.dispose(); kept.besideArt?.dispose(); kept.journeyArt?.dispose(); kept.thingsArt?.dispose(); kept.fight?.dispose(); kept.void.dispose(); kept.renderer.dispose(); kept.renderer.domElement.remove();
+    kept.figure.dispose(); kept.besideArt?.dispose(); kept.mateArt?.dispose(); kept.pane?.dispose(); kept.journeyArt?.dispose(); kept.thingsArt?.dispose(); kept.fight?.dispose(); kept.void.dispose(); kept.renderer.dispose(); kept.renderer.domElement.remove();
     kept = { body: kept.body, worlds: kept.worlds, at: kept.at, island: kept.island, combat: kept.combat, eye: kept.eye, clock: kept.clock, ms: kept.ms, learned: kept.learned, fine: kept.fine, rs: kept.rs, aboard: kept.aboard, beside: kept.beside };
   }
   if (!kept?.renderer) {
@@ -819,6 +821,46 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     if (!yard || yard.isOpen() || menu.isOpen() || chooser.isOpen()) return;
     wire?.release(); input.clear(); hideTip(); yard.open(K.renderer, { at: (K.space?.sh || K.aboard || K.world.ships[0])?.kind, plain: K.lite });
   }
+  // ---- SEAT (ships/seat.js): aboard, the eye behind the ship or in its pilot's seat, kept; the one who flies with them;
+  // the pane of glass before them
+  const SEAT_KEY = 'y3k.game.seat', head = { yaw: 0, pitch: 0 }, EYE = new THREE.Vector3(), still0 = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+  let inside = false; try { inside = storage?.getItem?.(SEAT_KEY) === '1'; } catch { /* outside, then */ }
+  const flown = () => (K?.space ? K.space.sh : K?.aboard) || null, inSeat = () => inside && !!flown() && pose < 0.05;
+  function sit(on) {
+    if (inside === on) return; inside = on; head.yaw = head.pitch = 0; still = 0; if (K?.eye) K.eye.has = false;
+    try { storage?.setItem?.(SEAT_KEY, on ? '1' : '0'); } catch { /* for this visit */ }
+    seatButton(); if (on) say(touch ? 'from the seat' : `from the seat · ${actKey('walk')} held looks about · ${actKey('zoomOut')} goes back outside`, 5);
+  }
+  function seatButton() {
+    const b = $('#game-seat'); if (!b) return; const show = !!flown(), text = inside ? 'from outside' : 'from the seat';
+    if (b.hidden === show) b.hidden = !show; if (b.textContent !== text) b.textContent = text;
+  }
+  // the hands aboard, before anything reads them: the zoom goes in and out, and a held head turns by itself
+  function seatHands(inp, dt) {
+    const s = flown(); if (!s) return; const zoom = inp.zoom - (inp.wheel || 0) * 0.0016;          // (the wheel is the throttle here)
+    if (Math.abs(zoom) > 1e-9) { const next = stepIn(inside, zoom, st.zoom <= Math.max(ZOOM.min, SHIP_KIND[s.kind].view)); if (inside || next) { sit(next); inp.zoom = (inp.wheel || 0) * 0.0016; } }
+    if (inside && turnHead(head, inp.look, !!inp.walk, dt)) inp.look = [0, 0];
+  }
+  // EARTH: from the seat one sees a hand's breadth off and 260 km: more than one picture's depth can tell apart, so the country is
+  // drawn first, and then the ship round the eye over it
+  function seated(V, camera, group) {
+    const R = K.renderer, mask = camera.layers.mask, near = camera.near;
+    group.visible = false; R.render(V.scene, camera); group.visible = true;
+    group.traverse((o) => o.layers.enable(5)); for (const o of V.scene.children) if (o.isLight) o.layers.enable(5);
+    const shade = R.shadowMap.autoUpdate; R.autoClear = R.shadowMap.autoUpdate = false; camera.layers.set(5); camera.near = 0.06; camera.updateProjectionMatrix(); R.clearDepth(); R.render(V.scene, camera);
+    R.autoClear = true; R.shadowMap.autoUpdate = shade; camera.layers.mask = mask; camera.near = near; camera.updateProjectionMatrix();
+  }
+  // the ship's own group once it is drawn, and what is in it with the pilot
+  function inShip(dt, art, kind, { env, pale, camera, say: said }) {
+    seatButton();
+    const seated = inSeat(); art?.within(seated); root.classList.toggle('in-seat', seated);
+    const h = heart?.(), mate = !!art && !!h && st.beside;
+    if (K.mateArt && (!mate || K.mateArt.scene !== art.body)) { K.mateArt.dispose(); K.mateArt = null; }
+    if (mate) (K.mateArt ||= createBesideArt(art.body, { lite: K.lite || touch })).update(mateOf(kind), h, dt, env, pale);
+    if (art && seated) (K.pane ||= createPane()).show(art.body, kind, said, { dt, aspect: camera.aspect, fov: camera.fov, tint: mate ? tintsOf(h.tints)[0] : null, level: h?.speaking ? 0.3 + 0.7 * (h.level || 0) : 0 });
+    else K.pane?.hide();
+    return seated;
+  }
   let shipWake = 0, nearSaid = null, throttleTo = null, thrShown = -1, wheelQuiet = 1, wheelGate = false;
   // COMING OUT OF THE LIGHT, AND GOING ROUND (wrap.js; Colin, 19 Nov 2026: "when you exit lightspeed, you should always
   // continue going forward, and in front of you, there's the island. like, a globe"). A ship that has gone round comes
@@ -1010,6 +1052,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
   function inSpace(now, dt, inp, paused, posing) {
     const s = K.space, cv = K.renderer.domElement;
     if (!paused) {
+      seatHands(inp, dt);          // SEAT
       if (inp.wheel) { if (!s.listing && s.thr <= 9) s.thr = clamp(s.thr - inp.wheel / 100, 0, 9); const z = inp.zoom - inp.wheel * 0.0016; inp.zoom = Math.abs(z) < 1e-9 ? 0 : z; }
       if (inp.zoom) { st.zoom = clamp(st.zoom * Math.exp(inp.zoom), ZOOM.min, ZOOM.max); saveT = now + 600; }
       if (throttleTo != null) { s.thr = throttleTo; throttleTo = null; }
@@ -1019,8 +1062,8 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     // the body in its seat, in the ship's own numbers (its cloth is reckoned in the world's: so while it is, the ship is the world)
     const g = K.figure.group; g.position.set(0, 0, 0); g.quaternion.identity(); g.parent?.matrixWorld.identity(); g.matrixWorld.identity();
     if (K.body.seated !== s.sh) board(s.sh, K.body); else carry(s.sh, K.body);
-    K.body.light = null; K.body.v = [0, 0, 0]; shown(K.body, pos); K.figure.update(K.body, paused ? 0 : dt, pos); K.figure.group.visible = true;
-    s.frame(paused || posing ? null : inp, { dt: paused ? 0 : dt, zoom: st.zoom, w: cv.clientWidth, h: cv.clientHeight, paused });
+    K.body.light = null; K.body.v = [0, 0, 0]; shown(K.body, pos); K.figure.update(K.body, paused ? 0 : dt, pos); K.figure.group.visible = !inSeat();
+    s.frame(paused || posing ? null : inp, { dt: paused ? 0 : dt, zoom: st.zoom, w: cv.clientWidth, h: cv.clientHeight, paused, seat: inShip(paused ? 0 : dt, s.art, s.sh.kind, { env: s.env, pale: false, camera: s.camera, say: paneOf({ line: s.line(), thr: s.thr }) }) ? { eye: eyeOf(s.sh.kind), ...head, lean: still0?.matches ? 0 : 1 } : null });          // SEAT
     if (!K.space) return;
     gauge(paused ? null : inp); sound.step({ sea: 0, wind: 0, night: 0, all: 0 }, paused);
     if (now > lightT) { lightT = now + 120; const line = s.line(); if (line !== lightSaid) { lightSaid = line; const el = $('.game-light'); if (el) { el.textContent = line; el.hidden = !line; } } }
@@ -1064,6 +1107,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     if (K.space) { inSpace(now, dt, inp, paused, posing); return; }          // SPACE: the frame is its own there
     if (!paused) {
       K.clock += dt;
+      if (K.aboard) seatHands(inp, dt);          // SEAT
       eye.yaw += inp.look[0];
       if (eye.yaw > Math.PI) eye.yaw -= 2 * Math.PI; else if (eye.yaw < -Math.PI) eye.yaw += 2 * Math.PI;
       eye.pitch = clamp(eye.pitch + inp.look[1], PITCH[0], PITCH[1]);
@@ -1221,6 +1265,12 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
 
     builds(dt);
     ships(paused ? 0 : dt);
+    // SEAT: the eye put in the ship where it is drawn now, leaning as it leans
+    { const sh = K.aboard, art = sh && K.shipArts.get(sh), L = LIGHTS[V.light];
+      if (inShip(paused ? 0 : dt, art || null, sh?.kind, { env: L.env, pale: !(L.stars > 0), camera, say: sh && paneOf({ v: Math.hypot(...sh.v), high: sh.p[1] - floorAt(sh.p[0], sh.p[2]), place: K.place === 'island' ? SHAPE.name : K.place === 'earth' ? degrees(...K.world.ground.frame.from(sh.p[0], sh.p[2])) : 'the void', thr: sh.light ? 10 : sh.thr || 0 }) })) {
+        art.body.updateWorldMatrix(true, false); art.body.localToWorld(EYE.set(...eyeOf(sh.kind))); camera.position.copy(EYE); figure.group.visible = false;
+        camera.rotation.set(eye.pitch + head.pitch, eye.yaw + head.yaw, still0?.matches ? 0 : -(sh.bank || 0), 'YXZ'); camera.updateMatrixWorld();
+      } }
     town(paused ? 0 : dt);
     beside(paused ? 0 : dt);
     journey(paused ? 0 : dt, now);
@@ -1234,6 +1284,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
       body.grip = [GRIP.p.x, GRIP.p.y, GRIP.p.z];
     } else body.grip = null;
     K.fight.update(K.combat, paused ? 0 : dt, camera, body, fist);
+    { const off = K.place === 'town' || inSeat(); if (K.fight.off !== off) { K.fight.off = off; K.fight.away(off); } }          // SEAT: what is in hand is put by at the controls
     if (body.light || K.lightArt) {
       if (K.lightArt?.scene !== V.scene) { K.lightArt?.dispose(); K.lightArt = createLightArt(V.scene, { lite: K.lite }); }
       const sh = K.aboard, len = sh ? SHIP_KIND[sh.kind].length : 0;                 // about a ship, the light is the ship's size
@@ -1250,7 +1301,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     if (K.place === 'town') for (const a of K.town?.folk.here || []) if (shades.length < 4 && a.p) shades.push({ x: a.p[0], z: a.p[2], y: 0, k: 0.8 });
     V.update(K.clock, camera, shades);
     V.renderMirror(camera);
-    K.renderer.render(V.scene, camera);
+    if (K.place === 'earth' && inSeat() && K.shipArts.get(K.aboard)) seated(V, camera, K.shipArts.get(K.aboard).group); else K.renderer.render(V.scene, camera);
 
     if (!paused && Math.hypot(body.v[0], body.v[2]) > 1) K.learned += dt;
     if (sayUntil && now > sayUntil) sayUntil = 0;
@@ -1294,6 +1345,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
       <div class="game-foes" role="status" hidden></div>
       <div class="game-light" role="status" hidden></div>
       <div class="game-throttle" role="slider" aria-label="throttle" aria-valuemin="0" aria-valuemax="10" hidden><div class="game-throttle-track"><div class="game-throttle-fill"></div></div><span class="game-throttle-c">c</span><b class="game-throttle-n"></b></div>
+      <button type="button" id="game-seat" class="space-open game-seat login-alt" hidden>from the seat</button>
       <i class="game-room" aria-hidden="true"></i>
       <div class="game-hint" role="status" hidden></div>
       <div class="game-said" role="status" hidden><p class="game-said-it"></p><p class="game-said-back"></p><p class="game-said-place"></p></div>
@@ -1398,6 +1450,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
         else putShip(k);
       });
       on(el, 'keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); listShips(false); $('#game-ships')?.focus(); } }); }
+    press('#game-seat', () => sit(!inside));          // SEAT
     press('#game-societies', () => toSocieties?.());
     for (const [sel, action] of [['#game-t-jump', 'jump'], ['#game-t-dash', 'dash'], ['#game-t-sink', 'down'], ['#game-t-cast', 'attack'], ['#game-t-whirl', 'whirl'], ['#game-t-guard', 'guard'], ['#game-t-bind', 'bind']]) {
       const el = $(sel); if (!el) continue;

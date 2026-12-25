@@ -41,6 +41,8 @@
 //   yard   the shipyard (src/game/shipyard.js): opened from the ships list, each of the five seen in it, a choice of each
 //          row put on, the drag, surprise me and as it came, Escape; the ship called down wearing what was chosen, on the
 //          island by day and by night; what was chosen still there after the page is loaded again
+//   seat   from the pilot's seat (src/game/ships/seat.js): each of the five over the water, then in space, their frames;
+//          in and out by the key and by the button; the head turned while the ship goes on
 //   fine   how fine it is drawn (src/game/fine.js), at two pixels a point: the room's own remembered `low` is not
 //          the void's; with `gpu`, a page slow with its own work and a browser held to thirty a second both
 //          keep their sharp picture (fewer pixels tried and given back); without, the drawing is the cause and
@@ -64,8 +66,8 @@ import { createServer } from 'node:net';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
-const scene = ['desk', 'pad', 'phone', 'bodies', 'fine', 'build', 'fight', 'wall', 'island', 'ship', 'light', 'keys', 'globe', 'yard'].find((s) => argv.includes(s)) || 'desk';
-const small = (scene === 'bodies' || scene === 'yard') && argv.includes('small');
+const scene = ['desk', 'pad', 'phone', 'bodies', 'fine', 'build', 'fight', 'wall', 'island', 'ship', 'light', 'keys', 'globe', 'yard', 'seat'].find((s) => argv.includes(s)) || 'desk';
+const small = (scene === 'bodies' || scene === 'yard' || scene === 'seat') && argv.includes('small');
 const gpu = argv.includes('gpu');
 const engine = ['firefox', 'webkit'].find((e) => argv.includes(e)) || 'chromium';
 const dpr = +(argv.find((a) => a.startsWith('dpr='))?.slice(4) || (scene === 'phone' || scene === 'fine' || small ? 2 : 1));
@@ -832,6 +834,28 @@ try {
     await shot('02-island-ahead');
   }
 
+  if (scene === 'seat') {
+    out.frames ||= {}; const press = (sel) => (phone ? page.locator(sel).tap() : page.locator(sel).click()), KINDS = ['skiff', 'dart', 'dhow', 'ark', 'carrier'];
+    const call = async (k) => { await press('#game-ships'); await sleep(180); await press(`#game-ship-list [data-ship="${k}"]`); }, says = () => page.locator('#game-seat').textContent();
+    check('no seat to look from on foot', await page.locator('#game-seat').isHidden());
+    for (const k of KINDS) {
+      await call(k); await sleep(400); await press('#game-ships'); await sleep(180); await press('#game-ship-list [data-ship="board"]'); await sleep(300);
+      if (k === 'skiff') { await press('#game-seat'); check('the button takes the seat', (await says()) === 'from outside', await says()); }
+      if (!phone) { await key.down('KeyW'); await sleep(900 * slow); } else await sleep(500);
+      await shot(k); out.frames[k] = await frames(900);
+      if (!phone && k === 'skiff') {
+        const y0 = (await read()).yaw; await key.down('KeyV'); await drag(260, 0); await sleep(200); check('the head turns, the way does not', Math.abs((await read()).yaw - y0) < 1e-6, [y0, (await read()).yaw]); await shot('skiff-aside'); await key.up('KeyV');
+        await key.up('KeyW'); await key.press('Minus', { delay: 90 }); check('further is outside', (await says()) === 'from the seat', await says()); await key.press('Equal', { delay: 90 }); await sleep(150); if ((await says()) !== 'from outside') { await key.down('Equal'); await sleep(900); await key.up('Equal'); } check('closer is the seat', (await says()) === 'from outside', await says());
+      }
+      if (!phone) await key.up('KeyW');
+      await press('#game-ships'); await sleep(180); await press('#game-ship-list [data-ship="leave"]'); await until((r) => r.grounded && !r.world.aboard, 9000);
+    }
+    check('kept', (await page.evaluate(() => localStorage.getItem('y3k.game.seat'))) === '1');
+    await press('#game-controls'); await sleep(400); await press('#game-menu [data-tab="map"]'); await sleep(200); await press('#game-menu [data-place="space"]');
+    await page.waitForFunction(() => !!globalThis.Y3K?.game?.space?.(), null, { timeout: 25000 }); await sleep(1500); if (await page.evaluate(() => !document.getElementById('game-menu').hidden)) await press('#game-menu .x'); await sleep(1500);
+    for (const k of KINDS) { await call(k); await sleep(300); if (!phone) await key.press('Digit3'); await sleep(1100 * slow); await shot(`space-${k}`); out.frames['space ' + k] = await frames(900); }
+  }
+
   if (scene === 'yard') {
     out.frames ||= {};
     const press = (sel) => (phone ? page.locator(sel).tap() : page.locator(sel).click()), kept = () => page.evaluate(() => JSON.parse(localStorage.getItem('y3k.game.ships') || 'null'));
@@ -892,7 +916,7 @@ try {
     r = await until((r) => r.world.ships[0].speed < 0.5, 5000);
     check('let be, it slows to a hover where it is', r.world.ships[0].speed < 0.5 && r.world.ships[0].p[1] > 4, r.world.ships[0]);
     await shot('03-hover');
-    await key.press('KeyR'); r = await until((r) => !r.world.aboard && r.grounded, 4000);
+    await key.press('KeyR'); r = await until((r) => !r.world.aboard && r.grounded, 9000);
     check('R again steps off: beside it, down to the water', !r.world.aboard && !r.world.seated && Math.abs(r.p[1]) < 0.05, { p: r.p, aboard: r.world.aboard, seated: r.world.seated });
     await shot('04-off');
     check('its frames keep up, flying', out.frames.flying.median < 20, out.frames.flying);
@@ -1193,6 +1217,6 @@ try {
       }
     }
   }
-} catch (e) { out.errors.push('script: ' + String(e?.message || e).split('\n')[0].slice(0, 300)); }
+} catch (e) { out.errors.push('script: ' + String(e?.message || e).split('\n').slice(0, 5).join(' ').slice(0, 300)); }
 clearTimeout(dog);
 await end(out.errors.length ? 1 : 0);
