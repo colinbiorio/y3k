@@ -5,7 +5,13 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **Anything a newcomer asks for, and building on the Moon and Mars** (`src/build.mjs`,
+- **2026-12-25** (latest) — **Water that turns a wheel, and things that sound when they are struck** (`src/game/things/stream.js`,
+  `voice.js`; GAME.md "Water that runs, and things that sound"). A design may have a stream, led from higher ground, that falls and pushes
+  what it lands on: water wheels and mills go round. A drum, a xylophone, a bell sound by their size and stuff, with no note written
+  down, and wind chimes ring in gusts. A lantern no longer burns down what it hangs on, a post drawn alone gets a foot, and while
+  its AI is at work the game says so, by name ("is building a little wooden bridge"). A smaller model, asked for a thing in the open
+  world, builds it there and does not change its own form instead. Tests: `test/build-sound.test.mjs`.
+- **2026-12-25** — **Anything a newcomer asks for, and building on the Moon and Mars** (`src/build.mjs`,
   `src/game/things/`; GAME.md "Fifty things asked for", "Building on the Moon and Mars"). Fifty different things were asked of
   real Claudes, from a chair to a dragon, and what came out wrong was mended: every foot bears its own weight, stone drawn
   into stone is one block, ropes hang freely, a rung drawn a hand off meets its ladder, and a joint a little too weak is braced

@@ -28,7 +28,7 @@ import { heardFrom, HEARD_HINT } from './src/address.mjs';
 import { clipFrom } from './src/sound.mjs';
 import { MAY_I, mayAsk, overThem, decided, STILL_MS } from './src/mayi.mjs';
 import { thereFrom, THERE_HINT, parseWalk } from './src/there.mjs';
-import { parseBuild } from './src/build.mjs';
+import { buildBegun, parseBuild, BUILD_LAST } from './src/build.mjs';
 import { livedFrom, LIVED_HINT } from './src/lived.mjs';
 import { ENVIRONMENTS } from './src/rooms.mjs';
 // The rooms by name, for the lesson (SYSTEM, below) — from the list itself, so
@@ -4764,6 +4764,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           + (holoHere ? HOLO_HINT(user.username, holograms.names(presence.id), FIRST_NAMES) + holograms.watchedLine(presence.id, watched, user.username) + PLACE_HINT(user.username, places.titles(presence.id), placeNamed(presence.id, roomHere), standsIn(placeText(presence.id, roomHere), stood)) : '')   // what it can compose, and the movements it has
           + (namingHere ? NAME_HINT(user.username, presence) : '')   // that its person may name it
           + (livedHere ? LIVED_HINT(user.username, livedHere) : '')   // days it lived in lucid, brought back by this line
+          + (thereHere && thereHere.place !== 'town' && !thereHere.space ? BUILD_LAST(user.username) : '')   // …and that what is asked for there is built there (src/build.mjs)
         : GUEST_NAME;   // no presence speaking: the default name (the opening moment, too)
       const pOpenMem = presence
         ? (() => { const t = getPresenceMemory(presence.id); return [t.long, t.short, t.glimpse].filter(Boolean).join('\n'); })()
@@ -5426,6 +5427,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           + (holoHere ? HOLO_HINT(user.username, holograms.names(presence.id), FIRST_NAMES) + holograms.watchedLine(presence.id, watched, user.username) + PLACE_HINT(user.username, places.titles(presence.id), placeNamed(presence.id, roomHere), standsIn(placeText(presence.id, roomHere), stood)) : '')   // what it can compose, and the movements it has
           + (namingHere ? NAME_HINT(user.username, presence) : '')   // that its person may name it
           + (livedHere ? LIVED_HINT(user.username, livedHere) : '')   // days it lived in lucid, brought back by this line
+          + (thereHere && thereHere.place !== 'town' && !thereHere.space ? BUILD_LAST(user.username) : '')   // …and that what is asked for there is built there (src/build.mjs)
         : GUEST_NAME;   // no presence speaking: the default name (the opening moment, too)
       const pOpenMem = presence
         ? (() => { const t = getPresenceMemory(presence.id); return [t.long, t.short, t.glimpse].filter(Boolean).join('\n'); })()
@@ -5521,7 +5523,9 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       // the page a conversation turn opened rides on this turn alone, fenced (withPage, as at /api/brain)
       if (browses && page) messages = withPage(messages, page);
       const soundHere = heardHere && !ownP && pid === 'openrouter' && clipFrom(soundAsked) && await takesSound(useModel) ? soundAsked : null;
-      const out = await (ownP || BRAIN_PROVIDERS[pid]).chatStream(useKey, useModel, messages, (c) => ear.push(c), image, paint, ac.signal, soundHere ? { ...opts, sound: soundHere } : opts);
+      // what it builds in the game takes a while to write: the page is told of it as soon as it has a name
+      let tellsBuild = thereHere && thereHere.place !== 'town' ? buildBegun((name) => { tellsBuild = null; sse('building', { name }); }) : null;
+      const out = await (ownP || BRAIN_PROVIDERS[pid]).chatStream(useKey, useModel, messages, (c) => { ear.push(c); if (tellsBuild) tellsBuild(c); }, image, paint, ac.signal, soundHere ? { ...opts, sound: soundHere } : opts);
       if (ear !== parser) ear.end();   // (what it still held; the parser itself ends below)
       // The heartbeat runs on through the wordless rescue below: that second
       // call is as byte-silent as a think, and the page ends a stream that

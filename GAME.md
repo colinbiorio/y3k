@@ -331,6 +331,22 @@ torch sets nothing alight, the build list has no "light", and the line under the
 the Moon; Mars's (7 m/s in air a hundredth as thick) is too weak to. There is no water to float on, and nothing built is heard on the
 Moon. The line that names a new thing says what it weighs there, as on the Earth. `test/build-else.test.mjs`.
 
+#### Water that runs, and things that sound (25 December 2026)
+
+- **A stream** (`things/stream.js`, drawn in `stream-art.js`): a line in the design, "stream", from, to, litres a second. It is led
+  there from higher ground, so there has to be some within 450 m; where there is none, or on the Moon or Mars, it does not run and the line
+  under the picture says so. It speeds up down its trough, falls as anything falls, and pushes what it lands on by the speed it
+  loses there. So a wheel under it turns, and never faster than the water. It puts out what burns under it. It is heard.
+- **What is struck sounds** (`things/voice.js`): a bar by its length, thickness and stuff (a bar half as long sounds four times as high),
+  a skin of leather by its width; metal rings on, wood does not. Nothing has a note written down for it. The attack is what
+  strikes: the nearest thing before you, or what hangs above and would sound.
+- **The wind comes in gusts** for what is light and hangs, so wind chimes ring by themselves.
+- **A flame a thing was built with keeps to itself**: a lantern does not light the post it hangs on, only what is loose there. Lit
+  on purpose, or by a torch, it all burns. A candle burns slowly and by itself.
+- **A tall thin post drawn standing alone is given a foot**, two beams across, since nobody digs it in.
+- **While its AI is at an answer** the line under the picture says so, and what it is building as soon as that has a name.
+`test/build-sound.test.mjs`.
+
 ### The island's rocks, and what the sea leaves on its beaches (28 November 2026)
 
 The last of the four parts the island is being brought to standard in (the ground and its light; the sea and the
