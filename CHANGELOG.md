@@ -5,7 +5,13 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **Fly the ship among the worlds** (`src/game/space/`; its README; GAME.md "Space"). A ship that
+- **2026-12-25** (latest) — **First light on the Earth** (`src/game/earth/`; GAME.md "First light on the Earth"; NOTICE.md).
+  Come down out of space anywhere on the Earth and there is ground: its true heights, wild, with the woods, grass, sand and
+  snow its climate gives, and no city, road or field of today. It is made when somebody first comes, kept by the server, and
+  the same for everyone after; nothing is kept of who came. One flies on from country to country, lands, walks, builds, and
+  climbs out again; the map takes one back to where one last stood. `GET /api/earth/z/x/y`, `POST /api/earth/light`.
+  Tests: `test/earth.test.mjs`.
+- **2026-12-25** — **Fly the ship among the worlds** (`src/game/space/`; its README; GAME.md "Space"). A ship that
   climbs past 2.4 km over the island leaves the air: the Sun, the planets and their moons, 34 bodies, each at its true place,
   size and turning, with its own face, air, rings, shadows and eclipses. The throttle runs to a tenth of light; the light key
   goes to a world one has chosen, at the speed of light and no faster, so the Moon is seconds, Mars minutes, Neptune hours,

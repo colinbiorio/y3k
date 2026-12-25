@@ -42,6 +42,8 @@ export function looksTo(text) {
 // the lights that take two to wake (game/journey.js): what the next one asks for
 export const LAMPS = { join: 'two rings lie under it: when each of you stands in one, a thread of light joins you through it and it wakes', walk: 'it moves along the beach, and only while you both keep close by it; at the end of its way it wakes', guard: 'two machines guard it; once they are broken, each of you stands in one of its two rings', apart: 'one ring is on the sand and the other far out on the water, where only you can stand; the thread holds while they keep you in sight' };
 
+// what a country of the Earth is where one stands in it (game/earth/)
+export const COUNTRY = { wood: 'in a wild wood', grass: 'on open grass', bare: 'on bare dry ground', snow: 'on snow', shore: 'at the edge of the sea', sea: 'out over the sea' };
 const BUILT = /[^\p{L}\p{N} '-]+/gu;
 const has = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), whole = (n, most) => (Number.isFinite(n) ? Math.min(most, Math.max(0, Math.round(n))) : 0);
 
@@ -65,6 +67,7 @@ export function thereFrom(t) {
   if (high >= 2) o.high = high; if (bots) { o.bots = bots; if (o.beside && whole(t.turned, 99)) o.turned = whole(t.turned, 99); } if (folk) o.folk = folk;
   if (WALKS.includes(t.at) && t.at !== 'beside' && o.beside) o.at = t.at;
   if (t.place === 'space') { const s = t.space && typeof t.space === 'object' ? t.space : {}; o.beside = false; if (t.eyes === true) o.eyes = true; delete o.high; o.space = { by: has(WORLDS, s.by) ? s.by : 'earth', km: whole(s.km, 2e10), ...(has(WORLDS, s.to) ? { to: s.to, left: whole(s.left, 1e6) } : {}) }; }
+  if (t.place === 'earth') { const s = t.spot && typeof t.spot === 'object' ? t.spot : {}; if (Math.abs(s.lat) <= 90 && Math.abs(s.lon) <= 180 && has(COUNTRY, s.is)) o.spot = { lat: Math.round(s.lat * 100) / 100, lon: Math.round(s.lon * 100) / 100, up: Math.max(-430, Math.min(8850, Math.round(s.up) || 0)), is: s.is }; }
   o.near = [...new Set((Array.isArray(t.near) ? t.near.slice(0, 40) : []).filter((x) => THINGS.includes(x)))].slice(0, 5);
   const l = t.place !== 'town' && t.lamp && typeof t.lamp === 'object' ? t.lamp : null, next = l && has(LAMPS, l.kind) && Object.hasOwn(WAYS, l.way) && Number.isInteger(l.way);
   if (l && (next || whole(l.lit, 4))) o.lamp = { lit: whole(l.lit, 4), ...(next ? { kind: l.kind, way: l.way, m: whole(l.m, 40000), ...(l.held === true ? { held: true } : {}) } : {}) };
@@ -77,7 +80,7 @@ const far = (m) => (m < 950 ? `${Math.max(50, Math.round(m / 50) * 50)} m` : `${
 export const THERE_HINT = (hostName, t) => `
 
 WHERE YOU TWO ARE. ${hostName} is in the open world of this site as they say this, and ${t.beside ? `you are there with them: a hooded body of light in your own colours, ${t.doing === 'fly' ? 'flying' : 'keeping'} at their right side. They can see it.` : t.space ? 'you fly with them: your voice is aboard, and you look out with the ship. You have no body there now.' : 'speaks to you from there; they have chosen to walk alone, so you have no body there now.'}
-- the place: ${PLACES[t.place]}${t.space ? '' : `
+- the place: ${PLACES[t.place]}${t.spot ? `, at ${Math.abs(t.spot.lat)}° ${t.spot.lat < 0 ? 'S' : 'N'}, ${Math.abs(t.spot.lon)}° ${t.spot.lon < 0 ? 'W' : 'E'}, ${COUNTRY[t.spot.is]}, the ground there ${t.spot.up} m above the sea` : ''}${t.space ? '' : `
 - the light: ${LIGHTS[t.light]}`}
 - ${hostName}: in ${t.body === 'octopus' ? 'an octopus' : 'a ' + t.body}'s body, ${DOING[t.doing]}${t.high ? `, ${t.high} m up` : ''}${t.near.length ? `
 - standing near: ${t.near.join(', ')}` : ''}${t.space ? `

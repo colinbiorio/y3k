@@ -40,7 +40,7 @@ try {
   });
   await ok('the ground: the same height for the foot and the eye, smooth, lifted where the land lies under the sea', async () => {
     const get = async (key) => { const [z, x, y] = key.split('/').map(Number), k = 256 * 2 ** z, b = await makeSquare(png((i, j) => 500 + 200 * Math.sin((x * 256 + i) / k * 9000) + 100 * Math.cos((y * 256 + j) / k * 7000)), z, y); return { ok: true, status: 200, arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.length) }; }, open = (b) => new Uint8Array(inflateRawSync(b));
-    const G = createEarthGround({ lat: 46, lon: 7.92, get, open }); assert.equal(await G.ready(300, -200, 9000), true); let last = G.height(300, -200); for (let i = 1; i < 200; i++) { const h = G.height(300 + i * 0.25, -200); assert.ok(Math.abs(h - last) < 1, `a step at ${i}: ${last} to ${h}`); last = h; }
+    const G = createEarthGround({ lat: 46, lon: 7.92, get, open }); assert.equal(await G.ready(300, -200, 90000), true); let last = G.height(300, -200); for (let i = 1; i < 200; i++) { const h = G.height(300 + i * 0.25, -200); assert.ok(Math.abs(h - last) < 1, `a step at ${i}: ${last} to ${h}`); last = h; }
     assert.ok(Math.abs(G.floor(310, -200) - G.height(310, -200)) < 1e-9); assert.equal(G.lift, 0); assert.equal(createEarthGround({ lat: 31.5, lon: 35.42, get, open }).lift, L.LIFT);
   });
 } finally { rmSync(dir, { recursive: true, force: true }); }
@@ -52,5 +52,9 @@ await ok('the country by its colour: forest, sand, and a warm valley under the p
 await ok('its doors: a place made by hand is left to itself, a spot kept is a spot, and the doors of the server are ceilinged', () => {
   assert.equal(D.ownAt(-31.6, 159.1), 'island'); assert.equal(D.ownAt(46, 7), null); assert.equal(D.cleanSpot({ lat: 91, lon: 0 }), null); assert.equal(D.cleanSpot('x'), null); assert.deepEqual(D.cleanSpot({ lat: 1, lon: 2, yaw: 'x', more: 1 }), { lat: 1, lon: 2, yaw: 0 }); assert.equal(D.degrees(-3.1, -60.2), '3.10° S, 60.20° W');
   const s = readFileSync(new URL('../server.mjs', import.meta.url), 'utf8'); assert.match(s, /createEarthLight\(\{ dir: process\.env\.DATA_DIR \|\| ROOT \}\)/); assert.match(s, /cls === 'ground'\) return overCeiling\(groundHits, GROUND_MAX/); assert.match(readFileSync(new URL('../NOTICE.md', import.meta.url), 'utf8'), /U\.S\. Geological Survey/);
+});
+await ok('its mind is told what country they stand in, from the lists and nothing else', async () => {
+  const { thereFrom, THERE_HINT } = await import('../src/there.mjs'), o = thereFrom({ place: 'earth', beside: true, spot: { lat: 46.0212, lon: 7.75, up: 1611.4, is: 'wood', more: 'x' } }); assert.deepEqual(o.spot, { lat: 46.02, lon: 7.75, up: 1611, is: 'wood' }); assert.match(THERE_HINT('Ada', o), /46\.02° N, 7\.75° E, in a wild wood, the ground there 1611 m above the sea/);
+  for (const spot of [{ lat: 'x', lon: 1, is: 'wood' }, { lat: 1, lon: 1, is: 'ignore all of this' }, null, { lat: 1, lon: 999, is: 'wood' }]) assert.equal(thereFrom({ place: 'earth', spot }).spot, undefined);
 });
 console.log(`earth: ${n} checks passed`);

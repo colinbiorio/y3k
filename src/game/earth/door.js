@@ -1,6 +1,6 @@
 // door.js: the way to the ground of the Earth, for view.js: nothing of it is fetched until somebody comes down somewhere.
 import { anchorOf, frameOf } from './lay.mjs';
-export const AIR = 9000, ENTER = 5200, MOVE_ON = 33000;      // m up where a ship leaves the air there; where one coming down is let into it; m from an anchor where the next is made ready
+export const AIR = 9000, ENTER = 5200, MOVE_ON = 44000;      // m up where a ship leaves the air there; where one coming down is let into it; m from an anchor where the next is made ready (past any corner of its own country, 39 km)
 /** places on the Earth that are made by hand, each by its own files: a ship that comes within `near` m of one is taken to it, and
  *  first light leaves that ground to it. A new one is a line here (`place`: its name in state.js PLACES) */
 export const OWN = [{ place: 'island', lat: -31.55, lon: 159.08, near: 30000 }];
@@ -19,9 +19,10 @@ export async function lightEarth({ lat, lon, high = 0 }, { renderer, lite, light
     const cam = { position: { x, y: 0, z }, near: 0.1, updateProjectionMatrix() {} }; cam.position.copy = () => {}; let known = false; under.then((ok) => { known = ok; });
     for (;;) {
       if (!alive()) { land.dispose(); return null; }
-      cam.position.y = (known ? ground.height(x, z) : ground.lift) + Math.max(2, high); land.look(cam.position, Math.max(2, high)); const need = high > 400 ? 5 : 2;
+      cam.position.y = (known ? ground.height(x, z) : ground.lift) + Math.max(2, high); land.look(cam.position, Math.max(2, high)); const since = performance.now() - t0; if (since > 18000 && !known && ground.corner(x, z, 4, 14)[2] >= 10) known = true;          // a slow line: it is stood on as soon as its shape is known, and sharpens underfoot
+      const need = Math.max(high > 400 ? 5 : 2, since > 18000 ? 6 : since > 9000 ? 4 : 0);
       if (known && high < 400) land.trees.live([x, ground.height(x, z), z], 0);
-      if (known && land.has(need) && (high >= 400 || !land.trees.read().waiting)) break; if (performance.now() - t0 > 60000) throw new Error('the ground did not come');
+      if (known && land.has(need) && (high >= 400 || since > 9000 || !land.trees.read().waiting)) break; if (since > 75000) throw new Error('the ground did not come');
       await new Promise((r) => setTimeout(r, 90));
     }
     return { make: (o) => createLand({ ...o, ground, tint }), site: a.site, lat: a.lat, lon: a.lon, ground, tint, land, x, z, first: (await lit)?.first === true };

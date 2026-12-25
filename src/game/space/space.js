@@ -182,7 +182,7 @@ export function createSpace({ renderer, root, storage, arts, lite = false, kind 
     // ---- home again
     const p = at();
     if (F.near === 'earth' && !F.journey) {
-      const high = len(F.rel) - earth.r, G = G0(), off = Math.acos(clamp(dot(unit(F.rel), G.up), -1, 1)); if (high > 40) armed = true;
+      const high = len(F.rel) - earth.r, G = G0(), off = Math.acos(clamp(dot(unit(F.rel), G.up), -1, 1)); if (high > 22) armed = true;
       if (armed && high < HOME && off < HOME_WIDE) { const e = eyeBack(G, F.eye); gone = homing = true; keep(); veil.style.opacity = 1; onHome({ ...e, thr: F.thr, kind: F.kind }); return; }
       // …or down anywhere else on the Earth (../earth/): where nobody has been, the ground is lit as the ship comes to it
       if (armed && high < HOME && !guide && !coming) { const f = sys.turn(earth), u = unit(F.rel), c = (k) => dot(u, [f[k], f[k + 1], f[k + 2]]), lat = Math.asin(clamp(c(6), -1, 1)) * 180 / Math.PI, lon = Math.atan2(c(3), c(0)) * 180 / Math.PI, e = eyeBack(groundWay(f, lat, lon), F.eye), thr = F.thr; coming = 1e-3; F.thr = 0; F.v = [0, 0, 0]; F.orbit = null; keep(); onGround({ ...e, lat, lon, thr, kind: F.kind }); }

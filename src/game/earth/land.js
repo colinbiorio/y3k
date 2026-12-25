@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { DROPS, createDrops } from '../rings.js';
 import { ISLAND_LIGHTS } from '../island/island.js';
 import { loadArrays, MEAN } from '../island/terrain.js';
-import { RE, RINGS } from './lay.mjs';
+import { RE, RINGS, countryAt, forestAt, warmth } from './lay.mjs';
 import { createTrees } from './trees.js';
 
 export const FAR_EARTH = 260000;
@@ -175,6 +175,8 @@ export function createLand({ renderer, lite = false, light = 'pale', ground, tin
     scene, drops, place, ground, trees, setLight, get light() { return lightName; }, get key() { return key; }, air: null,
     setIndoor(k) { if (Math.abs(k - indoor) > 1e-3) { indoor = k; dim(); } },
     drop() {}, rebase() {}, resize() {}, renderMirror() {}, setScale() {},
+    /** what the country is where one stands: { is, up } (there.mjs COUNTRY) */
+    country(p) { const h = ground.height(p[0], p[2]), up = h - ground.lift, [lat, lon] = ground.frame.from(p[0], p[2]), warm = warmth(lat, up), c = countryAt(tint, lat, lon, up, [0, 0, 0]), sea = !ground.dry && up < 0; return { up, is: sea ? (up > -4 ? 'shore' : 'sea') : !ground.dry && up < 3 ? 'shore' : warm < -5 ? 'snow' : forestAt(p[0], p[2], c.wood, warm, Math.max(5, up), Math.hypot(...ground.slope(p[0], p[2], 2))) > 0.4 ? 'wood' : c.green > 0.3 ? 'grass' : 'bare' }; },
     /** the ground worked out for an eye not here yet; has: is ring k drawn, or as near one as that height asks for */
     look(p, high) { worker?.postMessage({ x: p.x, z: p.z, high }); }, has: (k) => rings.some((r) => r.on && r.k <= k),
     read: () => ({ rings: rings.filter((r) => r.on).map((r) => r.k), waiting, squares: ground.squares(), failed: ground.failed, thin, trees: trees.read(), tris: rings.reduce((a, r) => a + (r.on ? ((r.g.index?.count || 0) + (r.sg.index?.count || 0)) / 3 : 0), 0) }),
@@ -188,7 +190,7 @@ export function createLand({ renderer, lite = false, light = 'pale', ground, tin
       const b = bodyAt, tx = key.shadow.camera.right * 2 / key.shadow.mapSize.x, X = Math.round(b[0] / tx) * tx, Z = Math.round(b[2] / tx) * tx; key.target.position.set(X, b[1], Z); key.position.copy(U.uSun.value).multiplyScalar(450).add(key.target.position); key.castShadow = high < 260;
       trees.frame(camera, t); if (adoptN++ % 20 === 0) adopt();
     },
-    live(dt, t, body) { bodyAt = body.p; trees.live(body.p, Math.max(0, body.p[1] - ground.height(body.p[0], body.p[2]))); },
+    live(dt, t, body, world) { bodyAt = body.p; trees.live(body.p, Math.max(0, body.p[1] - ground.height(body.p[0], body.p[2])), world?.ships); },
     dispose() { dead = true; worker?.terminate(); trees.dispose(); envRT?.dispose(); pmrem.dispose(); key.shadow.map?.dispose(); key.dispose(); for (const r of rings) { r.g.dispose(); r.sg.dispose(); } for (const g of geos) g.dispose(); for (const m of mats) m.dispose(); [renderer.shadowMap.enabled, renderer.shadowMap.type] = wasShadow; },
   };
 }
