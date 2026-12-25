@@ -314,6 +314,8 @@ export function turnCost(from, to) {
 // → { sid, changed: [items], meta: bool, engine: bool }
 // `replay`: events reloaded from the engine's disk for one session — they carry
 // old sequence numbers and must not move the live stream's position.
+const picSide = (n) => (Number.isInteger(n) && n > 0 && n <= 100000 ? n : 0);   // (a picture's measure, or 0: not said)
+
 export function apply(S, e, { replay = false } = {}) {
   const out = { sid: e.sid || null, changed: [], meta: false, engine: false };
   if (!replay) {
@@ -446,7 +448,11 @@ export function apply(S, e, { replay = false } = {}) {
 
     case 'message.user': {
       // (`auto`: a line the switch sent on the person's behalf — drawn as its own, keep.mjs)
-      const it = item('user', { text: e.text, images: e.images || 0, withNote: !!e.withNote, auto: e.auto || null, at: e.t || null });
+      // (`pics`, y3kode 0.3.65: the engine's names for the pictures of this message that it kept, drawn in the
+      // person's own words, render/items.js: only names of the engine's own kind, and no more than it keeps of one)
+      const pics = (Array.isArray(e.pics) ? e.pics : []).filter((p) => p && typeof p.id === 'string' && /^[a-f0-9]{16}$/.test(p.id)).slice(0, 8)
+        .map((p) => ({ id: p.id, w: picSide(p.w), h: picSide(p.h) }));
+      const it = item('user', { text: e.text, images: e.images || 0, ...(pics.length ? { pics } : {}), withNote: !!e.withNote, auto: e.auto || null, at: e.t || null });
       // FOLLOWED UP (slice 5): said while a turn is running, it waits for that turn's end (Claude Code's own queue),
       // and is drawn as waiting until then
       if (s.state === 'running' || s.state === 'waiting') { it.queued = true; (s.queued ||= []).push(it); }

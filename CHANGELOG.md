@@ -11,6 +11,27 @@ top, and move "(latest)" to it.*
   stone, six-sided columns to climb, blades of ice, plumes. From the ship there is only a hint of it. What is alive is made up, and
   said to be: never on a world that astronomers have measured. The person's AI is told what they stand among. A world somebody
   had already reached stays as it was. Test: `test/stars.test.mjs`.
+- **2026-12-25** — **Your own pictures are drawn in your own words in kode** (y3kode 0.3.65). A picture put in a message
+  was a count ("2 images"), and not even that once the conversation was opened again. The engine now keeps the first
+  eight pictures of a message as it keeps one the coder shows (the same folder and bounds, and only a page of the
+  account the conversation belongs to is given one), and the page draws them small where they were said. A press opens
+  one large. Those past the eighth are counted, and one that is no longer kept is said in words. Pictures are also asked
+  for when they come near what is seen, the coder's shown ones too, and not all at once when a conversation opens.
+  Nothing leaves the computer. It needs "update y3kode". `y3k-code/show.mjs`, `y3k-code/engine.mjs`,
+  `src/code/render/items.js`, `src/code/code-view.js`; `test/code-show.test.mjs`, `test/code-client.test.mjs`.
+- **2026-12-25** — **Weather worth a roof, and birds in the trees** (`src/game/weather.js`, `things/rain.js`, `weather-art.js`; GAME.md "The weather").
+  Cloud, wind, rain and snow come and go on the island and the open Earth, and its AI can bring some when asked. Rain puts out a fire in the open,
+  runs off a roof and fills what holds water, by the litre. Animals come in out of it. A storm comes only when somebody asks for one, and
+  leans on what is built: what stands thin and alone may fall. Birds settle in the trees. Tests: `test/weather.test.mjs`.
+- **2026-12-25** — **Its AI performs in the sky of the game** (`src/game/drones.js`, `src/game/drones-art.js`, `src/holo-flow.js`,
+  `flow.mjs`; GAME.md "It performs in the sky"). `/flow`, "dance in the sky" or "drone show", said in the game: the body of light
+  beside them comes apart, goes up, and performs in the air ahead, 126 metres wide, as a swarm of drones does.
+  - It is the flow as it was, on the same stage and with the same mind; the mind is told it is in a sky, and over what.
+  - What it shines on takes its colour: the ground, the trees, the person. The sea under it glitters. By day it is paint, not light.
+  - It hangs in one place in the world, off to the side of a hill that is in the way, and comes along if they go far.
+  - What the light falls on cannot flash more than three times a second, however fast the show changes.
+  - It asks first, by the flow's own sheet and terms. Leaving the game, or the sheet's five still minutes, ends it.
+  Test: `test/drones.test.mjs`.
 - **2026-12-25** — **A stranger's walk, on a phone** (`src/game/view.js`, `src/game/journey.js`, `src/main.js`, `styles.css`). The whole
   way from the front door to the island's shore, by taps and thumbs alone, and what stopped a newcomer mended:
   - **The first light opens.** "Walk into it" did nothing until one had gone three metres off and come back, and the ring stands 1.7 m from it.

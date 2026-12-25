@@ -146,6 +146,22 @@ on the person's own computer, there is a third place, **the town it lives in**
   walks over. They say what they said and no more: nobody there thinks. Four bodies at once at the most, made one at a time.
 - **What it wants to become**: a way to leave something for the life to find when it wakes, on the person's yes and its own.
 
+### It performs in the sky (25 December 2026)
+
+`/flow`, or a line like "dance in the sky" or "drone show", said in the game, and the companion's body comes apart into motes, goes
+up, and performs in the air ahead: 24,000 of them (13,000 on a small device), 126 m wide, 190 m off
+([`drones.js`](src/game/drones.js), the numbers; [`drones-art.js`](src/game/drones-art.js), the drawing; `test/drones.test.mjs`).
+
+- **It is the flow** (`src/holo-flow.js`, `flow.mjs`), with the same mind, sheet and terms, and its own stage (`src/holo-stage.js`)
+  run on the game's renderer: the game's picture reads where each mote is. The mind is told the place and the light, in the game's own words.
+- **It adds no lamp.** A light put into the scene makes every material be built again. The sky's own fill light is tinted for the
+  picture and put back after it, so the ground, the trees and the person take its colour. The sea has a second draw of the same motes,
+  glittering at the water line.
+- **Brightest, not sum.** At night the motes are drawn with the brighter of two kept: added up, a whale of them was a white blot. By day they are paint.
+- **Where it stands.** Where they look, unless a hill hides it: then to one side, then higher. Its AI writes without seeing the land and
+  writes high, so the whole of it is carried, slowly, until its middle is where one looks.
+- **Slow light.** What falls on the ground is eased twice, so that it cannot rise and fall more than three times a second.
+
 ### It walks with you (24 December 2026)
 
 "A person's presence travels with them, as their companion" was decided on 14 November. The person's own AI could be talked
@@ -383,7 +399,41 @@ a few lines of true measures in metres, as it writes `<<build: ...>>`, and may w
   is high and level is somewhere for birds to settle, and their weight comes on it. A roof is where the others sleep and run to.
   A fire is kept away from by its heat; the calm and the bold lie down where it is only warm. What is sown is grazed and comes up.
 - **Around** (`../../build.mjs`): a line "around the tulips" in a design sets it round them, not before the person.
-- **Left**: birds do not settle in the trees; no rain or cold to shelter from; snakes and fins are plain; young do not follow their mother; a real ear, a real phone.
+- **In the trees and in the rain**: birds settle in the crowns of palms, pines and broad trees as they do on a rail. In more than
+  5 mm an hour an animal with legs goes under the nearest roof it can reach and stays till it is over.
+- **Left**: cold does nothing to them yet; snakes and fins are plain; young do not follow their mother; a real ear, a real phone.
+
+### The weather (25 December 2026, `src/game/weather.js`, `things/rain.js`, `weather-art.js`)
+
+Something worth building a roof for. On the island and the open Earth it comes and goes by the clock, the same for everyone in
+that place and whether or not anyone is there: cloud first, then wind, then rain. It rains about a sixth of the time and is clear
+nearly half of it; a dry country has less, and under about half a degree it snows. The void has weather only when it is asked for;
+the Moon, Mars, the made worlds, the town and the ancient city have none. The true sky (`sky.js`) keeps its own dome.
+
+- **Asked for**: its AI writes `<<weather: rain>>`, or clear, cloudy, wind, drizzle, downpour, storm. It gathers over about a
+  minute and lasts ten. **A storm never comes by itself**, since it can throw down what somebody built. Lightning is in storms
+  only, soft, and there is none with reduced motion; its thunder comes as much later as it is far off.
+- **On a fire**: rain cools what burns in the open. A wood fire boils away about 2 grams a square metre a second; what falls
+  beyond that wets it, and at 90 grams it is out: 72 seconds in 12 mm an hour, 8 in a downpour, never under a roof. Wet wood does
+  not catch until it has dried.
+- **Where it runs** (`drains`): what is built is looked at from above in squares, and each square's rain is followed down to the
+  edge it leaves by or the hollow it stays in. So a tub fills by the litre, faster under the low side of a roof, holds what it can
+  hold and no more, is as much heavier, and keeps its water. A solid block holds nothing.
+- **The storm leans** on what is built by the side it shows: a wall in the lee of another feels less, what already goes with the
+  wind feels less. Tried at 24 m/s: a lone board wall came down; a hut, a pen and a stone wall stood. 12 m/s moved nothing.
+- **Weights are loads now** (`bears` in `physics.js`): water and wind push all through a step. Given once a frame they kept a full
+  tub from ever coming to rest.
+- **Clouds go before the stars** (`createVeil`): what truly stands in the sky (`space/heavens.js`) is hung over the painted sky, so the
+  clouds are drawn once more after it. What an eclipse leaves of the light is taken from them as well.
+- **Seen and heard**: one cloud shader in every sky, the light under it greyer, the far land gone into it; streaks that stop at
+  whatever is above them, drops that break, strings of water off the eaves, water standing in what holds it; rain that is
+  quieter under a roof.
+- **Measured** on the M2 Air, 1280 by 800, on a busy machine: 16.7 to 19 ms a frame with a clear sky and with a downpour alike.
+  No real phone was tried, and no ear has judged the rain or the thunder.
+- **Asked of a real Claude**: five asks. Rain, a storm and a clear sky came; its rain catcher took 5 litres a minute in a
+  downpour and stood in the storm; its hearth burned on under its roof.
+- **Left**: water in a tub is only looked at and weighed; nothing drinks it, floats in it or pours it. No puddles, no wet ground.
+`test/weather.test.mjs`.
 
 ### The island's rocks, and what the sea leaves on its beaches (28 November 2026)
 

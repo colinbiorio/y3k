@@ -24,6 +24,7 @@ import * as THREE from 'three';
 import { WATER } from './body.js';
 import { RIPPLE_SPEED, DROPS, RING, CELL, createDrops } from './rings.js';
 import { LIGHTS } from './lights.js';
+import { CLOUDS, cloudUniforms, tintClouds } from './weather-art.js';
 
 const BODIES = 4;
 const MOTE_BOX = [64, 28, 64];
@@ -50,6 +51,7 @@ void main() {
 }`;
 const SKY_FRAG = /* glsl */ `
 ${SKY_GLSL}
+${CLOUDS}
 varying vec3 vDir;
 void main() {
   vec3 d = normalize(vDir);
@@ -60,6 +62,7 @@ void main() {
     float f = uF0 + (1.0 - uF0) * pow(1.0 + d.y, 5.0);
     c = mix(uHorizon, skyAt(vec3(d.x, -d.y, d.z)), f);
   }
+  if (d.y >= 0.0) c = clouded(c, d);
   gl_FragColor = vec4(c, 1.0);
   #include <colorspace_fragment>
   gl_FragColor.rgb += grain(gl_FragCoord.xy) * (1.6 / 255.0);            // no bands in a slow gradient
@@ -219,7 +222,7 @@ export function createVoid({ renderer, lite = false, light = 'pale' } = {}) {
   const scene = new THREE.Scene();
   const drops = createDrops(DROPS);
   const sky = { uZenith: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() }, uGlowCol: { value: new THREE.Color() },
-    uGlowDir: { value: new THREE.Vector3(0, 0.3, -1) }, uBand: { value: 3 }, uF0: { value: 0.3 } };
+    uGlowDir: { value: new THREE.Vector3(0, 0.3, -1) }, uBand: { value: 3 }, uF0: { value: 0.3 }, ...cloudUniforms() };
   const time = { value: 0 };
 
   const dome = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 5), new THREE.ShaderMaterial({
@@ -276,20 +279,23 @@ export function createVoid({ renderer, lite = false, light = 'pale' } = {}) {
   const fill = new THREE.HemisphereLight(0xffffff, 0xffffff, 0);
   scene.add(key, key.target, fill);
   const pmrem = new THREE.PMREMGenerator(renderer);
-  let envRT = null, lightName = '', indoor = 1;          // indoor: how much of the open sky's light reaches the body (a building's room keeps most out)
+  let envRT = null, lightName = '', indoor = 1, cover = 0, wrapped = '', shade = 1;          // cover: how much cloud there is, and shade what it leaves of the light; indoor: how much of the open sky's light reaches the body (a building's room keeps most out)
   function setLight(name) {
     const L = LIGHTS[name] || LIGHTS.pale;
     lightName = LIGHTS[name] ? name : 'pale';
     sky.uZenith.value.set(L.zenith); sky.uHorizon.value.set(L.horizon);
     sky.uGlowCol.value.set(L.glow).multiplyScalar(L.glowAmt);
     sky.uGlowDir.value.set(...L.glowDir).normalize();
+    const z = sky.uZenith.value, h = sky.uHorizon.value, g = (z.r + z.g + z.b + h.r + h.g + h.b) / 6, k = cover * cover; for (const [c, b] of [[z, 0.8], [h, 1.05]]) c.lerp(new THREE.Color(g * b * 0.96, g * b, g * b * 1.05), k * 0.85); sky.uGlowCol.value.multiplyScalar(1 - 0.95 * k); shade = 1 - 0.7 * k;
+    sky.uCloud.value = cover; tintClouds(sky, { zenith: z.toArray(), horizon: h.toArray(), sunAmt: L.keyAmt * shade, sunCol: new THREE.Color(L.key).toArray() }, cover);
     sky.uBand.value = L.band; sky.uF0.value = L.f0;
     waterU.uFloor.value.set(L.floor); waterU.uLine.value.set(L.line); waterU.uLineAmt.value = L.lineAmt;
     moteU.uMote.value.set(L.mote); moteU.uSolid.value = L.moteSolid;
-    starU.uStars.value = L.stars; stars.visible = L.stars > 0;
-    key.color.set(L.key); key.intensity = L.keyAmt * indoor;
+    starU.uStars.value = L.stars * (1 - k); stars.visible = L.stars > 0;
+    key.color.set(L.key); key.intensity = L.keyAmt * indoor * shade;
     fill.color.set(L.fill[0]); fill.groundColor.set(L.fill[1]); fill.intensity = L.fillAmt * indoor;
     key.position.copy(sky.uGlowDir.value).multiplyScalar(30).setY(34);
+    const as = `${lightName}${Math.round(cover * 8)}`; if (as === wrapped) return lightName; wrapped = as;
     // the same sky, wrapped round whatever stands in it
     const envScene = new THREE.Scene();
     const d2 = new THREE.Mesh(dome.geometry, dome.material);
@@ -309,8 +315,10 @@ export function createVoid({ renderer, lite = false, light = 'pale' } = {}) {
     scene, drops, water, mirror,
     get light() { return lightName; },
     setLight,
+    /** the weather over it (weather.js): none comes here unasked */
+    setWeather(w, dt) { sky.uCloudT.value += dt * (0.4 + w.speed * 0.12); sky.uFlash.value = w.flash; if (Math.abs(w.cloud - cover) > 0.012) { cover = w.cloud; setLight(lightName); } },
     // the light a body is seen by, as a share of the open sky's (inside a building: what gets in); and the key's own
-    setIndoor(k) { indoor = k; const L = LIGHTS[lightName]; key.intensity = L.keyAmt * k; fill.intensity = L.fillAmt * k; },
+    setIndoor(k) { indoor = k; const L = LIGHTS[lightName]; key.intensity = L.keyAmt * k * shade; fill.intensity = L.fillAmt * k; },
     get key() { return key; },
     // a ring on the water at (x, z); `amp` is the steepest slope it will have
     drop(x, z, amp = 0.1) { drops.add(x, z, time.value, amp); },
