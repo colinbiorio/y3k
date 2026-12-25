@@ -292,10 +292,11 @@ ok('EVERY STORE ON DISK FORGETS, AND /api/me/delete ASKS EACH ONE', () => {
   const NOBODYS = {
     'auth.mjs': 'the account itself, closed by deleteAccount',
     'hull.mjs': 'the boot sweep over the other stores',
+    'safekeep.mjs': 'copies of the other stores: a week, and whoever left is forgotten again (test/safekeep.test.mjs)',
     'desk-market.mjs': 'market prices',
     'code-download.mjs': 'the download links\' signing secret',
   };
-  const del = srv.slice(srv.indexOf("reqPath === '/api/me/delete'"), srv.indexOf("reqPath === '/api/feed'"));
+  const del = srv.slice(srv.indexOf('function forgetEverything('), srv.indexOf('const server = http.createServer('));
   assert.ok(del.length > 200, 'could not find the account deletion route');
   const stores = readdirSync(ROOT).filter((f) => f.endsWith('.mjs')).filter((f) => {
     const code = readFileSync(new URL(f, ROOT), 'utf8');
