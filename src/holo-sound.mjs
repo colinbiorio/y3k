@@ -227,14 +227,14 @@ export function createHoloSound({ make = () => new (window.AudioContext || windo
   }
   const hush = (over = 0.25) => { for (const l of layers.values()) letGo(l, over); layers = new Map(); last = null; };
   /** Every frame a film is on: k, t: the scene and how far in (t goes on past its end while it waits); T: the film. */
-  function at({ holo, k, t, T, playing, talking }) {
+  function at({ holo, k, t, T, playing, talking, music = false }) {
     if (!ctx) return;
     const now = ctx.currentTime;
     if (!playing || (quiet && !taking)) { if (layers.size) hush(0.2); return; }
     // dragged, or left behind by a stalled page: begun again from here
     if (last && (T < last.T - 0.05 || T > last.T + 0.6)) hush(0.12);
     const lap = last ? Math.min(0.2, Math.max(0, now - last.now)) : 0.016; last = { T, now };      // it crackles as often on a slow clock as a fast one
-    out.gain.setTargetAtTime(talking ? 0.42 : 1, now, 0.12);
+    out.gain.setTargetAtTime(music ? 0.1 : talking ? 0.42 : 1, now, music ? 0.6 : 0.12);      // music of theirs is on: it dances to that, and does not play over it
     const want = new Map();
     (holo.scenes[k]?.sounds || []).forEach((s, i) => want.set(`${k}:${i}`, [s, t, holo.scenes[k].seconds]));
     (holo.sounds || []).forEach((s, i) => want.set(`all:${i}`, [s, T, holo.seconds]));

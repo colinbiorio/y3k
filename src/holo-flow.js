@@ -48,7 +48,7 @@ export const leadFor = (first) => Math.max(8, Math.min(24, 5 + 2.5 * (first || 3
 /** Is it being written slower than it is watched? Then it is asked for less at a time. */
 export const isBrief = ({ took, seconds }) => took > 0 && seconds > 0 && seconds / took < 1.7;
 
-export function createHoloFlow({ stage, fields, said, note, consent, here, enterRoom = () => {}, around = () => {}, strike = () => {}, room = () => null, moves = () => ({}), talking = () => false, before = () => {}, refused = () => false, doc = document, now = () => performance.now() }) {
+export function createHoloFlow({ stage, fields, said, note, consent, here, enterRoom = () => {}, around = () => {}, strike = () => {}, room = () => null, moves = () => ({}), talking = () => false, music = () => false, before = () => {}, refused = () => false, doc = document, now = () => performance.now() }) {
   const sound = createHoloSound(), QUIET = 'y3k.holo.quiet';
   let run = null, ui = null;
 
@@ -169,7 +169,7 @@ export function createHoloFlow({ stage, fields, said, note, consent, here, enter
   }
 
   // ---- the joining ----------------------------------------------------------
-  const film = (scenes) => ({ title: 'flow', scenes, sounds: [], moves: {}, get seconds() { return scenes.reduce((n, s) => n + lasts(s), 0); } });
+  const film = (scenes) => ({ title: 'flow', flows: true, scenes, sounds: [], moves: {}, get seconds() { return scenes.reduce((n, s) => n + lasts(s), 0); } });
   async function pump() {
     const r = run; if (!r || r.busy) return;
     r.busy = true;
@@ -181,6 +181,8 @@ export function createHoloFlow({ stage, fields, said, note, consent, here, enter
         try { kept = await stage.load(film([...on, ...add]), moves(), null, was ? stage.carryOne(was, on[0]) : null); } catch (e) { console.warn('[flow]', e); }
         if (run !== r) { kept?.free(); return; }
         if (!kept) { r.fails += 1; if (r.fails >= TRIES) { stop('This device cannot draw it.'); return; } continue; }      // those scenes are let go
+        // what it was about has flown away, and an empty sky is left: the next begins then (the last there is still waits for one)
+        for (const s of add) if (s.gone) s.until = Math.max(5, s.gone);
         kept.open = true;
         if (!was) { r.kept = kept; stage.show(kept, 0, tick); draw(); continue; }
         if (stage.film !== was) { kept.free(); stop(); return; }
@@ -211,7 +213,7 @@ export function createHoloFlow({ stage, fields, said, note, consent, here, enter
     const next = s.strikes?.[r.struck]; if (next !== undefined && stage.time - stage.from >= next) { r.struck += 1; strike(); }
     if (stage.touched) r.touched = true;
     // the sound knows a scene by its number since the beginning: the film it is in changes under it
-    sound.at({ holo: { scenes: { [s.n]: s }, sounds: [] }, k: s.n, t: stage.time - stage.from + stage.held, T: stage.time + stage.slack, playing: stage.playing, talking: talking() });
+    sound.at({ holo: { scenes: { [s.n]: s }, sounds: [] }, k: s.n, t: stage.time - stage.from + stage.held, T: stage.time + stage.slack, playing: stage.playing, talking: talking(), music: music() });
   }
 
   return {

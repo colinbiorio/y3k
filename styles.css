@@ -27,6 +27,9 @@
   font-style: italic;
   font-display: swap;
 }
+/* An <i> with nothing in it is a drawn mark, not a word. The browser gives it the italic all the same and fetched these
+   36 kB for it on every first load (25 Dec 2026). */
+i:empty { font-style: normal; }
 
 :root {
   --bg: #05030a;
@@ -6917,8 +6920,13 @@ body:has(#game-yard:not([hidden])) :is(.game-touch, .game-bar, .game-hint, .game
   /* inside the frame's hole, as the hint is: the rails' glyphs stay clear of it (its buttons wrap to a second row) */
   .game-plan { bottom: auto; top: var(--hint-t, calc(var(--hole-t, 58px) + 112px)); max-width: calc(100vw - var(--hole-l, 58px) - var(--hole-r, 58px) - 12px); padding: 8px; }
   /* …and the hole is a slot there: the buttons stand one over the other at its right edge, jump lowest */
-  .game-touch { flex-direction: column-reverse; align-items: center; gap: 10px; }
-  .game-tfight { align-self: flex-end; }
+  /* (25 Dec 2026: the ring's four, in a row, had pushed jump and dash into the middle of the picture, over whoever stood there.
+     They stand two by two now, over jump, and everything is at the right edge and under the thumb) */
+  .game-touch { display: grid; grid-template-columns: auto auto; justify-items: end; align-items: center; gap: 10px 8px; }
+  .game-touch > #game-t-sink { order: 0; grid-column: 1 / -1; }
+  .game-touch > .game-tfight { order: 1; grid-column: 1 / -1; display: grid; grid-template-columns: 46px 46px; gap: 8px; }
+  .game-touch > #game-t-dash { order: 2; }
+  .game-touch > #game-t-jump { order: 3; grid-column: 2; }
   .game-tfight .game-tbtn { width: 46px; height: 46px; }
 }
 
@@ -6969,6 +6977,8 @@ body:has(#game-yard:not([hidden])) :is(.game-touch, .game-bar, .game-hint, .game
 .game-bar { gap: 2px; padding: 3px 6px; border-radius: 18px; }
 /* on a phone its top band is still where the top grip rests (the phone's .world-bar, above) */
 @media (max-width: 560px) { .game-bar { padding: 26px 5px 4px; } }
+/* …and where that grip is put away (above: body.panel-open), it keeps no empty strip for it */
+@media (max-width: 520px) { body.panel-open .game-bar { padding: 4px 5px; } }
 .game-bar .game-barb { position: relative; display: grid; place-items: center; width: 40px; height: 36px; margin: 0; padding: 0; border-radius: 12px;
   color: #eef2f7; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; transition: background 0.2s ease, box-shadow 0.2s ease; }
 .game-bar .game-barg { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; }

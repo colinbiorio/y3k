@@ -24,7 +24,7 @@ import { createLight } from './bodies/light.js';
 export { createHuman, createLight };             // (the town's people, and the person's own AI: folk-art.js, beside-art.js)
 const MAKE = { human: createHuman, robot: createRobot, mantis: createMantis, octopus: createOctopus, light: createLight };
 
-export function createFigure({ kind, look = null, lite = false } = {}) {
+export function createFigure({ kind, look = null, lite = false, sealed = false } = {}) {
   const k = MAKE[cleanKind(kind)] ? cleanKind(kind) : 'human';
-  return MAKE[k](cleanLook(k, look), { lite });
+  return MAKE[k](cleanLook(k, look), { lite, ...(sealed ? { sealed } : {}) });
 }

@@ -15,7 +15,11 @@ light, home again; from the map too. **Not built:** any ground but the island's,
 - The time is `../solar/clock.js`'s: 3,000 years back. Every sum was checked there (VSOP87, ELP2000, the fitted moons, the poles).
 - Measured on the M2 Air (1440 x 860, two pixels a point): 16.7 ms a frame, one world in seven asking for fewer pixels a while.
 - Chosen, not measured: how bright the picture is, the air's strength (AIRS), the grain and craters under what a map can hold.
-- Known: the clouds are one real day's (21 September 2026); Pluto's far side is as bare as its map; no ship stops between two worlds.
+- `relief.mjs` (`relief-worker.js`): the lie of a world's ground as a picture, from the same numbers as the ground one stands on, made off
+  the page's thread when it is 60 points wide. `ice.js`: a ring close by. `comets.mjs`: two comets' paths, and how awake they are.
+- Made, not true: from space a world's slopes are drawn up to seven times steeper than they are, or no craters would show; where a map knows nothing (`known`), what is shown there; the clouds of Venus, Uranus and Neptune, whose real ones
+  move; where Encke's Comet is; that the ring's blocks stand still about the ship, which would have to go round with them.
+- Known: the Earth's clouds are one real day's (21 September 2026); no ship stops between two worlds.
 
 ## The design
 

@@ -377,7 +377,13 @@ a few lines of true measures in metres, as it writes `<<build: ...>>`, and may w
 - **Voices** (`voice.js`): weight gives the pitch, the length of the throat its colour, and what it is made like the way of it: a
   whistle, a hoot, a bark, a rasp. Its own tune comes out of its measures. Fish are silent, and so is any place without air. What
   is sung swells and falls (`sung` in `../sound.js`); looked at as pictures, never yet judged by an ear.
-- **Left**: snakes and fins are plain; young do not follow their mother; a real ear, a real phone.
+- **With what is built** (`built.js`): nothing in it knows what a fence, a roof or a bridge is. An animal is as wide as it is and
+  goes through a gap or does not; it steps up as high as its knees and leaps as high as its legs lift it by the pull there (a fox
+  0.9 m, a deer 1.4, an elephant nothing). So a high fence holds, a low one does not, a bridge is crossed, straw is lain on. What
+  is high and level is somewhere for birds to settle, and their weight comes on it. A roof is where the others sleep and run to.
+  A fire is kept away from by its heat; the calm and the bold lie down where it is only warm. What is sown is grazed and comes up.
+- **Around** (`../../build.mjs`): a line "around the tulips" in a design sets it round them, not before the person.
+- **Left**: birds do not settle in the trees; no rain or cold to shelter from; snakes and fins are plain; young do not follow their mother; a real ear, a real phone.
 
 ### The island's rocks, and what the sea leaves on its beaches (28 November 2026)
 
@@ -2373,8 +2379,28 @@ flies on, and climbs out again; the map takes one back to where one last stood.
   few kilometres off. `land.js` has the sky: black over the Moon, with the true Sun, stars by day, and the Earth hung where it is
   and lit as it is; dust over Mars, blue about a low Sun. A night there is drawn lighter than it would be, so one can walk in it.
 - **Their pull** (`world.pull`, body.js): a jump goes six times as high on the Moon, and there is no sound there but one's own.
-- **Not yet**: no dust kicked up, no caves, the poles' ice is not drawn, and one breathes there without a suit. The other worlds with
-  ground (Mercury, Venus, the large moons) are unlit.
+- **Not yet**: no caves, and the poles' ice is not drawn.
+
+### The rest of the Sun's worlds (25 December 2026, `src/game/worlds/`, `src/game/space/`)
+
+Everything solid that goes round the Sun, and is large enough to be round, can be stood on: Mercury, Venus, Pluto, eighteen moons, and Eris
+and Makemake. The four giants have no ground, Haumea (long as an egg) and the smallest moons are not done.
+
+- **Their landmarks are where they truly are** (`worlds/moons.mjs`): the lava lake of Loki on Io, Titan's dunes and its lakes of methane,
+  Herschel on Mimas, the ridge round Iapetus, the cliffs of Miranda, Pluto's plain of ice. Between them the ground is made, by a recipe for
+  each kind of world. No spacecraft has seen Eris or Makemake close by: theirs is a guess.
+- **What hangs over them is true**: Saturn, flattened and ringed, as large as it is from each of its moons. Stood on Venus one sees no Sun.
+- **From space** (`space/relief.mjs`) their craters and heights show in the low light, and the halves no camera has seen are filled in, in
+  the colours of the half that was. Venus, Titan, Uranus and Neptune have their clouds; Io's volcanoes glow by night.
+- **The Sun** has grains, spots that come in pairs and live some weeks, a thin light about it and flames at its edge. It is dimmed: it would blind.
+- **Saturn's rings are blocks of ice** (`space/ice.js`), from grains to the size of a house, in a layer some thirty metres thick. A ship slows
+  for them as for a ground and can fly between them; the large ones turn it aside.
+- **Two comets** (`space/comets.mjs`) on their true paths: Halley's, asleep and far out, for in this year it went by twelve years ago (that is
+  reckoned back; nobody wrote it down), and Encke's, awake, with its tails. Where Encke's stood then nobody knows: it stands where it stands today.
+- **A foot throws dust and leaves a print** (`worlds/dust.js`). Without air each grain flies its own arc, further the weaker the pull.
+- **A person wears a suit** where there is nothing to breathe, and aboard a ship in space (`figures/helmet.js`): their own suit in their own
+  colours, closed, with a clear helmet. The other four kinds of body go as they are. The body sheet shows what one chose.
+- **Measured** on the M2 MacBook Air, 1280 x 760: 16.7 ms a frame among the ice and on every ground tried. A real phone has not been tried.
 
 ### Karnak, in Thebes, 974 BC (25 December 2026, `src/game/city/`)
 
@@ -2416,7 +2442,7 @@ a known planet. `where to` lists the nearest and finds the rest by name, and a s
   haze, lava in the cracks of black rock. Its planets and moons hang in the sky where they are, a giant's rings too. What is built
   there weighs what it would, and nothing burns. The server keeps only the day a country was first lit.
 - **Not yet**: nobody can name these worlds (a name is words a stranger reads). No life, weather, rivers or clouds are on them; the
-  lava does not burn, and one breathes everywhere without a suit.
+  lava does not burn.
 
 ## What is next
 

@@ -44,10 +44,12 @@ of its own, hosted by their account. The rails around the room are its places.
   the world round it changes while it plays: sky, sun, sea, weather, lightning
   (`around`, `placeRound` in `src/place.mjs`), all put back after. How it was watched is
   told to the AI that made it, once, with the person's next line.
+  Before a bright sky each mote looks at how bright it is behind itself, and stands out from it (`behind` in `src/place-stage.js`).
 - **The flow** (`flow.mjs`, `src/holo-flow.js`) — `/flow`: a performance with no
   end. While one scene plays the next few are written, and what the person says is
   answered by the field: at once by a ring of light and by what its words plainly ask of the sky (`src/flow-reflex.mjs`),
-  and seconds later by its mind. It begins only when they agree to what it spends, and stops
+  and seconds later by its mind. A scene ends early when what it was about has flown away. It moves to music, a hum
+  or a voice that this page can already hear (`src/song.mjs`): worked out here, never kept or sent. It begins only when they agree to what it spends, and stops
   when they leave or have not stirred for five minutes.
 - **Places** (`src/place.mjs`, `src/place-stage.js`, `src/places.js`, `places.mjs`) — the
   world around its body, written by the AI itself in short lines and kept: `<<place: …>>`
