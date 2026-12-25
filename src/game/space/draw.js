@@ -469,7 +469,7 @@ export function createSky3({ renderer, lite = false } = {}) {
     });
     glareU.uAmt.value = clear * faint * 1.05 * Math.min(1, 0.35 + 0.65 * Math.pow(AU1 / dSun, 0.35)); glareU.uTo.value.set(s.v[0] / s.d, s.v[1] / s.d, s.v[2] / s.d); glareU.uDisc.value = sys.star.r / dSun; glare.visible = glass === null && !bent && !sys.star.dark && clear * faint > 0.001 && s.v[2] < s.d * 0.3;
     read.light = clear * faint; read.gain = gain; read.rows = rows;
-    if (sights || sys.sight) great().frame(sys, at, { bent, COL, EYE, pix, t, stars: starK, glass, place: from || here.map((x, q) => x + at[q] / PC) });
+    if (sights || sys.sight) great().frame(sys, at, { bent, light, dt, COL, EYE, pix, t, stars: starK, glass, place: from || here.map((x, q) => x + at[q] / PC) });
     renderer.autoClear = false; renderer.clear(); renderer.render(scene, cam);
     return read;
   }

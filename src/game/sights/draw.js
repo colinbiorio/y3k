@@ -28,9 +28,9 @@ void main() {
   for (int i = 0; i < STEPS; i++) {
     float r = length(p); if (r < 1.03 || (r > OUT + 0.1 && dot(p, v) > 0.0) || T < 0.02) break;
     float ds = (0.055 * r + 0.03) * WIDE; if (i == 0) ds *= jit; vec3 a = -1.5 * h2 * p / (r * r * r * r * r); v += a * ds; p += v * ds;
-    float R = length(p.xy), H = 0.095 * R + 0.10, z = p.z / H; if (abs(z) > 2.6 || R < 1.2) continue; float base = exp(-z * z) * smoothstep(1.6, 3.3, R) * smoothstep(OUT, 9.0, r) / (0.25 + 0.075 * R * R); if (base < 0.002) continue;
+    float R = length(p.xy), H = 0.095 * R + 0.10, z = p.z / H; if (abs(z) > 2.6 || R < 1.2) continue; float base = exp(-z * z) * smoothstep(1.6, 3.3, R) * pow(smoothstep(16.0, 4.0, r), 1.5) / (0.25 + 0.075 * R * R); if (base < 0.002) continue;
     float t = uTime / SPAN, f0 = fract(t), f1 = fract(t + 0.5), w = abs(2.0 * f0 - 1.0); float n = mix(curl(p, R, (f0 + 0.9) * SPAN / 42.4), curl(p + 7.0, R, (f1 + 0.9) * SPAN / 42.4), w);
-    float thick = base * max(0.0, 0.34 + 3.4 * n); if (thick <= 0.0) continue;
+    float thick = base * max(0.0, 0.40 - 0.035 * max(0.0, R - 4.0) + 3.4 * n); if (thick <= 0.0) continue;
     // toward us it is brighter and hotter, away dimmer; and light climbs out of the hollow, and tires
     float be = min(0.72, sqrt(0.5 / max(R - 1.0, 0.3))); vec3 go = normalize(vec3(-p.y, p.x, 0.0)); float g = sqrt(max(0.02, 1.0 - 1.0 / r)) * sqrt(1.0 - be * be) / (1.0 + be * dot(go, normalize(v)));
     float I = thick * g * g * g * 2.1, hot = clamp(g * (0.32 + 1.9 / R), 0.0, 1.3); vec3 col = mix(vec3(1.0, 0.17, 0.02), vec3(1.0, 0.62, 0.26), smoothstep(0.25, 0.75, hot)); col = mix(col, vec3(1.0, 0.92, 0.80), smoothstep(0.8, 1.3, hot));
@@ -51,11 +51,11 @@ void main() {
     vec4 s = textureLod(uCloud, (ash(p / KN) / S + 1.0) * 0.5, 0.0); vec2 e = (exp(s.rb * GL) - 1.0) / ${GLOW.k.toFixed(1)}; float dark = ${DARK.toFixed(1)} * s.a * s.a;
     if (dark > 0.02 || e.x > 0.002) {          // its finest threads: finer still by the star, where all of it is smaller
       float fl = 1.3 - log2(0.2 + r + 0.5 * t), fi = floor(fl), f = exp2(fi); float n = mix(fold(p * f), fold(p * f * 2.0), fl - fi), m = exp(2.6 * n); e *= m; dark *= m;
-      float o3 = s.g; vec3 hue = mix(vec3(1.0, 0.13, 0.20), vec3(0.34, 0.74, 0.78), o3 * 0.78); hue = mix(hue, vec3(1.0, 0.34, 0.10), 0.55 * smoothstep(0.35, 0.8, s.a) * (1.0 - 0.5 * o3));
+      float o3 = s.g; vec3 hue = mix(vec3(1.0, 0.17, 0.27), vec3(0.20, 0.74, 0.86), o3 * 0.80); hue = mix(hue, vec3(1.0, 0.34, 0.10), 0.55 * smoothstep(0.35, 0.8, s.a) * (1.0 - 0.5 * o3));
       L += T * (e.x * hue * 3.0 + e.y * vec3(0.34, 0.50, 0.95) * 2.2) * ds; T *= exp(-dark * ds * vec3(0.72, 1.0, 1.32));
     }
   }
-  L *= uAmt; outC = vec4(show(pow(L * uEyeK, vec3(1.45))), (1.0 - T.g) * uAmt);
+  L = pow(L * uEyeK * 1.3, vec3(1.4)); L = max(vec3(0.0), mix(vec3(dot(L, vec3(0.35, 0.45, 0.2))), L, 1.22)); outC = vec4(show(L) * uAmt, (1.0 - T.g) * uAmt);
 }`;
 // a star behind a black hole is seen twice, each image drawn out along the ring; the glare in the eye goes along with it
 const GLARE = `precision highp float; out vec4 outC; uniform vec2 uPx, uLens; uniform vec4 uAt, uHow; uniform vec3 uTo, uHue; ${BOW}
@@ -83,20 +83,20 @@ export function createSights({ renderer, layer, lite = false, colour }) {
   const box = (data, n) => { const t = keep(new THREE.Data3DTexture(data, n, n, n)); t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; return t; };
   const blank = box(new Uint8Array(4), 1), grainU = { value: blank }; blank.wrapS = blank.wrapT = blank.wrapR = THREE.RepeatWrapping;
   /** the worker that makes the noise, and the nebula */
-  function make(cloud = 0) {
+  function make(cloud = null) {
     if (maker && !cloud) return; maker?.terminate(); const w = maker = new Worker(new URL('./cloud-worker.js', import.meta.url), { type: 'module' });
-    w.onmessage = ({ data: d }) => { if (d.grain && !grain) { grain = box(d.grain, d.n); grain.wrapS = grain.wrapT = grain.wrapR = THREE.RepeatWrapping; grainU.value = grain; if (!cloud) w.terminate(); } else if (d.cloud) { neb.u.uCloud.value = neb.pic = box(d.cloud, d.n); neb.made = 1; w.terminate(); } else if (d.v !== undefined && neb) neb.made = Math.min(0.99, d.v); };
+    w.onmessage = ({ data: d }) => { if (d.grain && !grain) { grain = box(d.grain, d.n); grain.wrapS = grain.wrapT = grain.wrapR = THREE.RepeatWrapping; grainU.value = grain; if (!cloud) w.terminate(); } else if (d.cloud) { neb.pic?.dispose(); neb.u.uCloud.value = neb.pic = box(d.cloud, d.n); neb.made = 1; if (d.last) w.terminate(); } else if (d.v !== undefined && neb && !neb.pic) neb.made = Math.min(0.99, d.v); };
     w.onerror = () => { w.terminate(); if (neb) { neb.made = 1; neb.failed = true; } }; w.postMessage({ cloud });
   }
   /** a picture made at a part of the size, and laid on the sky */
   function pass(frag, u, order, k) {
     const rt = keep(new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false })), px = { value: new THREE.Vector2() }; rt.texture.generateMipmaps = false; const m = layer.mat(QUAD, frag, { ...u, uPx: px }, { blending: THREE.NoBlending }), mesh = new THREE.Mesh(layer.quad, m), on = layer.put(layer.mat(QUAD, LAID, { uPic: { value: rt.texture } }), order); mesh.frustumCulled = false; stage.add(mesh); on.visible = mesh.visible = false;
-    return { u, mesh, on, k, render() { renderer.getDrawingBufferSize(hold); const w = Math.ceil(hold.x * this.k), h = Math.ceil(hold.y * this.k); if (rt.width !== w || rt.height !== h) rt.setSize(w, h); px.value.set(1 / w, 1 / h); for (const c of stage.children) c.visible = c === mesh; const was = renderer.getRenderTarget(), clear = renderer.getClearAlpha(); renderer.setRenderTarget(rt); renderer.setClearAlpha(0); renderer.clear(); renderer.render(stage, eye); renderer.setClearAlpha(clear); renderer.setRenderTarget(was); on.visible = true; } };
+    return { u, mesh, on, k, render() { renderer.getDrawingBufferSize(hold); const k = Math.min(this.k, Math.sqrt((lite ? 1.1e5 : 3e5) / (hold.x * hold.y))), w = Math.ceil(hold.x * k), h = Math.ceil(hold.y * k); if (rt.width !== w || rt.height !== h) rt.setSize(w, h); px.value.set(1 / w, 1 / h); for (const c of stage.children) c.visible = c === mesh; const was = renderer.getRenderTarget(), clear = renderer.getClearAlpha(); renderer.setRenderTarget(rt); renderer.setClearAlpha(0); renderer.clear(); renderer.render(stage, eye); renderer.setClearAlpha(clear); renderer.setRenderTarget(was); on.visible = true; } };
   }
   const steps = (s, n, wide) => s.replaceAll('STEPS', String(n)).replaceAll('WIDE', wide.toFixed(2));
   /** what will be come to is begun: () => how much of it is ready */
   function ready(s) {
-    if (s?.sight === 'cloud') { if (!neb) { const S = sight(s.id), r = dice(1656), n = lite ? 500 : 1100; neb = { S, made: 0, turn: S.sky, ...pass(steps(CLOUD, lite ? 70 : 120, lite ? 1.7 : 1), { uTurn: { value: new THREE.Matrix3() }, uO: { value: new THREE.Vector3() }, uCloud: { value: blank }, uGrain: grainU, uAmt: { value: 0 }, uEyeK: { value: 1 } }, 2, lite ? 0.42 : 0.6) }; make(lite ? 72 : 112);
+    if (s?.sight === 'cloud') { if (!neb) { const S = sight(s.id), r = dice(1656), n = lite ? 500 : 1100; neb = { S, made: 0, turn: S.sky, ...pass(steps(CLOUD, lite ? 70 : 120, lite ? 1.7 : 1), { uTurn: { value: new THREE.Matrix3() }, uO: { value: new THREE.Vector3() }, uCloud: { value: blank }, uGrain: grainU, uAmt: { value: 0 }, uEyeK: { value: 1 } }, 2, lite ? 0.42 : 0.6) }; make(lite ? [48, 72] : [56, 112]);
       // the young stars of the cluster: thickest about the four; each one's place is made up, how many there are about where is not
       neb.youngU = { ...eyeU, uEye: { value: M }, uO: neb.u.uO, uAmt: { value: 0 } }; const g = keep(points(n, () => { for (;;) { const d = 0.05 + 2.6 * r() ** 2.2, z = 2 * r() - 1, a = r() * 6.2832, c = Math.sqrt(1 - z * z), p = [d * c * Math.cos(a), d * c * Math.sin(a) * 1.5, d * z]; if (p[2] < face(p[0], p[1]) + 0.03) continue; const m = Math.min(9.5, 6.6 + 1.5 * (r() + r() + r() - 1.5) - 5.5 * r() ** 9); return [p, m, colour(m < 1 ? -0.1 : 0.5 + 1.1 * r())]; } }));
       neb.young = layer.put(layer.mat(YOUNG_V, layer.frag, neb.youngU), 3, g, THREE.Points); neb.young.visible = false; } const x = neb; return () => x.made; }
@@ -145,7 +145,7 @@ export function createSights({ renderer, layer, lite = false, colour }) {
   }
   function cloud(o) {
     if (!neb) return; const e = neb.S.mid.map((x, i) => o.place[i] - x), d = Math.hypot(...e), on = neb.made >= 1 && !neb.failed && neb.pic && d < NEAR; neb.young.visible = !!on; if (!on) { neb.on.visible = false; return; }
-    const { east, north, away } = neb.turn, F = [...east, ...north, ...away.map((x) => -x)], k = Math.min(1, (NEAR - d) / 25); inTurn(F, o.COL, neb.u.uTurn.value); neb.u.uO.value.set(F[0] * e[0] + F[1] * e[1] + F[2] * e[2], F[3] * e[0] + F[4] * e[1] + F[5] * e[2], F[6] * e[0] + F[7] * e[1] + F[8] * e[2]);
+    const { east, north, away } = neb.turn, F = [...east, ...north, ...away.map((x) => -x)], seen = neb.seen = Math.min(1, (neb.seen || 0) + (o.dt > 0 ? o.dt / 1.5 : 1)), k = seen * Math.min(1, (NEAR - d) / 25) * (1 - o.light) ** 2; inTurn(F, o.COL, neb.u.uTurn.value); neb.u.uO.value.set(F[0] * e[0] + F[1] * e[1] + F[2] * e[2], F[3] * e[0] + F[4] * e[1] + F[5] * e[2], F[6] * e[0] + F[7] * e[1] + F[8] * e[2]);
     // (the cluster's places are east, north, toward the Sun: its eye is turned the same way)
     M.set(...F).transpose().premultiply(o.EYE); neb.youngU.uAmt.value = 260 * o.stars * k; neb.u.uAmt.value = k; neb.u.uEyeK.value = 1.0 + 1.6 * Math.min(1, Math.max(0, (d - 0.4) / 4)); neb.render();          // (the eye gets used to how dim it is from far off)
   }

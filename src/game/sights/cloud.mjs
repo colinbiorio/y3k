@@ -15,7 +15,8 @@ export function noise(x, y, z) {
   const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), f = (t) => t * t * t * (t * (t * 6 - 15) + 10), u = f(x - i), v = f(y - j), w = f(z - k), L = (a, b, t) => a + (b - a) * t;
   return L(L(L(hash(i, j, k), hash(i + 1, j, k), u), L(hash(i, j + 1, k), hash(i + 1, j + 1, k), u), v), L(L(hash(i, j, k + 1), hash(i + 1, j, k + 1), u), L(hash(i, j + 1, k + 1), hash(i + 1, j + 1, k + 1), u), v), w) * 2 - 1;
 }
-export const folds = (x, y, z, n = 4) => { let s = 0, a = 0.5; for (let i = 0; i < n; i++) { s += a * noise(x, y, z); [x, y, z] = [y * 2.03 + 17.1, z * 2.03 - 4.7, x * 2.03 + 9.2]; a *= 0.5; } return s; };
+export const folds = (x, y, z, n = 4) => { let s = 0, a = 0.5; [x, y, z] = [0.36 * x + 0.48 * y - 0.8 * z, -0.8 * x + 0.6 * y, 0.48 * x + 0.64 * y + 0.6 * z];          // (turned, so that no fold runs along the grid)
+  for (let i = 0; i < n; i++) { s += a * noise(x, y, z); [x, y, z] = [y * 2.03 + 17.1, z * 2.03 - 4.7, x * 2.03 + 9.2]; a *= 0.5; } return s; };
 const step = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** the near face of the dark cloud: how far toward the Sun it stands there */
 export function face(x, y) {

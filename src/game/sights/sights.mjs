@@ -23,7 +23,7 @@ export const SIGHTS = {
     say: 'four million Suns in one black hole, and the thin hot gas that falls round it, coloured in as radio telescopes see it',
     star: { T: 5200, L: 300, R: 1, m: 4.30e6, M: 40, bv: 0.9 } },
   b1919: { name: 'B1919+21', far: 300, ra: 290.43673, dec: 21.88394, what: 'the first pulsar ever found', row: 'the first pulsar ever found', kind: 'pulsar',
-    say: 'a dead star 24 km across that weighs more than the Sun and turns once in 1.34 seconds. Its two beams are radio: no eye sees them, so they are coloured in',
+    say: 'a dead star some 24 km across that weighs more than the Sun and turns once in 1.34 seconds. Its two beams are radio: no eye sees them, so they are coloured in',
     star: { T: 100000, L: 2.7e-5, R: 12 / SUN, m: 1.4, M: 16, bv: -0.33 } },
   j1539: { name: 'J1539+5027', far: 2340, ra: 234.88401, dec: 50.46078, what: 'two white dwarfs that go round each other in seven minutes', row: 'two dead stars, once round in seven minutes', kind: 'pair',
     say: 'two white dwarfs, nearer to each other than the Moon is to the Earth, once round in 6 minutes and 55 seconds. Stay and watch',
@@ -34,7 +34,7 @@ export const SIGHTS = {
 };
 export const isSight = (id) => typeof id === 'string' && Object.hasOwn(SIGHTS, id);
 /** what there is to go to inside one, by itself: { name, at: [east, north, toward the Sun] in parsecs from its light } */
-export const PLACES_IN = { 'orion-nebula': { whole: { name: 'all of it, from before it', at: [0.9, -0.7, 5.4] }, heart: { name: 'the Trapezium, four young stars', at: [0.10, -0.16, 0.55] }, bar: { name: 'over the stars to the Bright Bar', at: [-0.30, 0.36, 0.42], look: [0.34, -0.36, -0.05] }, wall: { name: 'low over the wall of the cloud', at: [-1.05, 0.42, 0.42], look: [0.25, -0.35, -0.12] } } };
+export const PLACES_IN = { 'orion-nebula': { whole: { name: 'all of it, from before it', at: [0.9, -0.7, 5.4] }, heart: { name: 'the Trapezium, four young stars', at: [0.10, -0.16, 0.55] }, bar: { name: 'over the stars to the Bright Bar', at: [-0.30, 0.36, 0.42], look: [0.34, -0.36, -0.05] }, wall: { name: 'low over the wall of the cloud', at: [-1.2, -0.25, 0.27], look: [0.3, 0.12, 0.02] } } };
 /** 'id' or 'id:place' */
 export const readSight = (t) => { const [id, spot] = String(t || '').split(':'); return isSight(id) && (spot === undefined || Object.hasOwn(PLACES_IN[id] || {}, spot)) ? { id, spot: spot || '' } : null; };
 
@@ -85,8 +85,10 @@ export function createSight(id) {
   } else for (const [name, e, nn, T, R, M] of YOUNG) { const b = glow({ id: name.split(' ').slice(1).join('').toLowerCase(), name, parent: 'sun', r: R * SUN, gm: GM * 12, T, L: R * R * (T / 5772) ** 4, M, bv: -0.28, reach: 1e9 }); b.at = sum([e * S.far * AU, sky.east], [nn * S.far * AU, sky.north]); list.push(b); }
   const by = Object.fromEntries(list.map((b) => [b.id, b]));
   function update(ms) { for (const b of list) { const o = way[b.id]; if (o) onOrbit(o, sky, ms / 1000 % (o.P * 1e6), b.at); b.then = ms; } }
+  // (the cool one of the pair is pulled a little long toward the other, and has one face always to it)
   function turn(b) {
-    const F = b.frame; if (b.heat) { const X = unit(b.at.map((x) => -x)), Z = unit(cross(X, sky.east)), Y = cross(Z, X); for (let q = 0; q < 3; q++) { F[q] = X[q]; F[3 + q] = Y[q]; F[6 + q] = Z[q]; } return F; }          // pulled a little long toward the other, and one face always to it if (cap && b === hot) { const a = (b.then || 0) / 1000 / cap.P % 1 * TAU, c = Math.cos(a), n = Math.sin(a); for (let q = 0; q < 3; q++) { F[q] = cap.X[q] * c + cap.Y[q] * n; F[3 + q] = cap.Y[q] * c - cap.X[q] * n; F[6 + q] = cap.Z[q]; } }
+    const F = b.frame; if (b.heat) { const X = unit(b.at.map((x) => -x)), Z = unit(cross(X, sky.east)), Y = cross(Z, X); for (let q = 0; q < 3; q++) { F[q] = X[q]; F[3 + q] = Y[q]; F[6 + q] = Z[q]; } return F; }
+    if (cap && b === hot) { const a = (b.then || 0) / 1000 / cap.P % 1 * TAU, c = Math.cos(a), n = Math.sin(a); for (let q = 0; q < 3; q++) { F[q] = cap.X[q] * c + cap.Y[q] * n; F[3 + q] = cap.Y[q] * c - cap.X[q] * n; F[6 + q] = cap.Z[q]; } }
     else if (hole?.disc && b.id === hole.id) { const Z = hole.disc.axis, X = unit(cross(Z, sky.away)), Y = cross(Z, X); for (let q = 0; q < 3; q++) { F[q] = X[q]; F[3 + q] = Y[q]; F[6 + q] = Z[q]; } } return F;
   }
   return { id: s.id, name: S.name, sight: S.kind, place: s.mid, sky, star: hot, list, by, update, turn, first, hole, cap, up: up || (S.kind === 'cloud' ? sky.north : null),

@@ -2555,6 +2555,15 @@ a known planet. `where to` lists the nearest and finds the rest by name, and a s
 - **Not yet**: nobody can name these worlds (a name is words a stranger reads). No weather, rivers or clouds are on them; the
   lava does not burn.
 
+### The great sights (25 December 2026, `src/game/sights/`)
+
+Five real places between the stars, in the ship's list: the nearest black hole known (Gaia BH1), the one at the middle of the Galaxy
+(Sagittarius A*), the first pulsar found (B1919+21), two white dwarfs that circle in seven minutes (J1539+5027) and the Orion Nebula, with
+four places inside it to fly between. A target is `*id` or `*id:place`. They are not stars anybody lights: no server, nothing kept but
+where one's own ship is. The black holes bend everything behind them, by tables worked out from the real equations (`lens.mjs`). A ship
+holds still there instead of going round, and stops at three radii. What is measured, what is coloured in and what is made up is listed in
+`src/game/sights/README.md`, and the person's AI is told the same (`SIGHT_WORDS` in `there.mjs`).
+
 ### The voyage (25 December 2026, `src/game/space/voyage.mjs`, `ashore.mjs`)
 
 A journey takes as long as light does, and goes on by the real clock while its person is away. Nothing is made up to fill it: all that is told is reckoned from the way (`space/voyage.mjs`).
