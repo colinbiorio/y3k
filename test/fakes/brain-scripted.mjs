@@ -51,6 +51,9 @@
 // (test/code-routes.test.mjs) — unless the message says "unfaithfully", when
 // every slot in it is said as "it", so the way to a refused one can be too.
 import { appendFileSync } from 'node:fs';
+import { EventEmitter } from 'node:events';
+import http from 'node:http';
+import { Readable } from 'node:stream';
 
 const SCRIPT = process.env.FAKE_BRAIN_SCRIPT;
 const LOG = process.env.FAKE_BRAIN_LOG;
@@ -194,16 +197,22 @@ const otherBrain = (u) => u.host === 'openrouter.ai' || (u.host === 'api.openai.
 // counts as public, so the read takes the same path as any (test/life-brain.test.mjs,
 // what a read draws from a presence's budget).
 export const WEB_PAGE = 'http://203.0.113.7/';
-const webPage = () => new Response('<!doctype html><html><head><title>A quiet page</title></head><body><p>An octopus tastes with its arms, and keeps its own counsel.</p></body></html>',
-  { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } });
+const PAGE = '<!doctype html><html><head><title>A quiet page</title></head><body><p>An octopus tastes with its arms, and keeps its own counsel.</p></body></html>';
+// (the read proxy asks with node:http, not fetch, so that it chooses the address itself: fetchproxy.mjs getOnce)
+function webPage(got) {
+  const q = new EventEmitter();
+  q.end = () => setImmediate(() => got(Object.assign(Readable.from([Buffer.from(PAGE)]), { statusCode: 200, headers: { 'content-type': 'text/html; charset=utf-8' } })));
+  return q;
+}
 
 if (SCRIPT) {
+  const ask = http.request;
+  http.request = (u, o, got) => (u instanceof URL && u.href === WEB_PAGE ? webPage(got) : ask(u, o, got));
   const real = globalThis.fetch;
   globalThis.fetch = (url, init) => {
     let u = null;
     try { u = new URL(String(url)); } catch { /* not a URL this fake knows */ }
     if (u?.host === 'api.anthropic.com') return answer(url, init);
-    if (u && u.href === WEB_PAGE) return Promise.resolve(webPage());
     if (u && otherBrain(u)) return Promise.resolve(json(401, { error: { message: 'brain-scripted.mjs fakes Anthropic only', type: 'invalid_request_error' } }));
     return real(url, init);
   };

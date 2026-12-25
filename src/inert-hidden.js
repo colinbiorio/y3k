@@ -37,6 +37,15 @@ const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]';
 // never made inert for an open sheet: the sheets themselves, a question asked over one (consent.js), the toast
 const keepsOver = (c) => !!(c.classList?.contains('modal') || c.classList?.contains('consent-scrim') || c.id === 'toast'
   || /^(script|style|link|template)$/i.test(c.tagName || ''));
+// ESCAPE, IN A ROOM FOR READING, IS THE WAY HOME (24 Dec 2026): it did nothing there, and the orb's glyph was a dozen
+// Tabs away. Not in the world, the games, kode or the life, where the key is theirs; and never over words being written.
+export const READING = ['nav-feed', 'nav-search', 'nav-live', 'nav-profile'];
+export function leaveRoom(e, doc) {
+  const orb = doc.getElementById('nav-orb'), t = e.target;
+  if (!orb || !READING.some((id) => doc.getElementById(id)?.classList?.contains('on'))) return false;
+  if (t && 'value' in t && /^(INPUT|TEXTAREA)$/.test(t.tagName) && t.value) return false;
+  e.preventDefault?.(); orb.click(); orb.focus?.(); return true;
+}
 const inertUp = (e) => { for (let x = e; x; x = x.parentNode) if (x.inert) return true; return false; };
 
 export function wireInert({ doc = globalThis.document, win = globalThis.window } = {}) {
@@ -74,7 +83,8 @@ export function wireInert({ doc = globalThis.document, win = globalThis.window }
     if (e.key !== 'Escape' || e.defaultPrevented) return;
     const sheet = sheets.find(shown);
     const x = sheet && (sheet.querySelector('.sheet-head .x') || [...sheet.querySelectorAll('button')].find((b) => b.getAttribute?.('aria-label') === 'Close'));
-    if (x) { e.preventDefault?.(); x.click(); }
+    if (x) { e.preventDefault?.(); x.click(); return; }
+    if (!sheet) leaveRoom(e, doc);
   });
   sync();
   return sync;

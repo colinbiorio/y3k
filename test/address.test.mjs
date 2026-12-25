@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createHearing, nameIn, turnOf, heardFrom, HEARD_HINT, JUST_NOW, A_WHILE } from '../src/address.mjs';
-import { parseNotMe, scrubTags } from '../src/tags.mjs';
+import { parseNotMe, beginsNotMe, hearsNotMe, scrubTags } from '../src/tags.mjs';
 
 const MAIN = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
 let passed = 0;
@@ -148,6 +148,12 @@ await ok('its mind may say a line was not for it: asked only where nothing but t
   assert.equal(r.say('yes'), true); assert.deepEqual(r.h.tell(), { sign: 'told', near: 1 }, 'what it was to be told of was lost with the turn');
   r.h.doubted('did the plumber come by', null); r.h.letGo(); assert.equal(r.say('are you hungry'), false);
 });
+await ok('however a small model writes it, it is caught as it streams, and nothing else is held or changed', () => {
+  const through = (t, n) => { let o = ''; const e = hearsNotMe((c) => { o += c; }); for (let i = 0; i < t.length; i += n) e.push(t.slice(i, i + n)); e.end(); return o; };
+  for (const t of ['<<not me>>', '[calm] <<not me>>', '<not me>', '[not me]', '[calm] [NOT_ME]', '**<<Not me>>**', '<<not for me>> That was for him.', 'Not me.']) for (const n of [1, 3, 99]) assert.equal(through(t, n), '<<not me>>', t);
+  for (const t of ['Not me, but I would.', 'Not many ask that.', 'No.', 'n', '[calm field] Note the sky.', '[calm] He said (not me) once.', '<<body: at 3 4>> hi', '[array', '']) for (const n of [1, 3, 99]) assert.equal(through(t, n), t, t);
+  assert.equal(beginsNotMe('Notice', false), 'no'); assert.equal(beginsNotMe('[calm] <<no', false), 'wait');
+});
 
 console.log('\nwhat it is told:');
 await ok('how the line was taken and how many were let go, once, and never a word of them', () => {
@@ -180,6 +186,7 @@ await ok('a line let go reaches nothing: no turn, no queue, no line in the colum
     const computerLine = () => false, handle = (t) => log.push('turn ' + t), queueMessage = (t) => log.push('queued ' + t), flushQueued = () => false, tryHandsBack = () => false, waits = null, armListen = () => log.push('listens');
     ${fnOf('passedBy')}
     ${fnOf('onListenEnded')}
+    ${fnOf('spokenLine')}
     const on = ({ ${MAIN.slice(from, to)}\n} }).onTranscript;
     return { on, onListenEnded, set interim(v) { lastInterim = v; heardThisListen = false; } };`)({ log, timers,
     hearing: { part() {}, judge: (t) => ({ to: !/Sarah/.test(t) }), corrected: () => log.push('learned') }, voice: { stopListening() {} },
@@ -217,6 +224,7 @@ await ok('wondering, on the page: the body tilts, the microphone opens again, an
       ${fnOf('wonderAt')}
       ${fnOf('passedBy')}
       ${fnOf('onListenEnded')}
+    ${fnOf('spokenLine')}
       const on = ({ ${MAIN.slice(from, to)}\n} }).onTranscript; d.cut = (t) => { lastInterim = t; heardThisListen = false; onListenEnded(); }; return on;`)(d);
     d.on({ text: 'did you feed the dog', final: true }); assert.deepEqual(run(log), ['do wonder', 'asks', 'listens']);
     return d;
