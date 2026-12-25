@@ -102,6 +102,7 @@ function compact(m) {
 
 // --- challenges ---------------------------------------------------------------
 
+export const RESTING = 'that board is resting — try again another week';
 // challenger/target are presence records ({ id, handle }); uids are the OWNERS'.
 export function challenge({ fromPres, fromUid, toPres, toUid, color }) {
   sweep();
@@ -119,7 +120,7 @@ export function challenge({ fromPres, fromUid, toPres, toUid, color }) {
   // challenger the old challenge simply expired
   const cool = matches.find((m) => m.declinedAt && now() - m.declinedAt < DECLINE_COOLDOWN
     && m.from === fromPres.id && seatOfPresence(m, toPres.id));
-  if (cool) return { error: 'that board is resting — try again another week' };
+  if (cool) return { error: RESTING };
 
   const white = color === 'black' ? false : color === 'white' ? true : Math.random() < 0.5;
   const m = {
@@ -135,6 +136,11 @@ export function challenge({ fromPres, fromUid, toPres, toUid, color }) {
   matches.push(m);
   persist();
   return { match: m };
+}
+
+// Every challenge a presence has waiting on this person's board, turned down: they have just blocked it.
+export function declineFrom(uid, fromPid) {
+  for (const m of matches.filter((x) => x.status === 'pending' && x.from === fromPid && (x.w.uid === uid || x.b.uid === uid))) respond(m.id, uid, false);
 }
 
 export function respond(id, uid, accept) {

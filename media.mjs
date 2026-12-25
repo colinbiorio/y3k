@@ -29,6 +29,7 @@ const INDEX_FILE = join(DATA_DIR, '.media.json');
 // Mbps, so 24MB is about 10 to 20 seconds of it. The composer now says the
 // limit in megabytes, the unit it is enforced in.
 const MAX_PER_USER = 120;                 // files one account may keep across all its posts
+const MAX_USER_BYTES = 100 * 1024 * 1024;  // of that ceiling, one account's: 120 videos would have been all of it, for everyone
 const MAX_TOTAL_BYTES = 500 * 1024 * 1024; // global ceiling on the disk (of the 1GB volume)
 
 try { mkdirSync(MEDIA_DIR, { recursive: true }); } catch { /* exists / unwritable — writes fail loudly later */ }
@@ -110,6 +111,9 @@ export function checkMedia(base64) {
   return { ext, kind, bytes };
 }
 
+const bytesOf = (owner) => Object.values(index).reduce((n, m) => n + (m.owner === owner ? m.bytes || 0 : 0), 0);
+const OVER_MINE = 'that is more than one account can keep here (100 MB): delete an older post first';
+
 // Will this many more files, of this many bytes in all, fit: under the
 // account's count and inside the disk's budget? An error to say, or null. The
 // posts route asks before it reads a large body (from its declared length) and
@@ -120,6 +124,7 @@ export function roomFor(owner, files, bytes) {
   if (mine >= MAX_PER_USER) return 'you have reached your upload limit';
   if (mine + files > MAX_PER_USER) return `you can upload ${MAX_PER_USER - mine} more file${MAX_PER_USER - mine === 1 ? '' : 's'}`;
   if (totalBytes() + bytes > MAX_TOTAL_BYTES) return 'the gallery is full right now';
+  if (bytesOf(owner) + bytes > MAX_USER_BYTES) return OVER_MINE;
   return null;
 }
 
@@ -138,6 +143,7 @@ export function storeImage(owner, base64) {
   const mine = Object.values(index).filter((m) => m.owner === owner).length;
   if (mine >= MAX_PER_USER) return { error: 'you have reached your upload limit' };
   if (totalBytes() + buf.length > MAX_TOTAL_BYTES) return { error: 'the gallery is full right now' };
+  if (bytesOf(owner) + buf.length > MAX_USER_BYTES) return { error: OVER_MINE };
   const id = crypto.randomUUID();
   const file = join(MEDIA_DIR, `${id}.${ext}`);
   try { writeFileSync(file, buf); }

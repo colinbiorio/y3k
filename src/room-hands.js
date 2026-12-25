@@ -34,7 +34,7 @@
 // hour is the most. The first reach asks with the page's own sheet
 // (consent.js, kind 'hands-room'; legal.html#terms-hands), and the computer
 // then asks its own, once a folder (y3k-code/consent.mjs 'hands.room').
-import { versionAtLeast } from './life.js';
+import { versionAtLeast } from './version.mjs';
 import { clock, LASTS_LINE } from './home-run.js';
 import { DEFAULT_PRESENCE_NAME } from './presence-name.mjs';
 
