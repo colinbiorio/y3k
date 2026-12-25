@@ -424,7 +424,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
   // one that cannot be made leaves what was.
   function plain() {
     if (K.space || placing) return;               // SPACE: it is the place under it that would be made plainer
-    if (K.place === 'city') { if (!K.lite) { K.lite = true; K.place = ''; placeTo('city', false); } return; }          // CITY: it is made again, plainer, as it was opened
+    if (K.place === 'city') { if (K.lite) return; K.later = !!K.void.busy?.(); if (K.later) return; K.at.city = { p: [...K.body.p], yaw: K.body.yaw }; K.lite = true; K.place = ''; placeTo('city', false); return; }          // CITY: it is made again, plainer, where they stand; not while one of its gods is answering them
     let v = null, made = null;
     try { v = K.place === 'island' ? createIsland({ renderer: K.renderer, lite: true, light: st.light, ground: K.island.ground, shape: SHAPE, sky: SKY }) : K.place === 'earth' ? K.earth.again({ renderer: K.renderer, lite: true, light: st.light }) : createVoid({ renderer: K.renderer, lite: true, light: st.light }); made = createFigure({ kind: st.kind, look: st.looks[st.kind], lite: true }); } catch (e) { console.error('[void] the plain picture could not be made', e); v?.dispose(); return; }
     K.figure.dispose(); K.fight.dispose(); K.void.dispose();
@@ -771,6 +771,10 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     if (b.unbuild) { const t = T.named(b.unbuild); if (t) { T.remove(t); say(`${t.name}, taken down`, 3); } else { const a = livingHere()?.named(b.unbuild); if (a) { livingHere().remove(a); say(`${a.name}, gone back to the earth`, 3); } } }
     for (const k of ['kindle', 'douse']) if (b[k]) { const t = T.named(b[k]); if (t) fireOn(t, k === 'kindle'); }
     if (b.weather) { const W = weatherHere(); still = 0; say(W?.ask(b.weather) ? { clear: 'the sky will clear', cloudy: 'cloud is coming over', wind: 'the wind is getting up', drizzle: 'cloud is coming over · a little rain with it', rain: 'cloud is coming over · rain behind it', downpour: 'dark cloud is coming over · heavy rain behind it', storm: 'a storm is coming · what stands loose may not stand after it' }[b.weather] : 'there is no weather here', 5); }
+    if (b.change) {
+      const t = T.named(b.change.name), r = t ? T.alter(t, b.change) : null; still = 0; if (r?.did === 'up') { sound.play('wood', null, 0.6); keepThings(); thingsT = performance.now() + 2500; }
+      say(!t ? 'there is nothing by that name here to change' : r.did === 'up' ? `${t.name}, changed · ${heavy(t.kg)}` : r.did === 'full' ? `there is no room for that where ${t.name} stands` : r.did === 'heavy' ? 'there is no more room for things here · take one down first, under build' : `${t.name} is as it was`, 5); if (!b.build && !b.grow) return r;
+    }
     if (!b.build) { if (b.grow) return grow(b.grow); keepThings(); return null; }
     const p = K.aboard ? K.aboard.p : K.body.p, r = T.build(b.build, { p: [...p], yaw: K.eye.yaw + Math.PI, round: b.build.round ? livingHere()?.middle(b.build.round) || T.middle(b.build.round) : null }); still = 0;
     if (r.did !== 'up') { say(r.did === 'full' || r.did === 'heavy' ? 'there is no more room for things here · take one down first, under build' : 'that could not be built', 5); return r; }
@@ -1259,7 +1263,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     // how fine it is drawn (fine.js). The watch is told how long the frames are; what it changes, it changes
     // before this frame is drawn
     if (!since) { if (rest(K.fine) === 'ratio') size(); }
-    else if (!paused && K.rs) { const did = watch(K.fine, since, K.rs); if (did === 'ratio') size(); else if (did === 'plain' && !K.lite) plain(); }
+    else if (!paused && K.rs) { const did = watch(K.fine, since, K.rs); if (did === 'ratio') size(); else if (did === 'plain' && !K.lite) plain(); if (K.later && !K.lite) plain(); }          // CITY: later, once nobody is being answered
     if (K.figure.soon && !K.space && bodies() && !dress()) K.figure.soon = false;       // the body is here (figure-soon.js): it takes the place of the light that stood for it
     if (K.worn !== worn(st, airless())) dress();
     const { body, eye, camera, figure } = K, V = K.void;
@@ -1729,7 +1733,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
       ...(weatherHere()?.word() ? { weather: weatherHere().word(), roofed: roofed(p) } : {}),
       sky: K.skyWatch?.news() || [],          // SKY
       lamp: K.place !== 'town' && K.journey ? K.journey.tell() : null,
-      built: K.world.things?.tell(p).slice(0, 5) || [], living: K.world.living?.tell(p).slice(0, 5) || [],
+      built: K.world.things?.tell(p).slice(0, 5) || [], plans: K.world.things?.plans(p) || [], living: K.world.living?.tell(p).slice(0, 5) || [],
     };
   }
   // WHAT IT SEES THERE (../there.mjs EYES): one small picture from its own head, the way the person looks, or toward

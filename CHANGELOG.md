@@ -13,12 +13,27 @@ top, and move "(latest)" to it.*
   what was passed without them, and when the ship arrives while they are elsewhere on the site a line says so. With the site closed nothing is
   sent. The person's AI is told all of it. Far worlds are drawn more finely, reckoned from the line to their middle. Not tried on a real
   phone. Test: `test/voyage.test.mjs`.
+- **2026-12-25** — **The map names another world's ground for what it is** (`src/game/menu.js`). The card for where one last stood
+  called the Moon's ground, and any other world's, "the wild ground of the Earth". Test: `test/game.test.mjs`.
 - **2026-12-25** — **Worlds of other stars with something of their own** (`src/game/stars/own.mjs`, `own-art.js`; GAME.md "What a world has of
   its own"). Most worlds that form from now on have one thing that few others have: forests whose crowns turn to their star and shut at
   night, meadows of living lamps, bells that drift in heavy air, light that runs under ice, crystals taller than a person, arches of
   stone, six-sided columns to climb, blades of ice, plumes. From the ship there is only a hint of it. What is alive is made up, and
   said to be: never on a world that astronomers have measured. The person's AI is told what they stand among. A world somebody
   had already reached stays as it was. Test: `test/stars.test.mjs`.
+- **2026-12-25** — **What stands is changed by asking** (`src/build.mjs` writeBuild, readChange, changed; `things/things.js` alter;
+  GAME.md "Changed, not built again"). "Make the mast taller", "put a cabin on the raft", "add some windows": the person's AI is shown the
+  design of what is near as it stands, each line numbered, and writes only what is to be different. The thing stays where it is, a boat
+  keeps its way, a fire that was not touched burns on, and what had fallen or broken is whole again and upright. Tests:
+  `test/build-change.test.mjs`.
+- **2026-12-25** — **The ancient city is at work: Remet, a sixth god, who is all of its people** (`src/game/city/remet*.js`, `hearth.js`, `src/gods.mjs`;
+  CITY.md "Remet's day"). Some two dozen men and women sell, grind, bake, carry, fish and cook, from day through sunset to lamplight, and they are one mind: whoever is spoken
+  to, the same one answers and remembers. What is thrown at one is caught, and all of them stop and look; whoever goes on is stood round. Cooking fires light the walls by them and
+  smoke. Also: on a computer that finds the city heavy, the plainer city no longer replaces it while one of the gods is answering, and whoever is there stays where they stood
+  (`view.js` `plain`). Tests: `test/city.test.mjs`, `test/gods.test.mjs`.
+- **2026-12-25** — **The show in the sky stays in sight** (`styles.css`). The page steps back a few seconds into a flow, and in the game
+  it stepped the game back too: the picture went, and the still orb behind it was all that was left. The game's own picture hangs on the
+  page itself, not in the home panel. Test: `test/drones.test.mjs`.
 - **2026-12-25** — **Your own pictures are drawn in your own words in kode** (y3kode 0.3.65). A picture put in a message
   was a count ("2 images"), and not even that once the conversation was opened again. The engine now keeps the first
   eight pictures of a message as it keeps one the coder shows (the same folder and bounds, and only a page of the

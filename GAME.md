@@ -302,7 +302,24 @@ own ai. but i want them to be realistic though -- like it should have to follow 
   engineer's.
 - **How to look:** `test/build.test.mjs` for the laws. `Y3K.game.make({ build })` in a page stands one up without a mind.
 
-#### What turns, bends and burns (25 December 2026)
+#### Changed, not built again (25 December 2026)
+
+A thing that stands can be asked to be otherwise. Building it anew lost its place, its water and whatever its maker had not
+thought to repeat, so a change is a small answer of its own.
+
+- **Its AI is shown the design** (`there.mjs` plans): the thing they stand on, the last one built or changed, the nearest; two
+  at most, within 60 m, 72 pieces between them. It is the design as it is now, legs cut to the slope and snapped pieces and all,
+  written as a maker writes it (`writeBuild`), a number before each line and a row of the same piece in one line.
+- **It writes only what is different**: `<<change: its name`, then "11: a new line", "8-10: gone", and lines with no number to
+  add. `readChange` reads it, `buildFrom` believes only what the lists allow, `changed` makes the new design.
+- **`T.alter` sets it up where it was**, at its heading, whole and upright. A boat keeps its way. A piece that was not touched
+  keeps its fire. New legs reach the ground on a slope. What is fixed only to a turning part turns with it, though nobody said
+  so (six new sails on a mill). Where a new piece would go into something else that stands there, nothing is changed.
+- **Tried** with a real Claude, eight asks: all eight changed what stood there, and stood or floated after.
+- `test/build-change.test.mjs`; `Y3K.game.make({ change })` in a page does it without a mind.
+- **Left:** a change is not undone by a word yet, and people or animals aboard are not asked to step aside.
+
+### What turns, bends and burns (25 December 2026)
 
 - **What turns** (`things/hinge.js`): a wheel about its own line; a door, a seesaw, a mill's sails about a line its AI names
   ("turning about y at x y z"). A greased bearing drags a little. A cart rolls down a slope and slows on the flat.
@@ -2519,7 +2536,7 @@ a known planet. `where to` lists the nearest and finds the rest by name, and a s
 - **Not yet**: nobody can name these worlds (a name is words a stranger reads). No weather, rivers or clouds are on them; the
   lava does not burn.
 
-### The voyage
+### The voyage (25 December 2026, `src/game/space/voyage.mjs`, `ashore.mjs`)
 
 A journey takes as long as light does, and goes on by the real clock while its person is away. Nothing is made up to fill it: all that is told is reckoned from the way (`space/voyage.mjs`).
 
