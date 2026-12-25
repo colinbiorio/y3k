@@ -96,8 +96,8 @@ void main(){
   c+=aurora(d)*(1.0-cl.a*0.7);
   float vH=asin(clamp(d.y,-1.0,1.0))*57.29578,vA=atan(d.x,-d.z)*57.29578;
   ${p.paints.map((q) => `{float b=clamp(${q.code},0.0,1.0); if(b>0.0) c=${q.add ? `c+${vec(q.c)}*b` : `mix(c,${vec(q.c)},b)`};}`).join('\n  ')}
-  // the sun and the moon stand behind the clouds
-  float s=dot(d,uSun),r=cos(uSunS.x*0.035); c=mix(c,uSunC*(0.72+1.18/max(1.0,uSunS.x*uSunS.x*0.6))+0.25/max(1.0,uSunS.x*uSunS.x),smoothstep(r-0.0016*uSunS.x,r+0.0004,s)*clamp(uSunS.y,0.0,1.0)*smoothstep(-0.035,-0.005,d.y));
+  // the sun and the moon stand behind the clouds; and however large a sun is said to be, it is brighter than the sky it is in
+  float s=dot(d,uSun),r=cos(uSunS.x*0.035); c=mix(c,max(uSunC*(0.72+1.18/max(1.0,uSunS.x*uSunS.x*0.6))+0.25/max(1.0,uSunS.x*uSunS.x),c+uSunC*0.32),smoothstep(r-0.0016*uSunS.x,r+0.0004,s)*clamp(uSunS.y,0.0,1.0)*smoothstep(-0.035,-0.005,d.y));
   if(uMoonS.y>0.01){ float R=uMoonS.x*0.042; vec3 X=normalize(cross(uMoon,vec3(0.0,1.0,0.001))),Y=cross(X,uMoon); vec2 q=vec2(dot(d,X),dot(d,Y))/R; float l=length(q);
     if(l<1.06&&dot(d,uMoon)>0.0){ float z=sqrt(max(0.0,1.0-l*l)); vec3 n=vec3(q,z); float seas=smoothstep(0.42,0.62,fb(n*2.1+4.0,4)),day=smoothstep(-0.12,0.5,dot(n,normalize(vec3(-0.55,0.35,0.7))));
       c=mix(c,uMoonC*(0.62+0.45*fb(n*7.0,3)-0.28*seas)*(0.06+day),smoothstep(1.03,0.97,l)*clamp(uMoonS.y,0.0,1.0)*up); } }
@@ -231,6 +231,8 @@ function sheet(rings, turns) {
 const seeded = (s) => { let a = s | 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 const hashOf = (s) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h | 0; };
 
+const lightOf = (hex) => { const c = [1, 3, 5].map((k) => (parseInt(hex.slice(k, k + 2), 16) / 255) ** 2.2); return c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722; };
+
 /** How far a place's sky and fog are into what the body's glow (body.js bloom) would take for light, 0 to 1. A wide sky
  *  that bright was glowed over by itself until all of it was white (24 Dec 2026, a photo's pale morning): in such a place
  *  the glow begins above what done() lets through, so the sky keeps its colour and the body still shines. */
@@ -242,9 +244,12 @@ export function glareOf(place) {
 
 /** How much of the whole sky is bright: noon and not a sunset, where what shines still shines. */
 export function noonOf(place) {
-  if (!place) return 0; const lum = (hex) => { const c = [1, 3, 5].map((k) => (parseInt(hex.slice(k, k + 2), 16) / 255) ** 2.2); return c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722; };
+  if (!place) return 0; const lum = lightOf;
   const v = Math.max(0, Math.min(1, (place.sky.slice(0, 3).reduce((n, c) => n + lum(c), 0) / 3 - 0.24) / 0.2)); return v * v * (3 - 2 * v);
 }
+
+/** How far the light meter of a film (holo.mjs rehearsing) is left out: it turns a crowd down that would glow over, and before a bright sky nothing glows, it only goes black. */
+export function dayOf(place) { if (!place) return 0; const v = Math.max(0, Math.min(1, (place.sky.slice(0, 3).reduce((n, c) => n + lightOf(c), 0) / 3 - 0.1) / 0.15)); return v * v * (3 - 2 * v); }
 
 export function createPlaceStage({ octCap, still = () => false, warm = null }) {
   const group = new THREE.Group(), V = () => new THREE.Vector3();
@@ -401,6 +406,16 @@ export function createPlaceStage({ octCap, still = () => false, warm = null }) {
     base.premultiply(F); base.decompose(group.position, group.quaternion, group.scale); group.scale.copy(ONE); group.updateMatrixWorld();
     if (camera) { inv.copy(group.matrixWorld).invert(); local.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(inv); u.uEye.value.copy(local); const d = new THREE.Vector3(0, 0, -1).transformDirection(inv); u.uAhead.value.set(d.x * 5, d.z * 5); for (const it of [...parts.values(), ...leaving]) if (it.key.startsWith('sky')) it.obj.position.copy(local); }
   }
+  // WHAT IS BEHIND A FILM (25 Dec 2026). A gold boat before a gold dawn could not be seen. So the place is drawn a second time, alone and
+  // no larger than a stamp, a few times a second, and each mote looks up there how bright it is behind itself (body.js, FRAG).
+  let stamp = null, stamps = 0;
+  /** → the picture of it, or null when nothing here is bright enough to lose a mote in. */
+  function behind(renderer, camera) {
+    if (!place || Math.max(...place.sky.slice(0, 3).map(lightOf), lightOf(place.fog?.c || '#000000')) < 0.05) { stamps = 0; return null; }
+    stamp ||= new THREE.WebGLRenderTarget(96, 64, { type: THREE.HalfFloatType, depthBuffer: true, stencilBuffer: false, generateMipmaps: false });
+    if (stamps++ % 6 === 0) { const was = renderer.getRenderTarget(), auto = renderer.autoClear; renderer.autoClear = true; renderer.setRenderTarget(stamp); try { renderer.render(group, camera); } finally { renderer.setRenderTarget(was); renderer.autoClear = auto; } }
+    return stamp.texture;
+  }
   /** How low an eye may be at a point of the room, or null where there is no ground to be under. */
   const lowAt = (x, y, z) => { if (!place || (!place.land && !place.sea)) return -1e3; const n = (lift || 0) * (1 - sq.go); const g = (a, b) => Math.max(place.land ? landUp(place.land, a + u.uGo.value.x, b + u.uGo.value.y, u.uT.value) : -40, place.sea ? place.sea.y : -40); let top = -40; for (const [ax, az] of ROUND) top = Math.max(top, g(x + ax, z + az)); return top - n + 0.6; };
   // ---- going about in it (walk.mjs) -----------------------------------------------------------------------------------
@@ -446,7 +461,7 @@ export function createPlaceStage({ octCap, still = () => false, warm = null }) {
     },
   };
   return {
-    group, u, show, tick, roam, seenFrom, lowAt, strike: () => { if (!still() && u.uT.value - flashAt > 1.4) flashAt = u.uT.value; }, asWritten: (camera, see) => { if (!place || !walk.out) return see(); const was = lift, o = over; return walk.asWritten(() => { lift = null; tick(0, u.uT.value, camera, 900); try { return see(); } finally { lift = was; over = o; } }); }, get place() { return place; }, get moving() { return leaving.size > 0 || [...parts.values()].some((o) => !o.ready || o.fade < 1); },
+    group, u, show, tick, roam, seenFrom, behind, lowAt, strike: () => { if (!still() && u.uT.value - flashAt > 1.4) flashAt = u.uT.value; }, asWritten: (camera, see) => { if (!place || !walk.out) return see(); const was = lift, o = over; return walk.asWritten(() => { lift = null; tick(0, u.uT.value, camera, 900); try { return see(); } finally { lift = was; over = o; } }); }, get place() { return place; }, get moving() { return leaving.size > 0 || [...parts.values()].some((o) => !o.ready || o.fade < 1); },
     /** A hologram is on: a bright place goes down as a theatre does, and comes back up after it. */
     house(on, set) { film = on; stageSet = !!set; }, get glare() { return glareOf(place) * (1 - u.uHouse.value / HOUSE); },
     tap(t) { tapAt = t; }, hear(v) { if (Number.isFinite(v)) level = Math.max(level, Math.min(1, v)); }, glow(c) { u.uOrb.value.set(c.r, c.g, c.b); },

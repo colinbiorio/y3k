@@ -9,7 +9,7 @@
 // put the glyph beside the name, in the name's metal, on its own spin, and
 // hidden wherever the name is.
 import assert from 'node:assert';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { downloadTarget, wireDownloadGlyph, RELEASES, TURNED } from '../src/download-glyph.js';
@@ -172,7 +172,9 @@ const main = read('src/main.js');
 const glyph = read('src/download-glyph.js');
 
 await ok('a button titled download, inside the name and right after its png, holding the tab\'s own icon.png', () => {
-  assert.ok(html.includes('<link rel="icon" type="image/png" href="icon.png" />'), 'the browser tab no longer wears icon.png');
+  assert.ok(html.includes('<link rel="icon" type="image/png" href="icon-tab.png" />'), 'the browser tab no longer wears icon.png, made small');
+  assert.ok(statSync(new URL('../icon-tab.png', import.meta.url)).size < 8000, 'the tab\'s picture is a small one: every first load pays for it');
+  assert.ok(/\ni:empty \{ font-style: normal; \}/.test(css), 'an empty mark would fetch the italic font on every first load');
   const i = html.indexOf('<div id="home-brand" class="home-brand">');
   const j = html.indexOf('</div>', i);
   assert.ok(i > 0 && j > i, 'the name is gone');

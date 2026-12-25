@@ -59,6 +59,10 @@ ok('the dark is a place with nothing in it, and its stars turn with the eye', ()
   const p = readPlace(DARK_PLACE, { colorOf }); assert.ok(p); assert.ok(!p.land && !p.sea);
   assert.equal(clean('scene 3s\nroom deep space (stars and a planet)\nx += 1').scenes[0].room, roomOf('deep space'));
 });
+ok('a scene is known to be over when what it was about has flown out of the picture', () => {
+  const run = (src) => { const s = readHolo(`scene 12s\n${src}`, { colorOf: () => null }).scenes[0], n = 6000; return rehearse(s, {}, (id) => { const y = 1 - 2 * (id + 0.5) / n, r = Math.sqrt(1 - y * y); return { x: 3 * r * Math.cos(2.4 * id), y: 3 * y, z: 3 * r * Math.sin(2.4 * id), part: 0, c: [1, 1, 1] }; }, n); };
+  const up = run('eye 0, 0, 20 at 0, 0, 0\ny += 3*t').gone; assert.ok(up > 3 && up < 6, String(up)); assert.ok(run('y += 4*t').gone > 2, 'from the seat too'); assert.ok(run('glow = 2*exp(-t)').gone < 6, 'or has gone out');
+  assert.equal(run('y += sin(t)').gone, undefined); assert.equal(run('y += 1.1*t').gone, undefined, 'near its end it is left to its end'); });
 ok('a light meter: a crowd close by is turned down, a few far off are turned up, and a scene seen from the seat is left alone', () => {
   const run = (body, spread, grain = 1) => rehearse({ ...clean('scene 4s\n' + body).scenes[0], grain }, {}, (id) => ({ x: Math.sin(id * 7.1) * spread, y: Math.cos(id * 3.3) * spread, z: 0, part: 0, c: [1, 1, 1] }), 40000);
   assert.ok(run('eye 0, 0, 9 at 0, 0, 0', 1).meter < 0.7); assert.ok(run('eye 0, 0, 26 at 0, 0, 0\nglow = .2', 9).meter > 1.2); assert.equal(run('x += 0', 1).meter, undefined);

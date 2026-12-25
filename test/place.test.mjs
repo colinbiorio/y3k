@@ -124,5 +124,10 @@ try {
     assert.ok(Object.values(JSON.parse(readFileSync(join(DATA, '.holograms.json'), 'utf8')))[0].places.length); assert.notEqual((await fetch(BASE + '/places.mjs')).status, 200);
   });
 } finally { clearTimeout(dog); child.kill('SIGKILL'); rmSync(DATA, { recursive: true, force: true }); rmSync(process.env.DATA_DIR, { recursive: true, force: true }); }
+ok('before a bright sky a film leaves its light meter out, at night it does not', () => {      // 25 Dec 2026: balloons by day were turned down until they were black
+  const stage = readFileSync(new URL('../src/place-stage.js', import.meta.url), 'utf8'), dayOf = new Function(`${/\n(const lightOf = [^\n]*)/.exec(stage)[1]} ${/export (function dayOf[^\n]*)/.exec(stage)[1]} return dayOf;`)();
+  const at = (sky) => ({ sky }); assert.equal(dayOf(null), 0); assert.equal(dayOf(at(['#03060f', '#081226', '#16233e', '#000000'])), 0);
+  assert.equal(dayOf(at(['#2f78c8', '#7ab4e6', '#d8ecf6', '#8aa8b8'])), 1); const dawn = dayOf(at(['#1c2f5c', '#8a6a90', '#ffb27a', '#2a2a40'])); assert.ok(dawn > 0.3 && dawn < 1, String(dawn)); });
+
 console.log(`\n${passed} checks passed.`);
 process.exit(0);

@@ -44,6 +44,8 @@ await ok('a turn is about the point it names, and a part turns at its joint', ()
 });
 await ok('colour: a name, by how much, or a hue', () => {
   assert.deepEqual(mote('color #ff0000 by .5').c, [1, 0.5, 0.5]); assert.deepEqual(mote('hue = 0\nsat = 1').c, [1, 0, 0]);
+  // a colour laid over some of it leaves the rest the hue it was: forty balloons with brown baskets were all white (25 Dec 2026)
+  assert.deepEqual(mote('hue = 0\nsat = 1\ncolor #0000ff by 0').c, [1, 0, 0]); assert.deepEqual(mote('hue = 0\nsat = 1\ncolor #0000ff by .5').c, [0.5, 0, 0.5]);
 });
 await ok('a line it cannot read is stepped over and named, and the rest stands', () => {
   const h = read(FILM);

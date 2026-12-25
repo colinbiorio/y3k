@@ -17,7 +17,34 @@ const D = Math.PI / 180, TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Mat
 export const WORLDS = {
   moon: { R: 1737400, file: 'moon', rough: [0.012, 0.075], old: [230, 900], deep: 1, many: 0.92, rocks: 0.5, air: 0, name: 'the Moon' },
   mars: { R: 3389500, file: 'mars', rough: [0.010, 0.085], old: [30, 160], deep: 0.55, many: 0.5, rocks: 1, air: 0.62, sky: [0.46, 0.34, 0.215], zenith: [0.21, 0.155, 0.105], dusk: [0.36, 0.44, 0.56], fog: 1.1e-5, name: 'Mars' },
+  // …and those that have no survey: their shape is moons.mjs's. broken: how broken their ground is; land: the height of its broad swells (m);
+  // cup: the width (m) from which their craters are wide and shallow; gain: how wide the eye opens; pits, wind: land.js; col: their colour, where no picture has it
+  mercury: { R: 2439700, rough: [0.012, 0.075], old: [400, 3000], deep: 1, many: 0.92, rocks: 0.45, air: 0, broken: 0.25, land: 1400, cup: 10000, gain: 1.9, name: 'Mercury' },
+  venus: { R: 6051800, rough: [0.008, 0.10], old: [1, 1], deep: 0.5, many: 0, rocks: 1, ridge: 0.4, pits: 0, wind: 0, air: 1, thick: 1, sky: [0.62, 0.36, 0.13], zenith: [0.74, 0.46, 0.18], dusk: [0, 0, 0], fog: 9e-5, high: 30000, broken: 0.35, land: 900, cup: 10000, gain: 1.15, col: [0.115, 0.095, 0.08], snow: 6500, name: 'Venus' },
+  io: { R: 1821600, rough: [0.006, 0.09], old: [1, 1], deep: 0.5, many: 0, rocks: 0.35, ridge: 0.3, pits: 0, wind: 0, air: 0, broken: 0.12, land: 500, cup: 10000, gain: 0.95, lift: 30000, name: 'Io' },
+  europa: { R: 1560800, rough: [0.008, 0.06], old: [3, 20], deep: 0.7, many: 0.3, rocks: 0.45, ridge: 0.5, pits: 0.12, wind: 0, air: 0, broken: 0.25, land: 120, cup: 5000, gain: 0.62, name: 'Europa' },
+  ganymede: { R: 2631200, rough: [0.010, 0.065], old: [150, 1500], deep: 0.8, many: 0.8, rocks: 0.4, pits: 0.8, wind: 0, air: 0, broken: 0.2, land: 400, cup: 3000, gain: .8, name: 'Ganymede' },
+  callisto: { R: 2410300, rough: [0.012, 0.05], old: [500, 6000], deep: 0.8, many: 0.92, rocks: 0.35, pits: 0.7, wind: 0, air: 0, broken: 0.2, land: 400, cup: 3000, gain: 1.15, name: 'Callisto' },
+  mimas: { R: 198200, rough: [0.012, 0.075], old: [900, 14000], deep: 1.1, many: 0.92, rocks: 0.4, air: 0, broken: 0.3, land: 900, cup: 20000, gain: 0.85, lift: 26000, name: 'Mimas' },
+  enceladus: { R: 252100, rough: [0.012, 0.07], old: [15, 60], deep: 0.7, many: 0.4, rocks: 0.5, ridge: 0.5, pits: 0.2, wind: 0, air: 0, broken: 0.2, land: 350, cup: 15000, gain: 0.62, name: 'Enceladus' },
+  tethys: { R: 531100, rough: [0.012, 0.07], old: [700, 12000], deep: 1, many: 0.92, rocks: 0.35, air: 0, broken: 0.25, land: 900, cup: 12000, gain: 0.75, lift: 20000, name: 'Tethys' },
+  dione: { R: 561400, rough: [0.012, 0.07], old: [500, 8000], deep: 1, many: 0.92, rocks: 0.35, air: 0, broken: 0.25, land: 700, cup: 10000, gain: 0.82, name: 'Dione' },
+  rhea: { R: 763500, rough: [0.012, 0.07], old: [700, 10000], deep: 1, many: 0.92, rocks: 0.35, air: 0, broken: 0.25, land: 900, cup: 9000, gain: 0.82, name: 'Rhea' },
+  titan: { R: 2574700, rough: [0.004, 0.06], old: [1, 1], deep: 0.4, many: 0, rocks: 0.5, ridge: 0.3, pits: 0, wind: 0.6, air: 1, thick: 0.8, sky: [0.42, 0.24, 0.075], zenith: [0.33, 0.185, 0.055], dusk: [0.30, 0.13, 0.02], fog: 4.5e-5, high: 40000, sea: true, broken: 0.05, land: 0, cup: 5000, gain: 1.3, col: [0.20, 0.135, 0.07], sand: [0.085, 0.058, 0.036], name: 'Titan' },
+  iapetus: { R: 734500, rough: [0.012, 0.07], old: [900, 14000], deep: 1, many: 0.92, rocks: 0.35, air: 0, broken: 0.3, land: 1500, cup: 11000, gain: 0.95, lift: 34000, name: 'Iapetus' },
+  miranda: { R: 235800, rough: [0.012, 0.08], old: [400, 5000], deep: 1, many: 0.8, rocks: 0.5, air: 0, broken: 0.3, land: 700, cup: 15000, gain: 1.4, lift: 34000, name: 'Miranda' },
+  ariel: { R: 578900, rough: [0.012, 0.07], old: [150, 2000], deep: 0.9, many: 0.8, rocks: 0.4, pits: 0.8, wind: 0, air: 0, broken: 0.25, land: 600, cup: 10000, gain: 1.2, name: 'Ariel' },
+  umbriel: { R: 584700, rough: [0.012, 0.07], old: [900, 12000], deep: 1, many: 0.92, rocks: 0.35, air: 0, broken: 0.25, land: 700, cup: 10000, gain: 1.2, name: 'Umbriel' },
+  titania: { R: 788900, rough: [0.012, 0.07], old: [300, 5000], deep: 1, many: 0.88, rocks: 0.35, air: 0, broken: 0.25, land: 600, cup: 9000, gain: 1.2, name: 'Titania' },
+  oberon: { R: 761400, rough: [0.012, 0.07], old: [800, 11000], deep: 1, many: 0.92, rocks: 0.35, air: 0, broken: 0.25, land: 900, cup: 9000, gain: 1.2, name: 'Oberon' },
+  triton: { R: 1352600, rough: [0.007, 0.05], old: [4, 20], deep: 0.6, many: 0.25, rocks: 0.25, pits: 0.1, wind: 0, air: 0, broken: 0.1, land: 200, cup: 6000, gain: 0.85, name: 'Triton' },
+  pluto: { R: 1188300, rough: [0.008, 0.07], old: [60, 900], deep: 0.7, many: 0.6, rocks: 0.3, ridge: 0.3, pits: 0.35, wind: 0, air: 0, broken: 0.25, land: 700, cup: 5000, gain: 0.85, name: 'Pluto' },
+  charon: { R: 606000, rough: [0.010, 0.07], old: [150, 2500], deep: 0.9, many: 0.8, rocks: 0.35, pits: 0.8, wind: 0, air: 0, broken: 0.25, land: 600, cup: 8000, gain: 0.95, lift: 20000, name: 'Charon' },
+  eris: { R: 1200000, rough: [0.008, 0.05], old: [60, 900], deep: 0.7, many: 0.6, rocks: 0.3, pits: 0.3, wind: 0, air: 0, broken: 0.15, land: 500, cup: 5000, gain: 0.7, col: [0.80, 0.78, 0.74], name: 'Eris' },
+  makemake: { R: 714000, rough: [0.008, 0.05], old: [60, 900], deep: 0.7, many: 0.6, rocks: 0.3, pits: 0.3, wind: 0, air: 0, broken: 0.15, land: 500, cup: 6000, gain: 0.8, col: [0.78, 0.66, 0.50], name: 'Makemake' },
 };
+/** has it a survey of its heights */
+export const surveyed = (id) => landable(id) && !!WORLDS[id].file;
 export const landable = (id) => Object.prototype.hasOwnProperty.call(WORLDS, id);
 // …and those that were made about other stars (../stars/ground.mjs worldFrom), as they are come to: 'star/world' -> the same numbers
 const MADE = new Map();
@@ -38,6 +65,13 @@ export function craterAt(r, W, f, deep) {
   if (r >= 2) return 0; const depth = 0.2 * W * deep * (0.25 + 0.75 * f), rim = 0.042 * W * deep * f, end = 1 - r / 2;
   const sharp = r < 1 ? (depth + rim) * r * r - depth : rim / (r * r * r) * Math.min(1, end * 3.2), soft = -depth * 0.8 * Math.exp(-2.4 * r * r) * Math.min(1, end * 3) + rim * Math.exp(-5 * (r - 1.05) ** 2) * Math.min(1, end * 3);
   const t = clamp(f * 1.6, 0, 1); return soft + (sharp - soft) * t;
+}
+
+/** a wide crater's: r in its own radii (nothing past 2). Flat of floor, its wall in steps, a peak in the middle; deep, rim, peak in m */
+export function bowlAt(r, deep, rim, peak = 0) {
+  if (r >= 2) return 0; if (r >= 1) return rim / (r * r * r) * Math.min(1, (1 - r / 2) * 2);
+  const w = clamp((r - 0.64) / 0.36, 0, 1), step = w * w * (3 - 2 * w) + 0.18 * Math.sin(w * Math.PI * 6) * (1 - w) * w, m = clamp(1 - r / 0.22, 0, 1);
+  return -deep + (deep + rim) * clamp(step, 0, 1) + peak * m * m * (3 - 2 * m);
 }
 
 /** the survey as it is kept -> { w, h, z: Int16Array, step } ; `u` inflated, `head` its first 12 bytes */
@@ -63,7 +97,7 @@ export function createRecipe(id, M, B = WORLDS[id]) {
     out[1] = clamp((e - 0.004) / 0.045, 0, 1); return out;
   };
   // the widest crater that is the recipe's own: what the survey cannot show (two of its squares)
-  let top = 0; while (32 * 2 ** (top + 1) * 0.5 <= px * 1.4) top++;
+  let top = 0; while (32 * 2 ** (top + 1) * 0.5 <= (M.wide || px * 1.4)) top++;
   const cell = (o, j, i, k) => hash3(seed + o * 131 + k * 7919, j, i);
   /** what lies on the survey: [m, how fresh the ground is there 0..1] */
   function fine(lat, lon, S, broken) {
@@ -78,8 +112,8 @@ export function createRecipe(id, M, B = WORLDS[id]) {
         for (let e = -1; e <= 1; e++) {
           const i = ((i0 + e) % n + n) % n, is = cell(o, j, i, 3); if (is > B.many) continue; const size = cell(o, j, i, 0), W = L * 0.25 * 2 ** size; if (W < S * 2.2) continue;
           const dy = y - (j + cell(o, j, i, 1)) * L; if (Math.abs(dy) > W) continue; let dl = lo - ((i + cell(o, j, i, 2)) / n * TAU - Math.PI); if (dl > Math.PI) dl -= TAU; else if (dl < -Math.PI) dl += TAU; const dx = dl * R * c, r = Math.sqrt(dx * dx + dy * dy) / (W / 2); if (r >= 2) continue;
-          if (is > B.many * Math.min(1, (old / W) ** 1.1)) continue; const f = cell(o, j, i, 4) ** 2, k = Math.min(1, W / (S * 2.2) - 1 + 0.25);
-          h += craterAt(r, W, f, B.deep) * k; if (f > 0.4) fresh = Math.max(fresh, (f - 0.4) / 0.6 * Math.max(0, 1 - r / 2) * Math.min(1, W / 60));
+          if (is > B.many * Math.min(1, (old / W) ** (M.wide ? 0.5 : 1.1))) continue; const f = cell(o, j, i, 4) ** 2, k = Math.min(1, W / (S * 2.2) - 1 + 0.25);
+          h += (B.cup && W > B.cup ? bowlAt(r, 0.2 * B.cup * B.deep * (W / B.cup) ** 0.3 * (0.25 + 0.75 * f), 0.035 * B.cup * B.deep * (W / B.cup) ** 0.4 * f, f > 0.3 ? 0.06 * B.cup * B.deep * f : 0) : craterAt(r, W, f, B.deep)) * k; if (f > 0.4) fresh = Math.max(fresh, (f - 0.4) / 0.6 * Math.max(0, 1 - r / 2) * Math.min(1, W / 60));
         }
       }
     }
