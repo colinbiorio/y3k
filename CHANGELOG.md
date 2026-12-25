@@ -5,7 +5,14 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **The tests run on GitHub's machines, in four parts beside each other**
+- **2026-12-24** (latest) — **The coder can look back in its own conversation** (y3kode 0.3.53; `y3k-code/earlier.mjs`,
+  `y3k-code/orb.mjs`). Each time a long conversation makes room, a summary stays. Measured over one that did it 398 times,
+  what the person asked and ruled out is carried through dozens of them; what is lost is the exact finding (the number, the
+  reason, the line), and two in three files opened after making room had been open shortly before. y3kode already writes
+  all of it down on the person's own computer, and the coder had no way to look. Now it has `earlier`: a few words in, at
+  most six short passages out. On that conversation, of 42 details asked about, 36 were found within two looks, in about a
+  second each. Only the conversation that asks is read, for its own account; nothing is written.
+- **2026-12-25** — **The tests run on GitHub's machines, in four parts beside each other**
   (`.github/workflows/tests.yml`, `scripts/test-part.mjs`, `test/test-part.test.mjs`). Colin's idea. The whole of `npm test`
   takes about two minutes there; on the one Mac it takes eight, and took twenty-seven on a busy night. Push a commit to
   `cloud/<anything>` and it is tried. It is given no key, can only read, and deploys nothing. The machines are ARM: on other
