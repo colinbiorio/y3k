@@ -3077,6 +3077,7 @@ const flowGive = {
   fields: keyFields, said: () => recentTurns(6), note: (text) => toast(text, 7000), refused: reloaded,
   here: () => browsesHere() && !viewing() && !holos.playing && !!(account && myPresence), before: () => holos.stop(),
   moves: () => holos.moves, talking: () => !!currentSpeak || voice.isListening(), music: () => !!music.state().playing || !!music.spectrum, room: () => body.room?.(), enterRoom: (env) => applyRoom({ env }, false), around: (lines) => body.aroundIt?.(lines), strike: () => body.strike?.(),
+  shelf: { tape: null, of: '' }, whose: () => String(account?.id || account?.username || ''), canvas: () => body.canvas, eachFrame: (fn) => body.eachFrame(fn),      // the last one there was, to see again (holo-again.js)
   consent: () => consent({ kind: 'flow', terms: 'terms-flow', title: `Let ${presenceName()} flow?`, once: 'begin', always: 'begin, and do not ask again',
     note: `${presenceName()} performs with its whole body, writing the next few seconds while you watch the last. Talk to it, or touch it, and it answers.\n\nIt thinks the whole time it is on, with your own key or plan: roughly 5 to 10 cents a minute with Claude Opus and 1 cent with Claude Haiku, or that much of a plan. It stops when you press ✕, leave, or have not stirred for five minutes.` }),
 };
@@ -3090,10 +3091,17 @@ const flow = {
     if (!social.inGame()) { homeFlow.start(); return; }
     const stage = social.sky(body.lent);
     if (!stage) { toast('It can go up into the sky where there is ground to stand on.', 6000); return; }
-    if (skyFlow?.stage !== stage) skyFlow = { stage, it: createHoloFlow({ ...flowGive, stage, sky: () => { const w = social.there(); return { place: w?.place, light: w?.light }; }, here: () => social.canSky() && !viewing() && !!(account && myPresence), room: () => null, enterRoom: () => {}, around: () => {}, strike: () => {} }) };
+    if (skyFlow?.stage !== stage) skyFlow = { stage, it: createHoloFlow({ ...flowGive, stage, sky: () => { const w = social.there(); return { place: w?.place, light: w?.light }; }, here: () => social.canSky() && !viewing() && !!(account && myPresence), room: () => null, enterRoom: () => {}, around: () => {}, strike: () => {}, canvas: () => stage.canvas, eachFrame: (fn) => stage.eachFrame(fn) }) };
     skyFlow.it.start();
   },
-  stop() { homeFlow.stop(); skyFlow?.it.stop(); }, said(t) { this.now.said(t); },
+  stop() { for (const f of [homeFlow, skyFlow?.it]) { f?.stop(); f?.again.hide(); } },
+  /** The last performance, once more. */
+  again() {
+    if (this.on) { toast('It is performing now. When it is over you can see it again.', 6000); return; }
+    const stage = social.inGame() ? social.sky(body.lent) : null, it = !stage ? homeFlow : skyFlow?.stage === stage ? skyFlow.it : null;
+    if (!it?.again.has) toast('There is no performance to see again yet. /flow begins one.', 6000); else it.again.play();
+  },
+  said(t) { this.now.said(t); },
 };
 setStood(() => (viewing() ? null : body.walk.here?.where || null));                          // …and where they have walked to in a place
 setWatched({ seen: holos.seen, heardOf: holos.heardOf, said: (t) => flow.said(t) });                           // how its hologram was watched goes with their next line, once (holo-player.js seen)
@@ -3277,7 +3285,7 @@ function sendChat() {
   if (/^\/(?:new|clear)$/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); if (busy) { toast('it is still answering — once it is done, say /new again.'); return; } newThread(); history.clear(); clearCaption(); toast('a new conversation. What it remembers, it still remembers.'); return; }
   if (/^\/name(?:\s|$)/i.test(text) && !viewing() && naming.typed(text)) { chatInput.value = ''; collapseTyping(); return; }
   if (/^\/(?:face|mirror)$/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); askFace(text); return; }
-  if (/^\/(?:flow$|place(?:\s|$))/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); if (/^.flow/i.test(text)) flow.start(); else placed(text); return; }
+  if (/^\/(?:flow$|again$|place(?:\s|$))/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); if (/^.flow/i.test(text)) flow.start(); else if (/^.again/i.test(text)) flow.again(); else placed(text); return; }
   if (/^\/holograms?$/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); holos.open(); return; }
   if (text && !viewing() && !flow.on && social.canSky() && asksForSky(text)) { chatInput.value = ''; collapseTyping(); flow.start(); return; }
   const k = text ? runKommand(text) : null;

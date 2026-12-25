@@ -71,10 +71,13 @@ export function createDronesArt({ renderer, lite = false, letters, senses = () =
   // Made before it is wanted: a program made at its first use held the whole game for over a second. And made for the scene it
   // is drawn in: how many lights and what fog are there is part of a program, so one made for an empty scene was made again, in
   // the middle of the first picture, half a second long.
+  let drawn = null; stage.canvas = renderer.domElement; stage.eachFrame = (fn) => { drawn = fn || null; };      // for a video of it (holo-again.js)
   const make = (scene, eye) => { const s = new THREE.Scene(); s.add(motes, glints); motes.visible = glints.visible = true; let p = null; try { p = renderer.extensions.get('KHR_parallel_shader_compile') ? renderer.compileAsync(s, eye, scene) : renderer.compile(s, eye, scene); } catch (e) { console.warn('[sky]', e); } motes.visible = glints.visible = false; Promise.resolve(p).catch(() => {}).then(() => { ready = true; }); };
   let making = false;
   return {
     stage, drones,
+    /** The picture is whole, and still there to be copied. */
+    drawn() { drawn?.(); },
     /** `scene`: the world's; `sea`: it has one, and no mirror; `day`: 0 at night to 1; `tint`: its body's own colour */
     update(dt, { scene, camera: eye, on = true, at, look, from, high, sea = false, day = 0, tint = null, reach = false, aimed = null }) {
       const busy = on && stage.on && !stage.leaving;
