@@ -3309,6 +3309,7 @@ button.hand-chip b { color: var(--muted); font-weight: 400; }
   z-index: 2; font-size: 0.86rem; }
 /* fullscreen: the panel chrome steps aside, the conversation stays */
 body.in-world .home-panel-head { display: none; }
+.not-here { visibility: visible; pointer-events: auto; position: relative; z-index: 46; } .not-here p { margin: 0 0 18px; } body.in-world .not-here { width: max-content; max-width: min(84%, 420px); box-sizing: border-box; margin: 12vh auto 0; padding: 26px 30px; border-radius: 26px; background: rgba(12, 14, 20, 0.78); color: #e8e9ee; }      /* a part that did not arrive (src/not-here.mjs): the world tab hides the page it stands on */
 .game-coming { position: fixed; inset: auto 0 calc(50% - 10px); margin: 0; text-align: center; visibility: visible; color: #fff; font-size: 15px; text-shadow: 0 1px 8px #000; z-index: 46; pointer-events: none; }
 body.panel-open.in-world #chat { opacity: 1; pointer-events: auto; z-index: 45; }
 body.panel-open.in-world #caption.show { opacity: 1; z-index: 45; }
