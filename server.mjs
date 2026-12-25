@@ -6031,9 +6031,9 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
         const line = (v, n) => dataSafe(typeof v === 'string' ? v : '').replace(/\s+/g, ' ').trim().slice(0, n);
         const mem = getPresenceMemory(pres.id);
         const system = flowSystem({ name: pres.name, handle: pres.handle, bio: dataSafe(pres.bio || ''), memory: dataSafe([mem.long, mem.short].filter(Boolean).join('\n')).slice(0, 3000),
-          host: user.username, kept: holograms.names(pres.id).moves, first: FIRST_NAMES, rooms: ENVIRONMENTS.map((e) => e.name), held: keepsOthersWords(pres.id) });
-        const ask = flowAsk({ past: dataSafe(typeof b.past === 'string' ? b.past : '').slice(0, 9000), fresh: line(b.fresh, 600), touched: b.touched === true, brief: b.brief === true, host: user.username,
-          been: (Array.isArray(b.been) ? b.been : []).filter((w) => typeof w === 'string' && /^[a-z][a-z0-9_]{2,15}$/.test(w)).slice(-24),
+          host: user.username, kept: holograms.names(pres.id).moves, first: FIRST_NAMES, rooms: ENVIRONMENTS.map((e) => `${e.name} (${e.blurb})`), here: placeOf(pres.id, b.room), held: keepsOthersWords(pres.id) });
+        const ask = flowAsk({ past: dataSafe(typeof b.past === 'string' ? b.past : '').slice(0, 9000), fresh: line(b.fresh, 600), already: line(b.already, 400), round: line(b.round, 900), touched: b.touched === true, brief: b.brief === true, host: user.username,
+          been: (Array.isArray(b.been) ? b.been : []).map((w) => line(w, 70)).filter(Boolean).slice(-24),
           said: (Array.isArray(b.said) ? b.said : []).slice(-6).filter((m) => m && typeof m.content === 'string' && (m.role === 'user' || m.role === 'assistant')).map((m) => `${m.role === 'user' ? user.username : 'You'}: ${line(m.content, 300)}`) });
         res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive', 'x-accel-buffering': 'no' });
         res.flushHeaders?.();
@@ -6041,9 +6041,11 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
         const write = (t) => { if (closed || res.writableEnded) return; try { res.write(t); } catch { closed = true; } };
         const sse = (event, data) => write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
         heartbeat = setInterval(() => write(': ping\n\n'), BRAIN_PING_MS);
-        let text = '', scenes = 0, sent = 0, whole = null;
+        // …and somebody who has just spoken is answered by the world first: the line that changes it goes the moment it is written
+        let text = '', scenes = 0, sent = 0, whole = null, round = !b.fresh;
         const take = (c) => {
           text = (text + c).slice(0, HOLO_MAX_TEXT);
+          const first = round ? null : /^[ \t]*(around\b.*)\n/im.exec(text); if (first) { round = true; sse('round', { line: first[1].trim() }); }
           const { n, cut } = whole = holoWhole(text, whole);
           if (n !== scenes) { scenes = n; if (cut > sent) sse('scene', { add: text.slice(sent, cut) }); sent = cut; }
         };

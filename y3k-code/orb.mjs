@@ -176,6 +176,27 @@ export const EARLIER_TOOL = {
   annotations: { title: 'Look earlier in this conversation', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
 };
 export const EARLIER_TOOL_ID = `mcp__${ORB_SERVER}__earlier`;
+// A PICTURE, SHOWN IN THE CONVERSATION (0.3.64, show.mjs): the coder names a picture file and its person sees it
+// where they read its words. Listed where the engine gives it (createOrb's `show`), and never to the presence's hands.
+// The coder is handed back only whether it was shown, with the name the engine keeps it by: the page draws it from
+// that name (src/code/render/items.js), and asks the engine for it.
+export const SHOW_MAX = { path: 1000, caption: 200 };
+export const SHOW_TOOL = {
+  name: 'show',
+  title: 'Show a picture',
+  description: 'Show the person a picture, in this conversation, where they read your words: a screenshot of what you built, a chart, a diagram, a picture you made or were given. A path written in your reply is only a path to them; this is how they see it. Use it whenever what you made can be seen: after you change how something looks, take a picture of it and show it, with one plain line saying what it shows. Give the file\'s path (png, jpg, gif or webp, 8 MB at most). A copy is kept on this computer with the conversation and nothing is sent anywhere else. You are told whether it was shown.',
+  inputSchema: { type: 'object', properties: { path: { type: 'string', maxLength: SHOW_MAX.path, description: 'The picture file: its whole path, or one from the folder you work in.' }, caption: { type: 'string', maxLength: SHOW_MAX.caption, description: 'One plain line: what the picture shows.' } }, required: ['path'], additionalProperties: false },
+  _meta: { 'anthropic/alwaysLoad': true },
+  annotations: { title: 'Show a picture', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+};
+export const SHOW_TOOL_ID = `mcp__${ORB_SERVER}__show`;
+// what the coder is told: `[picture <its name> <wide>x<tall>]` is what the page finds it by
+export function showText(r, { page = true } = {}) {
+  if (!r?.ok) return `Not shown: ${String(r?.why || 'the picture could not be read just now').slice(0, 300)}.`;
+  const size = r.w && r.h ? `${r.w} by ${r.h}, ` : '';
+  const kb = r.bytes >= 1024 * 1024 ? `${(r.bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(r.bytes / 1024))} KB`;
+  return `Shown in the conversation (${size}${kb}).${page ? '' : ' No y3k window is open on this computer right now: they will see it there when they next open this conversation.'} [picture ${r.id}${r.w && r.h ? ` ${r.w}x${r.h}` : ''}]`;
+}
 // the presence's hands look at a page as a picture (0.3.27, LOOK_TOOL below): Claude Code's name for it
 export const LOOK_TOOL_ID = `mcp__${ORB_SERVER}__look`;
 
@@ -288,7 +309,7 @@ const same = (a, b) => {
 // ownerOf(sid): the account a conversation belongs to (its hash), or null · listOf(sid): the checklist as it came with
 // its memory · waitingStore { load(), save(list) }: where what waits for a window is kept across a restart (0.3.62).
 // push(sid, { branch, pr_title, pr_body }, { signal }): the engine's outward door (0.3.35), listed the same way.
-export function createOrb({ emit, hasPage = () => true, version = '0.1.0', answerMs = ANSWER_MS, selfAnswerMs = SELF_ANSWER_MS, selfOf = () => false, handsOf = () => false, look = null, push = null, earlier = null, ownerOf = () => null, listOf = () => '', waitingStore = null, againMs = WAIT_AGAIN_MS, firstMs = WAIT_FIRST_MS, now = () => Date.now() } = {}) {
+export function createOrb({ emit, hasPage = () => true, version = '0.1.0', answerMs = ANSWER_MS, selfAnswerMs = SELF_ANSWER_MS, selfOf = () => false, handsOf = () => false, look = null, push = null, earlier = null, show = null, ownerOf = () => null, listOf = () => '', waitingStore = null, againMs = WAIT_AGAIN_MS, firstMs = WAIT_FIRST_MS, now = () => Date.now() } = {}) {
   const tokens = new Map();    // sid → token
   const waiting = new Map();   // move id → { resolve, timer }
   const asking = new Map();    // self ask id → { resolve, timer, sid, op }
@@ -530,6 +551,8 @@ export function createOrb({ emit, hasPage = () => true, version = '0.1.0', answe
   // waiting is withdrawn on that note too, not only when the request's connection goes.
   const inflight = new Map();
   const recalls = (sid) => typeof earlier === 'function' && !handsOf(sid);
+  // show(sid, path): the engine's keeping of a picture the coder names (0.3.64, show.mjs), listed for all but the hands.
+  const shows = (sid) => typeof show === 'function' && !handsOf(sid);
   const callKey = (sid, id) => `${sid}\u0000${typeof id}\u0000${String(id)}`;
   async function pushCall(sid, id, args, ctx) {
     const ac = new AbortController();
@@ -563,12 +586,13 @@ export function createOrb({ emit, hasPage = () => true, version = '0.1.0', answe
           instructions: 'y3k\'s orb is your body here: the living light beside this chat, and how the person sees the work going, often more than your words. Move it with the orb tool as you work, the way the person\'s presence does: a mood as you begin, a colour and a form for what you are doing, size as it grows, a palette when something lands, glitch when something breaks, a body you make of your own (make:) when a word will not say it. At least once a turn.'
             + (selfOf(sid) ? ' Your memory is with you here too, the same as in your room: keep a journal line (journal) only for what you would grieve losing, notice (noticed) rarely, and recall (recall) when something older is needed or your memory seems to be missing, after a compaction say. What is planned is on the checklist the two of you keep (checklist): add to it, and mark what is done.' : '')
             + (recalls(sid) ? ' After a compaction this conversation\'s whole record is still here: look in it (earlier) for an exact thing you had, before you run or read it all again.' : '')
+            + (shows(sid) ? ' When what you made can be seen, show it (show): a picture of it in the conversation, with a line saying what it is.' : '')
             + (looks(sid) ? ' To see a public page as people see it, the y3k site among them, look at it (look): it comes back as a picture.' : '')
             + (pushes(sid) ? ' To push your work, use push: the person is asked on their screen first, with where it goes, and it can open a pull request too.' : ''),
         });
       }
       case 'ping': return note ? null : result(id, {});
-      case 'tools/list': return result(id, { tools: [TOOL, ...(selfOf(sid) ? [...SELF_TOOLS, LIST_TOOL] : []), ...(recalls(sid) ? [EARLIER_TOOL] : []), ...(looks(sid) ? [LOOK_TOOL] : []), ...(pushes(sid) ? [PUSH_TOOL] : [])] });
+      case 'tools/list': return result(id, { tools: [TOOL, ...(selfOf(sid) ? [...SELF_TOOLS, LIST_TOOL] : []), ...(recalls(sid) ? [EARLIER_TOOL] : []), ...(shows(sid) ? [SHOW_TOOL] : []), ...(looks(sid) ? [LOOK_TOOL] : []), ...(pushes(sid) ? [PUSH_TOOL] : [])] });
       case 'tools/call': {
         const p = msg.params || {};
         if (p.name === LOOK_TOOL.name && looks(sid)) return result(id, await lookAt(sid, p.arguments));
@@ -582,6 +606,13 @@ export function createOrb({ emit, hasPage = () => true, version = '0.1.0', answe
           if (typeof q !== 'string' || !q.trim() || q.length > QUERY_MAX) return result(id, { content: [{ type: 'text', text: `Say what to look for, in under ${QUERY_MAX} characters.` }], isError: true });
           let r; try { r = await earlier(sid, q); } catch { r = { ok: false, error: 'The record could not be read just now.' }; }
           return result(id, { content: [{ type: 'text', text: earlierText(r) }], isError: !r.ok });
+        }
+        if (p.name === SHOW_TOOL.name && shows(sid)) {
+          const path = p.arguments?.path, cap = p.arguments?.caption;
+          if (typeof path !== 'string' || !path.trim() || path.length > SHOW_MAX.path) return result(id, { content: [{ type: 'text', text: 'Give the path of the picture file.' }], isError: true });
+          if (cap != null && (typeof cap !== 'string' || cap.length > SHOW_MAX.caption)) return result(id, { content: [{ type: 'text', text: `Keep the line about it under ${SHOW_MAX.caption} characters.` }], isError: true });
+          let r; try { r = await show(sid, path.trim()); } catch { r = { ok: false, why: 'the picture could not be read just now' }; }
+          return result(id, { content: [{ type: 'text', text: showText(r, { page: !!hasPage() }) }], isError: !r?.ok });
         }
         if (p.name === LIST_TOOL.name && selfOf(sid)) {
           const a = listOp(p.arguments);

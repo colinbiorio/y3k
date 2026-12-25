@@ -5,7 +5,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ARRIVE, AVENUE, CITY, DOORS, GREAT, HALL, KHONSU, LAKE, PYLON, QUAY, RIVER, SMALL, SOUTH, TOWN, columns, fires, inRock, kings, landAt, lineTo, near, partOf, rams, solveCity, toCity, toWorld, underRoof, waterAt } from '../src/game/city/plan.js';
-import { bend, hillAt, hillTable, westOf } from '../src/game/city/land.js';
+import { bend, hillAt, hillTable, seasonOf, westOf } from '../src/game/city/land.js';
 import { GARDENS, figs, lots, palms, stores } from '../src/game/city/town.js';
 import { createCityWorld } from '../src/game/city/world.js';
 import { CITY_AT, CODE, FIRST, LEAVE, cityEdge } from '../src/game/city/door.js';
@@ -81,6 +81,16 @@ ok('the one who walks beside them is told where in it they are, from lists and n
   assert.deepEqual(t.city, { at: 'way', gods: [{ id: 'medjat', way: 0, m: 4 }] }); assert.match(said, /Karnak/); assert.match(said, /Medjat, the keeper of the hall: ahead, 4 m off/); assert.match(said, /never what they say or think/); assert.match(said, /fires burning/); assert.doesNotMatch(said, /say yes|<<build/);
 });
 
+ok('the year turns in the fields: sown when the flood has gone, a hand high at midwinter, ripe in March, cut in April, and never a jump', () => {
+  const at = (m, d) => seasonOf(Date.UTC(-973, m - 1, d)), [mid, ripe, cut, sown] = [at(12, 25), at(4, 5), at(5, 10), at(11, 20)];
+  assert.ok(mid[0] > 0.25 && mid[0] < 0.5 && mid[1] === 0 && mid[2] === 0); assert.ok(ripe[1] > 0.9 && ripe[2] < 0.1); assert.equal(cut[2], 1); assert.ok(sown[0] < 0.2 && sown[1] === 0); assert.ok(at(2, 15)[3] > 0.6, 'flax flowers in February');
+  for (let d = 0, was = seasonOf(0); d < 800; d++) { const q = seasonOf(d * 86400000); q.forEach((v, i) => assert.ok(v >= 0 && v <= 1 && Math.abs(v - was[i]) < 0.2, `day ${d}: ${was} then ${q}`)); was = q; }
+});
+ok('what grows stands where the ground says it does', () => {
+  // the ground's shader and the blades' read a strip, the town and the desert's edge from the same words, so they cannot disagree
+  const stage = read('src/game/city/stage.js'), foot = read('src/game/city/underfoot.js'); assert.match(stage, /FIELD_GLSL, SEASON \} from '\.\/underfoot\.js'/);
+  for (const w of ['cityStrip( g )', 'cityTown( g, n0 )', 'cityWest( g, bk, n0 )', 'cityEast( g, bk, n0 )']) { assert.ok(stage.includes(w), `the ground does not ask ${w}`); assert.ok(foot.split('function cropMaterial')[1].includes(w), `the blades do not ask ${w}`); }
+});
 console.log('\nwhere the gods go:');
 ok('Nedjem gets from any place she likes to any other, and never through anything', () => {
   let bad = []; const go = (from, pts, r, y, who) => { let p = from; for (const q of pts) { const n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 0.2)); for (let i = 1; i <= n; i++) { const a = p[0] + ((q[0] - p[0]) * i) / n, c = p[1] + ((q[1] - p[1]) * i) / n, k = meets(a, y(a, c), c, r); if (k && k !== 'step' && k !== 'quay') bad.push(`${who} at ${a.toFixed(1)}, ${c.toFixed(1)}: ${k}`); } p = q; } };

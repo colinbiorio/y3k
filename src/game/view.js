@@ -34,7 +34,8 @@
 // canvas.
 import * as THREE from 'three';
 import { createVoid } from './void.js';
-import { createFigure } from './figure.js';
+import { bodies, createFigure } from './figure-soon.js';
+export { ready } from './figure-soon.js';      // (gate.js asks, before it opens this)
 import { createBody, advance, shown, shift, setMode, wish, WATER, SPRINT } from './body.js';
 import { createInput, wireInput, loadBindings, keyLabel, padLabel, DOES, ABOARD } from './input.js';
 import { rebase } from './rings.js';
@@ -1188,6 +1189,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     // before this frame is drawn
     if (!since) { if (rest(K.fine) === 'ratio') size(); }
     else if (!paused && K.rs) { const did = watch(K.fine, since, K.rs); if (did === 'ratio') size(); else if (did === 'plain' && !K.lite) plain(); }
+    if (K.figure.soon && !K.space && bodies() && !dress()) K.figure.soon = false;       // the body is here (figure-soon.js): it takes the place of the light that stood for it
     const { body, eye, camera, figure } = K, V = K.void;
     const inp = paused || posing ? IDLE : input.frame(dt);
     if (K.space) { inSpace(now, dt, inp, paused, posing); return; }          // SPACE: the frame is its own there
