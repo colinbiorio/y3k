@@ -116,10 +116,16 @@ export function open() {
 
 // THE HOUSE IS CALLED FOR ONCE THE CARD HAS ITS FILES. Asked for together, 129 files share the line and the card's four
 // come in with the last of them (delivery.mjs, injectPreloads). The styles are here already: a module waits for them.
+// The feel engine (motion.dev, pinned) is a plain script, and the card does not use it: it comes in beside the house's
+// own files, and is there before the first of them runs. If it never comes, src/motion.js goes without.
+const feel = () => new Promise((res) => {
+  const s = document.createElement('script'); s.src = 'src/vendor/motion-13.1.1.js'; s.onload = s.onerror = res; document.head.append(s);
+});
 async function callHouse() {
   const mark = document.querySelector('#login .login-logo');
   await Promise.race([mark?.decode?.().catch(() => {}), new Promise((res) => setTimeout(res, CARD_MS))]);
   for (const l of document.querySelectorAll('link[rel="y3k-later"]')) l.rel = 'modulepreload';
+  await feel();
   try { await import('./main.js'); } catch (err) { console.error('[house]', err); if (!house) { held = null; if ($('login-wait')) $('login-wait').textContent = LOST_LINE; } }
 }
 callHouse();
