@@ -11,6 +11,20 @@ top, and move "(latest)" to it.*
   passwords. A file asked for by the name of what is in it now goes out again from memory before anything else about the
   request is looked at; what the disk said of any other file holds for a minute on the live server; and small pictures and
   typefaces are kept in memory beside the compressed files, under the same cap of 32 MB. What is refused is still refused.
+- **2026-12-25** — **Every test is run** (`package.json`, `test/test-part.test.mjs`). The tests of Tyre and of the sea road were written,
+  and passed when somebody ran them by hand, but no run included them. Both are in it now, and a test file that is in no step fails the run.
+- **2026-12-25** — **Water makes a farm grow** (`src/game/things/field.js`, `field-art.js`; GAME.md "Water on the ground, and farms").
+  Water that lands on the ground used to vanish. Now it runs downhill and the ground drinks it. Ask for a ditch, or for a farm that waters itself: a
+  design has a new line, `ditch`, that finds its own way to the field. In dry land what is sown waits for water, comes up where it reaches, and
+  droops without it. A farm goes on while you are away. What was already growing in dry country may droop until it rains or is watered; it does not
+  die of that. Mended on the way: asking for something round a thing that was built ("a fence round the well") failed. A real Claude was asked for
+  eight farms; see the pull request. Not tried on a phone. Test: `test/farm.test.mjs`.
+- **2026-12-25** — **The sea road, from Tyre to Karnak** (`src/game/road/`, ROAD.md). Stand still on Oni's deck in Tyre's harbour and look
+  south, or ask her for Egypt, and she sails there: under Carmel, past Dor and the long sand shore, in at a mouth of the Nile, through the papyrus,
+  by Tanis, the pyramids in their white casing, cliffs with the doors of tombs, an empty city and Abydos, up to the landing at Karnak. It takes about seven
+  minutes, and five days go by. Everything stands in its true order, on its true side of the water and at its true size; the empty stretches
+  between are left out, and the notes say what was guessed. Leave the ship and she waits; come back and she sails on. At Karnak she lies at the landing
+  for whoever came with her, and takes them home. The gods of each city are told that somebody has come from the other, and by what way.
 - **2026-12-25** — **A duet** (`src/duet.js`; `test/duet.test.mjs`). `/duet` brings one of the gods of the ancient city to the stage, or `/duet geru`
   a certain one, and there are two bodies of light in one sky, each written by a mind of its own. Each is shown what the other has written, second for second,
   before it writes, and a scene can read where the other one is at that moment (`ox oy oz`), so they catch, carry, chase and refuse each other. What the person

@@ -1,13 +1,15 @@
 // The tests in parts (scripts/test-part.mjs, .github/workflows/tests.yml): every step is somebody's, once, and the machines
 // that run them are given nothing to lose. Run: node test/test-part.test.mjs
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { stepsOf, partOf } from '../scripts/test-part.mjs';
 const read = (f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 
 const steps = stepsOf(JSON.parse(read('package.json')));
 assert.equal(steps.join(' && '), JSON.parse(read('package.json')).scripts.test, 'the steps are npm test\'s own');
 assert.equal(new Set(steps).size, steps.length, 'a step is in the list twice');
+// two tests of the ancient cities passed by themselves and were in no run (25 Dec 2026): a test that is written is a test that is run
+assert.deepEqual(readdirSync(new URL('.', import.meta.url)).filter((f) => f.endsWith('.test.mjs') && !steps.some((s) => s.includes(`test/${f}`))), [], 'a test file is in no step of npm test');
 for (const n of [1, 3, 4, 7]) {
   const parts = Array.from({ length: n }, (_, i) => partOf(steps, i + 1, n));
   assert.deepEqual(parts.flat().sort(), [...steps].sort(), `${n} parts hold every step once`);
