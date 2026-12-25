@@ -44,7 +44,7 @@ const filmVert = (holo, moves, from) => HEAD + /* glsl */`
 uniform sampler2D uStandP, uStandC;
 uniform float uRows, uDur[${HOLO_MAX_SCENES}], uFit[${HOLO_MAX_SCENES}], uStill[${HOLO_MAX_SCENES}], uGrain[${HOLO_MAX_SCENES}], uSparse[${HOLO_MAX_SCENES}], uMeter[${HOLO_MAX_SCENES}];
 uniform int uStand[${HOLO_MAX_SCENES}];
-uniform int uK, uWas; uniform float uT, uWasT, uGo, uLife; uniform vec2 uBeat; uniform vec4 uSense; uniform vec3 uWhere; uniform mat3 uEyeQ[2]; uniform vec4 uEye[2]; uniform float uSeat;     // what it hears itself play, in this scene and in the one it is leaving
+uniform int uK, uWas; uniform float uT, uWasT, uGo, uLife; uniform vec2 uBeat; uniform vec4 uSense; uniform vec3 uWhere; uniform mat3 uEyeQ[2]; uniform vec4 uEye[2]; uniform float uSeat; uniform vec3 uHeard;     // what it hears itself play, in this scene and in the one it is leaving
 ${holoGlsl(holo, moves, from)}
 void mote(int j, int k, float t, vec3 uR, float uI, out vec4 p, out vec4 c, out vec4 e){
   ivec2 at = texel(); vec4 B, tint; int n = uStand[k];
@@ -85,6 +85,11 @@ void main(){
     g = g * g * g * (g * (g * 6.0 - 15.0) + 10.0);
     vec3 go = p.xyz - q.xyz, side = cross(go, from);
     p = mix(q, p, g); p.xyz += side * (0.8 * g * (1.0 - g)); c = mix(d, c, g); e = mix(f, e, g);
+  }
+  // they have just spoken: a ring of light goes out over whatever this is, before there is an answer (hear, below)
+  if (uHeard.x < 2.4) {
+    float deep = max(1.0, uSeat - p.z) / uSeat; vec2 m = p.xy / deep; float d = length(m) - uHeard.x * 10.0, b = exp(-d * d * 0.22) * uHeard.y * (1.0 - uHeard.x / 2.4);
+    p.xy += m / max(length(m), 0.3) * b * uHeard.z * deep; p.w *= 1.0 + 0.5 * b; e.x = min(2.5, e.x + 0.9 * b);
   }
   vP = vec4(uOut * p.xyz * ${STAGE.toFixed(6)}, p.w); vC = c; vE = e;
   ${PLACE}
@@ -197,7 +202,7 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
   let target = null;
   const into = () => (target ||= new THREE.WebGLMultipleRenderTargets(WIDE, rows, 3, { type: THREE.HalfFloatType, format: THREE.RGBAFormat,
     minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, stencilBuffer: false, generateMipmaps: false }));
-  const shared = { uBody: { value: null }, uIn: { value: new THREE.Matrix3() }, uOut: { value: new THREE.Matrix3() }, uCount: { value: count }, uTo: { value: new THREE.Vector2(WIDE, rows) } };
+  const shared = { uBody: { value: null }, uIn: { value: new THREE.Matrix3() }, uOut: { value: new THREE.Matrix3() }, uCount: { value: count }, uTo: { value: new THREE.Vector2(WIDE, rows) }, uHeard: { value: new THREE.Vector3(9, 0, 0) } };
   function program(vertexShader, own) {
     const mat = new THREE.ShaderMaterial({ uniforms: { ...shared, ...own }, vertexShader, fragmentShader: FRAG, glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, blending: THREE.NoBlending });
     const pts = new THREE.Points(geo, mat), scene = new THREE.Scene(); pts.frustumCulled = false; scene.add(pts);
@@ -449,6 +454,8 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
     get touched() { return this.touchable && feel.near > 0.6; },
     /** Does the scene that is on answer a finger? */
     get touchable() { if (!film || leaving) return false; const s = film.holo.scenes[whereAt(film.holo, T).k]; return s.touch ??= /"v":"near"/.test(JSON.stringify(s.lines)); },
+    /** They have just spoken: whatever is on answers with a ring of light, at once. much: how strongly. */
+    hear(much = 1) { shared.uHeard.value.set(0, much, held() ? 0 : 0.9 * much); },
     hold(on) { hold = !!on; }, get slack() { return slack; }, get held() { return lag.k >= 0 && film && whereAt(film.holo, T).k === lag.k ? lag.s : 0; },
     leave() { if (film) leaving = true; },
     /** Where the film that is on is seen from, or null while that is only the seat. */
@@ -462,7 +469,7 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
     read() { const g = renderer.getContext(), b = new Float32Array(WIDE * rows * 4), was = renderer.getRenderTarget(); renderer.setRenderTarget(into()); g.readBuffer(g.COLOR_ATTACHMENT0); g.readPixels(0, 0, WIDE, rows, g.RGBA, g.FLOAT, b); renderer.setRenderTarget(was); return b.slice(0, count * 4); },
     /** Once a frame, after the body is where it is this frame. */
     step(dt) {
-      life += dt;
+      life += dt; shared.uHeard.value.x = Math.min(9, shared.uHeard.value.x + dt);
       seen = look || shown ? glance(dt) : false; const glassy = seen || shown > 0;
       if (way) {
         const s = sense(dt), want = !film && !way.ending && !s.away && !glassy ? 1 : 0;

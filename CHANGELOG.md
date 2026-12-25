@@ -5,7 +5,21 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **A performance you are taken through** (`src/holo.mjs`, `src/holo-stage.js`, `src/place.mjs`,
+- **2026-12-25** (latest) — **The flow, awake** (`flow.mjs`, `src/holo-flow.js`, `src/flow-reflex.mjs`, `src/holo-stage.js`,
+  `src/holo.mjs`, `/api/flow`). Several long flows were watched from end to end with a real Claude, while somebody talked to them and
+  touched them. It took 17 to 21 seconds to begin, 7 to 18 to answer, and half of what it showed was loose dust, whatever it had been
+  asked for ("faster! go wild" was more dust). So:
+  - **It begins at once**: its own body comes loose and opens (`OPENING`) while its mind writes, and the first scene takes over from it.
+  - **It answers the moment they speak.** A ring of light goes out over whatever is on (`hear`), and again, fainter, while it is thinking. When what
+    they say plainly names a weather or an hour ("make it snow", "bring the dawn"), that comes at once (`reflexOf`), and its mind is told so and may
+    change it. And the line of its answer that changes the world is shown when that line is written, before the rest of the scene is.
+  - **The world goes on from scene to scene.** Each scene was read alone, so a sea said once was gone in the next, and `make same` had nothing to add to. Now each is
+    read after the one before it (`readHolo` `after`), or after the one on the stage when it takes its place.
+  - **It says first what a scene is**, in a few words nobody hears, and those are what it is told not to be again. It was told only the names of parts.
+  - **Its lesson is new**: many of one thing, the eye, the world round it, what bursts, and that dust is the failure. Two short examples.
+  - It is told where it is, as the composer is, and in a place of its own it may leave (`room dark`) and come back (`room here`).
+  - The light meter goes all the way for a blaze: forty dragons packed into a band were fourteen seconds of white. Lightning strikes in a flow too.
+- **2026-12-25** — **A performance you are taken through** (`src/holo.mjs`, `src/holo-stage.js`, `src/place.mjs`,
   `src/place-stage.js`, `src/holo-player.js`, `holograms.mjs`). Ten performances were asked for from a real Claude and watched
   from end to end, as one would watch a drone show. Every one was seen from one far seat, straight on, and most of the picture
   was empty. Seas and skies ended in square edges. Asked for a storm "here", it left for deep space, because nobody had told it

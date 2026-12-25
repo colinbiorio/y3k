@@ -316,12 +316,13 @@ export function holoWhole(text, so = null) {
 const tubesOf = (o, before) => { const w = {}; if (o.stand === 'same' && !o.make) return before?.ways || w; (o.make || []).forEach((p, k) => { if (p.k !== 'tube') return; const n = Object.entries(o.named || {}).find(([, v]) => v.n === o.parts[k])?.[0]; if (n && !w[n]) { const v = wayOf(p.n.slice(1)); if (v) w[n] = v; } }); return w; };
 /** Read a composition. Forgiving, as every block here is: a line it cannot read is stepped over and
  *  named in `odd`, a scene with nothing in it still stands. `kept`: movements already in the library.
- *  → { title, scenes, moves, odd, seconds, eased } or null when no scene stands. `eased`: some of it was left out,
+ *  `after`: the `end` of what was read before, when this is only the next stretch of it (holo-flow.js): what stood, what it was called and what was round it go on.
+ *  → { title, scenes, moves, odd, seconds, eased, end } or null when no scene stands. `eased`: some of it was left out,
  *  for it asked too much (HOLO_MAX_WORK). */
-export function readHolo(text, { colorOf, kept = {}, roomOf = () => null, pieces = null } = {}) {
+export function readHolo(text, { colorOf, kept = {}, roomOf = () => null, pieces = null, after = null } = {}) {
   const odd = [], scenes = [], moves = {}, all = { ...kept }, ways = Object.create(null);      // ways said above the first scene are every scene's
   const sounds = [];                       // heard through the whole film; a scene's own are its `sounds`
-  let title = '', at = null, total = 0, work = 0, eased = false, last = Object.create(null), before = null;
+  let title = '', at = null, total = 0, work = 0, eased = false, last = after?.last || Object.create(null), before = after?.before || null;
   const lines = String(text || '').slice(0, HOLO_MAX_TEXT).split(/\r?\n/);
   const note = (why, line) => { if (odd.length < 24) odd.push(`${why}: ${words(line, 80)}`); };
   const open = (kind, seconds, say) => ({ kind, seconds, say, pieces: [], around: [], strikes: [], make: null, stand: null, room: null, arrive: null, lines: [], sounds: [], ctx: { colorOf, vars: new Set(), cost: { nodes: 0, noise: 0, names: Object.create(null), heard: kind === 'scene' }, scene: kind === 'scene', moves: all, dos: 0, same: Object.create(null), ways: kind === 'scene' ? { ...ways } : null }, made: 0 });
@@ -337,7 +338,7 @@ export function readHolo(text, { colorOf, kept = {}, roomOf = () => null, pieces
     if (fits < o.lines.length) { eased = true; note('too much for one film', `${o.lines.length - fits} lines of scene ${scenes.length + 1}`); o.lines.length = fits; }
     pieces?.push(said);
     // what is round it stays until a scene says otherwise, or goes somewhere else
-    const head = (l) => (/^(?:paint|light|lamp)\b/.test(l) ? l : l.split(' ')[0]), had = o.room ? [] : scenes.at(-1)?.around || [];
+    const head = (l) => (/^(?:paint|light|lamp)\b/.test(l) ? l : l.split(' ')[0]), had = o.room ? [] : (scenes.at(-1) || after)?.around || [];
     const round = [...had.filter((l) => !o.around.some((n) => head(n) === head(l))), ...o.around].slice(-AROUND_MAX * 2);
     scenes.push({ seconds: r2(seconds), say: o.say, make: o.make, parts: o.parts || null, stand: o.make ? 'make' : o.stand || 'orb', room: o.room,
       arrive: r2(clampN(o.arrive ?? 1.8, 0.4, Math.max(0.4, seconds - 0.2))), lines: o.lines, eye: o.eye || null, around: round, strikes: o.strikes.filter((v) => v < seconds - 0.3), sounds: o.sounds.map((s) => settled(s, seconds)) });
@@ -429,9 +430,9 @@ export function readHolo(text, { colorOf, kept = {}, roomOf = () => null, pieces
   }
   shut();
   // 'same' is the scene before it, which has to be there; and the presence's own body is its own only once
-  scenes.forEach((s, i) => { if (s.stand === 'same') { const p = scenes[i - 1]; s.stand = p ? p.stand : 'orb'; s.make = p ? p.make : null; s.parts = p ? p.parts : null; } });
+  scenes.forEach((s, i) => { if (s.stand === 'same') { const p = scenes[i - 1] || after; s.stand = p ? p.stand : 'orb'; s.make = p ? p.make : null; s.parts = p ? p.parts : null; } });
   if (!scenes.length && !Object.keys(moves).length) return null;
-  return { title: title || scenes.find((s) => s.say)?.say.slice(0, 40) || 'untitled', scenes, sounds, moves, odd, seconds: r2(total), eased };
+  return { title: title || scenes.find((s) => s.say)?.say.slice(0, 40) || 'untitled', scenes, sounds, moves, odd, seconds: r2(total), eased, end: scenes.length ? { last, before, around: scenes.at(-1).around, stand: scenes.at(-1).stand, make: scenes.at(-1).make, parts: scenes.at(-1).parts } : after };
 }
 // A line written again from what was understood of it, and never from how it was written: whatever its presence called
 // a value is v1, v2 … here. `called`: the names so far, one map to a scene or a movement.
@@ -633,7 +634,8 @@ const inView = (eye, m) => { const d = [m.x - eye.at[0], m.y - eye.at[1], m.z - 
 // A light meter, for a scene with an eye of its own (25 December 2026). Motes add up: a whale seen from close by was a white blot
 // with no shape in it, and the sea it left behind was too faint to see. So the picture is laid out in squares, the light in each is
 // added up, and the scene is turned down or up toward what reads well (WELL, found by looking at ten films). Only half the way
-// there: what it wrote as dim stays dimmer than what it wrote as bright.
+// there: what it wrote as dim stays dimmer than what it wrote as bright. But for a blaze, which is all the way: forty dragons
+// packed into a band were fourteen seconds of plain white.
 const SQUARES = 5, WELL = 0.6;
 /** `at(id)`: the mote's place in the scene's stand. → { fit, still, blind }. blind: its eye would see next to nothing. */
 export function rehearse(...a) { const r = rehearsing(...a); for (;;) { const v = r.next(); if (v.done) return v.value; } }
@@ -666,7 +668,7 @@ export function* rehearsing(scene, moves, at, count, motes = 180) {
   const reach = far.length ? far[Math.floor(far.length * 0.25)] : 0;
   // a scene with an eye of its own says how far off everything is; one that looks at nothing for more than half of it is seen from the seat
   saw.sort((a, b) => a - b); const blind = saw.length > 0 && saw[saw.length >> 1] < 0.03;
-  glare.sort((a, b) => a - b); const g = blind ? 0 : glare[glare.length >> 1] || 0, meter = g ? r2(clampN(Math.sqrt(WELL / g), 0.45, 1.7)) : 1, up = Math.max(1, meter);
+  glare.sort((a, b) => a - b); const g = blind ? 0 : glare[glare.length >> 1] || 0, meter = g ? r2(clampN(Math.min(Math.sqrt(WELL / g), 1.35 / g), 0.05, 1.7)) : 1, up = Math.max(1, meter);
   return { fit: scene.eye && !blind ? 1 : reach > 9 ? r2(8 / reach) : 1, ...(blind ? { blind } : {}), ...(meter !== 1 ? { meter } : {}), still: light.some((b) => flashes(up > 1 ? b.map((v) => v * up) : b, dt) > 3) };
 }
 // The most flashes in any one second: a flash is a rise and a fall, each a tenth of full light or more.
