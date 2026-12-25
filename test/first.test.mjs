@@ -60,7 +60,7 @@ await ok('a name refused leaves the step where it is; what is a name and what is
 });
 await ok('the page: an account sees it once, only with nothing to think with; the player puts the film away when it ends', () => {
   const m = read('src/main.js');
-  assert.match(m, /if \(!canLive\(\) && nothingChosen\(\) && !firstOn\(\) && !firstMinute\(\)\) showWake\(\);/);
+  assert.match(m, /if \(!canLive\(\) && nothingChosen\(\) && !firstOn\(\) && \(wakeFlow\.unfinished\(\) \|\| !firstMinute\(\)\)\) showWake\(\);/);
   assert.match(m, /mind: \(\) => canLive\(\) \|\| !nothingChosen\(\) \|\| firstOn\(\),/); assert.match(m, /if \(!account \|\| first\.on \|\| !b\.contains\('in-home'\)/);
   assert.match(read('src/holo-player.js'), /if \(visit\?\.once\) \{ away\(\); return; \}/);
   assert.ok(!/fetch\(/.test(read('src/first.mjs')));

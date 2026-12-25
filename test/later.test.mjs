@@ -38,4 +38,9 @@ await ok('a shared life and the way back from lichess are what home opens on, an
   const main = readFileSync(root + 'src/main.js', 'utf8'), social = readFileSync(root + 'src/social.js', 'utf8');
   assert.match(main, /social\.enterHome\(\);[^\n]*\n\}/, 'something follows enterHome in showHome'); assert.match(social, /showView\(landed \? 'orb' : chessReturn\(\) \? 'chess' : lifeWatch \? 'life' : 'orb'\); landed = true;/);
 });
+await ok('a challenge whose game did not arrive says so and gives the button back: no name is called that the file no longer has', () => {
+  const social = readFileSync(root + 'src/social.js', 'utf8');
+  assert.ok(!/\bsorry\(/.test(social), 'sorry() is called but was removed with the rooms that come later');
+  assert.match(social, /sendChallenge\(p\.handle\), \(\) => \{ toastOnce\('That did not load\. Reload the page and try again\.'\); return false; \}\)/);
+});
 console.log(`\n${passed} checks passed.`);

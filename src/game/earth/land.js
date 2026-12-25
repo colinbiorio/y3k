@@ -143,7 +143,8 @@ export function createLand({ renderer, lite = false, light = 'pale', ground, tin
 
   const rings = Array.from({ length: RINGS.count }, (_, k) => {
     const own = PER(), g = new THREE.BufferGeometry(), sg = new THREE.BufferGeometry(), land = new THREE.Mesh(g, landMat(own)), sea = new THREE.Mesh(sg, seaMat(own)); own.uCut.value = k >= 3 ? 1 : 0;
-    land.receiveShadow = k < 3; land.visible = sea.visible = false; land.renderOrder = RINGS.count - k; sea.renderOrder = 20 + RINGS.count - k; land.frustumCulled = sea.frustumCulled = true;
+    land.receiveShadow = k < 3; land.visible = sea.visible = false; land.renderOrder = RINGS.count - k; sea.renderOrder = -5 + (RINGS.count - k) / 100;          // (the sea before everything else one can see through, a body of light above all; it hides what is under it by its depth)
+     land.frustumCulled = sea.frustumCulled = true;
     scene.add(land, sea); return { k, own, g, sg, land, sea, x: 0, z: 0 };
   });
   const mod = (v) => ((v % TILE) + TILE) % TILE;

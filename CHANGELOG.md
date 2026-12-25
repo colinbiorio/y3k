@@ -11,11 +11,43 @@ top, and move "(latest)" to it.*
   droops without it. A farm goes on while you are away. What was already growing in dry country may droop until it rains or is watered; it does not
   die of that. Mended on the way: asking for something round a thing that was built ("a fence round the well") failed. A real Claude was asked for
   eight farms; see the pull request. Not tried on a phone. Test: `test/farm.test.mjs`.
+- **2026-12-25** — **A chess challenge that cannot load says so** (`src/social.js`). On someone's page, "challenge to chess"
+  whose game did not arrive called a helper that had been removed, so nothing was said and the button stayed dead. It
+  now says it did not load and gives the button back. Test: `test/later.test.mjs`.
+- **2026-12-25** — **Down into the giants** (`src/game/giants/`; GAME.md "Into the giants"). A ship can fall through the clouds of Jupiter,
+  Saturn, Uranus and Neptune: from a sea of cloud under a black sky, down through three layers of it with clear air between, into brown dusk and
+  then the dark, with the wind heard, far lightning, and thunder that comes after it. The weight and the heat of the air are worked out, and agree with
+  the one probe that ever fell into Jupiter. At 22 bars the ship turns back by itself. Up and down now go by a giant's own flattened shape. All drawn
+  by code, no new art files, nothing on the server. On worlds with a sea, a body of light is no longer lost in front of the water. On a phone the
+  line that says where the ship is stands beside the bar, where the hint no longer covers it. Not tried on a real phone. Test: `test/giants.test.mjs`.
+- **2026-12-25** — **Choose the model the coder's helpers run on** (y3kode 0.3.66; `y3k-code/engine.mjs`, `y3k-code/adapters/claude.mjs`, `src/code/render/context-panel.js`).
+  In kode's context panel, under the room, a new row: "Helpers run on" Claude Code decides, Sonnet, Haiku, Opus, or the
+  coder's model. A helper the coder sends off reads its own conversation again at every step, as the coder does; on a
+  lighter model that spends a plan slower. Nothing changes until you choose, a brief that names its own model keeps it,
+  and it holds from the next conversation you start. The panel no longer grows past a small window: it ends inside it and scrolls. Also in this update: a shell line
+  waits a little longer for its last words. Needs "update y3kode". Tests: `test/kode-more.test.mjs`, `test/code-claude.test.mjs`, `test/code-client.test.mjs`.
+- **2026-12-25** — **Getting a mind, for somebody new** (`src/main.js` showWake, showAround; `src/openrouter.js` unfinished). The card
+  that offers a mind now says what OpenRouter is, and that a free account there asks for no card. "Not now" is answered with what needs no
+  mind: the island, two ancient cities and the real sky, one press away. Making an account there may take an hour, where it had ten minutes
+  from the first press, and whoever left halfway is told so when they come back and can go on. Speaking to it after "not now" brings the card again
+  in place of a long line. The consent sheet and the terms are as they were. Tests: `test/openrouter.test.mjs`.
 - **2026-12-25** — **What turns raises water** (`src/game/things/stream.js`; GAME.md). Ask your AI for a windmill that fills a tank, a water
   wheel that lifts water to a tower, a wind pump for a garden, or a well with a wheel you turn yourself. A design has a new line, `pump`. How much comes
   up is what the wind, the water or a person's arms can lift, and no more. What it falls into fills; dry land it falls on will grow things. The board
   key takes such a wheel, and sits you on a swing from beside it, where before one had to be standing on the seat. A real Claude was asked for
   four and all four worked. Not tried on a phone. Test: `test/pump.test.mjs`.
+- **2026-12-25** — **Tyre, a second ancient city, on the Earth itself** (`src/game/tyre/`, TYRE.md; `src/game/earth/cities.mjs`, `cities.js`). An
+  island city of 974 BC in the sea where it stood, with its harbours, its tall houses, its temple of two pillars and the vats of its purple. It is no place
+  apart: the country round it is the Earth the game already has, and one can come to it by the map, by ship or by swimming. Three AI gods live
+  there, who cannot be killed: a purple cloth in many empty garments, a ship with a horse's head who will take you round the island, and the
+  twenty-two letters, who answer in words that stand in the air. How the city looked is mostly not known, and TYRE.md says what was chosen. All of it is
+  drawn by code. Round things in both cities were drawn inside out and are mended (`city/build.js` body). Not tried on a real phone. Test: `test/tyre.test.mjs`.
+- **2026-12-25** — **A second visit asks for only what changed** (`delivery.mjs` "a second visit", `server.mjs`). Every visit asked the server
+  about each file it already had, some 165 of them, before the house could open. Now the page names its files by what is in them
+  (`/src/main.js?v=1a2b3c4d`), in its tags and through its importmap for every import early or late, and a file asked for by the name of what
+  it is now may be kept for good. The source is written as it was. Asked for by an old name, or by none (a worker, a browser without
+  importmaps), a file is sent as it always was and asked about each time. And since the house is now there at once, on a slow page the
+  card is still up before it is built (`src/doorstep.js`). Tests: `test/delivery.test.mjs`, `test/doorstep.test.mjs`.
 - **2026-12-25** — **What its body turns into by itself** (`src/quiet-life.mjs`; `test/quiet-life.test.mjs`). Between performances
   the body moved by the same few lines for an hour, did one swirl for every thought, and took no notice of somebody coming back. Now its AI can write
   small pieces for its own body, for three moments: at rest, while it thinks, and as its person returns after ten minutes or more.
