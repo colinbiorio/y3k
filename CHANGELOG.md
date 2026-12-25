@@ -5,7 +5,17 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **"That was not for me", however a small model writes it.** The free models a new account
+- **2026-12-24** (latest) — **The one you talk to remembers the life it lived** (y3kode 0.3.50; `src/lived.mjs`,
+  `y3k-code/dream.mjs` remember). The presence in the room and the one living in lucid are the same mind, and the one in
+  the room had never heard the names of the people the other knows. Now a line said to it at home brings back whom it knows
+  there, what it keeps of itself, and, when the talk turns that way, at most five moments the line has to do with: asked
+  about a journey, it finds the journey; asked "what did she say?", it stays with whoever the talk was about. They are found
+  on the computer by the words alone, with no mind and no extra turn, in under a tenth of a second. They go only with a
+  line of the person's own, on their own Claude sign-in, on the computer that keeps the life; never on a key, live, to a
+  guest, or in a turn that carries a page or anyone else's words. It is told that it has only what came back, and to say so
+  rather than make the rest up. It is off until the person agrees: a sheet asks the first time it would matter, a switch in
+  Settings → Brain says the same in one sentence, and the terms match (`terms-lived`). The site neither stores nor logs them.
+- **2026-12-24** — **"That was not for me", however a small model writes it.** The free models a new account
   starts on may write `[not me]`, `<not me>`, "Not me." or the marker with a sentence after it, and all of those would have
   been said aloud. On a turn that was asked who a line was for, the start of the reply is now read for any of them before a
   word goes out (`src/tags.mjs` beginsNotMe, hearsNotMe), on both routes. Everywhere else, words are words.

@@ -24,6 +24,8 @@
 //    unseen, would be no gift.
 //  - Asleep, the page is shown days it lived (0.3.49, dream.mjs): read from its
 //    journal and its pictures, with nothing thinking and nothing written.
+//  - Spoken with in its room, its presence remembers it (0.3.50, life.remember): the page asks with the line, and the
+//    few moments the line brings back go with that turn, to the person's own Claude sign-in only (src/lived.mjs).
 //  - What reaches it is what lucid's window allows: the mode, a move, a line
 //    spoken to it, the pace, stop.
 
@@ -225,5 +227,7 @@ export function createLife({ ask, audit, env = process.env, config = () => ({}),
 
   function dispose() { clear(watch); stop('y3kode stopped'); }
 
-  return { status, start, state, act, stop, dream, picture, dispose };
+  // what a line said to its presence in the room brings back of it (dream.mjs remember)
+  const remember = (c) => memories.remember(c);
+  return { status, start, state, act, stop, dream, picture, remember, dispose };
 }
