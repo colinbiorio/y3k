@@ -11,6 +11,13 @@ top, and move "(latest)" to it.*
   down, and wind chimes ring in gusts. A lantern no longer burns down what it hangs on, a post drawn alone gets a foot, and while
   its AI is at work the game says so, by name ("is building a little wooden bridge"). A smaller model, asked for a thing in the open
   world, builds it there and does not change its own form instead. Tests: `test/build-sound.test.mjs`.
+- **2026-12-25** — **A first walk through, and what it stumbled on** (`src/main.js`, `src/ask-it.mjs`, `src/game/view.js`,
+  `styles.css`). Somebody new was played from the door to the game, on a computer and at a phone's size, with a real Claude.
+  What they had the body wear before it had a mind is let go as the mind first speaks: it woke still a castle. A line typed while a
+  reply is only being read aloud ends the reading and is answered at once; it waited up to 37 seconds. In the game, chess and
+  twenty questions its last words fade as they do at home, and on the white they have a dark behind them. The message box offers
+  something to build while in the game, and the home's offers only at home. A phone is told how to walk, and the standing hint
+  says the map is behind the controls. The wall walk of `scripts/void-smoke.mjs` watches the whole leap: it looked too late.
 - **2026-12-25** — **What the coder wrote with y3k closed is not lost**
   (y3kode 0.3.62). The coder's journal line, a thing it noticed and a change to the
   checklist go to its person's page, which keeps them with their account. With no
