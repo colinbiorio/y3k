@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 
 // the painted sheets (scripts/city/paint/sheets.js), each its width and height in metres
-export const SHEET = { great: [0, 10.7, 17.2], north: [1, 8.6, 10.6], south: [2, 8.6, 10.6], heads: [3, 17, 8.5], gateSide: [4, 23.2, 30], farSide: [5, 23.2, 30], wall: [6, 21, 14], strips: [7, 12.8, 12.8], stone: [8, 6.4, 6.4], lime: [9, 6.4, 6.4], mud: [10, 1, 1], brick: [11, 1, 1], lamp: [12, 1, 1], leaf: [13, 1, 1], wash: [14, 1, 1] };
+export const SHEET = { great: [0, 10.7, 17.2], north: [1, 8.6, 10.6], south: [2, 8.6, 10.6], heads: [3, 17, 8.5], gateSide: [4, 23.2, 30], farSide: [5, 23.2, 30], wall: [6, 21, 14], strips: [7, 12.8, 12.8], stone: [8, 6.4, 6.4], mud: [10, 1, 1], brick: [11, 1, 1], lamp: [12, 1, 1], leaf: [13, 1, 1], wash: [14, 1, 1] };
 // (the last five are no sheets: stage.js reckons them where they are seen: plastered mud, bare brick, a window that is lit at
 // night, leaves, and sandstone under a white wash)
 // where each run lies in `strips` [from, to] (m up the sheet)

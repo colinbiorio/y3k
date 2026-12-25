@@ -195,6 +195,7 @@ export function createFill() {
   let grids = null; const small = [0, 1].map(() => ({ e: tex([1, 1, 1], true), d: tex([1, 1, 1], false), n: [1, 1, 1] })), H = THREE.DataUtils.toHalfFloat, use = ['In', 'Out'];
   let shown = small; const bind = (g, i) => { SHARED[`uCity${use[i]}E`].value = g.e; SHARED[`uCity${use[i]}D`].value = g.d; }; small.forEach(bind);
   const at = V3();
+  const edge = (g) => { if (g.edge) return g.edge; const [a, y, c] = g.n, w = (g.edge = new Float32Array(a * y * c)), e = (i, n, k) => Math.min(1, i / k, (n - 1 - i) / k); for (let q = 0, k = 0; q < c; q++) for (let j = 0; j < y; j++) for (let i = 0; i < a; i++, k++) { const v = Math.max(0, Math.min(e(i, a, 6), e(q, c, 5), (y - 1 - j) / 3, 1)); w[k] = v * v * (3 - 2 * v); } return w; };
   return {
     set(head) { grids = head.grids; shown = grids.map((g, i) => { SHARED[`uCity${use[i]}O`].value.set(...g.o); SHARED[`uCity${use[i]}S`].value.set(...g.s); const t = { e: tex(g.n, true), d: tex(g.n, false), n: g.n }; bind(t, i); return t; }); },
     get ready() { return !!grids; },
@@ -203,10 +204,11 @@ export function createFill() {
       if (!grids) { const s = parts.sky || [0, 0, 0], b = parts.pale || parts.dusk || [0, 0, 0]; [0.035, 0.62].forEach((k, i) => { const e = small[i].e.image.data; for (let c = 0; c < 3; c++) e[c] = H(k * s[c] + (i ? 0.1 : 0.006) * b[c]); e[3] = H(1); small[i].d.image.data.set([128, i ? 180 : 150, 128, 255]); small[i].e.needsUpdate = small[i].d.needsUpdate = true; }); return; }
       const on = Object.entries(parts).filter(([, v]) => v && v[0] + v[1] + v[2] > 0);
       grids.forEach((g, i) => {
-        const cells = g.n[0] * g.n[1] * g.n[2], E = shown[i].e.image.data, D = shown[i].d.image.data, src = on.map(([k, v]) => [g.parts[k], v]).filter(([p]) => p);
+        // (the box round the temple ends in the open: past it the last cell's light goes on for ever, so the fires' is let go of before)
+        const cells = g.n[0] * g.n[1] * g.n[2], E = shown[i].e.image.data, D = shown[i].d.image.data, src = on.map(([k, v]) => [g.parts[k], v, i && k === 'fire' ? edge(g) : null]).filter(([p]) => p);
         for (let c = 0; c < cells; c++) {
           let r = 0, gg = 0, b = 0, x = 0, y = 0, z = 0, w = 0; const j = 3 * c, q = 4 * c;
-          for (const [p, v] of src) { const er = unlog[p.e[j]] * v[0], eg = unlog[p.e[j + 1]] * v[1], eb = unlog[p.e[j + 2]] * v[2], l = 0.2126 * er + 0.7152 * eg + 0.0722 * eb; r += er; gg += eg; b += eb; w += l; x += l * p.d[j]; y += l * p.d[j + 1]; z += l * p.d[j + 2]; }
+          for (const [p, v, m] of src) { const f = m ? m[c] : 1, er = unlog[p.e[j]] * v[0] * f, eg = unlog[p.e[j + 1]] * v[1] * f, eb = unlog[p.e[j + 2]] * v[2] * f, l = 0.2126 * er + 0.7152 * eg + 0.0722 * eb; r += er; gg += eg; b += eb; w += l; x += l * p.d[j]; y += l * p.d[j + 1]; z += l * p.d[j + 2]; }
           E[q] = H(Math.min(65000, r)); E[q + 1] = H(Math.min(65000, gg)); E[q + 2] = H(Math.min(65000, b)); E[q + 3] = 15360; const k = w > 0 ? 1 / w : 0; D[q] = 128 + x * k; D[q + 1] = 128 + y * k; D[q + 2] = 128 + z * k; D[q + 3] = 255;
         }
         shown[i].e.needsUpdate = shown[i].d.needsUpdate = true;

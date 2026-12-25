@@ -18,7 +18,7 @@ import { createGods } from './gods.js';
 export const HOURS = { pale: 13.1, dusk: 14.72, night: 18.6 };
 export const instantOf = (name, now = Date.now()) => { const d = new Date(now), h = HOURS[name] ?? HOURS.pale; return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - ERA + h * 3600000; };
 const DUST = 4.5e-4;                                      // what a metre of the hall's air gives back of the Sun's light that crosses it
-const FIRE = 420;                                       // candela, a bowl of burning fat and wood
+const FIRE = 2600;                                        // candela, a bowl of burning fat and wood: some half a square metre of flame at 5,000 cd/m2 and more
 
 const PAINT_PARS = `
 uniform highp sampler2DArray uSheets; uniform highp sampler2DArray uRelief; varying vec2 vPaint; flat varying float vSheet; varying vec3 vCityAt;
@@ -59,7 +59,7 @@ function paintMaterial(U) {
       if ( vSheet > 11.5 && vSheet < 12.5 ) {          // a window: a grille of clay, dark by day, and at night a lamp behind it
         float bars = smoothstep( 0.012, 0.03, abs( fract( vPaint.x / 0.14 ) - 0.5 ) * 0.14 ); diffuseColor.rgb = vec3( 0.05, 0.037, 0.028 ) + vec3( 0.12, 0.085, 0.05 ) * ( 1.0 - bars ); totalEmissiveRadiance += vec3( 1.0, 0.43, 0.13 ) * uLamp * bars;
       } else if ( vSheet > 13.5 ) {   // sandstone under a white wash: its courses just seen, rain down it, the wash gone here and there
-        vec2 wb = vPaint / vec2( 1.9, 0.95 ); wb.x += 0.5 * mod( floor( wb.y ), 2.0 ); vec2 wf = ( 0.5 - abs( fract( wb ) - 0.5 ) ) * vec2( 1.9, 0.95 ); float joint = ( 1.0 - smoothstep( 0.006, 0.014 + px3, min( wf.x, wf.y ) ) ) * ( 1.0 - smoothstep( 0.02, 0.09, px3 ) ), run = cN( vec2( ( vCityAt.x + vCityAt.z ) * 1.7, vCityAt.y * 0.11 ) ), old = cF( grain2 * 0.42 + 6.0 ), gone = smoothstep( 0.0, 0.035, old + 0.10 * ( cF( grain2 * 3.1 ) - 0.47 ) - 0.665 );
+        vec2 wb = vPaint / vec2( 1.9, 0.95 ); wb.x += 0.5 * mod( floor( wb.y ), 2.0 ); vec2 wf = ( 0.5 - abs( fract( wb ) - 0.5 ) ) * vec2( 1.9, 0.95 ); float joint = ( 1.0 - smoothstep( 0.006, 0.014 + px3, min( wf.x, wf.y ) ) ) * ( 1.0 - smoothstep( 0.02, 0.09, px3 ) ), run = mix( cN( vec2( ( vCityAt.x + vCityAt.z ) * 1.7, vCityAt.y * 0.11 ) ), cN( grain2 * 0.6 ), 1.0 - smoothstep( 0.02, 0.10, length( vec2( dFdx( vCityAt.y ), dFdy( vCityAt.y ) ) ) / px3 ) ), old = cF( grain2 * 0.42 + 6.0 ), gone = smoothstep( 0.0, 0.035, old + 0.10 * ( cF( grain2 * 3.1 ) - 0.47 ) - 0.665 );
         diffuseColor.rgb = mix( vColor.rgb * ( 0.86 + 0.20 * run ) * ( 0.94 + 0.12 * old ), vec3( 0.60, 0.43, 0.26 ) * ( 0.9 + 0.2 * run ), gone ) * ( 1.0 - 0.3 * joint ) * ( 1.0 + 0.14 * grain3 ) * mix( vec3( 0.80, 0.74, 0.66 ), vec3( 1.0 ), smoothstep( 0.0, 1.6, vCityAt.y + run ) ); deep3 = 0.5 * joint + 0.3 * gone;
       } else if ( vSheet > 12.5 ) {   // leaves: light and dark among them, down to where one leaf is a dot
         float l1 = cN( grain2 * 5.3 ), l2 = mix( 0.5, cN( grain2 * 17.0 + 3.0 ), 1.0 - smoothstep( 0.025, 0.08, px3 ) ); diffuseColor.rgb = vColor.rgb * ( 0.36 + 0.72 * l1 + 0.86 * l2 * l2 );
@@ -166,7 +166,7 @@ export async function createCity({ renderer, lite = false, light = 'pale', own =
   scene.fog = air ? air.fog : new THREE.FogExp2(0xe8d8bc, 5e-5); if (air) scene.add(air.dome); else scene.background = new THREE.Color(0x9dbcd6);
   const sun = { uSun: { value: new THREE.Vector3(0.4, 0.5, 0.3) }, uSeaE: { value: new THREE.Vector3() }, uSeaLight: { value: new THREE.Vector4() } };
   // ---- the stone
-  let sheets = blankSheets(10), painted = false; const U = { uSheets: { value: sheets[0] }, uRelief: { value: sheets[1] }, uLamp: { value: 0 } }, paint = paintMaterial(U); mats.push(paint);
+  let sheets = blankSheets(9), painted = false; const U = { uSheets: { value: sheets[0] }, uRelief: { value: sheets[1] }, uLamp: { value: 0 } }, paint = paintMaterial(U); mats.push(paint);
   const mesh = (g, m, still = true) => { geos.push(g); const o = new THREE.Mesh(g, m); if (still) o.layers.enable(LAYER.still); o.userData.city = true; root.add(o); return o; }, many = (g, list, m, place) => { geos.push(g); const o = new THREE.InstancedMesh(g, m, list.length), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3(), S = new THREE.Vector3(); list.forEach((it, i) => { const [x, y, z, yaw, k = 1, ky = k] = place(it, i); o.setMatrixAt(i, M.compose(P.set(x, y, z), Q.setFromAxisAngle(UP, yaw), S.set(k, ky, k))); }); o.instanceMatrix.needsUpdate = true; o.computeBoundingSphere(); o.layers.enable(LAYER.still); o.userData.city = true; root.add(o); return o; };
   const stone = build(), parts = { front: mesh(stone.front.geometry(), paint), inside: mesh(stone.inside.geometry(), paint), back: mesh(stone.back.geometry(), paint) };
   const turn = (c) => ((Math.abs(c.i * 7 + c.row * 5) % 8) / 8) * Math.PI * 2 + (c.great ? 0.4 : 0.2);
@@ -190,6 +190,8 @@ export async function createCity({ renderer, lite = false, light = 'pale', own =
   let gods = null, dark = 0, seer = null, talk = null, heard = null;
   createGods({ root, lite, lamp: light3 }).then(async (g) => { if (gone) { g.dispose(); return; } gods = g; if (sheets.length && painted) g.M.sheets(sheets); if (!page) return; const [T, H] = await Promise.all([import('./speak.js'), import('./sounds.js')]); if (gone) return; talk = T.createTalk({ ...page, gods: g, light: () => name }); heard = H.createVoices(page.play); }).catch((e) => console.error('[city] its gods could not come', e));
   const lum = (v) => 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+  // at night the eye goes by the fires it is turned to, each by how large its lit wall stands in the view: or a gate with fires before it would be white from the river
+  const way = new THREE.Vector3(), seen = (camera, a, c, under) => { camera.getWorldDirection(way); const [da, dc] = toCity(way.x, way.z); let sum = 0; for (const [fa, fy, fc] of fires) { if ((fa > 14 && Math.abs(fc) < 52) !== under > 0.5) continue; const x = fa - a, y = fy - camera.position.y, z = fc - c, d = Math.hypot(x, y, z) || 1, on = (x * da + y * way.y + z * dc) / d; if (on > 0.8) sum += Math.min(1, (14 / d) ** 2) * Math.min(1, (on - 0.8) / 0.1); } return sum * (FIRE / 25) * 0.12; };
   function adoptAll() { scene.traverse((o) => { if (!o.isMesh || o.userData.city || o.userData.citySeen) return; let lit = false; for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (m && !m.transparent && m.blending === THREE.NormalBlending && (adopt(m) || m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshToonMaterial)) lit = true; if (lit) { o.userData.citySeen = true; o.layers.enable(LAYER.moving); } }); }
 
   const V = {
@@ -206,7 +208,7 @@ export async function createCity({ renderer, lite = false, light = 'pale', own =
       if (!air) sun.uSun.value.set(...toWorldDir(name)); const dir = sun.uSun.value;
       key.target.position.copy(camera.position); key.position.copy(dir).multiplyScalar(400).add(camera.position); key.target.updateMatrixWorld(); key.updateMatrixWorld();
       const S3 = L ? L.fill.map((v) => v * x) : [0.6, 0.7, 0.9], K3 = L ? L.key.direct.map((v) => v * x) : [2.4, 2.1, 1.7], alt = L ? (Math.asin(Math.max(-1, Math.min(1, dir.y))) * 180) / Math.PI : 30, night = air ? air.state.night : name === 'night' ? 1 : 0; dark = night; seer = camera;
-      const flick = 0.92 + 0.08 * Math.sin(t * 7.3) * Math.sin(t * 3.1 + 1), burn = night > 0.05 ? night * FIRE * x * flick : 0, F3 = [burn, burn * 0.55, burn * 0.21]; glow.value = night > 0.05 ? night * 14000 * x : 0; U.uLamp.value = night * 900 * x; parts.flames.visible = glow.value > 0;
+      const flick = 0.92 + 0.08 * Math.sin(t * 7.3) * Math.sin(t * 3.1 + 1), burn = night > 0.05 ? night * FIRE * x * flick : 0, F3 = [burn, burn * 0.55, burn * 0.21]; glow.value = night > 0.05 ? night * 14000 * x : 0; U.uLamp.value = night * 3200 * x; parts.flames.visible = glow.value > 0;
       // which way the Sun stood when its light off the stone was reckoned: the nearer of the two
       const part = alt > 12 ? 'pale' : 'dusk', sig = [...S3, ...K3, ...F3].map((v) => v.toPrecision(3)).join() + part;
       if (sig !== mixed && t - mixAt > (burn ? 0.09 : 0.25)) { light3.mix({ sky: S3, [part]: K3, fire: F3 }); mixed = sig; mixAt = t; }
@@ -215,7 +217,7 @@ export async function createCity({ renderer, lite = false, light = 'pale', own =
       { const [a, c] = toCity(camera.position.x, camera.position.z); statues.update(t, [a, camera.position.y, c]); const k = underRoof(a, camera.position.y, c); SHARED.uCityUnder.value = k; SHARED.uCitySun.value.copy(dir); SHARED.uCityOutside.value = Math.min(1, Math.pow(2, 1.1 - bias)); SHARED.uCityEye.value.copy(camera.position); SHARED.uCityDust.value.set(...K3).multiplyScalar(k > 0.01 && dir.y > 0.02 && !lite ? DUST * k : 0); }
       shades.update(dir, bodyAt);
       // the eye: under the roof it opens, by fires at night it closes; it takes a second or two
-      if (air) { const [a, c] = toCity(camera.position.x, camera.position.z), k = underRoof(a, camera.position.y, c), open = (lum(S3) + lum(K3) * Math.max(0, dir.y)) / x, here = Math.max(1e-7, light3.level(a, camera.position.y, c, k > 0.5) / x + (1 - k) * (lum(K3) / x) * Math.max(0, dir.y) * 0.8); level = { at: here, open, k }; const want = Math.max(-7, Math.min(7.5, -Math.log2(here / Math.max(1e-7, open)) * (here < open ? 0.72 : 0.62))); bias += (want - bias) * Math.min(1, dt * 1.6); air.bias = bias; }
+      if (air) { const [a, c] = toCity(camera.position.x, camera.position.z), k = underRoof(a, camera.position.y, c), open = (lum(S3) + lum(K3) * Math.max(0, dir.y)) / x, ahead = night > 0.05 ? night * seen(camera, a, c, k) : 0, here = Math.max(1e-7, ahead, light3.level(a, camera.position.y, c, k > 0.5) / x + (1 - k) * (lum(K3) / x) * Math.max(0, dir.y) * 0.8); level = { at: here, open, k }; const want = Math.max(-9, Math.min(7.5, -Math.log2(here / Math.max(1e-7, open)) * (here < open ? 0.72 : 0.62))) - 0.6 * night * k; bias += (want - bias) * Math.min(1, dt * 1.6); air.bias = bias; }
     },
     live(dt, t, body) { bodyAt = body.p; if (!gods) return; const e = gods.update(dt, t, body, seer, dark); talk?.step(dt, e, page.can?.() ?? true); heard?.step(dt, e, gods, body, page.yaw?.() ?? 0); },
     /** Somebody asks to speak to whoever is near: true when there is one, and the field is open. */

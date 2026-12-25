@@ -48,7 +48,9 @@ export const rams = (() => { const out = [], n = Math.floor((AVENUE.a1 - AVENUE.
 // the standing kings before the gate, and those before the temple of Ramesses III
 export const kings = [{ a: -4.2, c: -6.9, tall: 11, seat: 1.2 }, { a: -4.2, c: 6.9, tall: 11, seat: 1.2 }, { a: -33, c: 21.2, tall: 6.6, seat: 0.8, turn: 1 }, { a: -15.6, c: 21.2, tall: 6.6, seat: 0.8, turn: 1 }];
 // fires, lit at night: [a, height, c]
-export const fires = [[-6.6, 1.5, -11.2], [-6.6, 1.5, 11.2], [18.2, 1.5, -3.2], [18.2, 1.5, 3.2], [40.6, 1.5, -9.3], [40.6, 1.5, 9.3], [62.6, 1.5, -3.2], [62.6, 1.5, 3.2], [40.6, 1.5, -25.2], [40.6, 1.5, 25.2]];
+export const fires = [[-6.6, 1.5, -11.2], [-6.6, 1.5, 11.2], [18.2, 1.5, -3.2], [18.2, 1.5, 3.2], [40.6, 1.5, -9.3], [40.6, 1.5, 9.3], [62.6, 1.5, -3.2], [62.6, 1.5, 3.2], [40.6, 1.5, -25.2], [40.6, 1.5, 25.2],
+  // along the way, each between two rams, and on the landing
+  ...[-153.25, -123.15, -93.05, -62.95, -32.85].flatMap((a) => [[a, 1.5, -7.7], [a, 1.5, 7.7]]), [-175.4, 2.4, -4.4], [-175.4, 2.4, 4.4]];
 
 // ---- walls and floors, as boxes in the city's frame ({ x0, x1: a; z0, z1: c; y0, y1 }): all a body meets
 const box = (x0, x1, z0, z1, y0, y1, k = '') => ({ x0, x1, z0, z1, y0, y1, k });

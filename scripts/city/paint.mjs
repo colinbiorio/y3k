@@ -7,7 +7,7 @@ import { createServer } from 'node:http'; import { readFile, writeFile, mkdir } 
 const ROOT = new URL('../../', import.meta.url).pathname, [out, ...rest] = process.argv.slice(2), pack = rest.includes('--pack'), only = rest.filter((a) => !a.startsWith('--'));
 if (!out) { console.error('where to? node scripts/city/paint.mjs <folder> [sheet …] [--pack]'); process.exit(1); }
 await mkdir(out, { recursive: true });
-const NAMES = ['great', 'north', 'south', 'heads', 'gateSide', 'farSide', 'wall', 'strips', 'stone', 'lime'], want = only.length ? only : pack ? [] : NAMES;
+const NAMES = ['great', 'north', 'south', 'heads', 'gateSide', 'farSide', 'wall', 'strips', 'stone'], want = only.length ? only : pack ? [] : NAMES;
 if (want.length) {
   // PW: a file beside whose node_modules Playwright lives; CHROME: a Chrome to use instead of Playwright's own
   const need = createRequire(process.env.PW || join(ROOT, 'package.json')); let pw; try { pw = need('playwright'); } catch { pw = need('playwright-core'); }
@@ -25,6 +25,9 @@ if (pack) {
   for (const n of NAMES) for (const k of 'ch') if (!existsSync(join(out, `${n}-${k}.png`))) { console.error('not drawn yet: ' + n); process.exit(1); }
   const to = join(ROOT, 'src/game/city/art'); await mkdir(to, { recursive: true });
   const run = (args) => new Promise((ok, no) => { const c = spawn('basisu', args, { stdio: ['ignore', 'ignore', 'inherit'] }); c.on('exit', (e) => (e ? no(new Error('basisu ' + e)) : ok())); });
-  await run(['-tex_array', '-etc1s', '-q', '200', '-comp_level', '1', '-srgb', '-mipmap', '-y_flip', '-ktx2', '-quiet', '-output_file', join(to, 'colour.ktx2'), ...NAMES.map((n) => join(out, n + '-c.png'))]);
-  await run(['-tex_array', '-etc1s', '-q', '160', '-comp_level', '1', '-linear', '-mip_linear', '-mipmap', '-y_flip', '-ktx2', '-quiet', '-output_file', join(to, 'relief.ktx2'), ...NAMES.map((n) => join(out, n + '-h.png'))]);
+  // each twice: as it was drawn, and at half the size for a phone (maps.js, lite)
+  for (const [tail, small] of [['', []], ['-lite', ['-resample', '1024', '1024']]]) {
+    await run(['-tex_array', '-etc1s', '-q', '200', '-comp_level', '1', '-srgb', '-mipmap', '-y_flip', ...small, '-ktx2', '-quiet', '-output_file', join(to, `colour${tail}.ktx2`), ...NAMES.map((n) => join(out, n + '-c.png'))]);
+    await run(['-tex_array', '-etc1s', '-q', '160', '-comp_level', '1', '-linear', '-mip_linear', '-mipmap', '-y_flip', ...small, '-ktx2', '-quiet', '-output_file', join(to, `relief${tail}.ktx2`), ...NAMES.map((n) => join(out, n + '-h.png'))]);
+  }
 }

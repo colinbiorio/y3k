@@ -96,12 +96,6 @@ const jobs = {
   },
   // sandstone in courses, bare; it stands beside itself every way
   stone() { const w = 6.4, S = sheet({ w, h: w, px: 2048, py: 2048, ground: '#d8b98a' }); mottled(S, 1.6, 0.8, 0.16); return finish(S, { deep: 0, joints: [0.8, 1.6, 0.016], wear: 0.3, brush: 1.6, seed: 31 }); },
-  // mud brick under its lime wash, worn through at the foot of nothing: brick shows where it has flaked
-  lime() {
-    const w = 6.4, S = sheet({ w, h: w, px: 2048, py: 2048, ground: '#efe4cf' }), n = 2048, im = S.col.getImageData(0, 0, n, n), c = im.data, cut = S.cut.getImageData(0, 0, n, n), k = cut.data;
-    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const X = x / n, Y = y / n, a = wrapped(X * 7, Y * 7, 7, 7) * 0.55 + wrapped(X * 19, Y * 19, 19, 19) * 0.3 + wrapped(X * 61, Y * 61, 61, 61) * 0.15; if (a > 0.655) { const i = 4 * (y * n + x), row = Math.floor(Y * 64), u = X * 21 + (row % 2) * 0.5, v = wrapped(Math.floor(u) * 1.7, row * 1.3, 64, 64), seam = Math.min(u % 1, 1 - (u % 1)) < 0.04 || (Y * 64) % 1 < 0.12; const s = seam ? 0.72 : 0.9 + 0.2 * v; c[i] = 150 * s; c[i + 1] = 116 * s; c[i + 2] = 82 * s; k[i] = 200; } }
-    S.col.putImageData(im, 0, 0); S.cut.putImageData(cut, 0, 0); return finish(S, { deep: 0.012, bevel: 0.2, wear: 0.35, brush: 1.2, seed: 37 });
-  },
 };
 function mottled(S, cl, ch, k) { const n = S.w / cl, m = S.h / ch; for (let j = 0; j < m; j++) for (let i = 0; i < n + 1; i++) { const v = wrapped(i * 1.37 + j * 2.11, j * 3.7, 97, 89) - 0.5; S.col.fillStyle = v > 0 ? `rgba(245,222,180,${v * k * 5})` : `rgba(120,78,46,${-v * k * 4})`; S.col.fillRect(i * cl - (j % 2) * cl * 0.5, j * ch, cl, ch); } }
 function small(names, raised, seed, second, gift) {      // the lesser columns: 8.6 round, 10.6 up to the bud
