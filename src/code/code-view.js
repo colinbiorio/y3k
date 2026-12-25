@@ -3757,7 +3757,19 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   const files = () => attachments.filter((a) => a.kind === 'file');
   const EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp' };
   const pictureName = (file, type) => `${String(file?.name || '').replace(/\.[^.]*$/, '') || 'picture'}.${EXT[type] || 'png'}`;
-  async function addImage(file) {
+  // IN THE ORDER THEY WERE PICKED (25 Dec 2026). Several picked, pasted or dropped at once are each read on their own,
+  // and joined the message as each finished: a small picture ahead of a large one picked before it. Since y3kode
+  // 0.3.65 a message's pictures are drawn in the person's own words, so their order is seen. Each takes its number as
+  // it is picked (addAny), and joins before any picked after it, however long it took to read.
+  let picked = 0;
+  function attach(a, seq) {
+    const at = attachments.findIndex((b) => b.seq > seq);
+    attachments.splice(at < 0 ? attachments.length : at, 0, { ...a, seq });
+    attachVer++;
+    renderDock();
+    redrawHome();
+  }
+  async function addImage(file, seq) {
     // (a picture dragged from a Firefox page into Chrome can come as a file of no bytes: Mozilla's bug 1812611)
     if (!file.size) { toast(`${file.name || 'that picture'} is empty`); return; }
     let pic = file;
@@ -3773,10 +3785,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     const reader = new FileReader();
     reader.onload = () => {
       const url = String(reader.result);
-      attachments.push({ kind: 'image', url, mediaType: pic.type, data: url.split(',')[1], name: pictureName(file, pic.type), size: pic.size || 0 });
-      attachVer++;
-      renderDock();
-      redrawHome();
+      attach({ kind: 'image', url, mediaType: pic.type, data: url.split(',')[1], name: pictureName(file, pic.type), size: pic.size || 0 }, seq);
     };
     reader.readAsDataURL(pic);
   }
@@ -3790,19 +3799,17 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   const FILE_ENGINE = '0.3.14';
   const FILE_MAX = 10 * 1024 * 1024;
   function addAny(file) {
-    if (/^image\//.test(file.type || '')) return addImage(file);
-    return addFile(file);
+    const seq = ++picked;
+    if (/^image\//.test(file.type || '')) return addImage(file, seq);
+    return addFile(file, seq);
   }
-  function addFile(file) {
+  function addFile(file, seq) {
     if ((file.size || 0) > FILE_MAX) { toast(`${file.name || 'that file'} is too large (10 MB at most)`); return; }
     if (!file.size) { toast(`${file.name || 'that file'} is empty`); return; }
     const reader = new FileReader();
     reader.onload = () => {
       const url = String(reader.result);
-      attachments.push({ kind: 'file', name: file.name || 'file', size: file.size || 0, mediaType: file.type || 'application/octet-stream', data: url.split(',')[1] || '' });
-      attachVer++;
-      renderDock();
-      redrawHome();
+      attach({ kind: 'file', name: file.name || 'file', size: file.size || 0, mediaType: file.type || 'application/octet-stream', data: url.split(',')[1] || '' }, seq);
     };
     reader.readAsDataURL(file);
   }

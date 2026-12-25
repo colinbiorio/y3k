@@ -5,7 +5,12 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **The show in the sky stays in sight** (`styles.css`). The page steps back a few seconds into a flow, and in the game
+- **2026-12-25** (latest) — **Pictures keep the order you picked them in, in kode** (`src/code/code-view.js`). Several pictures
+  or files picked, pasted or dropped at once were each read on their own and joined the message as each finished, so a
+  small one could land ahead of a large one picked before it. Now that a message's pictures are drawn in your own words
+  that order is seen: each joins before any picked after it, however long it took to read. The page only: no update of
+  y3kode is needed. Test: `test/kode-drop.test.mjs`.
+- **2026-12-25** — **The show in the sky stays in sight** (`styles.css`). The page steps back a few seconds into a flow, and in the game
   it stepped the game back too: the picture went, and the still orb behind it was all that was left. The game's own picture hangs on the
   page itself, not in the home panel. Test: `test/drones.test.mjs`.
 - **2026-12-25** — **Your own pictures are drawn in your own words in kode** (y3kode 0.3.65). A picture put in a message

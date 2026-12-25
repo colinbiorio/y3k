@@ -485,6 +485,9 @@ the same rule for who is given one. The message's own event names them
 - **Those past the eighth are counted** under the rest ("and 3 more images").
   Pictures saved as files past a message's budget (below) are named in the
   message's words, as before.
+- **In the order they were picked.** Several picked, pasted or dropped at once
+  are each read on their own, a large one longer than a small one: each joins
+  the message before any picked after it (`code-view.js` `attach`).
 - **One that is no longer kept is said in words.** The oldest go first, the
   coder's and the person's alike, and the conversation says so where it stood.
 - **Never for a line the room or the switch sent**, nor for the presence's
