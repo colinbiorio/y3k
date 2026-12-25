@@ -15,6 +15,9 @@ import { RING, ringStrip } from '../solar/globes.js';
 import { when } from '../solar/clock.js';
 import { createSol } from '../space/sol.mjs';
 import { groundWay } from '../space/way.mjs';
+import { covered } from '../space/events.mjs';
+import { AU, toAxes } from '../space/sol.mjs';
+import { equatorialToEcliptic } from '../solar/ephemeris.js';
 import { WORLDS, worldAt } from './recipe.mjs';
 import { TALL } from './ground.js';
 
@@ -23,14 +26,14 @@ const mapOf = (id) => (id === 'earth' ? { url: '../space/maps/earth.jpg', rho: 1
 /** the colours of a world round a place, as numbers (../earth/lay.mjs tintAt), and what a full white in them reflects */
 export async function groundTint(body, lat, lon) { const M = mapOf(body); if (!M) return { tint: null, rho: 1 }; return { tint: await tintFor(lat, lon, M.url, Math.min(40, 300000 / (WORLDS[body].R * Math.PI / 180))), rho: M.rho }; }
 
-const SKY = `varying vec3 vDir; uniform vec3 uZenith, uHorizon, uDusk, uSun, uSunCol; uniform float uStars, uAir, uDip, uSunR, uDay;
+const SKY = `varying vec3 vDir; uniform vec3 uZenith, uHorizon, uDusk, uSun, uSunCol; uniform float uStars, uAir, uDip, uSunR, uDay, uOpen;
 float h1(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 void main() {
   vec3 d = normalize(vDir); float up = d.y + uDip, u = max(up, 0.0), s = max(dot(d, uSun), 0.0), a = acos(min(s, 1.0));
   vec3 c = mix(uHorizon, uZenith, pow(u, 0.5)) * uAir * uDay;
   c += uDusk * uAir * (pow(s, 26.0) * 0.8 + pow(s, 6.0) * 0.16) * smoothstep(-0.28, 0.02, uSun.y);         // about the Sun the dust scatters forward, and on Mars that light is blue
   float seen = smoothstep(-0.004, 0.0, up);
-  c += uSunCol * (smoothstep(uSunR * 1.06, uSunR * 0.94, a) * 40.0 + exp(-a / (uSunR * 1.6)) * 1.6 + exp(-a * 26.0) * 0.10) * seen;
+  c += uSunCol * (smoothstep(uSunR * 1.06, uSunR * 0.94, a) * 40.0 + (exp(-a / (uSunR * 1.6)) * 1.6 + exp(-a * 26.0) * 0.10) * uOpen) * seen;
   vec3 q = floor(d * 460.0); float st = h1(q), big = h1(q + 5.0); c += uStars * mix(vec3(1.0, 0.86, 0.72), vec3(0.76, 0.86, 1.0), h1(q + 3.0)) * smoothstep(0.9962, 1.0, st) * (0.25 + 1.6 * big * big * big) * smoothstep(0.0, 0.02, up);
   gl_FragColor = vec4(c, 1.0);
   #include <tonemapping_fragment>
@@ -41,7 +44,7 @@ void main() {
 export function createWorldLand({ renderer, lite = false, light = 'pale', ground, survey, tint, rho, over = null }) {
   const id = ground.world, B = worldAt(id), HUE = B.hue || [1, 1, 1], CLEAR = 1 - (B.thick || 0), HIGH = B.high || 11000, BEND = 1 / (2 * B.R), scene = new THREE.Scene(), geos = [], mats = [], time = { value: 0 }, drops = createDrops(DROPS), phone = !!globalThis.matchMedia?.('(pointer: coarse)')?.matches && Math.min(globalThis.screen?.width || 1e4, globalThis.screen?.height || 1e4) < 900; lite ||= phone;
   const V3 = (v = [0, 0, 0]) => ({ value: new THREE.Vector3(...v) }), C3 = (v = [0, 0, 0]) => ({ value: new THREE.Color(...v) });
-  const U = { uTime: time, uZenith: C3(B.zenith), uHorizon: C3(B.sky), uDusk: C3(B.dusk), uSun: V3([0, 1, 0]), uSunCol: C3([1, 0.97, 0.92].map((v, i) => v * HUE[i] * CLEAR ** 3)), uStars: { value: 0 }, uAir: { value: B.air ? 1 : 0 }, uDip: { value: 0 }, uSunR: { value: 0.00465 }, uDay: { value: 1 }, uEye: V3(), uCol: { value: null }, uSurf: { value: null }, uMaps: { value: 0 }, uWind: { value: B.wind ?? (B.air ? 1 : 0) }, uPits: { value: B.pits ?? 1 } };
+  const U = { uTime: time, uZenith: C3(B.zenith), uHorizon: C3(B.sky), uDusk: C3(B.dusk), uSun: V3([0, 1, 0]), uSunCol: C3([1, 0.97, 0.92].map((v, i) => v * HUE[i] * CLEAR ** 3)), uStars: { value: 0 }, uAir: { value: B.air ? 1 : 0 }, uDip: { value: 0 }, uSunR: { value: 0.00465 }, uDay: { value: 1 }, uOpen: { value: 1 }, uEye: V3(), uCol: { value: null }, uSurf: { value: null }, uMaps: { value: 0 }, uWind: { value: B.wind ?? (B.air ? 1 : 0) }, uPits: { value: B.pits ?? 1 } };
   const skyGeo = new THREE.IcosahedronGeometry(1, 5), skyMat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: SKY_VERT, fragmentShader: SKY, side: THREE.BackSide, depthWrite: false, fog: false }); geos.push(skyGeo); mats.push(skyMat);
   const dome = new THREE.Mesh(skyGeo, skyMat); dome.frustumCulled = false; dome.renderOrder = -10; dome.scale.setScalar(1000); scene.add(dome);
   const key = new THREE.DirectionalLight(0xffffff, 3), fill = new THREE.HemisphereLight(0xffffff, 0x444444, 0.1), shine = new THREE.DirectionalLight(0xc8dcff, 0); scene.add(key, key.target, fill, shine, shine.target); scene.fog = B.air ? new THREE.FogExp2(0xffffff, B.fog) : null;
@@ -128,12 +131,12 @@ export function createWorldLand({ renderer, lite = false, light = 'pale', ground
   }
 
   // ---- the sky's own bodies: the Sun's way, and every world wide enough to be seen as more than a point
-  const sys = over ? over.sys : createSol(), self = over ? over.id : id, hung = new Map(), ballGeo = new THREE.SphereGeometry(1, 48, 32), W3 = new THREE.Vector3(); geos.push(ballGeo); let skyT = -1e9, sunUp = 1, glow = 0;
+  const sys = over ? over.sys : createSol(), self = over ? over.id : id, hung = new Map(), ballGeo = new THREE.SphereGeometry(1, 48, 32), W3 = new THREE.Vector3(); geos.push(ballGeo); let skyT = -1e9, sunUp = 1, glow = 0, ringed = 0;
   const loader = new THREE.TextureLoader(), white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); white.needsUpdate = true; geos.push(white);
   function ball(b) {
-    let o = hung.get(b.id); if (o) return o; const M = over ? null : mapOf(b.id), bare = !over && !M && GLOBE_MAPS[b.id]?.rhoMean, u = { uHue: V3(bare || [1, 1, 1]), uMap: { value: white }, uRho: { value: M ? M.rho : 1 }, uTurn: { value: new THREE.Matrix3() }, uTo: V3(), uFade: { value: CLEAR ** 2 }, uHorizon: U.uHorizon, uK: { value: 5 } };
+    let o = hung.get(b.id); if (o) return o; const M = over ? null : mapOf(b.id), bare = !over && !M && GLOBE_MAPS[b.id]?.rhoMean, u = { uHue: V3(bare || [1, 1, 1]), uMap: { value: white }, uRho: { value: M ? M.rho : 1 }, uTurn: { value: new THREE.Matrix3() }, uTo: V3(), uFade: { value: CLEAR ** 2 }, uHorizon: U.uHorizon, uK: { value: 5 }, uRing: { value: 0 }, uAt: V3([0, 1, 0]) };
     const m = new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, fog: false, vertexShader: 'varying vec3 vN; void main() { vN = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position.z = gl_Position.w * 0.99999; }',
-      fragmentShader: 'varying vec3 vN; uniform sampler2D uMap; uniform float uRho, uFade, uK; uniform mat3 uTurn; uniform vec3 uTo, uHue; void main() { vec3 n = normalize(vN), q = uTurn * n; vec2 uv = vec2(atan(q.y, q.x) / 6.2831853 + 0.5, asin(clamp(q.z, -1.0, 1.0)) / 3.14159265 + 0.5); vec3 c = textureLod(uMap, uv, 1.0).rgb * uHue * uRho * (max(dot(n, uTo), 0.0) * uK + 0.004); gl_FragColor = vec4(c, uFade);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' });
+      fragmentShader: 'varying vec3 vN; uniform sampler2D uMap; uniform float uRho, uFade, uK, uRing; uniform mat3 uTurn; uniform vec3 uTo, uHue, uAt; void main() { vec3 n = normalize(vN), q = uTurn * n; vec2 uv = vec2(atan(q.y, q.x) / 6.2831853 + 0.5, asin(clamp(q.z, -1.0, 1.0)) / 3.14159265 + 0.5); vec3 c = textureLod(uMap, uv, 1.0).rgb * uHue * uRho * (max(dot(n, uTo), 0.0) * uK + 0.004); { float e = 1.0 - max(-dot(n, uAt), 0.0), side = 0.55 + 0.45 * dot(normalize(n - uAt * dot(n, uAt) + 1e-5), normalize(uTo - uAt * dot(uTo, uAt) + 1e-5)); c += uRing * side * (vec3(1.0, 0.30, 0.08) * pow(e, 5.0) * 1.6 + vec3(1.0, 0.62, 0.32) * pow(e, 14.0) * 5.0); } gl_FragColor = vec4(c, uFade);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' });
     mats.push(m); const mesh = new THREE.Mesh(ballGeo, m); mesh.frustumCulled = false; mesh.renderOrder = -9; mesh.visible = false; mesh.userData.world = true; dome.add(mesh); o = { mesh, u }; if (over) { over.face(b.id, (t) => { if (dead) return t.dispose(); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; u.uMap.value = t; geos.push(t); }); if (b.look.ring) o.rings = ringsOf(b); } else if (b.id === 'saturn') o.rings = ringsOf(b); hung.set(b.id, o);
     if (M) loader.load(new URL(M.url, import.meta.url).href, (t) => { if (dead) return t.dispose(); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4; u.uMap.value = t; geos.push(t); }); return o;
   }
@@ -150,24 +153,29 @@ export function createWorldLand({ renderer, lite = false, light = 'pale', ground
     if (now - skyT < 2000) return; skyT = now; sys.update(when()); const me = sys.by[self], f = sys.turn(me), [lat, lon] = ground.frame.from(bodyAt[0], bodyAt[2]), G = groundWay(f, lat, lon), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
     // (the ways are the anchor's: x east and z south there)
     const H = groundWay(f, ground.frame.lat, ground.frame.lon), here = me.at.map((x, i) => x + G.up[i] * me.r), way = (v) => { const l = Math.hypot(...v); return [dot(v, H.east) / l, dot(v, H.up) / l, -dot(v, H.north) / l]; };
-    const sun = way(here.map((x) => -x)), dist = Math.hypot(...here); U.uSun.value.set(...sun).normalize(); U.uSunR.value = sys.star.r / dist; sunUp = me.parent === 'sun' ? 1 : me.sun; glow = 0; for (const o of hung.values()) { o.mesh.visible = false; if (o.rings) for (const r of o.rings) r.visible = false; }
+    const sun = way(here.map((x) => -x)), dist = Math.hypot(...here); U.uSun.value.set(...sun).normalize(); U.uSunR.value = sys.star.r / dist; ringed = 0; { let hid = 0; for (const b of sys.list) { if (b === me || b === sys.star || b.comet) continue; const v = b.at.map((x, i) => x - here[i]), d = Math.hypot(...v); if (d > dist) continue; const c = -dot(v, here) / (d * dist); if (c < 0.6) continue; const h = covered(sys.star.r / dist, Math.asin(Math.min(1, b.r / d)), Math.acos(Math.min(1, c))); if (h > hid) hid = h; if (b.id === 'earth') ringed = h; } sunUp = 1 - hid; U.uOpen.value = 0.12 + 0.88 * sunUp; } glow = 0; for (const o of hung.values()) { o.mesh.visible = false; if (o.rings) for (const r of o.rings) r.visible = false; }
     for (const b of sys.list) {
       if (b === me || b === sys.star) continue; const v = b.at.map((x, i) => x - here[i]), d = Math.hypot(...v), a = b.r / d; if (a < 0.0012) continue; const w = way(v), o = ball(b); o.mesh.visible = true; o.mesh.position.set(...w); o.mesh.scale.setScalar(Math.tan(Math.asin(Math.min(0.99, a))));
       // its own axes, seen from this ground's: n (here) -> the sky's -> the body's
       const T = sys.turn(b), col = [H.east, H.up, H.north.map((x) => -x)], m = []; for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) m.push(T[3 * r] * col[c][0] + T[3 * r + 1] * col[c][1] + T[3 * r + 2] * col[c][2]); o.u.uTurn.value.set(...m);
       // flattened by its turning: Saturn by a tenth
       if (b.radii && b.radii[2] < b.radii[0] * 0.99 && b.giant) { const q = o.mesh.scale.x, f = 1 - b.radii[2] / b.radii[0], z = [m[6], m[7], m[8]]; o.mesh.matrixAutoUpdate = false; o.mesh.matrix.set(q * (1 - f * z[0] * z[0]), -q * f * z[0] * z[1], -q * f * z[0] * z[2], w[0], -q * f * z[1] * z[0], q * (1 - f * z[1] * z[1]), -q * f * z[1] * z[2], w[1], -q * f * z[2] * z[0], -q * f * z[2] * z[1], q * (1 - f * z[2] * z[2]), w[2], 0, 0, 0, 1); o.mesh.matrixWorldNeedsUpdate = true; }
-      const s = way(b.at.map((x) => -x)); o.u.uTo.value.set(...s); o.u.uK.value = b.id === 'earth' ? 7 : 5;
+      const s = way(b.at.map((x) => -x)); o.u.uTo.value.set(...s); o.u.uK.value = b.id === 'earth' ? 7 : 5; o.u.uAt.value.set(...w); o.u.uRing.value = b.id === 'earth' ? ringed : 0;
       if (o.rings) for (const r of o.rings) { const k = o.mesh.scale.x, ax = [0, 1, 2].map((c) => [0, 1, 2].map((q) => T[3 * c] * col[q][0] + T[3 * c + 1] * col[q][1] + T[3 * c + 2] * col[q][2])); r.matrix.makeBasis(new THREE.Vector3(...ax[0]), new THREE.Vector3(...ax[1]), new THREE.Vector3(...ax[2])).scale(new THREE.Vector3(k, k, k)).setPosition(...w); r.matrixWorldNeedsUpdate = true; r.visible = true; r.material.uniforms.uTo.value.set(...s); r.material.uniforms.uAt.value.set(...w); const up = ax[2][0] * s[0] + ax[2][1] * s[1] + ax[2][2] * s[2], eye = -(ax[2][0] * w[0] + ax[2][1] * w[1] + ax[2][2] * w[2]); r.material.uniforms.uFace.value = Math.min(1, Math.abs(up) * 3) * (up * eye > 0 ? 1 : 0.35); }
       if (w[1] > 0) { const lit = (1 - dot(w, s)) / 2, k = lit * a * a * 1200; if (k > glow) { glow = k; shine.position.set(...w); } } 
     }
   }
+  // the stars and the planets themselves (../space/heavens.js), the same ones the Earth has: they come when the ground is there
+  let points = null, starry = 0; const E3 = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map((v) => toAxes(equatorialToEcliptic(v))), H0 = { mercury: -0.6, venus: -4.4, mars: -1.5, jupiter: -9.4, saturn: -8.9, earth: -3.99 };
+  const abroad = () => { const me = sys.by[self], G = groundWay(sys.turn(me), ground.frame.lat, ground.frame.lon), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], rows = [G.east, G.up, G.north.map((x) => -x)];
+    return { amt: starry, turn: rows.flatMap((r) => E3.map((e) => dot(r, e))), list: Object.entries(H0).map(([k, m]) => { const b = sys.by[k], v = b.at.map((x, i) => x - me.at[i]), d = Math.hypot(...v), r = Math.hypot(...b.at), c = d > 0 ? dot(v, b.at) / (d * r) : 1; return [rows.map((w) => dot(w, v) / (d || 1)), b === me || b.r / d > 0.0012 ? 40 : m + 5 * Math.log10(r * d / AU ** 2) - 2.5 * Math.log10(Math.max(0.02, (1 + c) / 2))]; }) }; };
+  if (!over) import('../space/heavens.js').then((m) => { if (!dead) points = m.createHeavens({ scene, abroad }); }).catch((e) => console.error('[worlds] the stars could not be hung', e));
   function daylight() {
     const y = U.uSun.value.y, up = Math.max(0, Math.min(1, (y + U.uDip.value + 0.006) / 0.012)) * sunUp, day = B.air ? Math.max(0, Math.min(1, (y + 0.2) / 0.32)) : up; U.uDay.value = 0.012 + 0.988 * day * day;
     if (B.sea) { const k = Math.max(0.12, 1 - Math.max(0, y) / 0.32); U.uDusk.value.setRGB(...B.dusk).multiplyScalar(k); }          // blue air is red only about a low sun
     const low = B.air ? Math.max(0, 1 - y / 0.25) : 0; key.color.setRGB(HUE[0], (0.965 - 0.16 * low) * HUE[1], (0.91 - 0.34 * low) * HUE[2]); key.intensity = (B.air ? 2.7 * (1 - 0.6 * low) * CLEAR : 3.3) * up * indoor; key.castShadow = up > 0 && close;
     // by night one sees by the stars and by whatever world hangs there, with eyes that have opened to it
-    shine.intensity = Math.min(0.9, glow * 1.6) * (1 - 0.9 * day) * indoor; fill.intensity = (B.air ? 0.55 + (0.5 + 1.1 * (1 - CLEAR)) * day : 0.75 - 0.6 * up) * indoor; fill.color.setRGB(...(B.air && day > 0.05 ? B.sky.map((x) => x * 1.9) : [0.72, 0.8, 1])); fill.groundColor.setRGB(...((over || B.thick) && B.air ? B.sky.map((v) => v * 0.5) : B.air ? [0.36, 0.22, 0.13] : [0.42, 0.40, 0.37])); U.uStars.value = B.air ? 0.85 * (1 - day) ** 3 * CLEAR ** 2 : 0.9 - 0.62 * up;
+    shine.intensity = Math.min(0.9, glow * 1.6) * (1 - 0.9 * day) * indoor; fill.intensity = (B.air ? 0.55 + (0.5 + 1.1 * (1 - CLEAR)) * day : 0.75 - 0.6 * up) * indoor; fill.color.setRGB(...(ringed > 0.9 ? [1, 0.36, 0.16] : B.air && day > 0.05 ? B.sky.map((x) => x * 1.9) : [0.72, 0.8, 1])); fill.groundColor.setRGB(...((over || B.thick) && B.air ? B.sky.map((v) => v * 0.5) : B.air ? [0.36, 0.22, 0.13] : [0.42, 0.40, 0.37])); U.uStars.value = B.air ? 0.85 * (1 - day) ** 3 * CLEAR ** 2 : 0.9 - 0.62 * up;
     if (scene.fog) scene.fog.color.setRGB(...B.sky).multiplyScalar(U.uDay.value);
     if (B.sea) { const k = U.uAir.value * U.uDay.value; SEA.uZenith.value.copy(U.uZenith.value).multiplyScalar(k); SEA.uHorizon.value.copy(U.uHorizon.value).multiplyScalar(k); SEA.uSunCol.value.copy(U.uSunCol.value).multiplyScalar(up); }
   }
@@ -187,11 +195,11 @@ export function createWorldLand({ renderer, lite = false, light = 'pale', ground
       time.value = t; dust?.update(t, renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360))); const p = camera.position, high = Math.max(1, p.y - Math.max(B.sea ? 0 : -1e9, ground.height(p.x, p.z))), now = performance.now(), above = Math.max(0, p.y - ground.lift); if (worker && now - sent > 120) { sent = now; worker.postMessage({ x: p.x, z: p.z, high }); }
       close = high < 260; U.uDip.value = Math.sqrt(2 * high / B.R); if (B.air) { U.uAir.value = Math.exp(-above / HIGH); scene.fog.density = B.fog * Math.exp(-above / HIGH); }
       const near = high < 30 ? 0.1 : Math.min(2, 0.1 + (high - 30) * 0.004); if (Math.abs(near - camera.near) > 0.02) { camera.near = near; camera.updateProjectionMatrix(); }
-      heavens(now); daylight(); U.uEye.value.copy(p); dome.position.copy(p); if (high < 900) strew(p.x, p.z);
+      heavens(now); daylight(); if (points) { starry = U.uStars.value; U.uStars.value = 0; points.step({ camera, px: renderer.getPixelRatio() }); } U.uEye.value.copy(p); dome.position.copy(p); if (high < 900) strew(p.x, p.z);
       const b = bodyAt, tx = key.shadow.camera.right * 2 / key.shadow.mapSize.x, X = Math.round(b[0] / tx) * tx, Z = Math.round(b[2] / tx) * tx; key.target.position.set(X, b[1], Z); key.position.copy(U.uSun.value).multiplyScalar(450).add(key.target.position);
       if (adoptN++ % 20 === 0) adopt();
     },
     live(dt, t, body) { bodyAt = body.p; },
-    dispose() { dead = true; dust?.dispose(); worker?.terminate(); key.shadow.map?.dispose(); key.dispose(); for (const r of rings) { r.g.dispose(); r.sg?.dispose(); } for (const h of heaps) for (const m of h.m) m.dispose(); for (const g of geos) g.dispose(); for (const m of mats) m.dispose(); [renderer.shadowMap.enabled, renderer.shadowMap.type] = wasShadow; },
+    dispose() { dead = true; points?.dispose(); dust?.dispose(); worker?.terminate(); key.shadow.map?.dispose(); key.dispose(); for (const r of rings) { r.g.dispose(); r.sg?.dispose(); } for (const h of heaps) for (const m of h.m) m.dispose(); for (const g of geos) g.dispose(); for (const m of mats) m.dispose(); [renderer.shadowMap.enabled, renderer.shadowMap.type] = wasShadow; },
   };
 }
