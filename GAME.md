@@ -204,7 +204,8 @@ The world had been silent since it began. [`src/game/sound.js`](src/game/sound.j
   when it turns one.
 - **Made in the browser**: a few waves and one stretch of noise; nothing is downloaded. At most 24 parts at once.
 - **It gives way**: down to under a third while the person or their AI speaks; none while a sheet is open over the game,
-  the page is out of sight, or the game is closed. On and off are under the controls (M), and kept.
+  the page is out of sight, or the game is closed. On and off are under the controls (M), and it is one switch with
+  the sound of the places an AI lives in (`src/heard.mjs`; Settings, Room, "The world can be heard").
 - **Measured, not listened to**: each sound was rendered alone and its loudness, side and pitch read (the beach about
   -30 dBFS, a step's peak -18, the loudest blast -11). Nobody has yet heard it with their ears; that is for Colin.
 - Not yet: the birds; ships' engines; the voice of a place's own light; echoes indoors; tried beside an open microphone.

@@ -57,8 +57,10 @@ import { createWaitChip } from './wait-chip.js';
 import { createHoloPlayer } from './holo-player.js';
 import { createHoloFlow } from './holo-flow.js';
 import { createPlaces } from './places.js';
+import { createPlaceSound } from './place-sound.js';
 import { createFirst } from './first.mjs';
 import { tellOnce } from './way-back.js';
+import { createAsks } from './ask-it.mjs';
 import { createNaming } from './naming.mjs';
 import { createLeftWord } from './left.mjs';
 import { getRank } from './code/voice.js';
@@ -2335,7 +2337,7 @@ async function runReply(call, onSettled, { wake = false, unasked = false, asked 
     cutIn.begin({
       firm, later: (line) => { showCaption(line, 'you'); queueMessage(line, null, false); },   // (it broke in on them: mayCut)
       saying: () => speaker.saying(),
-      aloud: () => speaker.aloud(),
+      aloud: () => speaker.aloud(), loud: () => speaker.loud(),
       nearlyDone: () => allIn && speaker.left().split(/\s+/).filter(Boolean).length <= 4,
       hold() { holding = true; speaker.hold(); voice.takeSound(); overOwn = false; body.setSpeaking(false); body.setMood('listening'); setMoodTag('listening'); },
       carry() {
@@ -2695,7 +2697,7 @@ async function handle(text, attachedImage, { private: priv = false, page = null,
   // WHAT IT WISHED TO SHOW (src/holo-player.js): composed in a turn of its own while they go on talking
   if (roomGen === gen && browse && hosting && r?.walk && !r.local && !r.seeded) social.walk(r.walk);   // its body in the game (there.mjs)
   if (roomGen === gen && browse && hosting && r?.built && !r.local && !r.seeded) social.make(r.built);   // what it builds there (build.mjs)
-  if (roomGen === gen && browse && hosting && r?.holo && !r.local && !r.seeded) holos.ask(r.holo), wished(r.holo);
+  if (roomGen === gen && browse && hosting && r?.holo && !r.local && !r.seeded) holos.ask(r.holo), wished(r.holo, attachedImage);
   // A NAME (naming.mjs): kept at once when it is in their own words this turn (`said`), else on their tap; and,
   // once, after it has answered, that it can be named at all
   if (roomGen === gen && browse && hosting && r && !r.local && !r.seeded) { if (r.name) naming.take(r.name, said); else if (r.speech) naming.tell(); }
@@ -3026,9 +3028,13 @@ const places = createPlaces({
   body, fields: keyFields, said: () => recentTurns(6), note: (text) => toast(text, 6000), refused: reloaded, enter: (env) => applyRoom({ env }),
   room: () => body.room?.(), here: () => !viewing(), signedIn: () => !!(account && myPresence),
 });
+// …and what is heard there (src/place-sound.js): never into an open microphone, nor over a hologram, music, the game or kode
+createPlaceSound({ here: () => body.placeNow(), talking: () => !!currentSpeak,
+  hushed: () => !document.body.classList.contains('in-home') || document.body.classList.contains('in-code') || viewing() || voiceMode || voice.isListening() || holos.playing || body.stage.on || music.state().playing || social.inGame() });
 // /place a harbour at dusk · /place alone: the ones there are, in Settings
-const placed = (text) => { const w = text.replace(/^\/place\s*/i, ''); if (w) places.ask(w); else settings.open('room'); };
-function wished(h) { if (h?.place) places.ask(h.place); }      // <<place: …>> in a reply
+const placed = (text) => { const w = text.replace(/^\/place\s*/i, ''); const pic = chatImageB64; if (pic) clearChatImage(); if (w || pic) places.ask(w, pic); else settings.open('room'); };
+// …and a picture they gave with the line is the place it is asked for, unless its words are a change or a name (src/places.js)
+function wished(h, picture = null) { if (h?.place) places.ask(h.place, picture); }      // <<place: …>> in a reply
 // THE FLOW (src/holo-flow.js): its whole field, performing with no end, written while it plays. They go on talking meanwhile.
 const flow = createHoloFlow({
   stage: body.stage, fields: keyFields, said: () => recentTurns(6), note: (text) => toast(text, 7000), refused: reloaded,
@@ -3202,7 +3208,8 @@ function sayWord(text) {
 }
 function sendChat() {
   let text = chatInput.value.trim();
-  if (!text && !chatImageB64) return;
+  if (!text && !chatImageB64) { const a = asks.offer(); if (a) { chatInput.value = a; autoGrow(chatInput); } return; }   // written in the box, not sent
+  if (text) asks.said(text);
   // "/hologram a fox in snow" is asked of it, in words: the one word alone opens the ones it has made
   text = text.replace(/^\/holograms?[\s:]+(?=\S)/i, 'Make me a hologram: ');
   if (text && computerLine(text)) { chatInput.value = ''; collapseTyping(); return; }
@@ -3383,7 +3390,7 @@ function putArriveAway() {
   document.removeEventListener('click', onGlyph, true);
   arriveGo = null;
   const c = $('arrive'); if (c) { c.hidden = true; c.classList.remove('first', 'playing'); }
-  if (chatInput && saidBefore !== null) { chatInput.placeholder = saidBefore; saidBefore = null; }
+  if (chatInput && saidBefore !== null) { chatInput.placeholder = saidBefore; saidBefore = null; asks.show(); }
 }
 // THE FIRST MINUTE (src/first.mjs): what the body can do before it has a mind, on the guest's card, then the wake card.
 // An account's once in this browser; a guest's once a session, as the guest's card always was.
@@ -3412,6 +3419,16 @@ const first = createFirst({
     hide() { putArriveAway(); const g = $('arrive-go'); if (g) g.hidden = false; $('arrive-later').textContent = 'not now'; },
   },
 });
+// THE FIRST HOUR (src/ask-it.mjs): with a mind in, the box offers one thing at a time that can be asked of it. It follows
+// the page's own classes, so a room, a game, the life and kode all have the plain box.
+const asks = createAsks({
+  box: (line) => { if (chatInput && saidBefore === null && chatInput.placeholder !== line) { chatInput.placeholder = line; autoGrow(chatInput); } },
+  may: () => { const b = document.body.classList; return b.contains('in-home') && !b.contains('in-code') && !b.contains('in-life') && !b.contains('in-twenty') && !viewing() && !first.on && canLive(); },
+  who: () => account?.id ?? null,
+  store: () => localStorage,
+});
+new MutationObserver(() => asks.show()).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+window.addEventListener('y3k:model', () => asks.show());
 function firstMinute() {   // → true when it has begun
   const b = document.body.classList;
   if (!account || first.on || !b.contains('in-home') || b.contains('panel-open') || b.contains('in-code') || viewing() || document.querySelector('.holo:not([hidden])')) return false;
@@ -3488,7 +3505,7 @@ function micAgreed() {
 // between listens and during a reply, and the mode is still on.
 // (While Code holds the dictation lease the microphone is its, so stopping the
 // chat's mode does not close it — see THE DICTATION LEASE above.)
-function startVoiceMode() { voiceMode = true; lastInterim = ''; hearing.open(); usual.clear(); passedAlready = false; $('chat-voice')?.setAttribute('aria-pressed', 'true'); armListen(); }
+function startVoiceMode() { voiceMode = true; lastInterim = ''; hearing.open(); usual.clear(); cutIn.fresh(); passedAlready = false; $('chat-voice')?.setAttribute('aria-pressed', 'true'); armListen(); }
 function stopVoiceMode() { voiceMode = false; cutIn.end(); mayCut.end(); clearTimeout(wonderTimer); hearing.letGo?.(); if (!dictation) { voice.stopListening(); voice.releaseMic(); } $('chat-voice')?.classList.remove('active'); $('chat-voice')?.setAttribute('aria-pressed', 'false'); }
 function armListen() {
   if (!voiceMode || busy || voice.isListening()) return;
