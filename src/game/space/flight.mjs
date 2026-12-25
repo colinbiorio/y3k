@@ -47,7 +47,7 @@ export const notchSpeed = (thr) => (thr <= 0 ? 0 : thr >= 10 ? C : thr < 1 ? NOT
 export const lowest = (b) => (b.kind === 'star' ? b.r * 0.35 : b.id === 'earth' ? 9 : b.giant ? 120 : Math.max(1, Math.min(6, b.r * 0.012)));
 
 export function createFlight({ near = 'earth', rel = [0, 0, 7000], eye = [0, 0, 0, 1], kind = 'skiff' } = {}) {
-  return { near, rel: [...rel], v: [0, 0, 0], eye: [...eye], q: shipFor(eye), thr: 0, bank: 0, idle: 0, orbit: null, journey: null, kind, push: 0, low: false };
+  return { near, rel: [...rel], v: [0, 0, 0], eye: [...eye], q: shipFor(eye), thr: 0, bank: 0, idle: 0, orbit: null, journey: null, cross: false, kind, push: 0, low: false };
 }
 export const whereIs = (F, sys) => (F.at ? F.at : add(sys.by[F.near].at, F.rel));
 
@@ -70,7 +70,7 @@ export function stepFlight(F, sys, inp, dt, { turn = 2 } = {}) {
   // the eye turns about itself: there is no up out here
   if (inp.look?.[0] || inp.look?.[1]) F.eye = qnorm(qmul(F.eye, qmul(qaxis([0, 1, 0], inp.look[0]), qaxis([1, 0, 0], inp.look[1]))));
   if (inp.roll) F.eye = qnorm(qmul(F.eye, qaxis([0, 0, 1], inp.roll * dt)));
-  if (J) return F;
+  if (J || F.cross) return F;
   let b = rules(sys, at);
   if (b.id !== F.near) { F.near = b.id; F.rel = sub(at, b.at); F.orbit = null; }
   const N = nearest(sys, at), up = unit(sub(at, N.b.at));
@@ -119,7 +119,7 @@ export const orbitSpeed = (F, sys) => (F.orbit ? Math.sqrt(sys.by[F.near].gm / l
 const POWER = 4;                                        // how it draws away and slows: the way left goes as the fourth power of the time left
 export const GATHER = 1800;                             // ms: the ship turns to where it goes, and the light gathers
 /** how far out a ship stops, from a body's middle (km) */
-export const standOff = (b) => b.r * (b.id === 'sun' ? 7 : b.id === 'saturn' ? 5.2 : b.giant ? 3.6 : 3.1);
+export const standOff = (b) => b.r * (b.id === 'sun' ? 7 : b.id === 'saturn' ? 5.2 : b.look?.ring ? b.look.ring[1] + 2.9 : b.giant ? 3.6 : 3.1);
 /** place(id, ms) says where a body is then. The way, its length, when it ends. */
 export function depart(place, sys, from, to, ms) {
   const T = sys.by[to], left = ms + GATHER, stand = standOff(T);
@@ -165,7 +165,7 @@ export function giveUp(F, sys, at) { F.journey = null; F.at = null; const b = ru
 
 // ---- the words
 const num = (x) => (x >= 100 ? Math.round(x).toLocaleString('en-US') : x >= 10 ? x.toFixed(1) : x.toFixed(2)).replace(/\.0+$/, '');
-export const farWords = (km) => (km < 10 ? `${num(km)} km` : km < 1e6 ? `${Math.round(km).toLocaleString('en-US')} km` : km < 0.05 * AU ? `${num(km / 1e6)} million km` : `${num(km / AU)} AU`);
+export const farWords = (km) => (km < 10 ? `${num(km)} km` : km < 1e6 ? `${Math.round(km).toLocaleString('en-US')} km` : km < 0.05 * AU ? `${num(km / 1e6)} million km` : km < 4e11 ? `${num(km / AU)} AU` : `${km < 9.46e13 ? (km / 9.4607e12).toFixed(1) : num(km / 9.4607e12)} light years`);
 export const speedWords = (v) => (v >= C * 0.9999 ? 'the speed of light' : v >= C * 0.01 ? `${num(v / C * 100)}% of light` : v >= 1 ? `${num(v)} km/s` : `${Math.round(v * 1000)} m/s`);
 export function timeWords(s) {
   if (s < 1.5) return 'about a second'; if (s < 90) return `${Math.round(s)} seconds`;

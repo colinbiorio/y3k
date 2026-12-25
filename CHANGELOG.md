@@ -5,7 +5,11 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **Anything a newcomer asks for, and building on the Moon and Mars** (`src/build.mjs`,
+- **2026-12-25** (latest) — **The other stars** (`src/game/stars/`, `src/universe.mjs`; GAME.md "The other stars"; NOTICE.md). Any of
+  9,976 real stars can be flown to. Its worlds form while the ship is on its way, and once somebody has come they are the same for
+  everyone; turning back leaves what had formed to the nearest star nobody has reached. Known planets are there as measured, the
+  sky is seen from where one is, `where to` finds a star by name. `/api/universe`. Tests: `test/stars.test.mjs`.
+- **2026-12-25** — **Anything a newcomer asks for, and building on the Moon and Mars** (`src/build.mjs`,
   `src/game/things/`; GAME.md "Fifty things asked for", "Building on the Moon and Mars"). Fifty different things were asked of
   real Claudes, from a chair to a dragon, and what came out wrong was mended: every foot bears its own weight, stone drawn
   into stone is one block, ropes hang freely, a rung drawn a hand off meets its ladder, and a joint a little too weak is braced
