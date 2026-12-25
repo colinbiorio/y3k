@@ -16,14 +16,14 @@ const ROUND = Array.from({ length: 8 }, (_, i) => [Math.cos(i * TAU / 8 + 0.2) *
 /** `floor`, `sea`, `here` { g, air }: as things.js has them. `ground(x, z)`: { is, warm, wet, deep }. `things`: () → what is built here. `bed`: no soil of its own (the void): what is sown brings a bed of earth */
 export function createLiving({ site = 'void', floor = () => 0, sea = null, here = {}, ground = null, things = () => null, trunks = null, bed = false, kept = null } = {}) {
   const T = { site, list: [], bed, events: [] }; let next = 1;
-  const bodies = () => things()?.physics.bodies || [], g = here.g ?? 9.81, air = here.air ?? 1.225;
+  const bodies = () => things()?.physics.bodies || [], g = here.g ?? 9.81, air = here.air ?? 1.225, breath = air >= 0.3 && here.breath !== false;          // thick air is not always air that can be breathed
   const steep = (x, z) => Math.hypot(floor(x + 0.6, z) - floor(x - 0.6, z), floor(x, z + 0.6) - floor(x, z - 0.6)) / 1.2;
   function soil(x, z) { if (bed) return { is: 'soil', warm: 20, wet: 0.8 }; const y = floor(x, z); if (sea !== null && y < sea - 0.03) return { is: 'sea', warm: 18, wet: 1, ...(ground?.(x, z) || {}), is: 'sea', deep: sea - y }; const o = { is: 'soil', warm: 20, wet: 0.7, ...(ground?.(x, z) || {}) }; if (o.is === 'soil' && steep(x, z) > 0.95) o.is = 'rock'; return o; }
   // what a line from a point meets of what is built: 0 where something solid stops it, less than 1 through glass
   function through(p, way, far = 40) { let k = 1; for (const b of bodies()) { const dx = b.p[0] - p[0], dy = b.p[1] - p[1], dz = b.p[2] - p[2], t = dx * way[0] + dy * way[1] + dz * way[2]; if (t < -b.r || dx * dx + dy * dy + dz * dz - t * t > b.r * b.r) continue; for (let i = 0; i < b.at.length; i++) if (ray(b.at[i], p, way, far)) { k *= CLEAR[b.parts[i].of] ?? 0; if (!k) return 0; } } return k; }
   const met = (p, way, far = 40) => { let d = Infinity; for (const b of bodies()) { const dx = b.p[0] - p[0], dy = b.p[1] - p[1], dz = b.p[2] - p[2], t = dx * way[0] + dy * way[1] + dz * way[2]; if (t < -b.r || t > far + b.r || dx * dx + dy * dy + dz * dz - t * t > b.r * b.r * 1.1) continue; for (const o of b.at) { const h = ray(o, p, way, far); if (h && h.t < d) d = h.t; } } return d; };
   const W = T.W = {
-    floor, sea, g, air, ground: soil,
+    floor, sea, g, air, breath, ground: soil,
     // the crowns of the trees over it take their share too
     sky(x, y, z, me = null) { let n = 0; for (const w of UPS) n += through([x, y, z], w); n /= UPS.length; for (const L of T.list) if (L.kind === 'plant' && L !== me && L.d.branches && L.wilt < 0.7) { const h = L.d.stem.tall * grown(L), r = L.d.branches.long * grown(L); if (h > 1) for (const p of L.list) if (p.y + h * p.size * 0.7 > y && Math.hypot(p.x - x, p.z - z) < r * p.size * 0.8) n *= 0.6; } if (trunks) { let near = 0; for (const t of trunks(x, z)) if (Math.hypot(t.x - x, t.z - z) < 3) near++; n *= 0.88 ** Math.min(4, near); } return n; },
     roof: (x, y, z) => met([x, y, z], [0, 1, 0]),
@@ -49,7 +49,7 @@ export function createLiving({ site = 'void', floor = () => 0, sea = null, here 
   function plant(d, p, yaw) {
     // ahead of them first, clear of them by as much as it will be wide; then wherever near is the best for it
     const wide = Math.max(d.many > 1 ? d.over : 0, d.branches ? d.branches.long * 0.5 : 0, d.leaves && !d.branches ? d.leaves.long * 0.35 : 0), away = 1.4 + Math.min(9, wide + (d.stem.tall > 3 ? 2 : 0)); let best = null;
-    const airless = air < 0.3, room = airless ? W.indoors(p, (x, z) => !T.list.some((L) => L.kind === 'plant' && L.list.some((q) => Math.hypot(q.x - x, q.z - z) < 0.35))) || W.indoors(p) : null; if (room) best = { x: room[0], z: room[1], y: floor(...room), s: 1 };
+    const airless = !breath, room = airless ? W.indoors(p, (x, z) => !T.list.some((L) => L.kind === 'plant' && L.list.some((q) => Math.hypot(q.x - x, q.z - z) < 0.35))) || W.indoors(p) : null; if (room) best = { x: room[0], z: room[1], y: floor(...room), s: 1 };
     for (let r = airless ? 0 : away; r < away + (bed ? 6 : REACH) && !(best && best.s > 0.85); r += airless ? 0.8 : 2) for (let k = 0; k < (r === away || r === 0 ? 1 : 14); k++) {
       const a = yaw + Math.ceil(k / 2) * (k % 2 ? 1 : -1) * TAU / 14, x = p[0] + Math.sin(a) * r, z = p[2] + Math.cos(a) * r; if (!W.free(x, z) || Math.hypot(x - p[0], z - p[2]) < 0.6) continue; const y = floor(x, z); let s = suits(d, soil(x, z)) * (0.3 + 0.7 * Math.min(1, W.sky(x, y + 0.2, z) * 1.6)) * (steep(x, z) > 0.7 ? 0.7 : 1); if (airless) s = W.shut(x, y + 0.3, z) ? 1 : 0.01;
       s -= r * 0.004; if (d.stem.tall > 1 && T.list.some((L) => L.kind === 'plant' && L.list.some((q) => Math.hypot(q.x - x, q.z - z) < Math.min(3, (d.stem.tall + L.d.stem.tall) * 0.12)))) s *= 0.3; if (!best || s > best.s) best = { x, z, y, s };
@@ -62,7 +62,7 @@ export function createLiving({ site = 'void', floor = () => 0, sea = null, here 
   function made(d, t = 0) { const nature = natureOf(d, W); return { id: next++, kind: 'animal', name: d.name, d, t, nature, laws: nature.laws, long: nature.long, adult: 160, list: [] }; }
   function beast(d, p, yaw) {
     const L = made(winged(d, g, air)), N = L.nature, at = bring(L, W, T, p, yaw, seeded(L.id * 19 + 2)); if (!at) return { did: 'nowhere', said: N.swims ? 'there is no water near that is deep enough for it' : 'there is no room for it here' };
-    L.noair = air < 0.3 && !W.shut(at[0], floor(...at) + 0.3, at[1]); T.list.push(L); const wings = d.parts.some((q) => q.is === 'wing');
+    L.noair = !breath && !W.shut(at[0], floor(...at) + 0.3, at[1]); T.list.push(L); const wings = d.parts.some((q) => q.is === 'wing');
     return { did: 'up', t: L, m: Math.round(Math.hypot(at[0] - p[0], at[1] - p[2])), noair: L.noair, said: L.noair ? null : N.legs && !N.laws.stands ? 'its legs could never carry it: it lies where it is' : wings && !N.flies ? (air < 0.05 ? 'there is no air here for its wings' : 'its wings are too small for what it weighs: it stays on the ground') : L.list.length > 1 ? `${L.list.length} of them, young still` : 'it is young still' };
   }
   T.step = (dt, person = null, hour = {}) => { if (dt <= 0) return; T.list = T.list.filter((L) => (L.kind === 'plant' ? age(L, dt, W) : live(L, dt, T, person, hour))); };

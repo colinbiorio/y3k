@@ -47,7 +47,7 @@ export function age(L, dt, W) {
 export function look(L, W) {
   const d = L.d, h = d.stem.tall * grown(L); let sum = 0, light = 0, soil = 0; const n = Math.min(L.list.length, 6);
   for (let i = 0; i < n; i++) { const p = L.list[(L.round = ((L.round || 0) + 1) % L.list.length)], s = W.sky(p.x, p.y + Math.max(0.08, h * p.size * 0.9), p.z, L); p.open = s; p.v = p.soil * (0.12 + 0.88 * lit(d, s)); p.v0 = p.v; sum += p.v; light += lit(d, s); soil += p.soil; }
-  const p = L.list[0]; L.noair = W.air < 0.3 && !W.shut(p.x, p.y + 0.3, p.z); L.good = L.list.reduce((a, q) => a + q.v, 0) / L.list.length; L.light = light / n; L.soil = soil / n;
+  const p = L.list[0]; L.noair = !W.breath && !W.shut(p.x, p.y + 0.3, p.z); L.good = L.list.reduce((a, q) => a + q.v, 0) / L.list.length; L.light = light / n; L.soil = soil / n;
 }
 /** its seeds come up where it stood: the next of its line */
 function again(L, W) { const c = L.list.reduce((a, p) => [a[0] + p.x / L.list.length, a[1] + p.z / L.list.length], [0, 0]); L.gen = (L.gen || 0) + 1; const l = sow(L.d, W, { x: c[0], z: c[1], seed: L.id * 31 + L.gen, free: W.free }); if (l.length) L.list = l; L.t = 0; L.grow = 0; L.ends = undefined; L.wilt = 0; L.fresh = true; }

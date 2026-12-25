@@ -5,12 +5,36 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **Water that turns a wheel, and things that sound when they are struck** (`src/game/things/stream.js`,
+- **2026-12-25** (latest) — **Ask your AI for something alive** (`src/live.mjs`, `src/game/living/`; GAME.md "What it grows").
+  A tree, a field of flowers, a fox, a whale, a creature nobody has seen: its AI writes the measures, and it lives by rules.
+  A plant starts from a seed and grows by its soil, light, water and warmth; an animal weighs what its size makes it, stands
+  only on legs that can carry it, flies only on wings broad enough in the air there is, gets hungry and tired, gets used to
+  you, and grows old. On the Moon, Mars and the worlds of other stars nothing lives in the open; under a closed glasshouse it
+  can, and its AI builds that first. Kept in your own world, in your own browser. Tests: `test/living.test.mjs`.
+- **2026-12-25** — **The game says it is coming** (`src/game/gate.js`). Over a slow connection its code takes eight
+  seconds and the ancient city half a minute, and the tap looked unheard. Now a line says that the world, or the city, is
+  coming. Tests: `test/game.test.mjs`.
+- **2026-12-25** — **A figure of your own, and the other four bodies made again** (`src/game/kinds.js`,
+  `chooser.js`, `figures/`, `bodies/`; GAME.md "A figure of one's own"). The body sheet gives the human a face, eyes, a
+  colour of hair, the linen under the cloth and the light in the thread, with more hair, skins and dyes; six whole people to
+  begin from; and the rows a few at a time, the eye coming up close for the face and the hair. A look kept from before is the
+  same person. The robot, the mantis and the octopus are as fine as the people now, in the same choices. The body of light,
+  and so the person's own AI where it walks beside them, has a face, hands, hair and a robe of light. Faces at rest are
+  calmer. Tests: `test/game.test.mjs`; `void-smoke.mjs bodies` puts on every option.
+- **2026-12-25** — **It offers to build only where things are built** (`src/game/view.js` canBuild). In the ancient city, the
+  town and space the message box no longer says "build a swing…".
+- **2026-12-25** — **Water that turns a wheel, and things that sound when they are struck** (`src/game/things/stream.js`,
   `voice.js`; GAME.md "Water that runs, and things that sound"). A design may have a stream, led from higher ground, that falls and pushes
   what it lands on: water wheels and mills go round. A drum, a xylophone, a bell sound by their size and stuff, with no note written
   down, and wind chimes ring in gusts. A lantern no longer burns down what it hangs on, a post drawn alone gets a foot, and while
   its AI is at work the game says so, by name ("is building a little wooden bridge"). A smaller model, asked for a thing in the open
   world, builds it there and does not change its own form instead. Tests: `test/build-sound.test.mjs`.
+- **2026-12-25** — **The ground of other stars' worlds** (`src/game/stars/ground.mjs`, `down.js`; GAME.md "The other
+  stars"). A ship can come down on any made world that has ground, and walk, build, swim and climb out again. The ground is made
+  from the same numbers as the face seen from space, so the coast one saw is the coast one lands on, and it is the same for
+  everyone. Seas, sand, snow, lava in its cracks, orange haze; each with its own pull, air and light, and its planets and moons
+  hung in the sky where they are, rings and all. Nothing burns there. The server keeps only the day a country was first lit. Its
+  AI is told where they stand. Tests: `test/star-ground.test.mjs`.
 - **2026-12-25** — **A first walk through, and what it stumbled on** (`src/main.js`, `src/ask-it.mjs`, `src/game/view.js`,
   `styles.css`). Somebody new was played from the door to the game, on a computer and at a phone's size, with a real Claude.
   What they had the body wear before it had a mind is let go as the mind first speaks: it woke still a castle. A line typed while a
@@ -18,6 +42,17 @@ top, and move "(latest)" to it.*
   twenty questions its last words fade as they do at home, and on the white they have a dark behind them. The message box offers
   something to build while in the game, and the home's offers only at home. A phone is told how to walk, and the standing hint
   says the map is behind the controls. The wall walk of `scripts/void-smoke.mjs` watches the whole leap: it looked too late.
+- **2026-12-25** — **An ancient city, and three gods who cannot be killed** (`src/game/city/`, `src/gods.mjs`,
+  `src/shapes.mjs`; GAME.md "Karnak, in Thebes, 974 BC"; `src/game/city/CITY.md`). Karnak is a place on the game's map, as it
+  stood in the year the game's sky shows: the landing on the Nile, the way of rams, the painted gate, the hall of 134 columns,
+  the lake, four gates going south, a brick town round it, fields, and the true line of the hills; by day, dusk and night. A ship
+  comes down to it from space, and leaves it for the wild country past its fields. Three gods live there: Nedjem, a cat; Ashat, a thousand
+  swallows of one mind; Medjat, who keeps the hall's writing. They are ours and stand for no god anybody worshipped. Every
+  weapon does something to each, and none does harm. R speaks to the one who is near: she thinks with the visitor's own
+  AI (`POST /api/god`, nothing from a key of the site's), and with none connected she only behaves. What she remembers of
+  somebody stays on that person's device and goes at sign-out. The AI that walks beside a visitor is told where in the city they
+  are. Fetched only by who goes there. Not tried on a real phone. Tests: `test/city.test.mjs`, `test/gods.test.mjs`.
+  Leaving the air over wild country no longer turns the view right round (`src/game/view.js` leaveAir).
 - **2026-12-25** — **What the coder wrote with y3k closed is not lost**
   (y3kode 0.3.62). The coder's journal line, a thing it noticed and a change to the
   checklist go to its person's page, which keeps them with their account. With no

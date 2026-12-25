@@ -18,12 +18,12 @@ export function createFace(o) {
   // the large craters, each a place on the globe
   const pits = []; for (let i = 0, m = Math.round((o.t === 'bare' ? 520 : o.t === 'sea' ? 0 : 190) * (0.4 + d()) * worn ** 0.5); i < m; i++) { const z = d() * 2 - 1, a = d() * 6.2832, s = Math.sqrt(1 - z * z), R = 0.012 + 0.2 * d() ** 5; pits.push({ x: s * Math.cos(a), y: s * Math.sin(a), z, R, fresh: d() ** 2, ray: d() < (o.t === 'bare' ? 0.1 : o.t === 'ice' ? 0.04 : 0) && R < 0.06 }); }
   const CELLS = 24, grid = new Map(); for (const p of pits) { const w = 2.1 * p.R + (p.ray ? p.R * 7 : 0), lo = [p.x, p.y, p.z].map((v) => Math.floor((v - w + 1) / 2 * CELLS)), hi = [p.x, p.y, p.z].map((v) => Math.floor((v + w + 1) / 2 * CELLS)); for (let i = lo[0]; i <= hi[0]; i++) for (let j = lo[1]; j <= hi[1]; j++) for (let k = lo[2]; k <= hi[2]; k++) { const q = i * 4096 + j * 64 + k; (grid.get(q) || grid.set(q, []).get(q)).push(p); } }
-  let bright = 0;
+  let bright = 0, rug = 0;
   /** the ground there over the middle of its heights (m), before any sea. n: how fine */
   function height(x, y, z, n = 7) {
     const wx = 0.35 * N(1, x, y, z, 1.7), wy = 0.35 * N(2, x, y, z, 1.7), wz = 0.35 * N(3, x, y, z, 1.7), a = x + wx, b = y + wy, c = z + wz;
-    let h = fbm(0, a, b, c, grand, n, 0.5) * 1.15; bright = 0;
-    if (worn < 0.9) { const belt = smooth(0.12, 0.62, 0.5 + 0.5 * N(4, a, b, c, 1.4)) * smooth(-0.3, 0.25, h); h += belt * (ridge(5, a, b, c, 2.6, Math.max(3, n - 1)) - 0.35) * 0.62; }
+    let h = fbm(0, a, b, c, grand, n, 0.5) * 1.15; bright = 0; rug = smooth(-0.35, 0.5, h);
+    if (worn < 0.9) { const belt = smooth(0.12, 0.62, 0.5 + 0.5 * N(4, a, b, c, 1.4)) * smooth(-0.3, 0.25, h); rug = belt; h += belt * (ridge(5, a, b, c, 2.6, Math.max(3, n - 1)) - 0.35) * 0.62; }
     h *= high * (1 - 0.35 * worn);
     const near = grid.get(Math.floor((x + 1) / 2 * CELLS) * 4096 + Math.floor((y + 1) / 2 * CELLS) * 64 + Math.floor((z + 1) / 2 * CELLS));
     if (near) for (const p of near) { const l = Math.hypot(x - p.x, y - p.y, z - p.z), t = l / p.R; if (t < 2) { const km = p.R * o.r; h += craterAt(t, clamp(km * 0.08, 0.2, 4) * 1000 * 5, p.fresh, 1) * 0.9; } if (p.ray && t < 7) bright = Math.max(bright, (1 - t / 7) ** 1.5 * (0.35 + 0.65 * smooth(-0.1, 0.5, N(6, (x - p.x) / l * 5, (y - p.y) / l * 5, (z - p.z) / l * 5, 2.2)))); }
@@ -63,7 +63,7 @@ export function createFace(o) {
     const tear = wild * (0.05 * fbm(1, sx, sy, sz * 3.2, 5, 5, 0.6) + 0.02 * N(2, sx, sy, sz * 5, 14)), l = sz + tear, a = 0.5 + 0.5 * N(3, 0, 0, l, many) , b = 0.5 + 0.5 * N(4, 0, 0, l, many * 3.7), f = 0.5 + 0.5 * fbm(5, sx, sy, sz * 6, 7, 4, 0.6);
     let q = mix3(pal[0], pal[1], smooth(0.08, 0.92, 0.58 * a + 0.3 * b + 0.2 * f * (0.4 + wild) - 0.04)); if (spot > 0.3) q = mix3(q, sk < 0.5 ? mix3(pal[1], [0.9, 0.88, 0.84], 0.4) : mix3(pal[0], [0.4, 0.12, 0.05], T < 160 ? 0.5 : 0.1), smooth(0.35, 0.8, spot) * 0.85); return q;
   }
-  return { height, tint, cloud, bands, level, high, get bright() { return bright; } };
+  return { height, tint, cloud, bands, level, high, get bright() { return bright; }, /** how broken the ground is where height() was last asked, 0..1 */ get belt() { return rug; } };
 }
 
 /** the pictures of a world, w across and half as high, a row at a time: { rgba, more, mean }. more: the clouds and the sea, or the lie of the ground */

@@ -4,7 +4,7 @@
 // today's cities in them. The same square always comes out the same, so an old one may be let go of when there is no more room.
 //
 // Kept of a person: nothing. A country remembers only the day it was first lit.
-import { landable } from '../worlds/recipe.mjs';
+import { isMade, landable } from '../worlds/recipe.mjs';
 import { anchorIn } from '../worlds/ground.js';
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, readdir, rename, stat, statfs, unlink, utimes, writeFile } from 'node:fs/promises';
@@ -17,7 +17,7 @@ import { HEAD, SIDE, anchorOf, cleanSquare, packRaw, stepAt } from './lay.mjs';
 const press = promisify(deflateRaw), FROM = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/';
 // the site's disk is small and people's accounts and memories live on it: the ground takes 150 MB at most, and nothing at all of the
 // last 300 MB; it gives its own back if others fill the disk. What it cannot keep it still draws, and makes again, the same.
-const ROOM = 150e6, SPARE = 300e6, AT_HAND = 48, AT_ONCE = 16, WAITING = 400;
+const ROOM = 150e6, SPARE = 300e6, AT_HAND = 48, AT_ONCE = 16, MANY = 40000, WAITING = 400;
 
 /** a PNG of 8-bit RGB, 256 x 256, as its bytes: only what these squares are */
 export function readPng(b) {
@@ -100,11 +100,12 @@ export function createEarthLight({ dir, get = fetch, room = ROOM, spare = SPARE,
     })().finally(() => making.delete(key));
     making.set(key, job); return job;
   }
-  /** somebody has come to a country: { site, first, at } ; `first`: nobody had */
-  function arrive(lat, lon, body = 'earth', now = Date.now()) {
-    if (body !== 'earth' && !landable(body)) return null;
+  /** R: how large a made world is (m), which only the stars' own keeper knows (../../universe.mjs).
+   *  Somebody has come to a country: { site, first, at } ; `first`: nobody had */
+  function arrive(lat, lon, body = 'earth', now = Date.now(), R = 0) {
+    if (body !== 'earth' && !landable(body) && !(R > 0 && isMade(body))) return null;
     if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
-    const a = body === 'earth' ? anchorOf(lat, lon) : anchorIn(body, lat, lon), all = readLit(), was = all.get(a.site); if (was) return { site: a.site, first: false, at: was };
+    const a = body === 'earth' ? anchorOf(lat, lon) : anchorIn(body, lat, lon, R || undefined), all = readLit(), was = all.get(a.site); if (was) return { site: a.site, first: false, at: was }; if (R && all.size > MANY) return { site: a.site, first: false, at: 0 };
     all.set(a.site, Math.round(now / 1000)); clearTimeout(litT); litT = setTimeout(() => { save().catch((e) => console.error('[first light]', e.message)); }, 1500); litT.unref?.();
     return { site: a.site, first: true, at: Math.round(now / 1000) };
   }

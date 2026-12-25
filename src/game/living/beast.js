@@ -18,7 +18,7 @@ export const big = (L, q) => { const u = clamp((L.t - q.lag * GROWS - (q.at || 0
 
 /** one herd of them, a moment later. false when the last of them has gone */
 export function live(L, dt, T, person, hour) {
-  const W = T.W, d = L.d, N = L, all = lifeOf(d.years); L.t += dt; L.look = (L.look ?? 0) - dt; if (L.look <= 0) { L.look = 2; const q = L.list[0]; L.noair = W.air < 0.3 && !W.shut(q.p[0], q.p[1] + 0.3, q.p[2]); }
+  const W = T.W, d = L.d, N = L, all = lifeOf(d.years); L.t += dt; L.look = (L.look ?? 0) - dt; if (L.look <= 0) { L.look = 2; const q = L.list[0]; L.noair = !W.breath && !W.shut(q.p[0], q.p[1] + 0.3, q.p[2]); }
   // where there are two of a kind and they are fed, there are young
   if (L.list.length > 1 && L.list.length < Math.min(8, d.many + 2) && L.t > GROWS * 2 && (L.brood = (L.brood ?? all / 5) - dt) < 0) { L.brood = all / 4; const m = L.list.find((q) => q.fed > 0.5 && !q.dying); if (m) { const R = seeded(L.id * 77 + Math.round(L.t)), y = born([...m.p], L, R); y.at = L.t; L.list.push(y); } }
   for (const q of L.list) one(q, L, dt, T, person, hour, all);
@@ -85,7 +85,7 @@ function next(q, L, T, person, near, hour, R) {
 export function howBeast(L) { const q = L.list[0], N = L.nature; if (!q) return 'dead'; if (L.noair) return 'noair'; if (q.dying) return 'dead'; if (N.legs && !N.laws.stands && !N.flies) return 'lying'; if (q.alt > 0.2) return 'flying'; if (N.swims && !N.legs) return 'swimming'; if (q.mode === 'eat') return 'eating'; if (q.mode === 'flee') return 'fleeing'; if (q.mode === 'sleep') return 'asleep'; if (q.mode === 'lie') return 'resting'; if (q.fed < 0.12) return 'hungry'; if (L.t < GROWS * 0.8) return 'young'; if (L.t > lifeOf(L.d.years) * 0.8) return 'old'; return q.mode === 'look' ? 'looking' : 'wandering'; }
 /** they come to life near (x, z): { list } or null where they could not be */
 export function bring(L, W, T, p, yaw, R) {
-  const N = L.nature, free = (x, z) => goes(x, z, { p: [x, 0, z] }, W, N, T) && W.free(x, z), airless = W.air < 0.3; let at = airless ? W.indoors(p, free) : null;
+  const N = L.nature, free = (x, z) => goes(x, z, { p: [x, 0, z] }, W, N, T) && W.free(x, z), airless = !W.breath; let at = airless ? W.indoors(p, free) : null;
   for (let r = 1.4 + Math.min(6, N.long); r < (N.swims ? 1200 : 26) && !at; r += N.swims ? 3 + r * 0.05 : 0.9) for (let k = 0; k < 14 && !at; k++) { const a = yaw + Math.ceil(k / 2) * (k % 2 ? 1 : -1) * TAU / 14, x = p[0] + Math.sin(a) * r, z = p[2] + Math.cos(a) * r; if (free(x, z) && (!airless || W.shut(x, W.floor(x, z) + 0.3, z))) at = [x, z]; }
   if (!at && airless) for (let r = 0.8; r < 9 && !at; r += 0.8) { const x = p[0] + Math.sin(yaw) * r, z = p[2] + Math.cos(yaw) * r; if (free(x, z)) at = [x, z]; } if (!at) return null; L.list = []; for (let i = 0; i < L.d.many; i++) { const a = R() * TAU, r = i ? Math.min(3, 0.4 + N.long * 1.4) * (0.5 + R()) : 0; let x = at[0] + Math.cos(a) * r, z = at[1] + Math.sin(a) * r; if (!free(x, z)) [x, z] = at; const q = born([x, W.floor(x, z), z], L, R); if (!i) q.yaw = Math.atan2(p[0] - x, p[2] - z); L.list.push(q); settle(q, W, N, big(L, q), 1); } return at;
 }
