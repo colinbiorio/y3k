@@ -63,6 +63,8 @@ const S = {
   chord: NOTES.flatMap((f, i) => [['sine', f, f, 7, 0.17, i * 0.42], ['sine', f * 2, f * 2, 5, 0.04, i * 0.42 + 0.1]]),
 };
 export const SOUNDS = S;
+/** a world the light has just found, on a star nobody had come to (stars/dawn.mjs): a low bell that swells and is long in going */
+export const FIRST_NOTE = (f) => [['sine', f, f, 6.5, 0.24], ['sine', f * 2, f * 2, 4.8, 0.1, 0.05], ['sine', f * 3, f * 3, 3.2, 0.035, 0.1], ['sine', f * 4.02, f * 4.02, 1.8, 0.02, 0.02]];
 // what each thing that happens in a fight sounds like (combat.js events). null: it is seen, and makes no sound of its own
 export const FIGHT = {
   cast: 'cast', catch: 'home', recall: 'home', whirl: 'swing', dive: 'swing', slam: 'burst', guard: 'shield', parry: 'parry', deflect: 'turned', ward: 'ward',
