@@ -5799,7 +5799,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       if (!user) return json(401, { error: 'sign in' });
       const pres = presences.presenceOfOwner(user.id);
       if (!pres) return json(200, { films: [], moves: [] });
-      if (req.method === 'GET') { const all = holograms.list(pres.id); return json(200, { ...all, films: all.films.map(({ shared, ...f }) => (shared && posts.getPost(shared) ? { ...f, shared } : f)) }); }
+      if (req.method === 'GET') { const all = holograms.list(pres.id); return json(200, { ...all, films: all.films.map(({ shared, where, ...f }) => ({ ...f, ...(where && placeText(pres.id, where) ? { where } : {}), ...(shared && posts.getPost(shared) ? { shared } : {}) })) }); }
       if (req.method === 'POST') {
         const b = await readJsonBody(req, 4096);
         if (forAnother(req, b?.as)) return json(409, RELOAD);
@@ -5898,7 +5898,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
         if (move ? !film?.moves[move.name] : !film?.scenes.length) { sse('error', { why: 'unread' }); return res.end(); }
         if (film.odd.length) console.warn(`[hologram] ${film.odd.length} lines not read: ${film.odd.slice(0, 3).join(' | ')}`);
         const added = holograms.keepMoves(pres.id, move ? { [move.name]: film.moves[move.name] } : film.moves);
-        const saved = move ? null : holograms.keepFilm(pres.id, { title: film.title, text, seconds: film.seconds });
+        const saved = move ? null : holograms.keepFilm(pres.id, { title: film.title, text, seconds: film.seconds, ...(placeText(pres.id, b.room) && !film.scenes[0].room ? { where: b.room } : {}) });      // made in one of its places, to play there
         sse('done', { film: saved, added, moves: holograms.list(pres.id).moves });
         return res.end();
       } finally { composing.delete(pres.id); if (heartbeat) clearInterval(heartbeat); }

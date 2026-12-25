@@ -14,7 +14,7 @@
 // first among the films (the draft). Its scenes come whole, one at a time; it can be
 // played as soon as it is unlikely to run out, and the rest joins it on the stage.
 // Meanwhile any kept one can be turned to and played.
-import { readHolo, readLiving, readMoves } from './holo.mjs';
+import { DARK, readHolo, readLiving, readMoves } from './holo.mjs';
 import { FIRST_LIVING, FIRST_MOVES } from './holo-moves.mjs';
 import { withFace } from './meet.mjs';
 import { createHoloSound } from './holo-sound.mjs';
@@ -36,7 +36,7 @@ export function canBegin({ seconds, scenes, took }) {
 
 /** stage: body.stage · fields(): the brain's own (keyFields) · said(): the turns just had · may(): can a film begin now
  *  take/give: the floor · speaker(onEnd): a fresh voice · room(): the room's id · enterRoom(id) · note(text): a small line */
-export function createHoloPlayer({ canvas = () => null, eachFrame = () => {}, stage, fields, said, may, take, give, speaker, room, enterRoom, note, consent = async () => null, guestMay = may, plainSpeaker = speaker, refused = () => false, name = () => 'Your presence', who = () => null, doc = document }) {
+export function createHoloPlayer({ canvas = () => null, eachFrame = () => {}, stage, fields, said, may, take, give, speaker, room, enterRoom, around = () => {}, strike = () => {}, note, consent = async () => null, guestMay = may, plainSpeaker = speaker, refused = () => false, name = () => 'Your presence', who = () => null, doc = document }) {
   let films = [], texts = [], moves = readMoves(FIRST_MOVES, colorOf), at = 0;
   let state = 'none', busy = false, job = null, ui = null, loaded = null, wanting = 0, mine = 0;
   let told = false;        // how to see one again, said once
@@ -253,7 +253,7 @@ export function createHoloPlayer({ canvas = () => null, eachFrame = () => {}, st
     const theirs = films[at] === visit;
     if (!(theirs ? guestMay : may)()) { note(theirs ? 'It can be played from home, when nobody is speaking.' : `One moment: ${name()} is still speaking.`); return; }
     take(); if (heard(loaded.holo) || loaded.kept.open) sound.start();
-    show = { id: loaded.id, kept: loaded.kept, film: loaded.holo, k: -1, voice: null, talking: false, home: room(), moved: false, held: 0, theirs, saving: null, touch: {} };
+    show = { id: loaded.id, kept: loaded.kept, film: loaded.holo, k: -1, voice: null, talking: false, home: room(), moved: false, held: 0, theirs, saving: null, touch: {}, where: theirs ? null : films[at].where || null };
     if (saving) film();
     stage.show(loaded.kept, 0, tick); loaded = null;          // the stage owns it now, and lets it go when it is over
     set('playing');
@@ -266,6 +266,7 @@ export function createHoloPlayer({ canvas = () => null, eachFrame = () => {}, st
     if (v.k !== show.k) enter(v.k);
     const from = show.film.scenes.slice(0, v.k).reduce((n, s) => n + s.seconds, 0);
     sound.at({ holo: show.film, k: v.k, t: v.T - from + stage.held, T: v.T + stage.slack, playing: stage.playing, talking: show.talking });
+    const next = [...(show.film.scenes[v.k].strikes || [])].sort((a, b) => a - b)[show.struck]; if (next !== undefined && stage.playing && v.T - from >= next) { show.struck += 1; if (v.T - from < next + 0.5) strike(); }
     // a scene waits for its last words, still moving
     stage.hold(show.talking && stage.held < HOLD_S);
     // run out of what is written: its last scene goes on moving, and the ring says why
@@ -278,7 +279,11 @@ export function createHoloPlayer({ canvas = () => null, eachFrame = () => {}, st
     hush(); show.k = k;
     const s = show.film.scenes[k];
     show.since = performance.now(); ui.words.textContent = s.say; ui.words.classList.remove('in'); void ui.words.offsetWidth; ui.words.classList.add('in');
-    if (s.room && s.room !== room()) { show.moved = true; enterRoom(s.room); }
+    // a sky of its own needs a place to be the sky of: the rooms that are pictures have theirs already
+    const to = s.room || (show.where && !show.film.scenes.slice(0, k).some((o) => o.room) ? show.where : null) || (s.around.length && !String(room()).startsWith('own:') ? DARK : null);
+    if (to && to !== room()) { show.moved = true; enterRoom(to); show.round = ''; }
+    const round = s.around.join('\n'); if (round !== (show.round || '')) { show.round = round; around(s.around); }
+    show.struck = 0;
     if (!s.say || show.quiet || show.saving) { show.quiet = false; return; }
     const mineNow = show, v = (show.theirs ? plainSpeaker : speaker)(() => { if (show === mineNow && show.voice === v) { show.talking = false; show.voice = null; } });
     show.voice = v; show.talking = true; v.push(s.say); v.end();
@@ -319,6 +324,7 @@ export function createHoloPlayer({ canvas = () => null, eachFrame = () => {}, st
   function over() {
     const s = show; show = null; sound.stop(); delete ui.box.dataset.wait; if (s?.saving) { s.filmed = !!s.whole; filmed(s); }
     if (s && !s.theirs) saw(s);
+    if (s?.round) around(null);
     if (s?.moved && s.home) enterRoom(s.home);
     give(); set('none');
     if (visit?.once) { away(); return; }

@@ -308,7 +308,7 @@ function bearingsOf(count, band) {
 // all written against it. So the places are sorted the same way, by height and
 // then by bearing in each band, and what was said about the top of the body is
 // said about the top of the thing.
-export function standOn(list, count, { letters = null, plain = [0.86, 0.9, 1], number = null } = {}) {
+export function standOn(list, count, { letters = null, plain = [0.86, 0.9, 1], number = null, apart = null } = {}) {
   const parts = cleanMade(list);
   if (!parts || !(count > 0)) return null;
   const S = [];
@@ -345,7 +345,7 @@ export function standOn(list, count, { letters = null, plain = [0.86, 0.9, 1], n
   const SUN = unit([-0.35, 0.8, 0.55]);
   S.forEach((x, k) => {
     const last = k === S.length - 1, m = last ? count - at : Math.min(count - at, Math.round(floor + free * W[k] / sumW));
-    area += x.s.area;
+    area += x.s.area; x.motes = m;
     let seq = 1 + k * 977;
     for (let g = 0; g < m; g++) {
       let q = null, nn = null, hue;
@@ -357,8 +357,8 @@ export function standOn(list, count, { letters = null, plain = [0.86, 0.9, 1], n
         [q, nn, hue] = x.s.at(u, v, w);
         // what is buried inside another part is not surface: stand elsewhere
         let buried = false;
-        for (const y of S) if (y !== x && y.s.inside && y.joint === x.joint && y.s.inside([q[0] * x.fx * y.fx, q[1], q[2] * x.fz * y.fz]) < 0.8) { buried = true; break; }
-        if (!buried) break;
+        for (const y of S) if (y !== x && !apart?.(x.i, y.i) && y.s.inside && y.joint === x.joint && y.s.inside([q[0] * x.fx * y.fx, q[1], q[2] * x.fz * y.fz]) < 0.8) { buried = true; break; }
+        if (!buried || parts[x.i].k === 'word') break;      // a letter behind something is still a letter: Rosa lost the foot of her name
       }
       const o = at * 3;
       P[o] = q[0] * x.fx; P[o + 1] = q[1]; P[o + 2] = q[2] * x.fz;
@@ -382,7 +382,7 @@ export function standOn(list, count, { letters = null, plain = [0.86, 0.9, 1], n
   const key = new Float64Array(count);
   for (let i = 0; i < count; i++) key[i] = Math.round((hi[1] - P[i * 3 + 1]) * sc * 4e6) * K + i;
   key.sort();
-  const pos = new Float32Array(count * 3), partOf = new Float32Array(count), joint = new Int16Array(count);
+  const pos = new Float32Array(count * 3), partOf = new Float32Array(count), fine = parts.some((p) => p.k === 'word') ? new Float32Array(count).fill(1) : null, joint = new Int16Array(count);
   const painted = !!tint || S.some((x) => x.rgb), rgb = painted ? new Float32Array(count * 3) : null;
   for (let b = 0; b < count; b += band) {
     const m = Math.min(band, count - b), here = new Float64Array(m);
@@ -392,6 +392,9 @@ export function standOn(list, count, { letters = null, plain = [0.86, 0.9, 1], n
       const from = here[j] % K, to = bearings[b + j], x = S[own_[from]];
       for (let k = 0; k < 3; k++) pos[to * 3 + k] = (P[from * 3 + k] - mid[k]) * sc;
       partOf[to] = x.id; joint[to] = x.joint;
+      // a small word gets more than its share too, and motes as large as everybody else's made it a white smudge: they are as
+      // small as they stand close, so that it can be read
+      if (fine && parts[x.i].k === 'word') fine[to] = clampN(0.8 * Math.sqrt((x.s.area / x.motes) / (area / count)), 0.35, 1);
       if (rgb) { const c = tint && tint[from] >= 0 ? rainbow(tint[from]) : x.rgb || plain; for (let k = 0; k < 3; k++) rgb[to * 3 + k] = Math.min(1, c[k] * light[from]); }
     }
   }
@@ -415,5 +418,5 @@ export function standOn(list, count, { letters = null, plain = [0.86, 0.9, 1], n
   });
   // how much skin there is for the motes, against the sphere they rest on
   const skin = area * sc * sc / (4 * Math.PI);
-  return { pos, part: partOf, rgb, move, grain: clampN(1.75 * Math.sqrt(skin), 0.62, 1.2), wide, count, mid, by: far, area };
+  return { pos, part: partOf, fine, rgb, move, grain: clampN(1.75 * Math.sqrt(skin), 0.62, 1.2), wide, count, mid, by: far, area };
 }

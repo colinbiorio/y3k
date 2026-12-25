@@ -14,7 +14,8 @@ import { EXPR_LIB } from './holo.mjs';
 import { eyeAt, landUp, WEATHERS } from './place.mjs';
 import { bearingTo, createWalk, footing, headed, readWalk, shorter, standBefore } from './walk.mjs';
 
-const HOUSE = 0.8;      // how far a place's light goes down for a film
+const HOUSE = 0.8, SET = 0.4;      // SET: a film that goes about in it is seen in it, so it stays lighter
+// HOUSE:     // how far a place's light goes down for a film
 const SKY_R = 92, FAR = 88, D = Math.PI / 180;
 const COARSE = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
 const rgb = (hex) => new THREE.Vector3(...[1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16) / 255));
@@ -314,7 +315,7 @@ export function createPlaceStage({ octCap, still = () => false, warm = null }) {
   const goal = (p) => ({ uGlare: glareOf(p), uTop: rgb(p.sky[0]), uMid: rgb(p.sky[1]), uLow: rgb(p.sky[2]), uUnder: rgb(p.sky[3]), uSunC: rgb(p.sun?.c || '#fff0d0'), uMoonC: rgb(p.moon?.c || '#dfe6f5'), uFogC: rgb(p.fog?.c || p.sky[2]), uMistC: rgb(p.mist?.c || p.sky[2]), uMist: new THREE.Vector2(p.mist?.n || 0, p.mist?.y ?? -3), uCloudC: rgb(p.clouds?.c || '#c8ccd8'), uSeaC: rgb(p.sea?.c || '#12384a'),
     uSun: bearing(p.sun?.a ?? 0, p.sun?.h ?? -20), uMoon: bearing(p.moon?.a ?? 30, p.moon?.h ?? 40), uSunS: new THREE.Vector2(p.sun?.size || 1, p.sun ? 1 : 0), uMoonS: new THREE.Vector2(p.moon?.size || 1, p.moon ? 1 : 0),
     uFogN: p.fog?.n || 0, uCloudN: p.clouds?.n || 0, uSeaY: p.sea?.y ?? -2, uSwell: p.sea ? p.sea.swell : -1, uStars: p.stars, uAur: new THREE.Vector2(p.aurora?.n || 0, 0), uAurC: rgb(p.aurora?.c || '#6dffb8'), uAurD: rgb(p.aurora?.c2 || '#8a6dff') });
-  let film = false, aim = null, lift = null, over = 0, since = 0; const ROUND = [[0, 0], [1.2, 0], [-1.2, 0], [0, -2], [0, 1.2]];
+  let stageSet = false, film = false, aim = null, lift = null, over = 0, since = 0; const ROUND = [[0, 0], [1.2, 0], [-1.2, 0], [0, -2], [0, 1.2]];
   /** This place is to be here now. at once: as it is, for a page that has just opened or a room that has just been entered. */
   function show(p, now = false) {
     // somewhere else begins where it was written from: what the last one had flown (`go`) is not carried into its hills
@@ -340,7 +341,7 @@ export function createPlaceStage({ octCap, still = () => false, warm = null }) {
     if (!place) return;
     u.uT.value = t; u.uCloudT.value += dt * cloudV * 0.05;
     settle(1 - Math.exp(-dt * 1.1));
-    u.uHouse.value += ((film ? HOUSE * glareOf(place) : 0) - u.uHouse.value) * (1 - Math.exp(-dt * 1.4));
+    u.uHouse.value += ((film ? (stageSet ? SET : HOUSE) * glareOf(place) : 0) - u.uHouse.value) * (1 - Math.exp(-dt * 1.4));
     if (!still()) { flown.x += goV.x * dt; flown.y += goV.y * dt; }
     walk.tick(dt); u.uWalk.value.set(walk.x, walk.z); u.uGo.value.copy(flown).add(u.uWalk.value);
     for (let i = 0; i < 4; i++) u.uLamp.value[i].set(lampS[i].x - walk.x, lampS[i].y, lampS[i].z - walk.z, lampS[i].w);
@@ -434,9 +435,9 @@ export function createPlaceStage({ octCap, still = () => false, warm = null }) {
     },
   };
   return {
-    group, u, show, tick, roam, seenFrom, lowAt, asWritten: (camera, see) => { if (!place || !walk.out) return see(); const was = lift, o = over; return walk.asWritten(() => { lift = null; tick(0, u.uT.value, camera, 900); try { return see(); } finally { lift = was; over = o; } }); }, get place() { return place; }, get moving() { return leaving.size > 0 || [...parts.values()].some((o) => !o.ready || o.fade < 1); },
+    group, u, show, tick, roam, seenFrom, lowAt, strike: () => { if (!still() && u.uT.value - flashAt > 1.4) flashAt = u.uT.value; }, asWritten: (camera, see) => { if (!place || !walk.out) return see(); const was = lift, o = over; return walk.asWritten(() => { lift = null; tick(0, u.uT.value, camera, 900); try { return see(); } finally { lift = was; over = o; } }); }, get place() { return place; }, get moving() { return leaving.size > 0 || [...parts.values()].some((o) => !o.ready || o.fade < 1); },
     /** A hologram is on: a bright place goes down as a theatre does, and comes back up after it. */
-    house(on) { film = on; }, get glare() { return glareOf(place) * (1 - u.uHouse.value / HOUSE); },
+    house(on, set) { film = on; stageSet = !!set; }, get glare() { return glareOf(place) * (1 - u.uHouse.value / HOUSE); },
     tap(t) { tapAt = t; }, hear(v) { if (Number.isFinite(v)) level = Math.max(level, Math.min(1, v)); }, glow(c) { u.uOrb.value.set(c.r, c.g, c.b); },
     clear() { for (const it of [...parts.values(), ...leaving]) { it.gone = true; if (it.ready) free(it); } parts.clear(); leaving.clear(); first = true; place = null; },
   };

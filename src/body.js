@@ -4070,7 +4070,7 @@ export function createBody(container) {
     }
     uniforms.uMesh.value = lerp(uniforms.uMesh.value, meshTarget, k);
     bloom.strength = lerp(bloom.strength, glowTarget, k);
-    uniforms.uDay.value = lerp(uniforms.uDay.value, envs.glare(), k); envs.houseLights(stage.on && !stage.leaving);   // a film has the house lights down
+    uniforms.uDay.value = lerp(uniforms.uDay.value, envs.glare(), k); envs.houseLights(stage.on && !stage.leaving, !!stage.pose);   // a film has the house lights down
     bloom.threshold = lerp(bloom.threshold, 0.35 + 0.42 * envs.glare(), k);   // a bright place is not burnt white (place-stage.js glareOf)
     // A posture ARRIVES; it never snaps. Same k as every mood key above.
     // (Carried, it is already there, and the motes are on their way: see setShape. This is the road while the
@@ -4725,6 +4725,7 @@ export function createBody(container) {
     // turn, so the readout names the room the person is looking at and never
     // one the presence asked for and did not get.
     room() { return lastEnv; },
+    aroundIt: (lines) => envs.around(lines), strike: () => envs.strike(),   // what a performance does to the place it plays in (holo-player.js)
     composePlace: (id, made) => envs.compose(id, made),   // a place its AI wrote (place.mjs), under the name `own:ID`
     envThumbnails: (n) => envs.thumbnails(n), // settings → Room: a photo of each world (one task; kept for compatibility)
     // The same photographs, one world a frame, cached for the page:
