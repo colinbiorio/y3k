@@ -2535,6 +2535,19 @@ is likely, and what is ours to invent are kept apart in [`src/game/city/CITY.md`
   five seconds, and the rest comes while one looks.
 - **Not yet**: no boats go by, no animals but the gods, and nobody else is seen there. A real phone has not been tried.
 
+### Tyre, 974 BC (25 December 2026, `src/game/tyre/`, `src/game/earth/cities.mjs`)
+
+A second ancient city, and the first that stands on the game's own Earth: an island off the coast of Lebanon with two harbours, 950 houses, a
+temple, a market and the works where purple was made. On the map it is *Tyre*; or fly to it, or walk to the shore over against it and swim.
+How it looked is mostly not known, and [`TYRE.md`](src/game/tyre/TYRE.md) says which parts are known, likely and made.
+
+- **On the Earth's ground**: `earth/cities.mjs` lists such cities and `ground.js` asks it for the land under them. A next one is a plan and a line there.
+- **Argaman** is one purple cloth in some two dozen empty garments; **Oni** a ship with a horse's head who sails herself, and takes whoever stands
+  still on her deck round the island or over to the shore; **Sefer** the twenty-two letters, who answer by standing in the air as a word. None can be killed.
+- They are spoken to and struck as Karnak's are: `city/speak.js` takes a `city`, `city/blows.js` a frame, `src/gods.mjs` knows who lives where (`godsOf`).
+- **Drawn by code**: nothing is fetched for it but the code.
+- **Not yet**: a real phone.
+
 ### The other stars (25 December 2026, `src/game/stars/`, `src/universe.mjs`)
 
 Any of 9,976 real stars can be flown to: every one the eye can see, every one nearer than 33 light years, and every one within 200 with

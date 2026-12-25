@@ -47,7 +47,9 @@ export function createOni({ root, S, lite, who, tell, rand }) {
   const raft = (x, y, z, s) => {
     const [lx, lz] = local(x, z), h = half(lz); if (Math.abs(lz) > SHIP.L * 0.47 || h < 0.3) return null; const top = SHIP.deck + p.bob;
     if (Math.abs(lx) < h + 0.12 && y > top - 0.62) { g.onAt = clock; return { floor: top }; }
-    if (Math.abs(lx) < h + 0.55 && y > -3) { if (s?.swim) { g.wet += 1; if (g.wet > 50) { g.wet = 0; g.onAt = clock; s.p[1] = top + 0.05; const [X, Z] = world(clamp(lx, -h * 0.6, h * 0.6), lz); tell({ type: 'line', id: 'oni', of: 'up' }); return { out: [X, Z], floor: top }; } } const X = Math.sign(lx || 1) * (h + 0.56); return { out: world(X, lz), floor: -99 }; } return null;
+    // somebody in the water by her side is lifted out of it, after a moment
+    if (s?.swim && Math.abs(lx) < h + 2.4 && (g.wet += 1) > 70) { g.wet = 0; g.onAt = clock; s.p[1] = top + 0.05; const [X, Z] = world(clamp(lx, -h * 0.6, h * 0.6), clamp(lz, -7, 7)); tell({ type: 'line', id: 'oni', of: 'up' }); return { out: [X, Z], floor: top }; }
+    if (Math.abs(lx) < h + 0.55 && y > -3) return { out: world(Math.sign(lx || 1) * (h + 0.56), lz), floor: -99 }; return null;
   };
   return {
     G, p, g, raft, local, world, depart,

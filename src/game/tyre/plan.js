@@ -31,7 +31,7 @@ function cutAt(x, z, h) { const c = Math.cos(COURT.yaw), s = Math.sin(COURT.yaw)
 export function landAt(x, z) {
   const t = Math.atan2(z, x), r = Math.hypot(x, z), d = edgeAt(t) - r, edge = 3.1 - 1.45 * bite(t);
   if (d >= 0) return cutAt(x, z, edge + (8.2 - edge) * ss(4, 150, d));
-  for (const [s, w] of SLIPS) if (Math.abs(wrap(t - s)) * r < w && d > -13) return edge + d * 0.27;
+  for (const [s, w] of SLIPS) if (Math.abs(wrap(t - s)) * r < w && d > -21) return edge + d * 0.27;
   return -5;
 }
 /** on the island's own ground (or a slip of it) */
