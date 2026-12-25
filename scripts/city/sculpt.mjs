@@ -4,7 +4,7 @@ import { writeFileSync } from 'node:fs'; import { fileURLToPath } from 'node:url
 import { skin, pack, join } from './sculpt/clay.js';
 const HERE = dirname(fileURLToPath(import.meta.url)), ART = join2(HERE, '../../src/game/city/art');
 // file: { its shapes, and the plainer ones kept for far away }
-const FILES = { ram: [['ram', 1], ['ram-far', 0.2]], king: [['king', 1], ['king-far', 0.2]], nedjem: [['nedjem', 1]], medjat: [['medjat', 1]], ashat: [['ashat', 1]], geru: [['geru', 1]] };
+const FILES = { ram: [['ram', 1], ['ram-far', 0.2]], king: [['king', 1], ['king-far', 0.2]], nedjem: [['nedjem', 1]], medjat: [['medjat', 1]], ashat: [['ashat', 1]], geru: [['geru', 1]], seshem: [['seshem', 1]] };
 // told looking along +x, kept looking along +z
 const toZ = (m) => { for (const A of [m.P, m.N]) for (let i = 0; i < A.length; i += 3) { const x = A[i]; A[i] = -A[i + 2]; A[i + 2] = x; } m.bones = m.bones.map((b) => ({ ...b, at: [-b.at[2], b.at[1], b.at[0]] })); };
 const args = process.argv.slice(2), quick = args.includes('--quick'), names = args.filter((a) => !a.startsWith('--')), want = names.length ? names : Object.keys(FILES);

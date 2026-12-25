@@ -29,7 +29,7 @@ export function createThings({ trunks = null, wind = [0, 0, 0], site = 'void', f
   const size = (list) => { const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity]; for (const x of list) for (let k = 0; k < 3; k++) { const e = x.hull.ball ? x.hull.r : 0; for (const v of x.hull.verts) { const y = x.p[k] + mv(quatRow(x.q), v)[k]; lo[k] = Math.min(lo[k], y - e); hi[k] = Math.max(hi[k], y + e); } } return { lo, hi }; };
 
   /** set a design down for a body at `p` looking `yaw`: { did: 'up', t } , or 'full', 'heavy' */
-  T.build = (raw, { p, yaw }) => {
+  T.build = (raw, { p, yaw, round = null }) => {
     const d = cleanBuild(raw); if (!d) return { did: 'nothing' };
     if (T.list.length >= MOST) return { did: 'full' }; if (!P.room(d.pieces.length)) return { did: 'heavy' };
     d.pieces = straighten(d.pieces, d.turns); if (d.on !== 'water') d.pieces = footed(d.pieces, d.turns); let { list, joints, hinges } = assemble(d.pieces, d.turns); const { lo, hi } = size(list), mid = [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2], hw = (hi[0] - lo[0]) / 2, hd = (hi[2] - lo[2]) / 2;
@@ -59,7 +59,9 @@ export function createThings({ trunks = null, wind = [0, 0, 0], site = 'void', f
       // the nearest place that is free, ahead first
       // (and as level as there is near: a builder looks for a flat place before cutting one)
       const flat = Math.max(0.2, Math.hypot(hw, hd) * 0.08); let best = null;
-      for (let r = away; r < away + 24 && !(best && (best.steep <= flat || r > away + 9)); r += 1.5) for (let k = 0; k < (r === away ? 1 : 12) && !(best?.steep <= flat); k++) {
+      // round what it was made to go round: its middle over the middle of that, or as near as it will stand
+      if (round) for (let r = 0; r < 2.5 && !best; r += 0.6) for (let k = 0; k < (r ? 8 : 1) && !best; k++) { const x = round[0] + Math.sin(k * Math.PI / 4) * r, z = round[1] + Math.cos(k * Math.PI / 4) * r, turn = yaw + Math.PI, g = under(x, z, turn), steep = g - low, y = Math.max(g, sea ?? -Infinity) + 0.004, bs = at(x, y, z, turn), trees = trunks ? trunks(x, z).filter((t) => bs.some((b) => b.at.some((o) => nearest(o, [t.x, Math.max(o.lo, Math.min(o.hi, floor(t.x, t.z) + 0.5)), t.z]).d < (t.r || 0.3) + 0.05))) : []; if (!trees.length && clear(bs)) { best = { bs, steep, x, y, z, turn, g }; t.round = true; } }
+      for (let r = away; r < away + 24 && !t.round && !(best && (best.steep <= flat || r > away + 9)); r += 1.5) for (let k = 0; k < (r === away ? 1 : 12) && !(best?.steep <= flat); k++) {
         const [x, z, turn] = near(r, k, 12), g = under(x, z, turn), steep = g - low; if (best && steep >= best.steep) continue;
         const top = onto(x, z, turn), y = Math.max(g, top, sea ?? -Infinity) + 0.004, bs = at(x, y, z, turn); if (!(top > g) && inWood(x, z, turn)) continue; if (clear(bs)) best = { bs, steep: top > g ? 0 : steep, x, y, z, turn, g };
       }
