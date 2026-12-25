@@ -5,7 +5,12 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **The rest of the Sun's worlds** (`src/game/worlds/`, `src/game/space/`; GAME.md "The rest of the Sun's
+- **2026-12-25** (latest) — **What you build and what lives there meet** (`src/game/living/built.js`; GAME.md "What it grows").
+  Birds settle on roofs and rails. A fence keeps a fox from the rabbits if it is higher than a fox leaps. Animals cross a bridge,
+  sleep under a roof, run to one when they are frightened, and keep off a fire by its heat. What you sow is grazed and comes up
+  again, and a fence can be asked for round it. Its AI is told how high each can leap and how wide each is spread. Tests:
+  `test/living.test.mjs`.
+- **2026-12-25** — **The rest of the Sun's worlds** (`src/game/worlds/`, `src/game/space/`; GAME.md "The rest of the Sun's
   worlds"). Ground on Mercury, Venus, Pluto, eighteen moons, Eris and Makemake, with their real landmarks where they are. Seen from
   space, their craters and heights in the low light, their unseen halves filled in, clouds, volcanoes that glow. The Sun's grains, spots
   and flames. Saturn's rings as blocks of ice to fly among. Halley's and Encke's comets. Dust and footprints where one walks, and a suit

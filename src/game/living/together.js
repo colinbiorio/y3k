@@ -19,15 +19,19 @@ const full = (L) => clamp(L.d.many + 2, 4, 8);
 /** so few of them are left that they are too wary to be caught */
 export const spared = (L) => Math.max(2, Math.floor(full(L) / 2));
 /** each one's senses: q.sees = { mates: the nearest of its kind, threat, prey } */
+const KNOWS = 1.2;          // s for which it remembers whether there is a way
+function reaches(T, a, b, N) { const m = (a.ways ||= new Map()), k = m.get(b); if (k && T.now - k.t < KNOWS) return k.ok; if (m.size > 60) m.clear(); const ok = T.W.built.reach(a.p, b.p, N); m.set(b, { t: T.now - Math.random() * 0.4, ok }); return ok; }
 export function sense(T, dt) {
-  T.sensed = (T.sensed ?? 0) - dt; if (T.sensed > 0) return; T.sensed = 0.3;
+  if ((T.sensed = (T.sensed ?? 0) - dt) <= 0) { T.sensed = 0.3; T.fires = T.W.built.fires(); }
+  // herd by herd, never all of them in one moment
+  if (!T.list.some((L) => L.kind === 'animal' && !(T.now - L.sensed < 0.3))) return; let turns = 0;
   const kinds = T.list.filter((L) => L.kind === 'animal' && !L.noair), who = new Map(kinds.map((L) => [L, kinds.filter((M) => hunts(L, M))]));
-  for (const L of kinds) for (const q of L.list) {
+  for (const L of kinds) if (!(T.now - L.sensed < 0.3) && turns++ < Math.max(1, Math.ceil(kinds.length * dt / 0.25))) for (const q of (L.sensed = T.now, L.list)) {
     const range = clamp(9 + L.nature.long * 5, 9, 45), s = q.sees = { mates: [], threat: null, prey: null }; if (!alive(q)) continue;
     s.mates = L.list.filter((o) => o !== q && alive(o)).map((o) => ({ q: o, m: far(o, q) })).sort((a, b) => a.m - b.m).slice(0, 5);
     // one that hunts is seen from far; one that has eaten, or lies down, may come quite near, as it is on any plain
-    for (const M of kinds) if (who.get(M).includes(L) && !(q.alt > 1.5 && !M.nature.flies)) for (const o of M.list) { if (!alive(o)) continue; const m = far(o, q), on = o.mode === 'chase' || (o.mode === 'stalk' && m < range * 0.45) || m < range * (o.fed < 0.35 ? 0.4 : 0.15) + M.nature.long; if (on && m < range && (!s.threat || m < s.threat.m)) s.threat = { q: o, m, L: M }; }
-    if (L.d.eats !== 'plants' && q.fed < 0.5 && !(q.spent > 0)) for (const M of who.get(L)) { if (M.list.filter(alive).length <= spared(M)) continue; for (const o of M.list) { const m = far(o, q); if (!alive(o) || o.alt > 0.4 && !L.nature.flies || L.t < 60 || M.t - (o.at || 0) < 150 || m > range * 2.5) continue; if (!s.prey || m < s.prey.m) s.prey = { q: o, m, L: M }; } }
+    for (const M of kinds) if (who.get(M).includes(L) && !((q.alt + (q.up || 0)) > 1.5 && !M.nature.flies)) for (const o of M.list) { if (!alive(o)) continue; const m = far(o, q), on = o.mode === 'chase' || (o.mode === 'stalk' && m < range * 0.45) || m < range * (o.fed < 0.35 ? 0.4 : 0.15) + M.nature.long; if (on && m < range && (!s.threat || m < s.threat.m) && reaches(T, o, q, M.nature)) s.threat = { q: o, m, L: M }; }
+    if (L.d.eats !== 'plants' && q.fed < 0.5 && !(q.spent > 0)) for (const M of who.get(L)) { if (M.list.filter(alive).length <= spared(M)) continue; for (const o of M.list) { const m = far(o, q); if (!alive(o) || o.alt + (o.up || 0) > 0.4 && !L.nature.flies || L.t < 60 || M.t - (o.at || 0) < 150 || m > range * 2.5) continue; if ((!s.prey || m < s.prey.m) && reaches(T, q, o, L.nature)) s.prey = { q: o, m, L: M }; } }
   }
 }
 /** which way it goes among the others: toward `face`, but not into them, not far from them, and as they go */
@@ -38,7 +42,7 @@ export function among(q, L, face, tight = 1) {
 }
 /** two bodies are never in one place: what is lighter gives way */
 export function apart(T, may) {
-  const all = []; for (const L of T.list) if (L.kind === 'animal') for (const q of L.list) if (q.alt < 0.3) all.push([q, L]);
+  const all = []; for (const L of T.list) if (L.kind === 'animal') for (const q of L.list) if (q.alt < 0.3 && !q.leap && !q.perch?.on) all.push([q, L]);
   for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) { const [a, A] = all[i], [b, B] = all[j], dx = b.p[0] - a.p[0], dz = b.p[2] - a.p[2], room = (A.nature.girth + B.nature.girth) * 1.15; if (Math.abs(dx) > room || Math.abs(dz) > room || Math.abs(a.p[1] - b.p[1]) > room * 2) continue; const m = Math.hypot(dx, dz); if (m >= room) continue; const ux = m > 1e-3 ? dx / m : 1, uz = m > 1e-3 ? dz / m : 0, push = Math.min(0.03, (room - m) * 0.12), w = B.laws.kg / (A.laws.kg + B.laws.kg); for (const [q, L, s] of [[a, A, -push * w], [b, B, push * (1 - w)]]) if (may(q.p[0] + ux * s, q.p[2] + uz * s, q, L)) { q.p[0] += ux * s; q.p[2] += uz * s; } }
 }
 // ---- the ground they crop: bare where they have been, green again in some minutes
