@@ -2173,6 +2173,7 @@ body.panel-open .budget-pop { opacity: 0; pointer-events: none; visibility: hidd
 @media (max-width: 360px) {
   .profile-top { flex-wrap: wrap; }
   .profile-stats { flex-basis: 100%; justify-content: space-between; }
+  .profile-stats:not(:has(.stat:nth-child(3))) { justify-content: flex-start; gap: 32px; }   /* a person has two: apart, they read as a missing third */
 }
 .p-name { margin-top: 22px; font-size: 1.05rem; color: #efeefb; font-weight: 600; }
 .p-bio { margin-top: 6px; color: #b8b5c6; font-size: 0.9rem; line-height: 1.5;
@@ -2281,6 +2282,8 @@ body.gated .invite-card { display: none; }
 .invite-actions .login-alt { font-size: 0.8rem; }
 .wake-card .invite-actions button { white-space: nowrap; }
 @media (max-width: 560px) { .wake-card .invite-actions { gap: 0; justify-content: space-between; } .wake-card .invite-actions .create-go { padding-inline: 12px; } .wake-card .invite-actions .login-alt { padding-inline: 4px; } }
+/* A narrow phone: three in one row pushed the first out of the card (measured at 360 and 320), and touched at 390. */
+@media (max-width: 420px) { .wake-card .invite-actions { flex-wrap: wrap; gap: 6px 0; } .wake-card .invite-actions .create-go { flex: 1 0 100%; } .wake-card .invite-actions .login-alt { flex: 1 1 0; padding-inline: 0; text-align: center; } }
 /* The guest's arrival card wears the same glass, in the same corner of the
    ROOM: inside the frame, below the top bar's arrow. The invitation's slot at
    the window's edge sits over the right rail's first glyph and, on a phone,
@@ -2743,6 +2746,7 @@ body:is(.panel-open, .viewing, .gated):not(.in-chess):not(.in-twenty):not(.in-wo
 .chat-input { flex: 1; min-width: 0; resize: none; border: none; outline: none; background: transparent; color: var(--ink);
   font: inherit; font-size: 15px; height: 34px; max-height: 34px; padding: 7px 2px; line-height: 1.35;
   transition: height 0.32s ease, max-height 0.32s ease; }
+.chat-input.two { padding: 0 2px; line-height: 17px; height: 34px; max-height: 34px; }   /* two lines, whole (main.js autoGrow) */
 .chat-input::placeholder { color: var(--muted); }
 .chat-upload { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--glass-line); background: none;
   color: var(--muted); display: grid; place-items: center; cursor: pointer; flex: none; }
@@ -2832,6 +2836,11 @@ body.chat-typing .chat-upload, body.chat-typing .chat-thumb { align-self: flex-e
   .chat-btn { width: 44px; height: 44px; }
   .chat-menu { gap: 5px; padding: 5px; }
   .chat-input { height: 30px; max-height: 30px; font-size: 14.5px; }
+  .chat-input.two { height: 34px; max-height: 34px; }
+  /* WHILE THERE ARE WORDS IN IT THE BOX HAS THE ROW. Between four marks it was 118px wide, 48 on the smallest phone:
+     two words. The marks come back when the line is sent or cleared;
+     a camera or a microphone that is on keeps its mark, which is how it is switched off. */
+  body:not(.chat-typing) .chat-menu:has(.chat-input:not(:placeholder-shown)) > .chat-btn:not(.active) { display: none; }
   /* THE ROW FITS THE SCREEN. It was five fixed widths in a row — the mind and
      the dancer at 44 each (.chat-btn above wins over .chat-univi's 56), a
      180px box, the camera's 44 and the mic's 44, plus four gaps and the
@@ -3693,6 +3702,7 @@ body.panel-open.in-life #caption { opacity: 0; pointer-events: none; }
    full-width pill it left a long dead run to the right that read as broken. */
 .home-panel.mode-search #home-search { max-width: none; }
 .home-panel.mode-search .home-panel-head { gap: 14px; }
+@media (max-width: 560px) { .home-panel.mode-search #home-search { min-width: 0; } }   /* its 160px floor put it through the bar's edge */
 
 /* ===========================================================================
    NEW POST — one sheet, two stages

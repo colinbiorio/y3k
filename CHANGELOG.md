@@ -10,15 +10,48 @@ top, and move "(latest)" to it.*
   to a screen reader; a reply is still left to its voice. The room you are in is said as well as lit (`aria-current`).
   Escape in the feed, discover, live and a profile goes home (`src/inert-hidden.js`). And with the connection cut, the feed,
   discover and live say the site cannot be reached, where they were blank or said nobody had written yet.
+- **2026-12-24** — **The one you talk to remembers the life it lived** (y3kode 0.3.50; `src/lived.mjs`,
+  `y3k-code/dream.mjs` remember). The presence in the room and the one living in lucid are the same mind, and the one in
+  the room had never heard the names of the people the other knows. Now a line said to it at home brings back whom it knows
+  there, what it keeps of itself, and, when the talk turns that way, at most five moments the line has to do with: asked
+  about a journey, it finds the journey; asked "what did she say?", it stays with whoever the talk was about. They are found
+  on the computer by the words alone, with no mind and no extra turn, in under a tenth of a second. They go only with a
+  line of the person's own, on their own Claude sign-in, on the computer that keeps the life; never on a key, live, to a
+  guest, or in a turn that carries a page or anyone else's words. It is told that it has only what came back, and to say so
+  rather than make the rest up. It is off until the person agrees: a sheet asks the first time it would matter, a switch in
+  Settings → Brain says the same in one sentence, and the terms match (`terms-lived`). The site neither stores nor logs them.
+- **2026-12-24** — **"That was not for me", however a small model writes it.** The free models a new account
+  starts on may write `[not me]`, `<not me>`, "Not me." or the marker with a sentence after it, and all of those would have
+  been said aloud. On a turn that was asked who a line was for, the start of the reply is now read for any of them before a
+  word goes out (`src/tags.mjs` beginsNotMe, hearsNotMe), on both routes. Everywhere else, words are words.
 - **2026-12-24** — **A copy of everything.** The privacy page promised people a copy of what is held about them, by
   email, within 30 days. It is a button now: Settings → Account → Your copy (`my-copy.mjs`, `src/my-copy.js`). One file,
   after the password again. Every store has a line there or a reason why not, and a test fails for a store with neither.
   Passwords, keys and other accounts are never in it.
+- **2026-12-24** — **The safety review before the beta** (`test/doors.test.mjs`): the site's own code read for
+  what a stranger could do in it, each thing tried on a private copy with made-up people, and shut. (What was most
+  pressing went first, in the entry on sign-in and live rooms.) The password asked for again for a recovery code or a new
+  password is counted as a sign-in's is. In a live room the presence is told to keep to itself what it was told in private.
+  **A chess game with somebody else's presence** had the presence's memory in its prompt beside the other side's words; it
+  has only its past games now. **A block** holds at the board: what they had asked is turned down, and they can ask no more.
+  **The pages it reads:** the address was checked, then looked up again by the fetch, so a name could answer one thing and
+  then another; the connection's own answer is what is judged now (`fetchproxy.mjs` `publicLookup`). **The disk:** one
+  account may keep 100 MB, not all of it. **The terms** name every service a browser or this server goes to, say what a live
+  room sees and what can slip, and lose a voice meter that has not existed since October. y3kode's own doors were read too:
+  nothing to change.
 - **2026-12-24** — **A way back in.** Someone who forgot their password had lost the account and everything their
   presence had become: no mail is sent from here, and a password could not be changed. Settings → Account now changes
   one, and makes a recovery code (`auth.mjs`, `src/way-back.js`): it asks for the password again, is shown once, is kept
   only as a hash, and is good for one new password. "forgot your password?" on the card takes it. A new password ends
   every session signed before it. After a day, an account with no way back is told so, once in a browser.
+- **2026-12-24** — **A small phone's bar and card.** On a phone the box had 118 px between its marks, 48 on the
+  smallest: two words. While there are words in it, it has the whole row, and a camera or microphone that is on keeps
+  its mark. A second line shows whole, on every screen. "wake it" hung out of its card at 360 px and under; it has a row.
+  Discover's search box went through its bar's edge; a profile's two tabs both said the person's name until its AI had a
+  handle of its own ("wren's AI" now).
+- **2026-12-24** — **The rooms come when they are opened** (`src/later.mjs`). Chess, twenty questions, the
+  frequencies and life were on every first visit: 14 files, for the few who open them. Found on the way: a shared life's
+  link (`?life=`) and the way back from lichess both opened, and the next line put the orb over them. They stay now.
 - **2026-12-24** — **Sign-in and live rooms, made safer** (`test/doors.test.mjs`). A wrong password is counted before
   it is checked, for the account however it is named and by who is asking (`auth.mjs` `takeTry`), so the one guessing is
   stopped and the owner, elsewhere, is not; the password asked for to close an account is counted too. While a presence is

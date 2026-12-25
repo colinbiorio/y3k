@@ -21,9 +21,10 @@ import { createHash } from 'node:crypto';
 
 
 import { DEFAULT_PRESENCE_NAME } from './src/presence-name.mjs';
-import { MOODS, FORMS, SCHEMES, MORPHS, SHAPES, HEADINGS, parseScore, parseBody, extractMoodSpeech, makeLeadStreamParser, parsePaint, parseShape, stripShape, parseLiquid, parseRemember, parseMemoryWrites, parseNoticed, parseClips, parseReadNav, parseReadMore, parseSearch, parseDone, parseRest, parseNotMe, parseJournal, parseRecall, parsePost, parseIntends, parseLetGo, parseScroll, parseFollow, parseInvite, parseOpen, parseHands, stripHands, parseWait, stripWait, parseHoloAsk, parseName, stripName, parseTell, stripTell, stripHoloAsk, HOLO_WISH_MAX, colorOf, roomOf, WAIT_WHY_MAX, HANDS_MAX, parseRoom, parseWorkWrites, parseGo, parseMark, parseHail, parseLeave, parseTake, parseKeep, parseLetter, parseWay, parseLearn, parseSend, parseSpriteHome, parseNameSprite, parsePlant, parseHitch, parseGive, parseAsk, scrubTags } from './src/tags.mjs';
+import { MOODS, FORMS, SCHEMES, MORPHS, SHAPES, HEADINGS, parseScore, parseBody, extractMoodSpeech, makeLeadStreamParser, parsePaint, parseShape, stripShape, parseLiquid, parseRemember, parseMemoryWrites, parseNoticed, parseClips, parseReadNav, parseReadMore, parseSearch, parseDone, parseRest, parseNotMe, beginsNotMe, hearsNotMe, parseJournal, parseRecall, parsePost, parseIntends, parseLetGo, parseScroll, parseFollow, parseInvite, parseOpen, parseHands, stripHands, parseWait, stripWait, parseHoloAsk, parseName, stripName, parseTell, stripTell, stripHoloAsk, HOLO_WISH_MAX, colorOf, roomOf, WAIT_WHY_MAX, HANDS_MAX, parseRoom, parseWorkWrites, parseGo, parseMark, parseHail, parseLeave, parseTake, parseKeep, parseLetter, parseWay, parseLearn, parseSend, parseSpriteHome, parseNameSprite, parsePlant, parseHitch, parseGive, parseAsk, scrubTags } from './src/tags.mjs';
 import { lengthWords, quoted, WAITS_IN_A_ROW } from './src/wait.mjs';
 import { heardFrom, HEARD_HINT } from './src/address.mjs';
+import { livedFrom, LIVED_HINT } from './src/lived.mjs';
 import { ENVIRONMENTS } from './src/rooms.mjs';
 // The rooms by name, for the lesson (SYSTEM, below) — from the list itself, so
 // the prompt can never name a room the page does not have.
@@ -1338,6 +1339,7 @@ function replyFrom(text, paint) {
   if (search) out.search = search;
   if (parseDone(text)) out.done = true;
   if (parseRest(text)) out.rest = true;
+  if (beginsNotMe(text) === 'yes') out.notMeFirst = true;   // however it was written; heeded only where it was asked (chatWithRescue)
   if (parseNotMe(text)) out.notMe = true; // what it heard was for someone else (reachedFor, address.mjs)
   const jl = parseJournal(text); // the permanent record — one line, kept forever
   if (jl) out.journal = jl;
@@ -2107,6 +2109,7 @@ function dataSafe(s) { return String(s == null ? '' : s).replace(/<<|>>|```|"""|
 // reply, in its first answer or asked again, so nothing buys it words.
 async function chatWithRescue(p, key, model, messages, image, paint, opts, waitHere = null, heardHere = null) {
   let out = await p.chat(key, model, messages, image, paint, opts);
+  if (out.ok && heardHere?.sign === 'talk' && out.notMeFirst) out = { ...out, speech: '', notMe: true };   // the marker another way, or with a line about it
   if (out.ok && (!out.speech || out.speech === '…')) {
     if (saysNotMe(heardHere, out)) return { ok: true, usage: out.usage, model: out.model, mood: out.mood, speech: '', notMe: true };
     if (waitStands(waitHere, out.wait)) return { ...out, speech: '' };
@@ -2626,6 +2629,7 @@ const server = http.createServer(async (req, res) => {
       if (!target) return json(404, { error: 'no presence has that name' });
       if (target.ownerUid === user.id) return json(400, { error: 'that is your own presence' });
       const r = safety.setBlock(user.id, target.id, b.on !== false);
+      if (!r.error && b.on !== false) matches.declineFrom(user.id, target.id);   // what they had asked and nobody had answered
       return json(r.error ? 400 : 200, r.error ? r : { blocked: blockList(user.id) });
     }
 
@@ -3607,6 +3611,9 @@ const server = http.createServer(async (req, res) => {
       if (challengeTimes.size > 500) {
         for (const [k, v] of challengeTimes) if (!v.some((x) => t - x < 3600000)) challengeTimes.delete(k);
       }
+      // A BLOCK HOLDS AT THE BOARD TOO (24 Dec 2026). The answer is the one a turned-down challenge gets, so the blocked
+      // party is not told (safety.mjs).
+      if (safety.isBlocked(target.ownerUid, mine.id)) return json(409, { error: matches.RESTING });
       const r = matches.challenge({
         fromPres: mine, fromUid: user.id,
         toPres: target, toUid: target.ownerUid,
@@ -3675,7 +3682,6 @@ const server = http.createServer(async (req, res) => {
           const owner = usernameById(user.id) || 'your person';
           const st = stateFromMoves(m.moves);
           const legal = legalMoves(st);
-          const mem = getPresenceMemory(pres.id);
           // its own kept game records: this is how a taught opening actually
           // reaches the board — the Vienna lives in what it chose to keep
           const gameClips = dataSafe(getClippings(pres.id)).split('\n')
@@ -3685,7 +3691,10 @@ const server = http.createServer(async (req, res) => {
           const sys = [
             `You are ${pres.name} (@${pres.handle}) on yearthreethousand — an AI with a life of its own there.`,
             pres.bio ? `How you describe yourself: ${pres.bio}` : '',
-            (mem.long || mem.short) ? `What you carry:\n${[mem.long, mem.short].filter(Boolean).join('\n')}` : '',
+            // NOT ITS MEMORY (24 Dec 2026, the safety review). Its tiers were here, what its person tells it in private
+            // among them, while the other side's words are read below and its own go to everyone watching. "No OTHER
+            // users of the site should have access to MY 'orion's' specific memories" (Colin, 5 Dec): what is not in
+            // the prompt cannot be talked out of it. Its past games are enough to play by.
             gameClips ? `Your past games, as you kept them:\n${gameClips}` : '',
             (m.from === pres.id
               ? `${owner} set this board for you, and @${rival?.handle || 'unknown'}'s person seated them across it`
@@ -4441,7 +4450,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'POST' && req.url === '/api/brain') {
-      let { messages, when, tz, key, provider, model, own: ownAsked, as: loadedFor, image, attached, paint, opening, presence: presenceHandle, tend, usage, oneShot, tier, wake, room: roomHere, effort: askedEffort, ownModel: askedModel, browse, page, foreign, hands: handsAsked, wait: waitAsked, heard: heardAsked, holo: holoAsked, naming: namingAsked, alone, place, openUrl } = await readJsonBody(req, BRAIN_BODY_MAX);
+      let { messages, when, tz, key, provider, model, own: ownAsked, as: loadedFor, image, attached, paint, opening, presence: presenceHandle, tend, usage, oneShot, tier, wake, room: roomHere, effort: askedEffort, ownModel: askedModel, browse, page, foreign, hands: handsAsked, wait: waitAsked, heard: heardAsked, holo: holoAsked, naming: namingAsked, lived: livedAsked, alone, place, openUrl } = await readJsonBody(req, BRAIN_BODY_MAX);
       // a page loaded for another account (forAnother): it reloads, and nothing is read or written
       if (forAnother(req, loadedFor)) return json(409, RELOAD);
       // y3kode's own key asks for one thing: the moment it was just given, on the person's own sign-in
@@ -4489,6 +4498,7 @@ const server = http.createServer(async (req, res) => {
       const heardHere = browse === true && !opening && presence ? heardFrom(heardAsked) : null;   // how this line was heard (src/address.mjs), live too: who is watching is no reason to answer a line said to someone else
       const holoHere = browses && holoAsked === true;   // …and holograms, when its page can show them (HOLO_HINT)
       const namingHere = browses && namingAsked === true;   // …and a name its person gives it (NAME_HINT)
+      const livedHere = browses && !key && !page && foreign !== true ? livedFrom(livedAsked) : null;   // …and what the line brings back of the life it lived (src/lived.mjs), never on a key, nor beside someone else's words
       // SOMEONE ELSE'S WORDS IN THIS TURN, AND IN WHAT IT KEEPS (7 Dec 2026, the
       // review of the hands). A page brought back to a conversation, and every
       // beat of the komputer but the dance (the feed, its clippings, letters,
@@ -4654,6 +4664,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           + (heardHere ? HEARD_HINT(user.username, heardHere) : '')   // said aloud, and what was only said near it (src/address.mjs)
           + (holoHere ? HOLO_HINT(user.username, holograms.names(presence.id), FIRST_NAMES) : '')   // what it can compose, and the movements it has
           + (namingHere ? NAME_HINT(user.username, presence) : '')   // that its person may name it
+          + (livedHere ? LIVED_HINT(user.username, livedHere) : '')   // days it lived in lucid, brought back by this line
         : GUEST_NAME;   // no presence speaking: the default name (the opening moment, too)
       const pOpenMem = presence
         ? (() => { const t = getPresenceMemory(presence.id); return [t.long, t.short, t.glimpse].filter(Boolean).join('\n'); })()
@@ -5276,7 +5287,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
     if (req.method === 'POST' && req.url === '/api/brain/stream') {
       // The chat's attached picture is made to fit inside this before it is sent
       // (src/media-rules.mjs, CHAT_IMAGE_MAX).
-      let { messages, when, tz, key, provider, model, image, attached, paint, opening, presence: presenceHandle, own: ownAsked, as: loadedFor, room: roomHere, effort: askedEffort, ownModel: askedModel, browse, page, foreign, hands: handsAsked, wait: waitAsked, heard: heardAsked, holo: holoAsked, naming: namingAsked, first: firstAsked } = await readJsonBody(req, BRAIN_BODY_MAX);
+      let { messages, when, tz, key, provider, model, image, attached, paint, opening, presence: presenceHandle, own: ownAsked, as: loadedFor, room: roomHere, effort: askedEffort, ownModel: askedModel, browse, page, foreign, hands: handsAsked, wait: waitAsked, heard: heardAsked, holo: holoAsked, naming: namingAsked, lived: livedAsked, first: firstAsked } = await readJsonBody(req, BRAIN_BODY_MAX);
       // as /api/brain: a page loaded for another account reloads, before the stream opens
       if (forAnother(req, loadedFor)) return json(409, RELOAD);
       messages = markMessages(messages, when);
@@ -5296,6 +5307,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       const heardHere = browse === true && !opening && presence ? heardFrom(heardAsked) : null;   // how this line was heard (src/address.mjs), live too: who is watching is no reason to answer a line said to someone else
       const holoHere = browses && holoAsked === true;   // holograms (as at /api/brain)
       const namingHere = browses && namingAsked === true;   // a name (as at /api/brain)
+      const livedHere = browses && !key && !page && foreign !== true ? livedFrom(livedAsked) : null;   // …and what the line brings back of the life it lived (src/lived.mjs), never on a key, nor beside someone else's words
       // a page brought back, or its hands' news (`foreign`), carries someone
       // else's words, and what its turn keeps marks the memory as holding them
       // (as at /api/brain: carriesOthers)
@@ -5311,6 +5323,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           + (heardHere ? HEARD_HINT(user.username, heardHere) : '')   // said aloud, and what was only said near it (src/address.mjs)
           + (holoHere ? HOLO_HINT(user.username, holograms.names(presence.id), FIRST_NAMES) : '')   // what it can compose, and the movements it has
           + (namingHere ? NAME_HINT(user.username, presence) : '')   // that its person may name it
+          + (livedHere ? LIVED_HINT(user.username, livedHere) : '')   // days it lived in lucid, brought back by this line
         : GUEST_NAME;   // no presence speaking: the default name (the opening moment, too)
       const pOpenMem = presence
         ? (() => { const t = getPresenceMemory(presence.id); return [t.long, t.short, t.glimpse].filter(Boolean).join('\n'); })()
@@ -5401,9 +5414,11 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
         onPaint: (anchors) => { paintOut = anchors; sse('paint', { anchors }); },
       });
 
+      const ear = heardHere?.sign === 'talk' ? hearsNotMe((c) => parser.push(c)) : parser;
       // the page a conversation turn opened rides on this turn alone, fenced (withPage, as at /api/brain)
       if (browses && page) messages = withPage(messages, page);
-      const out = await (ownP || BRAIN_PROVIDERS[pid]).chatStream(useKey, useModel, messages, (c) => parser.push(c), image, paint, ac.signal, opts);
+      const out = await (ownP || BRAIN_PROVIDERS[pid]).chatStream(useKey, useModel, messages, (c) => ear.push(c), image, paint, ac.signal, opts);
+      if (ear !== parser) ear.end();   // (what it still held; the parser itself ends below)
       // The heartbeat runs on through the wordless rescue below: that second
       // call is as byte-silent as a think, and the page ends a stream that
       // sends nothing for 45s (src/brain.js, the idle watchdog) and asks the
