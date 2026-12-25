@@ -7,20 +7,22 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ACTS, BLOW_KINDS, GOD_IDS, GOD_SAY_MAX, NOTES_MAX, PAST_MAX, PLACE_IDS, SEEN, godAsk, godName, godSystem, readGod } from '../src/gods.mjs';
+import { FOLK } from '../src/game/city/remet-life.js';
+import { ACTS, BLOW_KINDS, GOD_IDS, GOD_SAY_MAX, NOTES_MAX, PAST_MAX, PLACE_IDS, SEEN, godAsk, godName, godSystem, godsOf, readGod } from '../src/gods.mjs';
 import { SHAPES, readLines } from '../src/shapes.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..'), read = (p) => readFileSync(join(ROOT, p), 'utf8');
 let passed = 0; const ok = async (name, fn) => { await fn(); passed += 1; console.log('  ok', name); };
 
+const KARNAK = godsOf('karnak');
 console.log('what each of them is told:');
 await ok('each is told who she is, that she is an AI and says so, that nobody can kill her, and what is known of the temple', () => {
-  assert.deepEqual(GOD_IDS, ['nedjem', 'ashat', 'medjat', 'geru', 'seshem']);
-  for (const id of GOD_IDS) {
+  assert.deepEqual(KARNAK, ['nedjem', 'ashat', 'medjat', 'geru', 'seshem', 'remet']);          // (Tyre's: tyre.test.mjs)
+  for (const id of KARNAK) {
     const s = godSystem(id); assert.ok(s.startsWith(`You are ${godName(id)}`)); assert.ok(!/undefined|\$\{|NaN/.test(s), id);
     assert.match(s, /What you are: an AI, and a god of this place, both\. You cannot be killed\. If somebody asks whether you are real or an AI, say so truly/);
     assert.match(s, /nobody in history ever worshipped you, and you never speak for Amun or for any god or king/); assert.match(s, /134 columns/); assert.match(s, /do not make it up/); assert.match(s, /beginning "plain:"/);
-    for (const other of GOD_IDS) if (other !== id) assert.ok(s.includes(godName(other)), `${id} does not know of ${other}`);
+    for (const other of KARNAK) if (other !== id) assert.ok(s.includes(godName(other)), `${id} does not know of ${other}`);
   }
   assert.equal(godSystem('amun'), '');
 });
@@ -36,9 +38,9 @@ await ok('what she can do is what her body can do, blow for blow and word for wo
   // the words of that list, by god: the names that stand at the second depth of its braces
   const does = {}; let depth = 0, god = '', word = '', i = from + 'const DOES = '.length;
   for (; i < g.length; i++) { const ch = g[i]; if ('{([' .includes(ch)) { if (depth === 1) does[god = word.trim()] = []; depth++; word = ''; } else if ('})]'.includes(ch)) { depth--; word = ''; if (!depth) break; } else if (ch === ':' && depth === 2 && word) { does[god].push(word.trim()); word = ''; } else if (ch === ',') word = ''; else if (/[a-z ]/.test(ch) && depth <= 2) word = (word + ch).trimStart(); else if (ch !== "'" && ch !== ':') word = ''; }
-  for (const id of GOD_IDS) assert.deepEqual(does[id]?.sort(), Object.keys(ACTS[id]).sort(), id);
+  for (const id of KARNAK) assert.deepEqual(does[id]?.sort(), Object.keys(ACTS[id]).sort(), id);
   for (const k of BLOW_KINDS) assert.ok(b.includes(`'${k}'`), `blows.js never says '${k}'`);
-  const seen = /seen\(\) \{([\s\S]*?)return w;/.exec(g)[1]; assert.deepEqual([...new Set([...seen.matchAll(/push\('([a-z]+)'\)/g)].map((m) => m[1]))].sort(), Object.keys(SEEN).sort());
+  const seen = /seen\(\) \{([\s\S]*?)return w;/.exec(g)[1]; assert.deepEqual([...new Set([...seen.matchAll(/push\('([a-z]+(?: them)?)'\)/g)].map((m) => m[1])), ...new Set(FOLK.map((f) => `at ${f.id.replace(/\d$/, '')}`))].sort(), Object.keys(SEEN).filter((k) => KARNAK.some((id) => SEEN[k][id])).sort());
 });
 
 console.log('\nher answer, read:');
@@ -61,6 +63,7 @@ await ok('an answer with nothing of hers in it is none, and none can be long', (
 });
 
 console.log('\nwhat a visitor\'s device keeps for her:');
+const { PARTS: TYRE } = await import('../src/game/tyre/plan.js');
 const { placeOf, readKept } = await import('../src/game/city/speak.js');
 await ok('read back whole, whatever was in it, and no longer than she can be told', () => {
   for (const t of [null, '', '{', '[]', '{"medjat":7}', '{"medjat":{"notes":"x","past":[1,{}],"visits":-4,"last":"x"}}']) assert.deepEqual(readKept(t).medjat, { visits: 0, last: 0, notes: [], past: [] });
@@ -68,7 +71,7 @@ await ok('read back whole, whatever was in it, and no longer than she can be tol
   assert.equal(k.notes.length, NOTES_MAX); assert.equal(k.past.length, PAST_MAX); assert.equal(k.notes[0].length, 160); assert.equal(k.past[0].you.length, GOD_SAY_MAX);
 });
 await ok('where somebody stands has a word for everywhere', () => {
-  const seen = new Set(); for (let a = -700; a < 280; a += 7) for (let c = -90; c <= 90; c += 9) for (const y of [0, 12, 40]) { const p = placeOf(a, y, c); assert.ok(PLACE_IDS.includes(p), p); seen.add(p); } assert.equal(seen.size, PLACE_IDS.length);
+  const seen = new Set(); for (let a = -700; a < 280; a += 7) for (let c = -90; c <= 90; c += 9) for (const y of [0, 12, 40]) { const p = placeOf(a, y, c); assert.ok(PLACE_IDS.includes(p), p); seen.add(p); } assert.deepEqual([...seen].sort(), PLACE_IDS.filter((p) => !TYRE.includes(p)).sort());
 });
 await ok('it leaves with the account', () => assert.match(read('src/brain.js'), /const ACCOUNT_KEYS = \[[\s\S]*?'y3k\.gods',[\s\S]*?\];/));
 

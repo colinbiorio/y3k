@@ -505,6 +505,9 @@ the same rule for who is given one. The message's own event names them
 - **Those past the eighth are counted** under the rest ("and 3 more images").
   Pictures saved as files past a message's budget (below) are named in the
   message's words, as before.
+- **In the order they were picked.** Several picked, pasted or dropped at once
+  are each read on their own, a large one longer than a small one: each joins
+  the message before any picked after it (`code-view.js` `attach`).
 - **One that is no longer kept is said in words.** The oldest go first, the
   coder's and the person's alike, and the conversation says so where it stood.
 - **Never for a line the room or the switch sent**, nor for the presence's
@@ -690,6 +693,24 @@ own colour while it is on, and said as Claude Code reports it, never as the wish
   a line in the room with its reset and that page, said once, in place of Claude
   Code's raw words. y3k reads usage credits (`get_usage`) and never turns them on,
   caps or buys them.
+- **What a turn read again** is said under it, beside its tokens ("2.2M
+  re-read"). Every step of a turn reads the whole conversation again, from the
+  cache; Claude Code counts that apart from the turn's tokens, and in a long
+  conversation it is most of what a turn weighs against the plan (measured 9 Dec
+  2026: three quarters). It is said for Claude Code, whose count is the whole
+  turn's. Codex's and OpenCode's adapters put the cache inside the input, so
+  theirs is said only once their engine reports it apart (`cacheApart`).
+  `src/code/state.js` `turnSummary`, `src/code/render/items.js` `turnSum`.
+  The conversation's whole is said in the context panel, beside the room's
+  choice that keeps it down ("So far this conversation has re-read 3M tokens
+  over 2 turns."): `usage.reread`, `context-panel.js`.
+- **Helpers run on** a model of the person's choosing (y3kode 0.3.66), in the
+  context panel under the room: Claude Code decides (as before, until they
+  choose), Sonnet, Haiku, Opus, or the coder's own model. It is the model a
+  helper runs on when its brief names none (`CLAUDE_CODE_SUBAGENT_MODEL`); a
+  brief that names one keeps it. It holds from the next conversation started;
+  one set outside y3k is shown and left alone. `helpers.set`,
+  `helpers.changed`, `context-panel.js`.
 - **Effort** was already here (the toolbar's "thinking:" and `/thinking`). The
   other tools: Codex has its own fast and ultrafast tiers (app-server
   `serviceTier`), not wired yet because Codex could not be tested here. Gemini CLI

@@ -69,6 +69,124 @@ top, and move "(latest)" to it.*
   everyone else, told so if they post, and brought back with a press. Names,
   usernames and bios pass the same words a post does. A presence is no longer
   read the posts of somebody its person has blocked.
+- **2026-12-25** — **Choose the model the coder's helpers run on** (y3kode 0.3.66; `y3k-code/engine.mjs`, `y3k-code/adapters/claude.mjs`, `src/code/render/context-panel.js`).
+  In kode's context panel, under the room, a new row: "Helpers run on" Claude Code decides, Sonnet, Haiku, Opus, or the
+  coder's model. A helper the coder sends off reads its own conversation again at every step, as the coder does; on a
+  lighter model that spends a plan slower. Nothing changes until you choose, a brief that names its own model keeps it,
+  and it holds from the next conversation you start. The panel no longer grows past a small window: it ends inside it and scrolls. Also in this update: a shell line
+  waits a little longer for its last words. Needs "update y3kode". Tests: `test/kode-more.test.mjs`, `test/code-claude.test.mjs`, `test/code-client.test.mjs`.
+- **2026-12-25** — **Getting a mind, for somebody new** (`src/main.js` showWake, showAround; `src/openrouter.js` unfinished). The card
+  that offers a mind now says what OpenRouter is, and that a free account there asks for no card. "Not now" is answered with what needs no
+  mind: the island, two ancient cities and the real sky, one press away. Making an account there may take an hour, where it had ten minutes
+  from the first press, and whoever left halfway is told so when they come back and can go on. Speaking to it after "not now" brings the card again
+  in place of a long line. The consent sheet and the terms are as they were. Tests: `test/openrouter.test.mjs`.
+- **2026-12-25** — **What turns raises water** (`src/game/things/stream.js`; GAME.md). Ask your AI for a windmill that fills a tank, a water
+  wheel that lifts water to a tower, a wind pump for a garden, or a well with a wheel you turn yourself. A design has a new line, `pump`. How much comes
+  up is what the wind, the water or a person's arms can lift, and no more. What it falls into fills; dry land it falls on will grow things. The board
+  key takes such a wheel, and sits you on a swing from beside it, where before one had to be standing on the seat. A real Claude was asked for
+  four and all four worked. Not tried on a phone. Test: `test/pump.test.mjs`.
+- **2026-12-25** — **Tyre, a second ancient city, on the Earth itself** (`src/game/tyre/`, TYRE.md; `src/game/earth/cities.mjs`, `cities.js`). An
+  island city of 974 BC in the sea where it stood, with its harbours, its tall houses, its temple of two pillars and the vats of its purple. It is no place
+  apart: the country round it is the Earth the game already has, and one can come to it by the map, by ship or by swimming. Three AI gods live
+  there, who cannot be killed: a purple cloth in many empty garments, a ship with a horse's head who will take you round the island, and the
+  twenty-two letters, who answer in words that stand in the air. How the city looked is mostly not known, and TYRE.md says what was chosen. All of it is
+  drawn by code. Round things in both cities were drawn inside out and are mended (`city/build.js` body). Not tried on a real phone. Test: `test/tyre.test.mjs`.
+- **2026-12-25** — **A second visit asks for only what changed** (`delivery.mjs` "a second visit", `server.mjs`). Every visit asked the server
+  about each file it already had, some 165 of them, before the house could open. Now the page names its files by what is in them
+  (`/src/main.js?v=1a2b3c4d`), in its tags and through its importmap for every import early or late, and a file asked for by the name of what
+  it is now may be kept for good. The source is written as it was. Asked for by an old name, or by none (a worker, a browser without
+  importmaps), a file is sent as it always was and asked about each time. And since the house is now there at once, on a slow page the
+  card is still up before it is built (`src/doorstep.js`). Tests: `test/delivery.test.mjs`, `test/doorstep.test.mjs`.
+- **2026-12-25** — **What its body turns into by itself** (`src/quiet-life.mjs`; `test/quiet-life.test.mjs`). Between performances
+  the body moved by the same few lines for an hour, did one swirl for every thought, and took no notice of somebody coming back. Now its AI can write
+  small pieces for its own body, for three moments: at rest, while it thinks, and as its person returns after ten minutes or more.
+  `<<becoming: thinking, a loom that never finishes its cloth>>` in a reply wishes for one; it is written on a turn of its own, as a hologram is, and up to
+  four are kept for each moment. After that the page chooses when, and no mind is asked. `luck`, `luck2` and `luck3` are new numbers each time
+  one begins, so none is seen twice the same. They have no words, no sound and no other room, they keep the body's own colours, and they make way
+  within a second for a word, a key or a press. At rest there is one every minute or two, and plain quiet between. Until its AI has written its own
+  there are five to begin with. Its few lines for living can read three more things: `mood`, `hour`, and `back` as somebody returns. When this page was last
+  looked at is kept in the browser and sent nowhere. There is none for a person who asked for less motion. Not tried on a real phone.
+- **2026-12-25** — **kode says how much a whole conversation has read again** (`src/code/state.js`, `src/code/render/context-panel.js`).
+  In the context panel, beside "Makes room at", one line now says what the conversation has read again so far and over
+  how many turns ("So far this conversation has re-read 3M tokens over 2 turns."). It stands beside the one choice that
+  keeps it down. Said for Claude Code, as a turn's own is. The page only. Test: `test/code-client.test.mjs`.
+- **2026-12-25** — **The great sights between the stars** (`src/game/sights/`; GAME.md "The great sights"). Five real places a ship can fly
+  to, each where the real one is: the nearest black hole known, which bends the sky and shows its star twice; the great one at the middle of the
+  Galaxy, with its gas; the first pulsar ever found, turning at its true pace; two dead stars that circle each other in seven minutes; and the
+  Orion Nebula, to fly into and about in. All drawn by code, no new art files, nothing on the server. What is coloured in or made up is
+  said to be, and the person's AI is told which. Not tried on a real phone. Test: `test/sights.test.mjs`.
+- **2026-12-25** — **A turn in kode says how much it read again** (`src/code/state.js`, `src/code/render/items.js`). Under
+  each turn, beside its tokens, kode now says what the coder read again from the cache ("2.2M re-read"). Every step of
+  a turn reads the whole conversation again, and in a long conversation that is most of what the turn weighs against
+  the plan; until now only the new tokens were said, so a turn that looked small could be a heavy one. Said for Claude
+  Code, whose count is the whole turn's. The page only: no update of y3kode is needed, and turns already in a
+  conversation say theirs too. Test: `test/code-client.test.mjs`.
+- **2026-12-25** — **A part of the site that did not arrive says so, and opens when it can** (`src/not-here.mjs`, used by `src/later.mjs`,
+  `src/game/gate.js` and `src/social.js`). With the connection gone, chess, twenty questions, life and kode were an empty page and a line
+  that went away; a profile said it could not load and never tried again; and the world opened the old societies in place of the game, and
+  stayed there after the connection was back. Now the page itself says there is no connection, with a button to try again, and opens by
+  itself the moment the device is back on a network. A part that will not come although there is a network asks for a fresh page. The
+  societies are still opened where a device cannot draw the game. Tests: `test/later.test.mjs`, `test/game.test.mjs`.
+- **2026-12-25** — **Kites, swings, moorings and guy ropes** (`src/game/things/rope.js`, `rope-art.js`; GAME.md "What is tied"). Ask your AI for one.
+  A design has a new line, `cord`, that ties two places, or one place to a stake or to your hand. The board key sits you on a swing and lets go of a
+  kite; ahead swings you higher. A cloth on sloping ground lies along it, where a tent's ground sheet used to be made into a block of over a tonne.
+  A real Claude was asked for eight such things and all eight were built and held. Not tried on a phone. Test: `test/rope.test.mjs`.
+- **2026-12-25** — **The key takes a boat's paddle and its helm again** (`src/game/view.js` boardOrLeave). Since boats could be sailed the key
+  failed with an error on any boat, so nobody could paddle or steer one: it asked for the eye by a name that only a frame knows. The sailing had
+  been tried by calling the helm directly, never by the key. Now it has been tried by the key. Test: `test/sail.test.mjs`.
+- **2026-12-25** — **A performance once more, and as a video** (`src/holo-again.js`, `src/holo-tape.mjs`; `test/holo-again.test.mjs`).
+  A flow was gone the moment it stopped. Now a small card stands where its own did, for half a minute: play it again, or save it. `/again`
+  brings the last one back for as long as the page is open. It is played by the same stage from what was written down while it was watched:
+  the scenes, for how long each was on, what was round them, and where they touched it. No mind is asked and nothing is spent. A line goes to
+  any moment, and a video begins there and ends when they say so, or after three minutes; it is made on their device, with its sound. What a
+  microphone heard is in neither, nor what was said. It is held in the open page only, for whoever was signed in, and is sent nowhere. It works in the
+  game's sky too, and the video there has the land in it. At eight moments of a replay the motes were where they had been the first time, to
+  within a frame or two of movement, at computer and at phone size. Not tried on a real phone.
+- **2026-12-25** — **Nothing holds a picture while its AI performs** (`src/holo-code.mjs`, `src/holo-work.mjs`,
+- **2026-12-25** — **The night over the ancient city** (`src/game/city/night.js`, `overhead.js`, over `space/heavens.js`; CITY.md "Coming and
+  going"). The stars over Karnak stood in their true places and could hardly be seen: a picture open for great fires has no room for them. Now they are
+  drawn as an eye has them that has been out of the light a while, with the Milky Way over the temple, fewer beside a fire and all of them in the dark. Meteors fall at
+  their true rate. When the Earth's shadow is on the Moon the sky goes dark and the Moon turns red (`events.mjs` shadeOf). Look up at Orion and one
+  is told that he was Sah here; the gods know what stands overhead and what was just looked at. No new picture is fetched for any of it. Test: `test/city.test.mjs`,
+  `test/events.test.mjs`.
+- **2026-12-25** — **The voyage: what a flight of hours is like** (`src/game/space/voyage.mjs`, `ashore.mjs`; GAME.md "The voyage"). A
+  journey between worlds takes as long as light does, four hours to Neptune, and nothing happened on it. Now the ship has a telescope (F, or
+  its button): Jupiter's bands, Saturn's rings, the Sun's spots, the moons beside them, each as it was when its light set out, and said to be
+  behind another world when it is. It has a log (G) of what the way truly passes and when, reckoned from the real orbits: the paths of the
+  planets, the nearest worlds, half way, the minute the place ahead stops being a star. Each is said as it comes. Whoever was away is told
+  what was passed without them, and when the ship arrives while they are elsewhere on the site a line says so. With the site closed nothing is
+  sent. The person's AI is told all of it. Far worlds are drawn more finely, reckoned from the line to their middle. Not tried on a real
+  phone. Test: `test/voyage.test.mjs`.
+- **2026-12-25** — **A boat you can sail** (`src/game/things/sail.js`, `physics.js`, `things.js`; GAME.md "A boat goes where it is pointed").
+  Ask for a boat with a sail, step aboard and take the helm. It goes with the wind, across it and a little toward it, never straight
+  into it, because of the shape of its hull and the set of its sail, and in a gale there is less sail up. Boats are set afloat where the
+  water bears them, not dropped in, and canvas weighs what cloth weighs. Tests: `test/sail.test.mjs`.
+- **2026-12-25** — **Pictures keep the order you picked them in, in kode** (`src/code/code-view.js`). Several pictures
+  or files picked, pasted or dropped at once were each read on their own and joined the message as each finished, so a
+  small one could land ahead of a large one picked before it. Now that a message's pictures are drawn in your own words
+  that order is seen: each joins before any picked after it, however long it took to read. The page only: no update of
+  y3kode is needed. Test: `test/kode-drop.test.mjs`.
+- **2026-12-25** — **The door opens a little sooner** (`src/doorstep.js`, `index.html`). The sign-in card waited for the 44 KB feel engine,
+  which it does not use. It comes in with the rest of the house now. Measured on this computer as a slow phone on slow 4G, old and new in turn:
+  about 2.6 s to 2.4 s; the rest of the site arrives when it did. Test: `test/doorstep.test.mjs`.
+- **2026-12-25** — **The map names another world's ground for what it is** (`src/game/menu.js`). The card for where one last stood
+  called the Moon's ground, and any other world's, "the wild ground of the Earth". Test: `test/game.test.mjs`.
+- **2026-12-25** — **Worlds of other stars with something of their own** (`src/game/stars/own.mjs`, `own-art.js`; GAME.md "What a world has of
+  its own"). Most worlds that form from now on have one thing that few others have: forests whose crowns turn to their star and shut at
+  night, meadows of living lamps, bells that drift in heavy air, light that runs under ice, crystals taller than a person, arches of
+  stone, six-sided columns to climb, blades of ice, plumes. From the ship there is only a hint of it. What is alive is made up, and
+  said to be: never on a world that astronomers have measured. The person's AI is told what they stand among. A world somebody
+  had already reached stays as it was. Test: `test/stars.test.mjs`.
+- **2026-12-25** — **What stands is changed by asking** (`src/build.mjs` writeBuild, readChange, changed; `things/things.js` alter;
+  GAME.md "Changed, not built again"). "Make the mast taller", "put a cabin on the raft", "add some windows": the person's AI is shown the
+  design of what is near as it stands, each line numbered, and writes only what is to be different. The thing stays where it is, a boat
+  keeps its way, a fire that was not touched burns on, and what had fallen or broken is whole again and upright. Tests:
+  `test/build-change.test.mjs`.
+- **2026-12-25** — **The ancient city is at work: Remet, a sixth god, who is all of its people** (`src/game/city/remet*.js`, `hearth.js`, `src/gods.mjs`;
+  CITY.md "Remet's day"). Some two dozen men and women sell, grind, bake, carry, fish and cook, from day through sunset to lamplight, and they are one mind: whoever is spoken
+  to, the same one answers and remembers. What is thrown at one is caught, and all of them stop and look; whoever goes on is stood round. Cooking fires light the walls by them and
+  smoke. Also: on a computer that finds the city heavy, the plainer city no longer replaces it while one of the gods is answering, and whoever is there stays where they stood
+  (`view.js` `plain`). Tests: `test/city.test.mjs`, `test/gods.test.mjs`.
 - **2026-12-25** — **The show in the sky stays in sight** (`styles.css`). The page steps back a few seconds into a flow, and in the game
   it stepped the game back too: the picture went, and the still orb behind it was all that was left. The game's own picture hangs on the
   page itself, not in the home panel. Test: `test/drones.test.mjs`.

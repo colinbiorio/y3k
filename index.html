@@ -582,7 +582,7 @@
        OpenRouter's one-click key, after the consent that says what it agrees
        to. The arrival card's glass, in the arrival card's corner. -->
   <div id="wake" class="invite-card arrive-card wake-card" hidden>
-    <span id="wake-line" class="invite-line">Your presence needs a mind. A free OpenRouter account gives it one.</span>
+    <span id="wake-line" class="invite-line">Your presence needs a mind. OpenRouter runs AI from many makers. A free account there gives it one, and asks for no card.</span>
     <div class="invite-actions">
       <button type="button" id="wake-go" class="create-go">wake it</button>
       <button type="button" id="wake-other" class="login-alt">another way</button>
@@ -822,9 +822,6 @@
     </div>
   </div>
 
-  <!-- The feel engine (motion.dev, vendored+pinned) — a plain script so the
-       global exists before any module asks src/motion.js for it. -->
-  <script src="src/vendor/motion-13.1.1.js"></script>
   <script type="module" src="src/doorstep.js"></script>
   <!-- the house itself: nothing asks for it until the card has its files (src/doorstep.js, callHouse) -->
   <link rel="y3k-house" href="src/main.js" />

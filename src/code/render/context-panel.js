@@ -81,7 +81,7 @@ const tone = (p) => (p >= 90 ? 'hot' : p >= 70 ? 'warm' : 'ok');
 // awake:  { on, held, why, plugged } | null — whether y3kode keeps this computer awake while there is work (y3kode 0.3.52)
 const AWAKE_WHY = { turn: 'a turn is running', background: 'something is working in the background', keep: 'keep going is due to go on by itself',
   wake: 'a line is waiting for your plan\'s limit to reset', burn: 'burn is on' };
-export function contextPanel({ ctx, limits, plan = null, open = false, busy = false, room = null, awake = null, onToggle, onCompact, onRoom, onAwake, now = Date.now() } = {}) {
+export function contextPanel({ ctx, limits, plan = null, open = false, busy = false, room = null, reread = null, helpers = null, awake = null, onToggle, onCompact, onRoom, onHelpers, onAwake, now = Date.now() } = {}) {
   const parts = Array.isArray(ctx?.breakdown) ? ctx.breakdown.filter((p) => p && typeof p.tokens === 'number') : [];
   const limit = ctx?.limit || null;
   const used = ctx?.used ?? null;
@@ -138,6 +138,9 @@ export function contextPanel({ ctx, limits, plan = null, open = false, busy = fa
         b.addEventListener('click', () => { if (!on) onRoom?.(n); });
         return b;
       })),
+    // what this conversation has read again so far (state.js usage.reread): said here, beside the one choice that
+    // keeps it down
+    reread?.tokens > 0 ? h('div.cx-reread', `So far this conversation has re-read ${fmtTokens(reread.tokens)} tokens over ${reread.turns} ${reread.turns === 1 ? 'turn' : 'turns'}.`) : null,
     h('div.cx-muted.cx-roomnote', 'A smaller room stops to make room more often and forgets sooner; a larger one re-reads more at every step. Long, busy work spends least at 300k. It holds from the next time a conversation starts.')) : null;
 
   // STAYS AWAKE WHILE THERE IS WORK (y3kode 0.3.52). Colin, 24 Dec 2026: "i keep leaving my computer running and i come
@@ -160,6 +163,26 @@ export function contextPanel({ ctx, limits, plan = null, open = false, busy = fa
       })),
     h('div.cx-muted.cx-roomnote', `${awakeSays} The screen still sleeps, and a closed lid still puts the computer to sleep.`)) : null;
 
+  // LIGHTER HELPERS, BY CHOICE (2026-12-10). A helper the coder sends out (a subagent) that names no model runs on the
+  // coder's own, the largest; measured over two weeks, helpers were about a fifth of all re-reading. The person may
+  // choose a lighter one here, for conversations started from then on. Left alone, Claude Code decides, and keeps its
+  // own moves of some built-in helpers to lighter models (a choice here turns those off: read from Claude Code
+  // 2.1.332). A model a brief names itself still wins. `helpers`: { model, own, choices } (null: nothing drawn).
+  // (its buttons are room options, .cx-roomopt: the panel keeps the keyboard on one by its words)
+  const HELPER_NAMES = { sonnet: 'Sonnet', haiku: 'Haiku', opus: 'Opus', inherit: 'the coder\'s model' };
+  const helpersRow = helpers && Array.isArray(helpers.choices) ? h('div.cx-room.cx-helpers',
+    h('div.cx-roomhead', h('span.cx-roomname', 'Helpers run on'), helpers.own ? h('span.cx-muted', `set outside y3k: ${helpers.own}`) : null),
+    h('div.cx-roomopts', { role: 'group', 'aria-label': 'The model helpers run on when they name none' },
+      ...[null, ...helpers.choices].map((m) => {
+        const on = !helpers.own && (helpers.model || null) === m;
+        const b = h('button.cx-roomopt' + (on ? '.on' : ''), { type: 'button', 'aria-pressed': String(on), disabled: !!helpers.own,
+          title: m ? `A helper that names no model runs on ${HELPER_NAMES[m] || m}` : 'Leave it to Claude Code, which moves some of its own helpers to lighter models by itself' },
+        m ? (HELPER_NAMES[m] || m) : 'Claude Code decides');
+        b.addEventListener('click', () => { if (!on) onHelpers?.(m); });
+        return b;
+      })),
+    h('div.cx-muted.cx-roomnote', 'A lighter model for helpers spends your plan slower; a brief that names its own model keeps it. It holds from the next time a conversation starts.')) : null;
+
   // the plan
   const ws = (limits?.windows || []).filter((w) => w && w.utilization != null);
   const plansec = ws.length ? h('div.cx-plan',
@@ -175,7 +198,7 @@ export function contextPanel({ ctx, limits, plan = null, open = false, busy = fa
   more.addEventListener('click', () => onToggle?.());
 
   return h('div.cx-panel', { role: 'dialog', 'aria-label': 'Context window and plan usage' },
-    h('div.cx-ctx', head, bar, rows, foot, roomRow, awakeRow),
+    h('div.cx-ctx', head, bar, rows, foot, roomRow, helpersRow, awakeRow),
     h('div.cx-rule'),
     plansec,
     parts.length ? more : null);

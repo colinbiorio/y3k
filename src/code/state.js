@@ -17,6 +17,7 @@ export function createState() {
     keep: null,           // the switch (keep going): { on, sid, since, waiting, paused } from the engine's hello and keep.changed
     awake: null,          // staying awake while there is work (y3kode 0.3.52): { able, on, held, why, plugged } from the engine's hello and awake.changed
     compact: null,        // the room (y3kode 0.3.28): { window, own, choices, default } from the engine's hello and compact.changed
+    helpers: null,        // lighter helpers (2026-12-10): { model, own, choices } from the hello and helpers.changed
     // after a limit, go on by itself (y3kode 0.3.27, wake.mjs): sid → { state: 'offered' | 'armed', resetsAt, until, by },
     // from wake.changed and wake.status; and the account's own "always", as the engine keeps it
     wake: new Map(), wakeAlways: null, wakeSteps: null,   // (0.3.37: an entry's step { from, to }; the account's "always" for steps)
@@ -96,7 +97,7 @@ function taskNumbers(a, e) {
 // so a reloaded turn has the tool's own duration or none.
 // `mark`: the newest item when it began; every item of this turn is newer.
 function openTurn(s, at, queued = 0) {
-  return { at: at || null, mark: itemNo, files: new Map(), tin: 0, tout: 0, ms: 0, apiMs: 0, costFrom: s.usage.cost?.totalUsd ?? null, costTo: null, queued };
+  return { at: at || null, mark: itemNo, files: new Map(), tin: 0, tout: 0, cread: 0, cwrite: 0, ms: 0, apiMs: 0, costFrom: s.usage.cost?.totalUsd ?? null, costTo: null, queued };
 }
 
 function countFile(t, d) {
@@ -117,8 +118,8 @@ export function turnSummary(t, endedAt) {
   const files = [...t.files.values()];
   const tokens = t.tin + t.tout || null;
   const cost = turnCost(t.costFrom, t.costTo);
-  if (ms == null && !files.length && tokens == null && cost == null) return null;
-  return { ms, files, tokens, tin: t.tin, tout: t.tout, cost, ...turnRate(t, ms) };
+  if (ms == null && !files.length && tokens == null && cost == null && !t.cread) return null;
+  return { ms, files, tokens, tin: t.tin, tout: t.tout, reread: t.cread || null, cwrite: t.cwrite || 0, cost, ...turnRate(t, ms) };
 }
 
 // HOW FAST IT WROTE (Colin, 2026-10-19: "as an ai harness, i wonder about token
@@ -299,6 +300,13 @@ function answerOf(S, g, sid, now) {
   return a;
 }
 
+// the helpers' choice as the engine says it (hello's `helpers`, helpers.changed, helpers.set's answer), or null
+export function helpersOf(e) {
+  if (!e || !Array.isArray(e.choices)) return null;
+  const choices = e.choices.filter((c) => typeof c === 'string');
+  return { model: choices.includes(e.model) ? e.model : null, own: typeof e.own === 'string' && e.own ? e.own : null, choices };
+}
+
 // THE COST OF ONE TURN, NEVER ESTIMATED. Claude Code and OpenCode report the
 // session's running total, so a turn's cost is the total after it less the
 // total before. A tool that said no total during the turn gives none (null:
@@ -333,6 +341,9 @@ export function apply(S, e, { replay = false } = {}) {
     // staying awake while there is work (y3kode 0.3.52): the switch, and what the computer is held awake for now
     case 'awake.changed':
       S.awake = e.able ? { able: true, on: !!e.on, held: e.held || null, why: e.why || null, plugged: e.plugged ?? null } : null;
+      out.engine = true; return out;
+    case 'helpers.changed':
+      S.helpers = helpersOf(e);
       out.engine = true; return out;
     case 'keep.changed':
       S.keep = { on: !!e.on, sid: e.sid || null, since: e.since || null, waiting: e.waiting || null, paused: e.paused || null, fails: e.fails | 0,
@@ -690,8 +701,19 @@ export function apply(S, e, { replay = false } = {}) {
     case 'usage.turn':
       s.usage.lastTurn = e;
       if (e.fast) s.usage.fastTurns = (s.usage.fastTurns | 0) + 1;   // a rapid turn: billed to usage credits (the cost chip)
+      // the whole conversation's re-reading so far, and over how many turns (the context panel says it beside the
+      // room's choice, which is what keeps it down); counted as a turn's own is, below
+      if ((s.provider === 'claude' || e.cacheApart === true) && Number(e.cacheRead) > 0) {
+        s.usage.reread = { tokens: (s.usage.reread?.tokens || 0) + Number(e.cacheRead), turns: (s.usage.reread?.turns || 0) + 1 };
+      }
       if (s.turn) {
         s.turn.tin += e.inputTokens | 0; s.turn.tout += e.outputTokens | 0;
+        // the conversation read again from the cache (2026-12-10): most of what a long one costs.
+        // Claude Code's count is the whole turn's and apart from the input. Codex's and OpenCode's
+        // adapters put the cache inside the input (Codex's for the last step alone), so theirs
+        // would say the same tokens twice: only an engine that says `cacheApart` is believed for
+        // them (none does yet, 25 Dec 2026: the adapters' half is on claude/turn-reread).
+        if (s.provider === 'claude' || e.cacheApart === true) { s.turn.cread += Number(e.cacheRead) || 0; s.turn.cwrite += Number(e.cacheWrite) || 0; }
         if (e.durationMs > 0) s.turn.ms = e.durationMs;
         if (e.apiMs > 0) s.turn.apiMs += e.apiMs;   // the model's own time (turnRate)
       }

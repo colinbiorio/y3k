@@ -44,7 +44,11 @@ of its own, hosted by their account. The rails around the room are its places.
   the world round it changes while it plays: sky, sun, sea, weather, lightning
   (`around`, `placeRound` in `src/place.mjs`), all put back after. How it was watched is
   told to the AI that made it, once, with the person's next line.
+  A scene is read as data by one program (`src/holo-code.mjs`) and worked out in a worker (`src/holo-work.mjs`), so a new one
+  holds no picture; a new word in the language needs its line in both `src/holo.mjs` and `src/holo-code.mjs`.
   Before a bright sky each mote looks at how bright it is behind itself, and stands out from it (`behind` in `src/place-stage.js`).
+- **What it turns into by itself** (`src/quiet-life.mjs`): small pieces its AI wrote for its own body, at rest, while it
+  thinks and as somebody returns, different each time (`luck`). Wished for with `<<becoming: MOMENT, WHAT>>`, kept in `holograms.mjs`.
 - **The flow** (`flow.mjs`, `src/holo-flow.js`) — `/flow`: a performance with no
   end. While one scene plays the next few are written, and what the person says is
   answered by the field: at once by a ring of light and by what its words plainly ask of the sky (`src/flow-reflex.mjs`),
@@ -52,6 +56,8 @@ of its own, hosted by their account. The rails around the room are its places.
   or a voice that this page can already hear (`src/song.mjs`): worked out here, never kept or sent. It begins only when they agree to what it spends, and stops
   when they leave or have not stirred for five minutes.
   Said in the game (or "dance in the sky"), it goes up from the companion's body and performs in that sky (`src/game/drones.js`).
+  When it is over they can see it again, from any moment, or save it as a video (`src/holo-again.js`, `/again`): it is held in the
+  open page only (`src/holo-tape.mjs`), without anything a microphone heard.
 - **Places** (`src/place.mjs`, `src/place-stage.js`, `src/places.js`, `places.mjs`) — the
   world around its body, written by the AI itself in short lines and kept: `<<place: …>>`
   in a reply, `/place` or Settings, Room for its person. A few lines change the one it is in, as they talk.

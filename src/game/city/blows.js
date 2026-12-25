@@ -10,12 +10,13 @@
 import { RING, BELL, THREAD, TORCH, BINDING, handOf, segSeg, segPoint, leftHandOf } from '../combat.js';
 import { toCity } from './plan.js';
 
-const C3 = (p) => { const [a, c] = toCity(p[0], p[2]); return [a, p[1], c]; };
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], len = (v) => Math.hypot(v[0], v[1], v[2]), unit = (v) => { const l = len(v) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
 const middle = (m) => (m.mid ? m.mid() : [(m.a[0] + m.b[0]) / 2, (m.a[1] + m.b[1]) / 2, (m.a[2] + m.b[2]) / 2]);
 const EVERY = 0.45;                                        // s: what goes on burning is told again this often
 
-export function createBlows() {
+/** `frame`: how the city lies in the world: to(x, z) a place, turn(x, z) a way. Karnak's, unless another says so (../tyre/gods.js) */
+export function createBlows({ to: placed, turn } = { to: toCity, turn: toCity }) {
+  const C3 = (p) => { const [a, c] = placed(p[0], p[2]); return [a, p[1], c]; }, dirOf = (v) => { const [a, c] = turn(v[0], v[2]); return [a, v[1], c]; };          // (a place; and a way, turned into the city's frame)
   const told = new WeakMap(), burns = new Map(); let ringWas = null, bolts = new Map(), tones = new Map(), clock = 0;
   const once = (thing, id) => { let s = told.get(thing); if (!s) told.set(thing, (s = new Set())); if (s.has(id)) return false; s.add(id); return true; };
   // does a way from p to q, r wide, meet this god? → where, or null
@@ -77,7 +78,5 @@ export function createBlows() {
     forget() { ringWas = null; bolts = new Map(); tones = new Map(); burns.clear(); },
   };
 }
-// a way (not a place) turned into the city's frame
-function dirOf(v) { const [a, c] = toCity(v[0], v[2]); return [a, v[1], c]; }
 // the point of a god nearest a place, on her outside
 function near(m, p) { if (!m.a) return middle(m); const d = sub(m.b, m.a), l = d[0] * d[0] + d[1] * d[1] + d[2] * d[2], k = l > 1e-9 ? Math.max(0, Math.min(1, ((p[0] - m.a[0]) * d[0] + (p[1] - m.a[1]) * d[1] + (p[2] - m.a[2]) * d[2]) / l)) : 0, q = [m.a[0] + d[0] * k, m.a[1] + d[1] * k, m.a[2] + d[2] * k], to = sub(p, q), D = len(to) || 1, r = Math.min(D, m.r); return [q[0] + (to[0] / D) * r, q[1] + (to[1] / D) * r, q[2] + (to[2] / D) * r]; }

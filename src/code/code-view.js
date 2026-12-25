@@ -14,7 +14,7 @@ import { createAway, sharedTouch } from './away.mjs';
 import { kodeTells } from '../notice-words.mjs';
 import { waitForVersion, setLiveModel, roomModel, roomEffort, roomUltracode } from '../own-brain.js';
 import { HANDS_ENGINE } from '../room-hands.js';
-import { createState, apply, activeSession, needsYou, openRequest, liveSessions, localItem, nowDoing, writingRate, harnessRate, asideTools, openCompare, closeCompare, compareOf, compareEnded, compareAnswers, stillAnswering, turnToRemember, askedHost, hostTail } from './state.js';
+import { createState, apply, activeSession, needsYou, openRequest, liveSessions, localItem, nowDoing, writingRate, harnessRate, asideTools, openCompare, closeCompare, compareOf, compareEnded, compareAnswers, stillAnswering, turnToRemember, askedHost, hostTail, helpersOf } from './state.js';
 import { renderItem, updateItem, childrenOf, agentLine, todoList, taskName, taskStats, taskSummary, runningFor } from './render/items.js';
 import { guessHeight } from './render/sizes.js';
 import { updateRing, updateBars, updateCost, billingOf, usdText, fullWindows } from './render/meters.js';
@@ -277,6 +277,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (r.keep) S.keep = r.keep;   // the switch (keep going), as the engine has it
     S.compact = r.compact && Array.isArray(r.compact.choices) ? r.compact : null;   // the room (y3kode 0.3.28; an older engine has none)
     S.awake = r.awake?.able ? r.awake : null;   // staying awake while there is work (y3kode 0.3.52; an older engine, or one that cannot, has none)
+    S.helpers = helpersOf(r.helpers);   // lighter helpers (2026-12-10; an older engine has none: nothing is drawn)
     if (r.burn) S.burn = r.burn;   // the burn switch (0.3.16), as the engine has it
     if (r.wake) readWake();        // after a limit (0.3.27): what waits for a reset in this account's conversations
     offerUpdate(r);
@@ -1177,12 +1178,12 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     const limits = s.usage.limits || lastLimits();
     const busy = s.state === 'running';
     // everything it draws; the minute too, for "Resets in N min"
-    const key = JSON.stringify([s.sid, panel.details, busy, plan, s.usage.context, limits?.windows || null, S.compact, S.awake, Math.floor(Date.now() / 60000)]);
+    const key = JSON.stringify([s.sid, panel.details, busy, plan, s.usage.context, s.usage.reread?.tokens || 0, limits?.windows || null, S.compact, S.helpers, S.awake, Math.floor(Date.now() / 60000)]);
     if (key === panel.key) return;
     panel.key = key;
     const el = contextPanel({
       // (the room is Claude Code's: another coder's conversation is offered no choice that would do nothing)
-      ctx: s.usage.context, limits, plan, open: panel.details, busy, room: s.provider === 'claude' ? S.compact : null,
+      ctx: s.usage.context, limits, plan, open: panel.details, busy, room: s.provider === 'claude' ? S.compact : null, reread: s.usage.reread || null, helpers: s.provider === 'claude' ? S.helpers : null,
       // staying awake while there is work (y3kode 0.3.52): the engine keeps the switch, and says it back to every page
       awake: S.awake,
       onAwake: async (on) => {
@@ -1198,6 +1199,13 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
         if (!r?.ok) { toast(r?.error || 'could not change it'); return; }
         // (its answer says the room as it now is; so does compact.changed, to this page and every other)
         if (Array.isArray(r.choices)) { S.compact = { window: r.window | 0, own: r.own || null, choices: r.choices, default: r.default | 0 }; renderPanel(); }
+      },
+      // the helpers' model (2026-12-10): kept by the engine, and said back (helpers.changed) to every page
+      onHelpers: async (model) => {
+        const r = await cmd({ cmd: 'helpers.set', ...(model ? { model } : {}) });
+        if (!r?.ok) { toast(r?.error || 'could not change it'); return; }
+        const next = helpersOf(r);
+        if (next) { S.helpers = next; renderPanel(); }
       },
       onCompact: async () => {
         closePanel(true);
@@ -1236,6 +1244,9 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     const at = bar.ring.getBoundingClientRect();
     const right = bar.right?.getBoundingClientRect?.() || at;
     panel.el.style.top = Math.round(at.bottom + 8) + 'px';
+    // never taller than the window under the ring: with its rows (the room, the helpers, staying awake) it outgrew a
+    // small window, and what is fixed in place cannot be scrolled to; inside, it scrolls (styles.css .cx-panel)
+    panel.el.style.maxHeight = Math.max(160, Math.round(window.innerHeight - (at.bottom + 8) - 12)) + 'px';
     panel.el.style.right = Math.max(12, Math.round(window.innerWidth - right.right)) + 'px';
   }
   // the ring and the bars say whether the panel they open is open
@@ -3810,7 +3821,19 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   const files = () => attachments.filter((a) => a.kind === 'file');
   const EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp' };
   const pictureName = (file, type) => `${String(file?.name || '').replace(/\.[^.]*$/, '') || 'picture'}.${EXT[type] || 'png'}`;
-  async function addImage(file) {
+  // IN THE ORDER THEY WERE PICKED (25 Dec 2026). Several picked, pasted or dropped at once are each read on their own,
+  // and joined the message as each finished: a small picture ahead of a large one picked before it. Since y3kode
+  // 0.3.65 a message's pictures are drawn in the person's own words, so their order is seen. Each takes its number as
+  // it is picked (addAny), and joins before any picked after it, however long it took to read.
+  let picked = 0;
+  function attach(a, seq) {
+    const at = attachments.findIndex((b) => b.seq > seq);
+    attachments.splice(at < 0 ? attachments.length : at, 0, { ...a, seq });
+    attachVer++;
+    renderDock();
+    redrawHome();
+  }
+  async function addImage(file, seq) {
     // (a picture dragged from a Firefox page into Chrome can come as a file of no bytes: Mozilla's bug 1812611)
     if (!file.size) { toast(`${file.name || 'that picture'} is empty`); return; }
     let pic = file;
@@ -3826,10 +3849,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     const reader = new FileReader();
     reader.onload = () => {
       const url = String(reader.result);
-      attachments.push({ kind: 'image', url, mediaType: pic.type, data: url.split(',')[1], name: pictureName(file, pic.type), size: pic.size || 0 });
-      attachVer++;
-      renderDock();
-      redrawHome();
+      attach({ kind: 'image', url, mediaType: pic.type, data: url.split(',')[1], name: pictureName(file, pic.type), size: pic.size || 0 }, seq);
     };
     reader.readAsDataURL(pic);
   }
@@ -3843,19 +3863,17 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   const FILE_ENGINE = '0.3.14';
   const FILE_MAX = 10 * 1024 * 1024;
   function addAny(file) {
-    if (/^image\//.test(file.type || '')) return addImage(file);
-    return addFile(file);
+    const seq = ++picked;
+    if (/^image\//.test(file.type || '')) return addImage(file, seq);
+    return addFile(file, seq);
   }
-  function addFile(file) {
+  function addFile(file, seq) {
     if ((file.size || 0) > FILE_MAX) { toast(`${file.name || 'that file'} is too large (10 MB at most)`); return; }
     if (!file.size) { toast(`${file.name || 'that file'} is empty`); return; }
     const reader = new FileReader();
     reader.onload = () => {
       const url = String(reader.result);
-      attachments.push({ kind: 'file', name: file.name || 'file', size: file.size || 0, mediaType: file.type || 'application/octet-stream', data: url.split(',')[1] || '' });
-      attachVer++;
-      renderDock();
-      redrawHome();
+      attach({ kind: 'file', name: file.name || 'file', size: file.size || 0, mediaType: file.type || 'application/octet-stream', data: url.split(',')[1] || '' }, seq);
     };
     reader.readAsDataURL(file);
   }

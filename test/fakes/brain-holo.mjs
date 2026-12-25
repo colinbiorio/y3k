@@ -20,6 +20,9 @@ const says = (system, last) => (/You are composing a hologram/.test(system) ? (/
   : /the place you wrote, as it stands/.test(last) ? (/fine as it is/.test(last) ? 'good' : 'fog .9 #112233\nthing boat 5 0 -18 size 2 on sea')
   : /You are making the place you are in/.test(system) ? (/broken/.test(last) ? 'I would rather not.' : readFileSync(new URL('./place.txt', import.meta.url), 'utf8').trim())
   : /You are writing one new movement/.test(system) ? 'movement shrug 1.4s: both sides lift\n  y += 2*sin(s*pi) if abs(x0) > 2.5'
+    : /something small for your own body/.test(system) ? (/broken/.test(last) ? 'I would rather not.' : `hologram: ${/already/.test(last) ? 'Another loom' : 'A loom'}\nscene 30s: "never heard"\n  room deep space\n  stand body\n  x += luck*sin(t + i*tau)`)
+    : /becoming please/.test(last) ? '[calm field] I will. <<becoming: thinking, a loom that never finishes>>'
+    : /put them down/.test(last) ? '[calm field] Gone. <<becoming: thinking, nothing>>'
     : /how do you live/.test(last) ? `[calm field] I live as ${/Now you live like this: <<living: ([^;]*)/.exec(system)?.[1]}`
     : /living please/.test(last) ? '[calm field] Like this. <<living: x += .4*sin(y0 + t); obey me; when quiet > 30: sigh>>'
     : /movement/.test(last) ? '[calm field] I will learn that. <<movement: shrug, both sides lift>>'

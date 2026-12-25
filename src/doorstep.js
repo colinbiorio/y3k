@@ -17,6 +17,7 @@ import { mountAppMercury } from './mercury-mount.js';
 export const NEAR_MS = 300;
 export const COMING_LINE = 'One moment, the rest is still on its way.';
 export const LOST_LINE = 'The rest of the site did not arrive. Reload the page to try again.';
+export const SLOW_MS = 700, SOON_MS = 1200;
 export const CARD_MS = 2500;   // the longest the house waits for the card's picture
 
 const $ = (id) => document.getElementById(id);
@@ -116,15 +117,22 @@ export function open() {
 
 // THE HOUSE IS CALLED FOR ONCE THE CARD HAS ITS FILES. Asked for together, 129 files share the line and the card's four
 // come in with the last of them (delivery.mjs, injectPreloads). The styles are here already: a module waits for them.
+// The feel engine (motion.dev, pinned) is a plain script, and the card does not use it: it comes in beside the house's
+// own files, and is there before the first of them runs. If it never comes, src/motion.js goes without.
+const feel = () => new Promise((res) => {
+  const s = document.createElement('script'); s.src = 'src/vendor/motion-13.1.1.js'; s.onload = s.onerror = res; document.head.append(s);
+});
 async function callHouse() {
   const mark = document.querySelector('#login .login-logo');
   await Promise.race([mark?.decode?.().catch(() => {}), new Promise((res) => setTimeout(res, CARD_MS))]);
   for (const l of document.querySelectorAll('link[rel="y3k-later"]')) l.rel = 'modulepreload';
+  await feel();
+  // On a second visit the house is here at once, and building it holds a slow phone for a second or more: there the card is
+  // up first. Whoever is signed in waits only for the answer that they are, and nobody longer than SOON_MS.
+  if (performance.now() > SLOW_MS) await Promise.race([answered.then(() => early && new Promise((res) => requestAnimationFrame(() => setTimeout(res)))), new Promise((res) => setTimeout(res, SOON_MS))]);
   try { await import('./main.js'); } catch (err) { console.error('[house]', err); if (!house) { held = null; if ($('login-wait')) $('login-wait').textContent = LOST_LINE; } }
 }
-callHouse();
-
-(async () => {
+const answered = (async () => {
   if (/^\?h=/.test(location.search)) return;   // a shared hologram opens the guest's door itself (main.js)
   let nobody = false;
   try { const r = await fetch('/api/auth/me', { cache: 'no-store' }); nobody = r.status === 200 && (await r.json())?.user === null; } catch { /* no answer: door.js knows what to do with that */ }
@@ -133,3 +141,4 @@ callHouse();
   if (house) return;
   early = true; document.body.classList.add('early'); lift();
 })();
+callHouse();

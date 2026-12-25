@@ -39,6 +39,7 @@ const ABOUT = {
   medjat: { caught: 'Medjat has caught it', gave: 'she has given it back', arrow: 'the arrow is not there any more · Medjat writes it down', bell: 'the bell went through what is written on her, as wind goes over water', fire: 'her papyrus took the light, and did not burn', other: 'Medjat held up her hand' },
   geru: { in: 'it went into him as a stone goes into water', ring: 'the ring went into him, and is gone', gave: 'the water gives it back', fire: 'it went out', bell: 'he has answered it, too low to hear · look at the water on his back', bind: 'he did not move · you did', under: 'Geru has closed his eyes, and gone under', carry: 'Geru is taking you over the water', west: 'the west bank · he will wait here for you', home: 'the landing', round: 'once round the sacred lake' },
   seshem: { meet: 'Seshem has come to meet you', lead: (e) => `Seshem is going ${TO[e.place]} · follow him`, there: (e) => `${AT[e.place]} · Seshem has brought you here`, here: 'you are there already', dodge: 'he is not where it landed', ring: 'he is not where it landed · he has gone after the ring', arrow: 'he is not where it landed · he has gone after the arrow', bell: 'Seshem answers the bell', bind: 'he was coming anyway', rings: 'he thinks this is a game' },
+  remet: { meet: 'somebody of the city has greeted you · they are all one, and the one is Remet', 'ring caught': 'caught, and thrown back to you · everybody has stopped to look', arrow: 'it was caught, and put down · everybody has stopped to look', fire: 'nobody is burnt · somebody has carried it to the oven', bell: 'everybody has stopped to listen', other: 'nobody is hurt · everybody has stopped to look', ring: 'they have come to stand round you · nobody says anything', gift: 'Remet holds out a loaf' },
 };
 const TO = { gate: 'to the great gate', hall: 'to the hall of columns', obelisks: 'to the obelisks', lake: 'to the sacred lake', south: 'to the southern gates', khonsu: 'to the temple of Khonsu', garden: 'to the garden', town: 'into the town', landing: 'to the landing', geru: 'to the stair by the river' };
 const AT = { gate: 'the great gate', hall: 'the hall of columns', obelisks: 'the obelisks', lake: 'the sacred lake', south: 'the southern gates', khonsu: 'the temple of Khonsu', garden: 'the garden', town: 'the town', landing: 'the landing', geru: 'the stair by the river' };
@@ -47,9 +48,10 @@ const DID = {
   ashat: { round: 'she comes down around you', rise: 'she goes up, out of reach', scatter: 'she bursts apart, laughing' },
   medjat: { kneel: 'she kneels', write: 'she writes', point: 'she points at the wall', greet: 'she bows her head', offer: 'she holds out her hands', stop: 'she raises her hand', come: 'she comes closer', go: 'she goes back to her walls' },
   geru: { carry: 'he will take you over the water', come: 'he is coming', sink: 'he goes under', rise: 'he comes up', open: 'he opens his mouth, which is how he rests', close: 'he closes his eyes', hum: 'he hums, too low to hear', go: 'he swims away' },
+  remet: { greet: 'they lift both hands to you', bring: 'they hold out a loaf to you', fold: 'they fold their arms', stop: 'everybody stops, and looks', gather: 'they come to stand round you', go: 'they go back to their work' },
   seshem: { ...Object.fromEntries(Object.entries(TO).map(([k, v]) => [`lead ${k}`, `he will take you ${v}`])), come: 'he comes to you', sit: 'he sits down by you', lie: 'he lies down', play: 'he wants to play', sing: 'he lifts his head and howls', go: 'he goes off' },
 };
-const HE = new Set(['geru', 'seshem']), they = (id) => (HE.has(id) ? 'he' : 'she'), them = (id) => (HE.has(id) ? 'him' : 'her'), own = (id) => (HE.has(id) ? 'his' : 'her');
+const HE = new Set(['geru', 'seshem']), MANY = new Set(['remet', 'argaman', 'sefer']), many = (id) => MANY.has(id), they = (id) => (many(id) ? 'they' : HE.has(id) ? 'he' : 'she'), them = (id) => (many(id) ? 'them' : HE.has(id) ? 'him' : 'her'), own = (id) => (many(id) ? 'their' : HE.has(id) ? 'his' : 'her');
 const LIGHT = { pale: 'early in the afternoon', dusk: 'just after sunset', night: 'at night, under the stars' };
 
 /** Where somebody stands, in the words the gods know (gods.mjs PLACE_IDS). */
@@ -81,7 +83,9 @@ export function lookPast({ at, d, side = 0.3, to, wide = 0.3, yaw, own = 0.34, u
   return { yaw: best.yaw, pitch, far };
 }
 
-export function createTalk({ root, gods, say = () => {}, key = () => 'R', touch = false, focus = () => {}, free = () => {}, storage = null, light = () => 'pale', beside = () => false, eye = () => null, still = !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches, ask = null, now = () => Date.now(), doc = globalThis.document } = {}) {
+export function createTalk({ root, gods, say = () => {}, key = () => 'R', touch = false, focus = () => {}, free = () => {}, storage = null, light = () => 'pale', sky = () => [], beside = () => false, eye = () => null, still = !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches, ask = null, now = () => Date.now(), doc = globalThis.document, city = null } = {}) {
+  // `city`: another city's gods, who are spoken of, seen and placed in its own way (../tyre/talk.js talkOf); without it, Karnak's
+  const about = city?.about || ABOUT, didOf = city?.did || DID, world = city?.toWorld || toWorld, part = city?.placeOf || placeOf;
   let kept = readKept(read()), busy = null, up = null, upTill = 0, near = null, nearT = 0, clock = 0, quiet = 0, done = {}, foughtAt = -99, handsAt = -99, fought = 0, told = {}, gone = false, nearSaid = '', shownNear = {};
   function read() { try { return storage?.getItem(KEY); } catch { return null; } } const keep = () => { try { storage?.setItem(KEY, JSON.stringify(kept)); } catch { /* private window: she forgets with the page */ } };
   const style = doc.createElement('style'); style.textContent = CSS; doc.head.appendChild(style);
@@ -95,25 +99,25 @@ export function createTalk({ root, gods, say = () => {}, key = () => 'R', touch 
   const isOpen = () => !form.hidden;
   // THE EYE TURNS to whoever is spoken to, and up to what Ashat draws; gently, and it is let go the moment somebody looks for themselves
   let turn = null;
-  const where = (id) => { const G = gods; if (id === 'nedjem') { const S = G.N.S; return { p: [S.p.x, S.p.y + 0.26 * S.size, S.p.z], wide: 0.4 * S.size, up: S.size < 2 ? 0.07 : 0.03, near: S.size < 2 ? 1.9 : 0 }; } if (id === 'medjat') return { p: [G.M.S.p.x, 2.72 - 1.18 * (G.M.A?.kneel || 0), G.M.S.p.z], wide: 0.9, near: 3.1 }; if (id === 'geru') { const S = G.C.S; return { p: [S.p.x + Math.sin(S.yaw) * 1.9, S.p.y + 0.3, S.p.z + Math.cos(S.yaw) * 1.9], wide: 0.8 }; } if (id === 'seshem') { const S = G.H.S; return { p: [S.p.x + Math.sin(S.yaw) * 0.25, S.p.y + 0.75, S.p.z + Math.cos(S.yaw) * 0.25], wide: 0.5, up: 0.05, near: 2.3 }; } return G.A.drawing ? { p: G.A.drawing.at.toArray(), wide: 4 } : null; };
+  const where = city?.where || ((id) => { const G = gods; if (id === 'nedjem') { const S = G.N.S; return { p: [S.p.x, S.p.y + 0.26 * S.size, S.p.z], wide: 0.4 * S.size, up: S.size < 2 ? 0.07 : 0.03, near: S.size < 2 ? 1.9 : 0 }; } if (id === 'medjat') return { p: [G.M.S.p.x, 2.72 - 1.18 * (G.M.A?.kneel || 0), G.M.S.p.z], wide: 0.9, near: 3.1 }; if (id === 'geru') { const S = G.C.S; return { p: [S.p.x + Math.sin(S.yaw) * 1.9, S.p.y + 0.3, S.p.z + Math.cos(S.yaw) * 1.9], wide: 0.8 }; } if (id === 'seshem') { const S = G.H.S; return { p: [S.p.x + Math.sin(S.yaw) * 0.25, S.p.y + 0.75, S.p.z + Math.cos(S.yaw) * 0.25], wide: 0.5, up: 0.05, near: 2.3 }; } if (id === 'remet') { const p = G.l6?.g.with; if (!p) return null; const S = p.body.S, low = /sell|grind|knead|fan|sit|warm|heat/.test(S.pose); return { p: [S.p.x, S.p.y + (low ? 0.95 : 1.45), S.p.z], wide: 0.6, up: 0.05, near: 2.4 }; } return G.A.drawing ? { p: G.A.drawing.at.toArray(), wide: 4 } : null; });
   const lookTo = (id, secs = 2.4) => { if (!still && eye()) turn = { id, left: secs, had: null, to: null, ask: 0 }; };
   function turning(dt) {
     const E = eye(); if (!turn || !E?.at) return; if (turn.had && (Math.abs(wrap(E.yaw - turn.had[0])) > 0.004 || Math.abs(E.pitch - turn.had[1]) > 0.004)) { turn = null; return; }
     if (turn.id !== 'ashat' && (isOpen() || busy || up)) turn.left = Math.max(turn.left, 0.4); if ((turn.left -= dt) < 0) { turn = null; return; } const w = where(turn.id); if (!w) return;
     // and comes closer to one who is small: the view keeps its own distance (E.d goes back to it), so it is asked again in every frame
     const d = Math.max(0.6, w.near ? Math.min(E.d, w.near) : E.d); if (d < E.d - 0.01) { turn.d = (turn.d ?? E.d) + (d - (turn.d ?? E.d)) * (1 - Math.exp(-2.6 * dt)); E.d = Math.max(0.6, turn.d); }
-    if ((turn.ask -= dt) <= 0) { turn.ask = 0.3; const [x, z] = toWorld(w.p[0], w.p[2]); turn.to = lookPast({ at: E.at.toArray(), d, side: 0.3 * Math.min(1, d / 4), to: [x, w.p[1], z], wide: w.wide, up: w.up, yaw: turn.to?.yaw ?? E.yaw }); }
+    if ((turn.ask -= dt) <= 0) { turn.ask = 0.3; const [x, z] = world(w.p[0], w.p[2]); turn.to = lookPast({ at: E.at.toArray(), d, side: 0.3 * Math.min(1, d / 4), to: [x, w.p[1], z], wide: w.wide, up: w.up, yaw: turn.to?.yaw ?? E.yaw }); }
     const k = 1 - Math.exp(-3.2 * dt); E.yaw = wrap(E.yaw + wrap(turn.to.yaw - E.yaw) * k); E.pitch += (turn.to.pitch - E.pitch) * k; turn.had = [E.yaw, E.pitch];
   }
   let to = null;
   function open(id = near?.id) {
-    if (!id || gone) return false; to = id; free(); gods.heed(id, 90); if (id !== 'ashat') lookTo(id, 4); nearEl.hidden = true; form.hidden = false; const name = godName(id), can = canLive(); form.querySelector('label').textContent = can ? `say something to ${name}` : name; form.querySelector('div').hidden = !can; input.value = ''; input.placeholder = { nedjem: 'she may answer', ashat: 'she answers in the sky', medjat: 'she is listening', geru: 'he is listening', seshem: 'he is listening · ask him the way' }[id];
+    if (!id || gone) return false; to = id; free(); gods.heed(id, 90); if (id !== 'ashat') lookTo(id, 4); nearEl.hidden = true; form.hidden = false; const name = godName(id), can = canLive(); form.querySelector('label').textContent = can ? `say something to ${name}` : name; form.querySelector('div').hidden = !can; input.value = ''; input.placeholder = { nedjem: 'she may answer', ashat: 'she answers in the sky', medjat: 'she is listening', geru: 'he is listening', seshem: 'he is listening · ask him the way', remet: 'they are listening · say anything', ...city?.hint }[id];
     foot(); if (can) input.focus({ preventScroll: true }); else { form.tabIndex = -1; form.focus({ preventScroll: true }); } return true;
   }
   function foot() {
     const small = form.querySelector('small'), list = form.querySelector('ul'), k = kept[to], n = k.notes.length + k.past.length; list.hidden = true;
-    small.textContent = canLive() ? `${HE.has(to) ? 'He' : 'She'} thinks with your own AI. What ${they(to)} remembers of you stays on this device.` : `${noBrain(`To speak with ${godName(to)}`)} Until then ${they(to)} goes ${own(to)} own way here, and nobody puts words in ${own(to)} mouth.`;
-    if (n && canLive()) { small.append(' '); const b = doc.createElement('button'); b.type = 'button'; b.textContent = `what ${they(to)} remembers`; b.onclick = () => { list.hidden = !list.hidden; if (list.hidden) return; list.replaceChildren(...[...k.notes, `you have come ${k.visits === 1 ? 'once' : `${k.visits} times`}`].map((t) => Object.assign(doc.createElement('li'), { textContent: t }))); const f = doc.createElement('button'); f.type = 'button'; f.textContent = 'forget me'; f.onclick = () => { kept[to] = blank(); keep(); foot(); input.focus({ preventScroll: true }); }; const li = doc.createElement('small'); li.append(f); list.append(li); }; small.append(b); }
+    small.textContent = canLive() ? many(to) ? `They are all one, and think with your own AI. What ${godName(to)} remembers of you stays on this device.` : `${HE.has(to) ? 'He' : 'She'} thinks with your own AI. What ${they(to)} remembers of you stays on this device.` : `${noBrain(`To speak with ${godName(to)}`)} Until then ${they(to)} ${many(to) ? 'go' : 'goes'} ${own(to)} own way here, and nobody puts words in ${own(to)} mouth.`;
+    if (n && canLive()) { small.append(' '); const b = doc.createElement('button'); b.type = 'button'; b.textContent = `what ${they(to)} ${many(to) ? 'remember' : 'remembers'}`; b.onclick = () => { list.hidden = !list.hidden; if (list.hidden) return; list.replaceChildren(...[...k.notes, `you have come ${k.visits === 1 ? 'once' : `${k.visits} times`}`].map((t) => Object.assign(doc.createElement('li'), { textContent: t }))); const f = doc.createElement('button'); f.type = 'button'; f.textContent = 'forget me'; f.onclick = () => { kept[to] = blank(); keep(); foot(); input.focus({ preventScroll: true }); }; const li = doc.createElement('small'); li.append(f); list.append(li); }; small.append(b); }
   }
   function shut() { if (form.hidden) return; form.hidden = true; if (doc.activeElement && el.contains(doc.activeElement)) doc.activeElement.blur(); focus(); }
   form.addEventListener('submit', (e) => { e.preventDefault(); const t = input.value.replace(/\s+/g, ' ').trim(); if (!t) { shut(); return; } const id = to; shut(); speak(id, t); });
@@ -123,28 +127,31 @@ export function createTalk({ root, gods, say = () => {}, key = () => 'R', touch 
 
   async function speak(id, text, why = 'said') {
     if (busy || gone) return; busy = id; const been = meet(id), k = kept[id], G = gods, w = G.who; if (text) { mine.textContent = text; mine.hidden = false; }
-    G.heed(id, 60); G.think(id, true); saidEl.hidden = true; if (why === 'said') put(id, '', { about: { nedjem: 'she is thinking, or she is not', ashat: 'a thousand of her turn toward you', medjat: 'she is thinking', geru: 'he is quiet', seshem: 'he has his ears up' }[id], secs: 90 });
-    const body = { god: id, say: text, why, place: placeOf(w.p.x, w.p.y, w.p.z), year: yearWords(when()), light: LIGHT[light()] || '', done: Object.entries(done).flatMap(([g, d]) => Object.entries(d).map(([kind, n]) => ({ god: g, kind, n }))), past: k.past, notes: k.notes, visits: k.visits, last: k.past.length ? been : 0, still: w.still, seen: G.seen(), beside: !!beside() };
+    G.heed(id, 60); G.think(id, true); saidEl.hidden = true; if (why === 'said') put(id, '', { about: { nedjem: 'she is thinking, or she is not', ashat: 'a thousand of her turn toward you', medjat: 'she is thinking', geru: 'he is quiet', seshem: 'he has his ears up', remet: 'their hands go on with the work', ...city?.thinking }[id], secs: 90 });
+    const body = { god: id, say: text, why, place: part(w.p.x, w.p.y, w.p.z), year: yearWords(when()), light: LIGHT[light()] || '', done: Object.entries(done).flatMap(([g, d]) => Object.entries(d).map(([kind, n]) => ({ god: g, kind, n }))), past: k.past, notes: k.notes, visits: k.visits, last: k.past.length ? been : 0, still: w.still, seen: G.seen(), sky: light() === 'night' ? sky() : [], beside: !!beside() };
     let r = null; try { r = ask ? await ask(body) : await fetch('/api/god', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...keyFields(), ...body }) }).then((x) => x.json()); } catch { r = { why: 'offline' }; }
     busy = null; mine.hidden = true; G.think(id, false); if (gone || reloaded(r)) return;
-    if (!r?.available || !r.answer) { if (why !== 'said') { saidEl.hidden = true; return; } put(id, '', { about: r?.why === 'busy' ? `${they(id)} is still answering you` : r?.why === 'none' ? noBrain(`To speak with ${godName(id)}`) : whyLine(r?.why, r?.provider) || `${they(id)} did not answer just now · you can try again`, secs: 9 }); return; }
+    if (!r?.available || !r.answer) { if (why !== 'said') { saidEl.hidden = true; return; } put(id, '', { about: r?.why === 'busy' ? `${many(id) ? 'they are' : `${they(id)} is`} still answering you` : r?.why === 'none' ? noBrain(`To speak with ${godName(id)}`) : whyLine(r?.why, r?.provider) || `${they(id)} did not answer just now · you can try again`, secs: 9 }); return; }
     const a = r.answer, long = Math.max(5, 3.5 + (a.say || a.plain || '').length / 13); if (a.plain) { put(id, a.plain, { secs: 60, plain: true }); G.answer(id, { acts: [], shapes: [], secs: 4 }); return; }
-    G.answer(id, { acts: a.acts, shapes: a.shapes, secs: long }); if (id === 'ashat' && a.shapes.length && why === 'said') lookTo(id, 5); const did = a.acts.map((x) => DID[id][x]).filter(Boolean).join(', and ');
+    G.answer(id, { acts: a.acts, shapes: a.shapes, secs: long }); if (id === 'ashat' && a.shapes.length && why === 'said') lookTo(id, 5); const did = a.acts.map((x) => didOf[id][x]).filter(Boolean).join(', and ');
     if (id === 'ashat') { const drew = a.shapes.map((x) => (typeof x === 'string' ? x : 'something of her own')).join(', then '); setTimeout(() => { if (!gone) put(id, a.means || '', { about: a.means ? '' : drew ? `she drew: ${drew}` : did, secs: 9 }); }, a.shapes.length ? 2600 : 0); if (a.shapes.length) saidEl.hidden = true; }
+    else if (city?.written && a.shapes.length) { const q = city.written(a); put(id, q.say, { about: q.about, secs: 11 }); }
     else put(id, a.say, { about: a.say && did && long > 6 ? '' : did, secs: long });
     if (a.keep) k.notes = [...k.notes.filter((n) => n !== a.keep), clip(a.keep, 160)].slice(-NOTES_MAX);
-    k.past = [...k.past, { you: clip(text, GOD_SAY_MAX), her: clip(a.say || [a.shapes.length ? `you drew ${a.shapes.map((x) => (typeof x === 'string' ? x : 'lines of your own')).join(', ')}${a.means ? `, meaning: ${a.means}` : ''}` : '', did].filter(Boolean).join('; '), 460) }].slice(-PAST_MAX); k.last = now(); quiet = clock; keep();
+    k.past = [...k.past, { you: clip(text, GOD_SAY_MAX), her: clip(a.say || [a.shapes.length ? city?.written ? `you stood as ${a.shapes.map((w) => w.join(' ')).join(', ')}${a.means ? `, meaning: ${a.means}` : ''}` : `you drew ${a.shapes.map((x) => (typeof x === 'string' ? x : 'lines of your own')).join(', ')}${a.means ? `, meaning: ${a.means}` : ''}` : '', did].filter(Boolean).join('; '), 460) }].slice(-PAST_MAX); k.last = now(); quiet = clock; keep();
   }
 
   return {
     open: () => (isOpen() ? false : open()), isOpen, speak, kept: () => kept,
     /** Somebody is speaking with one of them: what they carry is put by meanwhile (view.js), until they use it. */
     on: () => (isOpen() || !!busy || !!up) && clock - handsAt > 5, hands() { handsAt = clock; },
+    /** Words are being written, waited for or read: not the moment to take the page's city down. */
+    busy: () => isOpen() || !!busy || !!up,
     /** Every frame. `events`: what the gods did (gods.js). */
     step(dt, events = [], can = true) {
       clock += dt; for (const e of events) {
         if (e.type === 'struck') { (done[e.id] ||= {})[e.kind] = (done[e.id][e.kind] || 0) + 1; foughtAt = clock; fought = (fought && fought.id === e.id) ? { id: e.id, n: fought.n + 1 } : { id: e.id, n: 1 }; if (isOpen()) shut(); }
-        if (e.type === 'line' && ABOUT[e.id]?.[e.of] && !busy && clock - (told[e.id + e.of + (e.place || '')] ?? -99) > 25) { told[e.id + e.of + (e.place || '')] = clock; const w = ABOUT[e.id][e.of]; say(typeof w === 'function' ? w(e) : w, 4); }
+        if (e.type === 'line' && about[e.id]?.[e.of] && !busy && clock - (told[e.id + e.of + (e.place || '')] ?? -99) > 25) { told[e.id + e.of + (e.place || '')] = clock; const w = about[e.id][e.of]; say(typeof w === 'function' ? w(e) : w, 4); }
       }
       turning(dt); if (up && clock > upTill) { saidEl.hidden = true; up = null; } const w = gods.who, was = near; near = can ? gods.near() : null; if (near?.id !== was?.id) nearT = 0; nearT += dt;
       if (isOpen() && (!can || (near?.id !== to && nearT > 2.5) || w.speed > 6)) shut();

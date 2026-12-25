@@ -154,6 +154,7 @@ up, and performs in the air ahead: 24,000 of them (13,000 on a small device), 12
 
 - **It is the flow** (`src/holo-flow.js`, `flow.mjs`), with the same mind, sheet and terms, and its own stage (`src/holo-stage.js`)
   run on the game's renderer: the game's picture reads where each mote is. The mind is told the place and the light, in the game's own words.
+- **Once more.** When it is over it can be played again up there, or saved as a video with the land in it (`src/holo-again.js`).
 - **It adds no lamp.** A light put into the scene makes every material be built again. The sky's own fill light is tinted for the
   picture and put back after it, so the ground, the trees and the person take its colour. The sea has a second draw of the same motes,
   glittering at the water line.
@@ -302,7 +303,73 @@ own ai. but i want them to be realistic though -- like it should have to follow 
   engineer's.
 - **How to look:** `test/build.test.mjs` for the laws. `Y3K.game.make({ build })` in a page stands one up without a mind.
 
-#### What turns, bends and burns (25 December 2026)
+#### Changed, not built again (25 December 2026)
+
+A thing that stands can be asked to be otherwise. Building it anew lost its place, its water and whatever its maker had not
+thought to repeat, so a change is a small answer of its own.
+
+- **Its AI is shown the design** (`there.mjs` plans): the thing they stand on, the last one built or changed, the nearest; two
+  at most, within 60 m, 72 pieces between them. It is the design as it is now, legs cut to the slope and snapped pieces and all,
+  written as a maker writes it (`writeBuild`), a number before each line and a row of the same piece in one line.
+- **It writes only what is different**: `<<change: its name`, then "11: a new line", "8-10: gone", and lines with no number to
+  add. `readChange` reads it, `buildFrom` believes only what the lists allow, `changed` makes the new design.
+- **`T.alter` sets it up where it was**, at its heading, whole and upright. A boat keeps its way. A piece that was not touched
+  keeps its fire. New legs reach the ground on a slope. What is fixed only to a turning part turns with it, though nobody said
+  so (six new sails on a mill). Where a new piece would go into something else that stands there, nothing is changed.
+- **Tried** with a real Claude, eight asks: all eight changed what stood there, and stood or floated after.
+- `test/build-change.test.mjs`; `Y3K.game.make({ change })` in a page does it without a mind.
+- **Left:** a change is not undone by a word yet, and people or animals aboard are not asked to step aside.
+
+### A boat goes where it is pointed (25 December 2026)
+
+Until now a sail only pushed a raft downwind. Two things make a boat of it, and both are asked of the shape that was built, not
+of its name (`things/sail.js`).
+
+- **The hull.** Seen from the side it is cut in eight, and each cut under the water pushes back by its depth when the boat slides
+  sideways. A long hull holds, a round tub does not, and a board let down under the middle holds most. End on, a slim hull
+  slips where a raft shoves.
+- **The sail** is pressed square to its face by how squarely the wind meets it. Drawn fixed, it is hung as a sail is: it turns
+  about its mast with its yards (`rigged`), the mast stands in a block, and a foot that would foul a rail is cut short.
+- **The helm** is the paddle's key, aboard a boat that has a sail. The person steers; the sail is set for the best drive ahead
+  (`trim`), let out as she leans, and less of it is up in a hard wind. They lean out to the side that lifts. Pressed back, the
+  sail flies loose, as it does with nobody at the helm. Straight into the wind nothing drives it, and the line says so.
+- **Truer besides:** a thing "on water" is set down where the water bears it (`afloatAt`), and canvas, drawn no thinner than two
+  centimetres, weighs what a sailcloth weighs. It weighed as much as planks before.
+- **Tried:** a real Claude asked for a boat four ways made two sloops, a catamaran and a two-masted ship of 7.5 tonnes. All four
+  sail with the wind (0.9 to 1.3 m/s in a wind of 6 m/s) and across it, and 50 degrees off it. `test/sail.test.mjs`.
+- **Left:** a mooring rope; waves do not lift a hull yet; no real phone tried.
+
+### What is tied (25 December 2026)
+
+A cord (`things/rope.js`, the `cord` line of a design in `build.mjs`) holds two places no further apart than it is long. It pulls
+and never pushes, and is solved with the touches, so whatever it is made fast to bears it and can break under it.
+
+- **From one place to another**: a swing, a wrecking ball. The board key sits a person on what hangs; they weigh on it, are
+  carried by it and face across its cords. Ahead leans with the swing and adds a little each way, up to a height that is wise.
+- **To the ground**: in water a stake under the boat, so it rides downwind of it; on land a stake that stands out from the
+  thing, as a tent's guy does.
+- **To the hand**: a kite. Its cloth is pressed by the wind at the slant it is slung at, so it climbs as well as pulls, and its
+  line runs out as it does. The wind is stronger higher up. It wants about 5 m/s, and falls when the line is let go. One thing
+  is simpler than life: what its bridle and tail do to steady it is given as a turn toward the slant, not worked out strand by strand.
+
+`rope-art.js` draws them: slack hangs, a kite has its tail. A cloth laid on a slope lies along it.
+
+### What turns raises water (25 December 2026)
+
+A pump (`things/stream.js`, the `pump` line of a design) is worked by whatever turns nearest it in the same thing: a mill, a
+water wheel, a wheel a person turns.
+
+- **Nothing for nothing.** A turn brings up so many litres, and is as hard to make as lifting them is work, with a third of it
+  lost on the way. The lift is from where water stands: the sea, or in the ground, lower than the ground and higher than the sea.
+- Whoever set the pump up fits its stroke to what drives it, so a light wind works it slowly and does not stand still before it.
+- **What it falls into fills**, by the litre, as rain fills it (`rain.js`), shows its water, weighs more, and is kept.
+- **What it falls on is watered**: within five metres, land too dry to grow on is wet enough when something is sown.
+- **By hand.** The board key takes a wheel that works a pump and is in reach; ahead and back turn it, as hard as a person can
+  push at its rim. The same key sits a person on a swing from beside it.
+- What is put up is braced to bear twice its own weight at its joints where it only just bore it (`physics.js`), so that a hand laid
+  on it, or a slope under it, does not bring it down later.
+
+### What turns, bends and burns (25 December 2026)
 
 - **What turns** (`things/hinge.js`): a wheel about its own line; a door, a seesaw, a mill's sails about a line its AI names
   ("turning about y at x y z"). A greased bearing drags a little. A cart rolls down a slope and slows on the flat.
@@ -2499,6 +2566,19 @@ is likely, and what is ours to invent are kept apart in [`src/game/city/CITY.md`
   five seconds, and the rest comes while one looks.
 - **Not yet**: no boats go by, no animals but the gods, and nobody else is seen there. A real phone has not been tried.
 
+### Tyre, 974 BC (25 December 2026, `src/game/tyre/`, `src/game/earth/cities.mjs`)
+
+A second ancient city, and the first that stands on the game's own Earth: an island off the coast of Lebanon with two harbours, 950 houses, a
+temple, a market and the works where purple was made. On the map it is *Tyre*; or fly to it, or walk to the shore over against it and swim.
+How it looked is mostly not known, and [`TYRE.md`](src/game/tyre/TYRE.md) says which parts are known, likely and made.
+
+- **On the Earth's ground**: `earth/cities.mjs` lists such cities and `ground.js` asks it for the land under them. A next one is a plan and a line there.
+- **Argaman** is one purple cloth in some two dozen empty garments; **Oni** a ship with a horse's head who sails herself, and takes whoever stands
+  still on her deck round the island or over to the shore; **Sefer** the twenty-two letters, who answer by standing in the air as a word. None can be killed.
+- They are spoken to and struck as Karnak's are: `city/speak.js` takes a `city`, `city/blows.js` a frame, `src/gods.mjs` knows who lives where (`godsOf`).
+- **Drawn by code**: nothing is fetched for it but the code.
+- **Not yet**: a real phone.
+
 ### The other stars (25 December 2026, `src/game/stars/`, `src/universe.mjs`)
 
 Any of 9,976 real stars can be flown to: every one the eye can see, every one nearer than 33 light years, and every one within 200 with
@@ -2516,8 +2596,50 @@ a known planet. `where to` lists the nearest and finds the rest by name, and a s
   has its own pull, air and light: blue air and a sea to swim in, sand, snow, a bright cloud the star is never seen through, orange
   haze, lava in the cracks of black rock. Its planets and moons hang in the sky where they are, a giant's rings too. What is built
   there weighs what it would, and nothing burns. The server keeps only the day a country was first lit.
-- **Not yet**: nobody can name these worlds (a name is words a stranger reads). No life, weather, rivers or clouds are on them; the
+- **Not yet**: nobody can name these worlds (a name is words a stranger reads). No weather, rivers or clouds are on them; the
   lava does not burn.
+
+### The great sights (25 December 2026, `src/game/sights/`)
+
+Five real places between the stars, in the ship's list: the nearest black hole known (Gaia BH1), the one at the middle of the Galaxy
+(Sagittarius A*), the first pulsar found (B1919+21), two white dwarfs that circle in seven minutes (J1539+5027) and the Orion Nebula, with
+four places inside it to fly between. A target is `*id` or `*id:place`. They are not stars anybody lights: no server, nothing kept but
+where one's own ship is. The black holes bend everything behind them, by tables worked out from the real equations (`lens.mjs`). A ship
+holds still there instead of going round, and stops at three radii. What is measured, what is coloured in and what is made up is listed in
+`src/game/sights/README.md`, and the person's AI is told the same (`SIGHT_WORDS` in `there.mjs`).
+
+### The voyage (25 December 2026, `src/game/space/voyage.mjs`, `ashore.mjs`)
+
+A journey takes as long as light does, and goes on by the real clock while its person is away. Nothing is made up to fill it: all that is told is reckoned from the way (`space/voyage.mjs`).
+
+- **The telescope** (F, or its button; A and D to the next world, the wheel closer). It sees by light, so a far world stands as it was when its light set out; home stands still for whoever flies from it at that speed. What is behind another world is said to be. Its picture is 0.02 of a degree tall at the strongest.
+- **The log** (G). On a journey: what was passed, what is next and when. Otherwise: the last twelve ways, kept in this browser (`y3k.voyages`).
+- **On the way** each thing is said as it is come to. Whoever comes back is told how long it flew without them, and what it passed.
+- **Arriving while elsewhere on the site** is one line, or the tab's name while nobody looks (`space/ashore.mjs`). With the site closed nothing is sent.
+- **Their AI** is told what they have come to, what is next, what the telescope is turned to and that its person was away (`there.mjs`).
+
+### What a world has of its own (25 December 2026, `src/game/stars/own.mjs`, `own-art.js`)
+
+So that first light on a world is a discovery: nearly every world with seas, and two in three of the others, have one thing that few
+others have, and every system with ground has at least one such world.
+
+- **Alive**: `leaves` (forests), `lamps`, `drift` (bells in the air), `under` (light beneath the ice). **Not alive**: `crystal`, `arch`,
+  `columns`, `blades` (of ice), `plume`.
+- **What is made up, and what follows.** Nobody knows of life round any star, so all of that is this universe's own, its AI is told to
+  say so, and a world that astronomers have measured never has any. What it is like follows from the place: taller where the pull is
+  less; nearly black leaves round a cool red star, pale ones round a hot one; crowns that face their star, so that where it never
+  moves a whole country leans one way; drifters only where the air is as heavy as the Earth's or more. The rest really forms so: lava that
+  cools slowly cracks into six-sided columns, a high sun cuts ice into blades that lean to it, and moons kneaded by a giant blow
+  vapour, each grain of which falls back on its own arc.
+- **The word is kept, the things are not.** The server puts one word on a new world's page (`own`); where each piece stands is
+  worked out from its place on the globe, the same for everyone. A page kept before this has no such word, and that world is as it was.
+- **Among them**: one walks round the trunks, climbs the columns and passes under the arches. Lamps lean away and brighten as one
+  comes near, tall crowns draw in, and by night leaves shut and glow at their edges.
+- **Room to arrive**: one is never set down inside a blade or a trunk, and a ship that sets down slowly clears the place under it for as
+  long as somebody stays about; one that flies past, or through an arch, moves nothing.
+- **From the ship** the list and the line on coming to a world give a hint ("a glitter on its ground"), never the thing itself.
+- Measured on the M2 Air, the Mac busy with other work: 16.6 to 21 ms a frame; at phone size some 20.
+- Not yet: they make no sound, nothing walks or feeds, and nothing of it shows on the face seen from space.
 
 ## What is next
 

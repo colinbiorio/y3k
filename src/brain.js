@@ -595,6 +595,8 @@ function holoOf(h) {
   const line = (v) => (typeof v === 'string' && v.trim() ? v.slice(0, 600) : null), o = {};
   if (line(h.make)) o.make = line(h.make); else if (line(h.play)) o.play = line(h.play);
   if (/^[a-z]{2,14}$/.test(h.move?.name || '')) o.move = { name: h.move.name, what: line(h.move.what) || h.move.name };
+  if (/^(rest|thinking|return)$/.test(h.become?.when || '') && line(h.become.what)) o.become = { when: h.become.when, what: line(h.become.what) };
+  if (Array.isArray(h.quiet)) o.quiet = h.quiet;      // it has put some of those down
   if (typeof h.living === 'string' && h.living.trim()) o.living = h.living.slice(0, 1200);     // how it moves until it says otherwise
   if (typeof h.place === 'string' && h.place.trim()) o.place = h.place.slice(0, 600);      // where it wants to be (src/places.js)
   return Object.keys(o).length ? { holo: o } : {};

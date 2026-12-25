@@ -32,8 +32,10 @@ const SLOT_WORDS = { 0: 'first key', 1: 'second key', pad: 'controller button' }
 export const PLACE_LINES = {
   space: 'in a ship, among the Sun, the planets and their moons, where they stood 3,000 years ago',
   earth: 'the wild ground of the Earth, lit when somebody first comes to it. to come down somewhere new, fly there from space',
+  away: 'the ground of another world, where you two last stood. to come down somewhere new, fly there from space',
   void: 'an endless still water, an inch deep: where every stage begins',
   city: 'Karnak, in Thebes, as it stood 3,000 years ago: the river landing, the rams, the painted gate, the hall of 134 columns; and the gods who live there',
+  tyre: 'an island city of 974 BC, in the sea where it stood',
   town: 'the places your AI has lived in, standing in the water, and what was said there. walk up to one and its streets go on',
   island: `31.55° S, 159.08° E, in the Tasman Sea: a crescent ${Math.round(SHAPE.length / 100) / 10} km long, Mount Gower at its south end, a coral lagoon in its hollow`,
 };
@@ -101,10 +103,10 @@ export function createMenu({ doc = globalThis.document, win = globalThis.window,
   // the map: where a body can be (the void; the island), and the island drawn, with where the body is on it
   function mapPane() {
     const place = getPlace(), w = where(), spot = getSpot?.();
-    const places = [{ id: 'void', name: 'the void' }, { id: 'island', name: SHAPE.name }, { id: 'city', name: 'Karnak' }, { id: 'space', name: 'space' }, ...(spot ? [{ id: 'earth', name: degrees(spot.lat, spot.lon, spot.body) }] : []), ...(town || place === 'town' ? [{ id: 'town', name: 'the town it lives in' }] : [])];
+    const places = [{ id: 'void', name: 'the void' }, { id: 'island', name: SHAPE.name }, { id: 'city', name: 'Karnak' }, { id: 'tyre', name: 'Tyre' }, { id: 'space', name: 'space' }, ...(spot ? [{ id: 'earth', name: degrees(spot.lat, spot.lon, spot.body), line: spot.body ? 'away' : 'earth' }] : []), ...(town || place === 'town' ? [{ id: 'town', name: 'the town it lives in' }] : [])];
     return `
       <div class="sec"><h3>where you are</h3><div class="game-places" role="group" aria-label="Places">${places.map((p) =>
-        `<button type="button" class="game-place${p.id === place ? ' on' : ''}" data-place="${p.id}" aria-pressed="${p.id === place}"><b>${esc(p.name)}</b><small>${esc(PLACE_LINES[p.id])}</small></button>`).join('')}</div></div>
+        `<button type="button" class="game-place${p.id === place ? ' on' : ''}" data-place="${p.id}" aria-pressed="${p.id === place}"><b>${esc(p.name)}</b><small>${esc(PLACE_LINES[p.line || p.id])}</small></button>`).join('')}</div></div>
       ${getLit ? `<div class="sec"><h3>the lights</h3><p class="muted game-line">${getLit() ? `${getLit()} of ${LAMPS.length} awake. ${getLit() < LAMPS.length ? 'the next one is waiting for the two of you.' : 'you two woke them all.'}` : 'a light stands far off in the void. it takes two to wake it: you, and your AI beside you.'}</p>${getLit() ? '<div class="game-seg"><button type="button" class="game-segb" id="game-lit-again">let them sleep, and begin again</button></div>' : ''}</div>` : ''}
       <div class="sec"><h3>${esc(SHAPE.name)}</h3><div class="game-map">${mapSvg(SHAPE, place === 'island' && w ? { at: [w.p[0], w.p[2]], facing: w.yaw } : {})}</div>
         <p class="muted game-line">${esc(ISLAND_NOTE)}</p>${spot && !spot.body ? `<p class="muted game-line">${esc(EARTH_NOTE)}</p>` : ''}</div>`;

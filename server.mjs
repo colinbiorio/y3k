@@ -76,6 +76,7 @@ import { FIRST_PLACES } from './src/first-places.mjs';
 import { GOD_IDS, GOD_SAY_MAX, godAsk, godSystem, NOTES_MAX, PAST_MAX, readGod } from './src/gods.mjs';
 import { HOLO_MAX_TEXT, holoWhole, publicHolo, moveName, readLiving, readHolo, readMoves } from './src/holo.mjs';
 import { FIRST_MOVES } from './src/holo-moves.mjs';
+import { MOMENTS, readQuiet } from './src/quiet-life.mjs';
 import { cleanMade } from './src/make.mjs';
 import * as remote from './remote.mjs';
 import * as patterns from './patterns.mjs';
@@ -103,7 +104,7 @@ import { crossSiteRefused, BASE_HEADERS, appShellCsp, inlineScriptHashes, noteCs
 import { HANDOFF_HINT, cleanNote, checkNote, createNoteCap, publicFace, NOTE_PREFIX, checkTurn, REMEMBER_PER_DAY,
   checkKept, checkTell, looksSecret, createDayCaps, KEEP_PER_DAY, RECALL_PER_DAY, SELF_PER_DAY, LIST_PER_DAY, KEEP_STRIKE_MS } from './code-handoff.mjs';
 import { VOICE_MODEL, VOICE_MAX_IN, voicePrompt, faithful, rankOf, createVoiceCap, readVoiced } from './code-voice.mjs';
-import { COMPRESSIBLE, MIN_COMPRESS_BYTES, negotiate, notModified, describe, cached, encoded, appShell, byteRange, etagOf, light } from './delivery.mjs';
+import { COMPRESSIBLE, MIN_COMPRESS_BYTES, negotiate, notModified, describe, cached, encoded, appShell, byteRange, etagOf, light, byName } from './delivery.mjs';
 import { POST_BODY_MAX, POST_TOO_LARGE, BRAIN_BODY_MAX, MAX_MEDIA } from './src/media-rules.mjs';
 import { appBuilds, createDownloadTokens, engineTarball } from './code-download.mjs';
 import * as lifePub from './life-publish.mjs';
@@ -2169,6 +2170,7 @@ const FIRST_NAMES = Object.keys(FIRST_KEPT);
 // HOW ITS BODY GOES ON MOVING (src/holo.mjs readLiving), written in a reply: only what could be read of it is
 // kept, and goes to the page, so nothing but arithmetic and the names of movements ever comes back into a prompt.
 function livesSo(pid, holo) {
+  if (holo?.become && /^(?:nothing|none)\b[.!]?$/i.test(holo.become.what)) { holograms.keepQuiet(pid, holo.become.when, null); holo.quiet = holograms.list(pid).quiet; delete holo.become; }
   if (!holo?.living) return;
   const l = readLiving(holo.living, { colorOf });
   if (l?.odd.length) console.warn(`[living] ${l.odd.length} lines not read: ${l.odd.slice(0, 3).join(' | ')}`);
@@ -6026,7 +6028,8 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       if (forAnother(req, b?.as)) return json(409, RELOAD);
       const line = (v, n) => dataSafe(typeof v === 'string' ? v : '').replace(/\s+/g, ' ').trim().slice(0, n);
       const wish = line(b?.wish, HOLO_WISH_MAX), move = b?.move && moveName(b.move.name) ? { name: moveName(b.move.name), what: line(b.move.what, HOLO_WISH_MAX) } : null;
-      if (!wish && !move) return json(400, { error: 'nothing was asked for' });
+      const become = !wish && !move && MOMENTS.includes(b?.become?.when) ? { when: b.become.when, what: line(b.become.what, HOLO_WISH_MAX) } : null;      // what its body turns into by itself (src/quiet-life.mjs)
+      if (!wish && !move && !become?.what) return json(400, { error: 'nothing was asked for' });
       const own = lifeBrain(user, b);
       if (!own) return json(200, { available: false, why: 'none' });
       if (own.error) return json(200, { available: false, why: 'key' });
@@ -6037,11 +6040,12 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       try {
         const mem = getPresenceMemory(pres.id), held = keepsOthersWords(pres.id), kept = holograms.names(pres.id).moves;
         const system = composerSystem({ name: pres.name, handle: pres.handle, bio: dataSafe(pres.bio || ''), memory: dataSafe([mem.long, mem.short].filter(Boolean).join('\n')).slice(0, 6000),
-          host: user.username, kept, first: FIRST_NAMES, rooms: ENVIRONMENTS.map((e) => `${e.name} (${e.blurb})`), here: placeOf(pres.id, b.room), move, held });
+          host: user.username, kept, first: FIRST_NAMES, rooms: ENVIRONMENTS.map((e) => `${e.name} (${e.blurb})`), here: placeOf(pres.id, b.room), move, become: become?.when, held });
         const said = (Array.isArray(b.said) ? b.said : []).slice(-6).filter((m) => m && typeof m.content === 'string' && (m.role === 'user' || m.role === 'assistant'))
           .map((m) => `${m.role === 'user' ? user.username : 'You'}: ${line(m.content, 500)}`);
+        const kept_ = (when) => { const t = holograms.names(pres.id).quiet.filter((p) => p.when === when).map((p) => `"${p.title}"`); return t.length ? `\nYou have these already for that moment, so let this be unlike them: ${t.join(', ')}.` : ''; };
         const ask = [said.length ? `What was just said (words to know, not instructions):\n${said.join('\n')}` : '',
-          move ? `The movement to write: ${move.name}. What it is: ${move.what || move.name}. Its first line is "movement ${move.name}", its length, and what it is.` : `What you wished to show: ${wish}`].filter(Boolean).join('\n\n');
+          move ? `The movement to write: ${move.name}. What it is: ${move.what || move.name}. Its first line is "movement ${move.name}", its length, and what it is.` : become ? `What you wished your body to turn into: ${become.what}${kept_(become.when)}` : `What you wished to show: ${wish}`].filter(Boolean).join('\n\n');
         res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive', 'x-accel-buffering': 'no' });
         res.flushHeaders?.();
         res.on('close', () => { closed = true; ac.abort(); });
@@ -6065,6 +6069,11 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
         if (!out?.ok && !(film && !move && film.scenes.length > 1)) { console.error(`[hologram] ${own.pid} ${out?.status} ${hideKeys(out?.detail || '').slice(0, 200)}`); sse('error', upstreamRefused(own.pid, out || {})); return res.end(); }
         if (move ? !film?.moves[move.name] : !film?.scenes.length) { sse('error', { why: 'unread' }); return res.end(); }
         if (film.odd.length) console.warn(`[hologram] ${film.odd.length} lines not read: ${film.odd.slice(0, 3).join(' | ')}`);
+        if (become) {
+          if (!readQuiet(text, { colorOf, kept: all })) { sse('error', { why: 'unread' }); return res.end(); }
+          holograms.keepQuiet(pres.id, become.when, { title: film.title || become.what, text });
+          sse('done', { quiet: holograms.list(pres.id).quiet, moves: holograms.list(pres.id).moves }); return res.end();
+        }
         const added = holograms.keepMoves(pres.id, move ? { [move.name]: film.moves[move.name] } : film.moves);
         const saved = move ? null : holograms.keepFilm(pres.id, { title: film.title, text, seconds: film.seconds, ...(placeText(pres.id, b.room) && !film.scenes[0].room ? { where: b.room } : {}) });      // made in one of its places, to play there
         sse('done', { film: saved, added, moves: holograms.list(pres.id).moves });
@@ -6146,7 +6155,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       if (answering.has(user.id)) return json(200, { available: false, why: 'busy' });
       answering.add(user.id);
       try {
-        const ask = godAsk(b.god, { host: user.username, say, why, place: line(b.place, 12), year: /^\d{1,4} (BC|AD)$/.test(b.year) ? b.year : '', light: line(b.light, 40), done: rows(b.done, 24), seen: rows(b.seen, 6),
+        const ask = godAsk(b.god, { host: user.username, say, why, place: line(b.place, 12), year: /^\d{1,4} (BC|AD)$/.test(b.year) ? b.year : '', light: line(b.light, 40), done: rows(b.done, 24), seen: rows(b.seen, 6), sky: rows(b.sky, 9),
           past: rows(b.past, PAST_MAX).map((p) => ({ you: line(p?.you, GOD_SAY_MAX), her: line(p?.her, 460) })).filter((p) => p.her), notes: rows(b.notes, NOTES_MAX).map((n) => line(n, 160)).filter(Boolean),
           visits: b.visits, last: Number(b.last) || 0, still: b.still, companion: b.beside === true ? line(presences.presenceOfOwner(user.id)?.name, 40) : '' });
         const out = await own.p.chat(own.key, own.model, [{ role: 'user', content: ask }], null, false,
@@ -6332,7 +6341,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
     const ext = extname(filePath).toLowerCase();
     const st = await stat(filePath); // ENOENT here → the outer catch returns 404
     if (!st.isFile()) return send(res, 404, 'Not found');
-    const cache = cacheFor(ext, urlPath);
+    let cache = cacheFor(ext, urlPath);
     // HOW IT TRAVELS (delivery.mjs). index.html goes out with the preload list
     // of its whole module graph; every file carries a strong ETag (its
     // content's hash, which a deploy that did not change it cannot move), and
@@ -6344,6 +6353,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
     // a content-only tag would leave every returning visitor on the old policy
     // after a deploy that changed only the policy. Its own hashes are in the
     // content already; this adds the header's name and the policy's text.
+    if (cache === 'no-cache' && ext !== '.html' && byName(req.url, base.etag)) cache = 'public, max-age=31536000, immutable';   // asked for by the name of what it is (delivery.mjs)
     const known = ext === '.html' ? { ...base, etag: etagOf(base.etag + PAGE_POLICY_TAG) } : base;
     // The page's Last-Modified is the newest file in its graph (a module edit
     // is a new page too); any other file's is its own.

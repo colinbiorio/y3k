@@ -9,14 +9,14 @@ const frame = frameOf(CITY_AT.lat, CITY_AT.lon);
 export const cityEdge = (p) => { if (Math.hypot(p[0], p[2]) < LEAVE) return null; const [lat, lon] = frame.from(p[0], p[2]); return { lat, lon }; };
 // all the code it is drawn with, asked for together: found one file inside another it came in five rounds, each as long as the line is
 // (test/city.test.mjs holds this list to what stage.js and world.js bring)
-export const CODE = ['./stage.js', './plan.js', './land.js', './stone.js', './build.js', './statues.js', './figure.js', './around.js', './noise.js', './underfoot.js', './town.js', './pack.js', './light.js', './maps.js', './light-code.js', './arrive.js', './gods.js', '../../shapes.mjs', './ways.js', './blows.js', './nedjem.js', './geru.js', './geru-shape.js', './geru-life.js', './seshem.js', './seshem-life.js', './paths.js', './water.js', './rig.js', './medjat.js', './ashat.js', './world.js',
+export const CODE = ['./stage.js', './plan.js', './land.js', './stone.js', './build.js', './statues.js', './figure.js', './around.js', './noise.js', './flames.js', './underfoot.js', './town.js', './pack.js', './light.js', './maps.js', './light-code.js', './arrive.js', './gods.js', '../../shapes.mjs', './ways.js', './blows.js', './nedjem.js', './geru.js', './geru-shape.js', './geru-life.js', './seshem.js', './seshem-life.js', './remet-town.js', './remet.js', './remet-life.js', './remet-things.js', './hearth.js', './paths.js', './water.js', './rig.js', './medjat.js', './ashat.js', './world.js', './night.js', './overhead.js', '../space/heavens.js', '../space/events.mjs', '../space/sol.mjs', '../space/way.mjs',
   '../sky.js', '../solar/air.js', '../solar/daylight.js', '../solar/ephemeris.js', '../solar/vsop87b.js', '../solar/elp2000.js', '../solar/orbits.js', '../solar/globes.js', '../solar/globemaps.js', '../solar/ringmaps.js', '../solar/night.js', '../solar/milkyway.js', '../solar/moon.js', '../solar/moonmaps.js', '../solar/stars.js'];
 // and with it what the first look needs: the rams beside the way, every wall's paint in small, and at night the fires' light on the gate.
 // The rest comes in its turn (arrive.js)
 export const FIRST = (light) => ['ram.pack', 'first.webp', ...(light === 'night' ? ['light-out-fire.pack'] : [])];
 let asked = false;
 function ahead(light) {
-  if (!asked) { asked = true; for (const f of CODE) { const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = new URL(f, import.meta.url).href; document.head.append(l); } }
+  if (!asked) { asked = true; for (const f of CODE) { const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = import.meta.resolve ? import.meta.resolve(f) : new URL(f, import.meta.url).href; document.head.append(l); } }
   const file = (f) => { const p = fetch(new URL('./art/' + f, import.meta.url).href, { priority: 'low' }).then((r) => { if (!r.ok) throw new Error(`${f} did not arrive (${r.status})`); return r.arrayBuffer(); }); p.catch(() => {}); return p; };
   return { files: Object.fromEntries(FIRST(light).map((f) => [f, file(f)])), tables: tables() };
 }

@@ -50,7 +50,7 @@ const r2 = (v) => Math.round(v * 100) / 100;
 // the same thing, one for the card and one for the tests and the rehearsal.
 const S = (n) => (Number.isFinite(n) ? n : 0);
 const smooth = (a, b, x) => { const u = clampN((x - a) / (Math.abs(b - a) < 1e-5 ? 1e-5 : b - a), 0, 1); return u * u * (3 - 2 * u); };
-const FN = {
+export const FN = {
   sin: [1, Math.sin, 'sin'], cos: [1, Math.cos, 'cos'], tan: [1, (a) => clampN(Math.tan(a), -50, 50), 'hTan'],
   atan: [2, Math.atan2, 'hAtan'], abs: [1, Math.abs, 'abs'], sign: [1, Math.sign, 'sign'], floor: [1, Math.floor, 'floor'],
   fract: [1, (a) => a - Math.floor(a), 'fract'], sqrt: [1, (a) => Math.sqrt(Math.max(0, a)), 'hSqrt'], exp: [1, (a) => Math.exp(Math.min(20, a)), 'hExp'],
@@ -68,12 +68,15 @@ const READS = [...WRITES, 't', 's', 'i', 'r', 'q', 'w', 'part', 'x0', 'y0', 'z0'
 // What a body that is with someone can read besides (readLiving): its own voice and theirs, 0 to 1; whether it is
 // thinking; how long nobody has said anything; and a finger or a pointer of theirs, and where.
 // And, when they have turned the camera on for it (meet.mjs), a face in front of it: where, its smile, how close it has come.
-export const SENSES = ['voice', 'them', 'thinking', 'near', 'nx', 'ny', 'quiet', 'face', 'facex', 'facey', 'smile', 'close'];
+export const SENSES = ['voice', 'them', 'thinking', 'near', 'nx', 'ny', 'quiet', 'face', 'facex', 'facey', 'smile', 'close', 'mood', 'hour', 'back'];
+// One number for the whole body, 0 to 1, that is another every time (quiet-life.mjs): so what it does alone is never the same twice.
+const LATER = ['mood', 'hour', 'back'];      // words that came after people's own ways of living were kept: a name of theirs by one of them stays theirs
+const LUCK = ['luck', 'luck2', 'luck3'];
 const CONST = { pi: Math.PI, tau: Math.PI * 2, true: 1, false: 0 };
 const GL = { beat: 'gBeat', x: 'P.x', y: 'P.y', z: 'P.z', red: 'C.x', green: 'C.y', blue: 'C.z', hue: 'H.x', sat: 'H.y', glow: 'E.x', size: 'E.y', show: 'E.z',
   t: 't', s: 's', i: 'uI', r: 'uR.x', q: 'uR.y', w: 'uR.z', part: 'B.w', x0: 'B.x', y0: 'B.y', z0: 'B.z', seconds: 'dur',
   voice: 'uSense.x', them: 'uSense.y', thinking: 'uSense.z', near: 'uSense.w', nx: 'uWhere.x', ny: 'uWhere.y', quiet: 'uWhere.z', nz: 'uWhere.z',
-  loud: 'uMusic.x', low: 'uMusic.y', high: 'uMusic.z', hit: 'uMusic.w', face: 'uFace.x', smile: 'uFace.y', close: 'uFace.z', facex: 'uFaceAt.x', facey: 'uFaceAt.y' };
+  loud: 'uMusic.x', low: 'uMusic.y', high: 'uMusic.z', hit: 'uMusic.w', face: 'uFace.x', smile: 'uFace.y', close: 'uFace.z', facex: 'uFaceAt.x', facey: 'uFaceAt.y', mood: 'uSelf.x', hour: 'uSelf.y', back: 'uSelf.z' };
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
 class Odd extends Error {}
@@ -144,6 +147,7 @@ export function readExpr(src, vars = new Set(), cost = { nodes: 0, noise: 0 }) {
       if (cost.names?.[t.w]) return node({ k: 'num', v: cost.names[t.w].n });   // a part, by the name it was given
       if (cost.heard && HERE.includes(t.w)) return node({ k: 'var', v: t.w });
       if (own(CONST, t.w)) return node({ k: 'num', v: CONST[t.w] });
+      if (LUCK.includes(t.w)) return node({ k: 'num', v: cost.luck?.[LUCK.indexOf(t.w)] ?? 0.5 });
       throw new Odd(`nothing is called ${t.w}`);
     }
     throw new Odd(`"${t.o}" is out of place`);
@@ -157,7 +161,7 @@ export function readExpr(src, vars = new Set(), cost = { nodes: 0, noise: 0 }) {
 // ---- the ways ----------------------------------------------------------------
 // A line through a few points, smooth, that things travel along: said by itself (way NAME: points), or any tube that was built
 // and named. Kept as even steps along it, so that half way is half way, for the card, for the rehearsal and for the eye.
-const WAY = 24, WAYS_MAX = 8;
+export const WAY = 24; const WAYS_MAX = 8;
 const ABOUT = '(?:\\s+about\\s+(?:((?:-?[\\d.]+[\\s,]+){2}-?[\\d.]+)|([a-z]\\w*)))?$';
 const bend = (a, b, c, d, u) => { const v = u * u, w = v * u; return 0.5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * v + (3 * b - a - 3 * c + d) * w); };
 export function wayOf(n) {
@@ -224,7 +228,7 @@ function statement(line, ctx) {
   }
   if ((m = /^([a-z][a-z0-9_]{0,23})\s*([-+*/]?)=(?!=)\s*(.+)$/i.exec(src))) {
     const v = wordOf(m[1]);
-    if (own(FN, v) || own(CONST, v) || (cost.live && SENSES.includes(v)) || cost.names?.[v] || (READS.includes(v) && !WRITES.includes(v) && !vars.has(v))) throw new Odd(`${v} cannot be set`);
+    if (own(FN, v) || own(CONST, v) || (cost.live && SENSES.includes(v) && !LATER.includes(v)) || cost.names?.[v] || (READS.includes(v) && !WRITES.includes(v) && !vars.has(v))) throw new Odd(`${v} cannot be set`);
     let e = readExpr(m[3], vars, cost);
     if (v === 'hue' && !m[2] && e.k === 'num' && e.v > 1.5) e = { k: 'num', v: (e.v % 360) / 360 };      // written as an angle
     const fresh = !WRITES.includes(v) && !vars.has(v);
@@ -321,13 +325,13 @@ const tubesOf = (o, before) => { const w = {}; if (o.stand === 'same' && !o.make
  *  `after`: the `end` of what was read before, when this is only the next stretch of it (holo-flow.js): what stood, what it was called and what was round it go on.
  *  → { title, scenes, moves, odd, seconds, eased, end } or null when no scene stands. `eased`: some of it was left out,
  *  for it asked too much (HOLO_MAX_WORK). */
-export function readHolo(text, { colorOf, kept = {}, roomOf = () => null, pieces = null, after = null } = {}) {
+export function readHolo(text, { colorOf, kept = {}, roomOf = () => null, pieces = null, after = null, luck = null } = {}) {
   const odd = [], scenes = [], moves = {}, all = { ...kept }, ways = Object.create(null);      // ways said above the first scene are every scene's
   const sounds = [];                       // heard through the whole film; a scene's own are its `sounds`
   let title = '', at = null, total = 0, work = 0, eased = false, last = after?.last || Object.create(null), before = after?.before || null;
   const lines = String(text || '').slice(0, HOLO_MAX_TEXT).split(/\r?\n/);
   const note = (why, line) => { if (odd.length < 24) odd.push(`${why}: ${words(line, 80)}`); };
-  const open = (kind, seconds, say) => ({ kind, seconds, say, pieces: [], around: [], strikes: [], make: null, stand: null, room: null, arrive: null, lines: [], sounds: [], ctx: { colorOf, vars: new Set(), cost: { nodes: 0, noise: 0, names: Object.create(null), heard: kind === 'scene' }, scene: kind === 'scene', moves: all, dos: 0, same: Object.create(null), ways: kind === 'scene' ? { ...ways } : null }, made: 0 });
+  const open = (kind, seconds, say) => ({ kind, seconds, say, pieces: [], around: [], strikes: [], make: null, stand: null, room: null, arrive: null, lines: [], sounds: [], ctx: { colorOf, vars: new Set(), cost: { nodes: 0, noise: 0, luck, names: Object.create(null), heard: kind === 'scene' }, scene: kind === 'scene', moves: all, dos: 0, same: Object.create(null), ways: kind === 'scene' ? { ...ways } : null }, made: 0 });
   const shut = () => {
     if (!at) return;
     const { kind, ctx, pieces: said, old, ...o } = at; at = null; o.named = ctx.cost.names; if (kind === 'scene') { last = ctx.cost.names; if (o.stand === 'same' && !o.make && before) { o.ways = before.ways; } before = { make: o.make || (o.stand === 'same' ? before?.make : null), parts: o.make ? o.parts : o.stand === 'same' ? before?.parts : null, pieces: o.make ? said : o.stand === 'same' ? before?.pieces || [] : [], ways: tubesOf(o, before), made: o.made || before?.made || 0 }; }
@@ -509,8 +513,8 @@ export function readMoves(texts, colorOf) {
 export const LIVING_MAX = 1200;
 const LIVING_LINES = 24, LIVING_RULES = 6;
 /** → { lines, rules: [{ name, cond } | { name, every }], src, odd }, or null when none of it can be read. */
-export function readLiving(text, { colorOf } = {}) {
-  const ctx = { colorOf, vars: new Set(), cost: { nodes: 0, noise: 0, names: Object.create(null), live: true }, scene: false, moves: {}, dos: 0 };
+export function readLiving(text, { colorOf, luck = null } = {}) {
+  const ctx = { colorOf, vars: new Set(), cost: { nodes: 0, noise: 0, names: Object.create(null), live: true, luck }, scene: false, moves: {}, dos: 0 };
   const lines = [], rules = [], src = [], odd = [];
   for (const raw of String(text || '').slice(0, LIVING_MAX).split(/[\n;]/)) {
     const one = clean(raw); if (!one) continue;
@@ -540,11 +544,11 @@ export const isSo = (e, m) => value(e, m) > 0.5;
 export function talk(t) {
   const beat = 0.5 + 0.5 * Math.sin(t * 28), say = t % 24, on = (a, b) => (say >= a && say < b ? 1 : 0);
   return { voice: on(0, 9) * Math.min(1, t % 24 / 6 + 0.1) * (0.88 + 0.12 * beat), them: on(10, 17) * Math.min(1, (say - 10) / 5 + 0.1) * (0.88 + 0.12 * beat), thinking: on(17, 20), near: on(5, 14), nx: 4 * Math.sin(t), ny: 3 * Math.cos(t * 0.7), quiet: Math.max(0, say - 20),
-    face: on(2, 22), facex: 5 * Math.sin(t * 0.9), facey: 3 * Math.cos(t * 1.3), smile: on(4, 20) * (0.5 + 0.5 * Math.sin(t * 2.2)), close: on(6, 18) * (0.5 - 0.5 * Math.cos(t * 1.1)) };
+    face: on(2, 22), facex: 5 * Math.sin(t * 0.9), facey: 3 * Math.cos(t * 1.3), mood: 0.5 + 0.5 * Math.sin(t * 0.4), hour: t % 24, back: Math.max(0, 1 - say / 8), smile: on(4, 20) * (0.5 + 0.5 * Math.sin(t * 2.2)), close: on(6, 18) * (0.5 - 0.5 * Math.cos(t * 1.1)) };
 }
 export function livingGlsl(was, now) {
   const fn = (n, l) => `void ${n}(${ARGS}){\n  ${l ? body(l.lines) : ''}\n}`;
-  return [LIB, 'uniform vec4 uSense; uniform vec3 uWhere, uFace; uniform vec2 uFaceAt;', fn('lvWas', was), fn('lvNow', now)].join('\n');
+  return [LIB, 'uniform vec4 uSense; uniform vec3 uWhere, uFace, uSelf; uniform vec2 uFaceAt;', fn('lvWas', was), fn('lvNow', now)].join('\n');
 }
 
 // ---- the same arithmetic, here ---------------------------------------------
@@ -576,7 +580,7 @@ function asFn(e) {
     case '&&': return (m) => { const p = x(m), q = y(m); return +(p > 0.5 && q > 0.5); }; default: return (m) => { const p = x(m), q = y(m); return +(p > 0.5 || q > 0.5); };
   }
 }
-const RGB = (hex) => [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16) / 255);
+export const RGB = (hex) => [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16) / 255);
 const NEXT = { x: ['y', 'z'], y: ['z', 'x'], z: ['x', 'y'] };
 /** How much of a movement is on, s its progress: nothing at either end, so it begins and ends wherever the body is. */
 export const swell = (s) => smooth(0, 0.14, s) * (1 - smooth(0.7, 1, s));
@@ -745,7 +749,7 @@ void do_${m.name}(float t, float uI, vec3 uR, float part, inout vec3 P0, inout v
   if(!(dot(P,P)<1e6)) P=P0;
   P0=mix(P0,P,e); C0=mix(C0,C,e); E0=mix(E0,E,e); H0=mix(H0,H,e); K0=max(K0,K*e);
 }`;
-const LIB = /* glsl */`
+export const LIB = /* glsl */`
 float gBeat = 0.0;
 float hSq(float a){return a*a;}
 float hDiv(float a,float b){return a/(abs(b)<1e-5?(b<0.0?-1e-5:1e-5):b);}
@@ -771,7 +775,7 @@ vec3 hRide(vec3 a,vec3 b,vec3 c,vec3 d,float g,vec3 o){vec3 A=c-a,B=2.0*a-5.0*b+
   vec3 p=b+0.5*(A*g+B*g*g+C*g*g*g),f=0.5*(A+2.0*B*g+3.0*C*g*g);f/=max(length(f),1e-6);vec3 z=cross(f,vec3(-0.05,1.0,0.0));z/=max(length(z),1e-6);return p+f*o.x+cross(z,f)*o.y+z*o.z;}
 vec3 hWheel(vec2 h){vec3 k=abs(fract(h.xxx+vec3(0.0,2.0/3.0,1.0/3.0))*6.0-3.0);return mix(vec3(1.0),clamp(k-1.0,0.0,1.0),clamp(h.y,0.0,1.0));}`;
 // what is heard: a row of sixteen bands for each of the last moments, round and round (song.mjs)
-const SONG_LIB = `uniform highp sampler2D uSong; uniform float uSongAt, uSongOn; uniform vec4 uMusic;
+export const SONG_LIB = `uniform highp sampler2D uSong; uniform float uSongAt, uSongOn; uniform vec4 uMusic;
 float hSong(float f,float ago){return textureLod(uSong,vec2((clamp(f,0.0,1.0)*${SONG_BANDS - 1}.0+0.5)/${SONG_BANDS}.0,fract((uSongAt-1.0-clamp(ago,0.0,3.0)*${SONG_RATE}.0+0.5)/${SONG_ROWS}.0)),0.0).r;}`;
 const usedBy = (scenes, moves) => [...new Set(scenes.flatMap((s) => s.lines.filter((l) => l.op === 'do').map((l) => l.name)))].filter((n) => moves[n]);
 /** The scenes as shader functions, and `hScene(k, …)` to call the k-th. */
@@ -799,4 +803,4 @@ export function whereAt(holo, T) {
 }
 
 // The arithmetic by itself, for places (place.mjs): on the card, here, and what the card needs to know for it.
-export { gl as exprGlsl, value as exprValue, LIB as EXPR_LIB };
+export { gl as exprGlsl, value as exprValue, LIB as EXPR_LIB, GL as WHERE };

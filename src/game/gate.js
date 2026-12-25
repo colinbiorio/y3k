@@ -6,20 +6,24 @@
 // The void's code is fetched the first time it is wanted and not before, so
 // the page's start does not pay for a game nobody has opened. If the void
 // cannot be drawn on this machine (no canvas to be had), the door says so and
-// opens the societies instead, and the next visit tries again.
+// opens the societies instead, and the next visit tries again. If its code did
+// not come (no connection), it is still the void they asked for: the page says
+// so and asks again (../not-here.mjs).
+import { notHere } from '../not-here.mjs';
 import { loadWhich, saveWhich } from './which.js';
 
 const pageStore = () => { try { return globalThis.localStorage || null; } catch { return null; } };
 
-export function createWorldGate({ societies, loadVoid = () => import('./view.js'), toast = () => {}, storage = pageStore(), heart = null } = {}) {
-  let which = loadWhich(storage), grid = null, isOpen = false, view = null, token = 0;
+export function createWorldGate({ societies, loadVoid = () => import('./view.js'), toast = () => {}, storage = pageStore(), heart = null, sorry = notHere } = {}) {
+  let which = loadWhich(storage), grid = null, isOpen = false, view = null, token = 0, times = 0;
   async function openVoid() {
     const mine = ++token;
     grid.innerHTML = '';
     // its code is about a megabyte: over a slow connection that is eight seconds in which the tap looked unheard
     const wait = view ? 0 : setTimeout(() => { if (mine === token && isOpen) grid.innerHTML = '<p class="game-coming" role="status">the world is coming…</p>'; }, 350);
+    let here = !!view;
     try {
-      if (!view) { const t0 = performance.now(), m = await loadVoid(); await m.ready?.(performance.now() - t0); view = view || m.createGameView({ toast, storage, heart, toSocieties: () => go('societies') }); }
+      if (!view) { const t0 = performance.now(), m = await loadVoid(); here = true; await m.ready?.(performance.now() - t0); view = view || m.createGameView({ toast, storage, heart, toSocieties: () => go('societies') }); }
       clearTimeout(wait);
       if (mine !== token || !isOpen || which !== 'void') return;     // they left, or chose the other world, while it was fetched
       grid.innerHTML = '';
@@ -29,6 +33,7 @@ export function createWorldGate({ societies, loadVoid = () => import('./view.js'
       try { view?.close(); } catch { /* it never opened */ }
       if (mine !== token || !isOpen) return;
       globalThis.console?.warn?.('the void could not open:', err);
+      if (!here) { times += 1; sorry(grid, () => { if (isOpen && which === 'void') openVoid(); }, { times }); return; }
       which = 'societies';                                           // for this visit only: not kept
       toast('the void could not be drawn here. the societies instead.');
       societies.open(grid);

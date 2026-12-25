@@ -622,6 +622,10 @@ ok('where no lock is to be had a drag looks, measured by where the pointer went'
   wire.off();
 });
 
+ok('the map calls the ground of the Earth the Earth\'s, and no other world\'s', () => {
+  const menu = readFileSync(new URL('../src/game/menu.js', import.meta.url), 'utf8');
+  assert.match(menu, /line: spot\.body \? 'away' : 'earth'/); assert.match(menu, /PLACE_LINES\[p\.line \|\| p\.id\]/); assert.match(menu, /away: '[^']*another world/);
+});
 ok('a phone\'s first minutes: the fighting buttons come with a fight, the walking line goes once they have walked, and a spark says where the light is', () => {
   const view = readFileSync(new URL('../src/game/view.js', import.meta.url), 'utf8'), css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
   for (const l of ["root.classList.toggle('at-peace', !K.armed && !K.fightT)", 'K.armed = true; listWeapons(false)', "if (touch) return K.learned > THUMBED ? ''", 'class="game-way" data-to="0"', 'J.where(LAMPS[0])']) assert.ok(view.includes(l), 'view.js lacks ' + l);
@@ -1381,8 +1385,8 @@ function door({ kept = {}, load } = {}) {
   let made = 0, deps = null, loads = 0;
   const loadVoid = load || (async () => { loads += 1; return { createGameView: (d) => { made += 1; deps = d; return view; } }; });
   const toasts = [];
-  const gate = createWorldGate({ societies, loadVoid, toast: (t) => toasts.push(t), storage: st });
-  return { gate, log, st, grid, toasts, made: () => made, loads: () => loads, deps: () => deps, names: () => log.map((l) => l[0]) };
+  const missed = [], gate = createWorldGate({ societies, loadVoid, toast: (t) => toasts.push(t), storage: st, sorry: (g, again, how) => missed.push({ again, ...how }) });
+  return { missed, gate, log, st, grid, toasts, made: () => made, loads: () => loads, deps: () => deps, names: () => log.map((l) => l[0]) };
 }
 
 await okAsync('slow to come, it says so; gone when it opens, and never said to somebody who left', async () => {
@@ -1420,10 +1424,11 @@ await okAsync('the door: where the void cannot be drawn it says so and opens the
   assert.equal(d.st.m.has(S.WHICH_KEY), false, 'not kept: the next visit tries the void again');
   fail = false; d.gate.go('void'); await tick();
   assert.equal(d.names().at(-1), 'void.open');
-  const gone = door({ load: async () => { throw new Error('offline'); } });
+  let net = false; const gone = door({ load: async () => { if (!net) throw new Error('offline'); return { createGameView: () => ({ open() { gone.log.push(['void.open']); }, close() {} }) }; } });
   console.warn = () => {};
   try { gone.gate.open(gone.grid); await tick(); } finally { console.warn = warn; }
-  assert.deepEqual(gone.names(), ['societies.open'], 'the code never arrived'); assert.equal(gone.toasts.length, 1);
+  assert.deepEqual(gone.names(), [], 'the code never arrived: that is no reason to send them to the other world'); assert.equal(gone.toasts.length, 0); assert.equal(gone.missed[0].times, 1);
+  net = true; gone.missed[0].again(); await tick(); assert.deepEqual(gone.names(), ['void.open'], 'and asked again, it opens');
 });
 
 await okAsync('the door: a void that arrives after they have left, or chosen the other world, does not open', async () => {

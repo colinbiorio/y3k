@@ -66,8 +66,8 @@ export function kit() {
         for (let j = 0; j <= seg; j++) { const t = (j / seg) * Math.PI * 2, C = Math.cos(t), S = Math.sin(t), cx = Math.sign(C) * Math.abs(C) ** power, sy = Math.sign(S) * Math.abs(S) ** power, p = [0, 1, 2].map((k) => c[k] + r[k] * cx * w + q[k] * sy * h), m = norm([0, 1, 2].map((k) => (r[k] * C) / Math.max(w, 1e-3) * w + (q[k] * S) / Math.max(h, 1e-3) * h + d[k] * fall)); row.push(put(p, m, (j / seg) * 2 / W, i * 0.3 / H, l, col || tint)); }
         rings.push(row);
       }
-      for (let i = 0; i < n - 1; i++) for (let j = 0; j < seg; j++) { const a = rings[i][j], b = rings[i][j + 1], c = rings[i + 1][j + 1], d = rings[i + 1][j]; I.push(a, b, c, a, c, d); }
-      for (const [i, sgn] of [[0, -1], [n - 1, 1]]) { const [c, , , col] = stations[i], d = dir(i).map((v) => v * sgn), m = put(c, d, 0, 0, l, col || tint), row = rings[i].map((k) => put([P[3 * k], P[3 * k + 1], P[3 * k + 2]], d, 0, 0, l, col || tint)); for (let j = 0; j < seg; j++) sgn > 0 ? I.push(m, row[j], row[j + 1]) : I.push(m, row[j + 1], row[j]); }
+      for (let i = 0; i < n - 1; i++) for (let j = 0; j < seg; j++) { const a = rings[i][j], b = rings[i][j + 1], c = rings[i + 1][j + 1], d = rings[i + 1][j]; I.push(a, c, b, a, d, c); }
+      for (const [i, sgn] of [[0, -1], [n - 1, 1]]) { const [c, , , col] = stations[i], d = dir(i).map((v) => v * sgn), m = put(c, d, 0, 0, l, col || tint), row = rings[i].map((k) => put([P[3 * k], P[3 * k + 1], P[3 * k + 2]], d, 0, 0, l, col || tint)); for (let j = 0; j < seg; j++) sgn > 0 ? I.push(m, row[j + 1], row[j]) : I.push(m, row[j], row[j + 1]); }
       return K;
     },
     ball(c, r, { tint = WHITE, seg = 10 } = {}) { const st = [], [a, b, d] = Array.isArray(r) ? r : [r, r, r]; for (let i = 0; i <= 7; i++) { const t = -Math.PI / 2 + (i / 7) * Math.PI, k = Math.max(0.02, Math.cos(t)); st.push([[c[0], c[1] + Math.sin(t) * b, c[2]], a * k, d * k]); } return K.body(st, { seg, tint, up: [0, 0, 1] }); },

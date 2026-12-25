@@ -44,7 +44,7 @@ export const aheadOf = (q) => turned(q, [0, 0, 1]);
 /** how fast a notch is (km/s) */
 export const notchSpeed = (thr) => (thr <= 0 ? 0 : thr >= 10 ? C : thr < 1 ? NOTCH.first * thr : NOTCH.first * Math.pow(NOTCH.ninth / NOTCH.first, (Math.min(9, thr) - 1) / 8));
 /** how low a ship may come over a body (km): there is no ground there yet */
-export const lowest = (b) => (b.kind === 'star' ? b.r * 0.35 : b.id === 'earth' ? 9 : b.giant ? 120 : Math.max(1, Math.min(6, b.r * 0.012)));
+export const lowest = (b) => (b.floor ? b.floor : b.kind === 'star' ? b.r * 0.35 : b.id === 'earth' ? 9 : b.giant ? 120 : Math.max(1, Math.min(6, b.r * 0.012)));
 
 export function createFlight({ near = 'earth', rel = [0, 0, 7000], eye = [0, 0, 0, 1], kind = 'skiff' } = {}) {
   return { near, rel: [...rel], v: [0, 0, 0], eye: [...eye], q: shipFor(eye), thr: 0, bank: 0, idle: 0, orbit: null, journey: null, cross: false, kind, push: 0, low: false };
@@ -86,7 +86,7 @@ export function stepFlight(F, sys, inp, dt, { turn = 2 } = {}) {
   const N = nearest(sys, at), up = unit(sub(at, N.b.at));
   // near a world there is one again: the horizon comes level
   const close = Math.max(0, 1 - N.high / (0.8 * N.b.r));
-  if (close > 0 && N.b.kind !== 'star') {
+  if (close > 0 && N.b.kind !== 'star' && !N.b.still) {
     const f = turned(F.eye, [0, 0, -1]), flat = 1 - Math.abs(dot(f, up));
     if (flat > 0.02) F.eye = slerp(F.eye, looking(f, up), 1 - Math.exp(-1.6 * close * Math.min(1, flat * 4) * dt));
   }
@@ -110,7 +110,7 @@ export function stepFlight(F, sys, inp, dt, { turn = 2 } = {}) {
   // let go: it falls round the world it is by
   b = sys.by[F.near]; const d = len(F.rel);
   if (hands || ice < 5) F.orbit = null;          // (among a planet's rings it goes round as they do: they stand still about it)
-  else if (F.idle > 1.2 && d < 40 * b.r && b.kind !== 'star') {
+  else if (F.idle > 1.2 && d < 40 * b.r && b.kind !== 'star' && !b.still) {
     if (!F.orbit) { const n = unit(F.rel); let w = sub(aheadOf(F.q), n.map((x) => x * dot(aheadOf(F.q), n))); if (len(w) < 0.05) w = cross(n, [0, 1, 0.01]); F.orbit = { axis: unit(cross(n, w)), in: 0 }; }
     F.orbit.in = Math.min(1, F.orbit.in + dt / 3);
     const by = Math.sqrt(b.gm / d) / d * dt * F.orbit.in, q = qaxis(F.orbit.axis, by); F.rel = turned(q, F.rel);
@@ -129,7 +129,7 @@ export const orbitSpeed = (F, sys) => (F.orbit ? Math.sqrt(sys.by[F.near].gm / l
 const POWER = 4;                                        // how it draws away and slows: the way left goes as the fourth power of the time left
 export const GATHER = 1800;                             // ms: the ship turns to where it goes, and the light gathers
 /** how far out a ship stops, from a body's middle (km) */
-export const standOff = (b) => b.r * (b.comet ? 40 : b.id === 'sun' ? 7 : b.id === 'saturn' ? 5.2 : b.look?.ring ? b.look.ring[1] + 2.9 : b.giant ? 3.6 : 3.1);
+export const standOff = (b) => b.stand || b.r * (b.comet ? 40 : b.id === 'sun' || b.kind === 'star' ? 7 : b.id === 'saturn' ? 5.2 : b.look?.ring ? b.look.ring[1] + 2.9 : b.giant ? 3.6 : 3.1);
 /** place(id, ms) says where a body is then. The way, its length, when it ends. */
 export function depart(place, sys, from, to, ms) {
   const T = sys.by[to], left = ms + GATHER, stand = standOff(T);
@@ -185,15 +185,15 @@ export const clockWords = (s) => { s = Math.max(0, Math.ceil(s)); const h = Math
 
 // ---- what is kept between visits, and not believed when it is not what it should be
 export const keepFlight = (F) => ({ v: 1, near: F.near, rel: F.rel.map((x) => Math.round(x * 1000) / 1000), eye: F.eye, kind: F.kind, journey: F.journey });
-const nums = (a, n) => Array.isArray(a) && a.length === n && a.every((x) => Number.isFinite(x) && Math.abs(x) < 1e12);
+const nums = (a, n, most = 1e12) => Array.isArray(a) && a.length === n && a.every((x) => Number.isFinite(x) && Math.abs(x) < most);
 export function cleanFlight(k, sys) {
-  if (!k || k.v !== 1 || !Object.prototype.hasOwnProperty.call(sys.by, k.near) || !nums(k.rel, 3) || !nums(k.eye, 4)) return null;
+  if (!k || k.v !== 1 || !Object.prototype.hasOwnProperty.call(sys.by, k.near) || !nums(k.rel, 3, sys.sight ? 1e15 : 1e12) || !nums(k.eye, 4)) return null;
   const F = createFlight({ near: k.near, rel: k.rel, eye: qnorm(k.eye), kind: String(k.kind || 'skiff') }), J = k.journey;
   const b = sys.by[k.near], d = len(F.rel); if (d < b.r + lowest(b)) F.rel = d > 1 ? F.rel.map((x) => x * (b.r * 2) / d) : [0, 0, b.r * 2];
   if (J && Object.prototype.hasOwnProperty.call(sys.by, J.to) && Array.isArray(J.path) && [2, 3].includes(J.path.length) && J.path.every((p) => nums(p, 3)) && nums(J.end, 3) && nums(J.ramp, 2) && [J.long, J.left, J.arrives].every(Number.isFinite)) {
     // no way of light takes less than light does
     const long = J.path.slice(1).reduce((s, p, i) => s + len(sub(p, J.path[i])), 0);
-    if (Math.abs(long - J.long) < 1 + long * 1e-6 && J.arrives - J.left >= 1000 * long / C - 1) F.journey = { to: J.to, path: J.path, long, left: J.left, arrives: J.arrives, ramp: J.ramp, end: J.end };
+    if (Math.abs(long - J.long) < 1 + long * 1e-6 && J.arrives - J.left >= 1000 * long / C - 1) F.journey = { to: J.to, path: J.path, long, left: J.left, arrives: J.arrives, ramp: J.ramp, end: J.end, ...(typeof J.from === 'string' && Object.prototype.hasOwnProperty.call(sys.by, J.from) ? { from: J.from } : {}) };
   }
   return F;
 }

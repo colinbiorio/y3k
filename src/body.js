@@ -3296,14 +3296,16 @@ export function createBody(container) {
     letters: (t) => inkOf(t), build: (sc, target) => compileFor(sc, target, sc), senses });
   // WHAT IT FEELS OF WHO IS THERE (holo.mjs SENSES): its own voice and theirs from the meters this body has already,
   // their finger or pointer from where it was last seen, and the rest (typing, thinking, whose room) from the page.
-  let attend = () => null, hears = () => null, finger = null;
+  let attend = () => null, hears = () => null, finger = null, cameBack = -Infinity;
+  const clockAt = () => { const d = new Date(); return d.getHours() + d.getMinutes() / 60; };
   const _feel = new THREE.Vector3(), _feelAt = new THREE.Vector3();
   if (typeof window !== 'undefined') for (const type of ['pointermove', 'pointerdown']) window.addEventListener(type, (e) => { finger = { x: e.clientX, y: e.clientY, at: performance.now(), held: e.pointerType === 'touch' }; }, { passive: true, capture: true });
   // a finger that stays where it is is still there, and one that is lifted is soon gone
   if (typeof window !== 'undefined') for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => { if (finger?.held) { finger.held = false; finger.at = performance.now() - 1900; } }, { passive: true, capture: true });
   function senses() {
     const page = attend() || {}, talks = speakingBoost > 0;
-    const out = { ...page, voice: talks ? Math.max(0.35, audioLevel) : 0, them: Math.max(talks ? 0 : audioLevel, page.typing ? 0.6 : 0), near: 0, away: !!page.away || askedStill() };
+    const out = { ...page, voice: talks ? Math.max(0.35, audioLevel) : 0, them: Math.max(talks ? 0 : audioLevel, page.typing ? 0.6 : 0), near: 0, away: !!page.away || askedStill(),
+      mood: (MOODS[currentMoodName] || MOODS.calm).energy, hour: clockAt(), back: Math.max(0, 1 - (performance.now() - cameBack) / 9000) };
     if (finger && (finger.held || performance.now() - finger.at < 2500)) {
       const r = renderer.domElement.getBoundingClientRect(), w = r.width || 1, h = r.height || 1;
       // the pointer, on the plane the middle of the body stands in, in the stage's own numbers
@@ -4093,7 +4095,7 @@ export function createBody(container) {
     }
     uniforms.uMesh.value = lerp(uniforms.uMesh.value, meshTarget, k);
     bloom.strength = lerp(bloom.strength, glowTarget, k);
-    uniforms.uNoon.value = lerp(uniforms.uNoon.value, envs.noon(), k); uniforms.uDay.value = lerp(uniforms.uDay.value, envs.glare(), k); envs.houseLights(stage.on && !stage.leaving, !!stage.pose);   // a film has the house lights down
+    uniforms.uNoon.value = lerp(uniforms.uNoon.value, envs.noon(), k); uniforms.uDay.value = lerp(uniforms.uDay.value, envs.glare(), k); envs.houseLights(stage.on && !stage.quiet && !stage.leaving, !!stage.pose);   // a film has the house lights down
     bloom.threshold = lerp(bloom.threshold, 0.35 + 0.42 * envs.glare(), k);   // a bright place is not burnt white (place-stage.js glareOf)
     // A posture ARRIVES; it never snaps. Same k as every mood key above.
     // (Carried, it is already there, and the motes are on their way: see setShape. This is the road while the
@@ -4505,7 +4507,8 @@ export function createBody(container) {
       .then(() => compileFor(bloomOff, rt, bloomOff))
       .then(() => compileFor(bloomOn2, null, bloomOn2))
       .then(() => compileFor(trailScene, rt, trailScene))
-      .then(() => compileFor(fadeScene, rt, fadeScene));
+      .then(() => compileFor(fadeScene, rt, fadeScene))
+      .then(() => stage.warm());          // the one program every scene is read by (holo-code.mjs)
   }
   // A world's programs (the env module builds one on first visit): the variant
   // in use first, the other after it. See createEnvironments' `warm`.
@@ -5174,6 +5177,8 @@ export function createBody(container) {
     // While the voice talks, pulse the surface even without an analyser
     // (and tell the worlds: the plate is given a cadence to move to).
     // What only the page knows of who is there: () => ({ typing, thinking, away }) (senses, above).
+    /** Somebody who was away is here again (quiet-life.mjs): its way of living reads it as back. */
+    greet() { cameBack = performance.now(); },
     setAttend(fn) { attend = typeof fn === 'function' ? fn : () => null; },
     /** What can be heard here, for the flow to move to: () => ({ spec, hz }) or null (song.mjs). */
     setHears(fn) { hears = typeof fn === 'function' ? fn : () => null; },

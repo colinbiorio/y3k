@@ -3,6 +3,7 @@
 // what the water loses in speed (its mass a second, times how much faster it comes than the thing goes), so a wheel under
 // it turns, and turns no faster than the water. What burns is put out by it. Pure numbers.
 import { add, dot, len, mul, mv, nearest, ray, sub } from './hull.js';
+import { spinOf } from './hinge.js';
 import { originOf, speedAt } from './physics.js';
 
 export const RHO = 1000, FLOOR = 0.02; const TICKS = 3, DT = 0.035, STEPS = 90, SLIDES = 0.5;      // kg/m³; how often its way is looked for again; the parts of its fall (s); how much of its fall in the trough is speed
@@ -28,11 +29,26 @@ export function wayOfWater(s, bodies, all, { g, floor, sea }) {
   return { pts, v: vs, hits, end };
 }
 
+// ---- a pump: worked by whatever turns nearest it, a mill, a water wheel, a person walking a bar round. Each turn lifts so many
+// litres to its mouth, and is as hard to make as that lift is work: nothing is had for nothing. Whoever set it up fits its stroke to
+// what drives it, so that a light wind works it slowly and does not stand before it.
+const LOSS = 0.7, SLOW = 0.25, EASY = 0.8, LEAST = 0.02;          // how much of the work is water's; 1/s at which the stroke is made shorter, and longer again; L/s that can be seen
+/** where water stands under a place: the sea's own height, or in the ground, lower than the ground is and higher than the sea */
+export const table = (floor, sea, x, z) => { const y = floor(x, z); return sea === null ? y - 3 : sea > y ? sea : y - Math.min(12, 1 + (y - sea) * 0.5); };
+function pumps(P, S, h, things) {
+  for (const [t, bodies] of things) t.design.streams.forEach((s, k) => {
+    if (!s.pump) return; const id = t.id + ':' + k, w = S.pumps.get(id) || { k: 0.25, q: 0, lift: 0 }; S.pumps.set(id, w); let D = null, d = Infinity; for (const g of P.hinges) if (g.B?.thing === t.id && bodies.includes(g.B)) { const e = len(sub(g.at, s.a)); if (e < d) { d = e; D = g; } }
+    if (!D) { w.q = 0; w.spin = 0; return; } const spin = Math.abs(spinOf(D)); if (S.tick % 20 === 0 || !w.lift) { const o = originOf(D.A), m = add(o, mv(D.A.R, s.a)); w.lift = Math.max(0.5, m[1] - table(P.floor, P.sea, m[0], m[2])); }
+    w.k = Math.max(0.02, Math.min(1, w.k * (1 + h * (spin < SLOW ? -0.7 : spin > EASY ? 0.25 : 0)))); w.spin = spin; w.q += (s.q * w.k * spin / 6.2832 - w.q) * Math.min(1, h * 2); D.load = RHO / 1000 * P.here.g * w.lift * s.q * w.k / 6.2832 / LOSS;
+  });
+}
+
 /** every stream of a place: looked for now and then, and pressed on what it lands on every step */
 export function createStreams(P) {
-  const S = { list: [] }; let tick = 0;
+  const S = { list: [], pumps: new Map(), tick: 0 }; let tick = 0;
   S.step = (h, things) => {
-    if (tick++ % TICKS === 0) { S.list = []; for (const [t, bodies] of things) t.design.streams.forEach((s, k) => { const w = wayOfWater(s, bodies, P.bodies, { g: P.here.g, floor: P.floor, sea: P.sea }); if (w) S.list.push({ ...w, q: s.q, id: t.id + ':' + k }); }); }
+    S.tick = tick; pumps(P, S, h, things);
+    if (tick++ % TICKS === 0) { S.list = []; for (const [t, bodies] of things) t.design.streams.forEach((s, k) => { const q = s.pump ? S.pumps.get(t.id + ':' + k)?.q || 0 : s.q; if (q < LEAST) return; const w = wayOfWater(s, bodies, P.bodies, { g: P.here.g, floor: P.floor, sea: P.sea }); if (w) S.list.push({ ...w, q, id: t.id + ':' + k }); }); }
     for (const s of S.list) for (const c of s.hits) {
       if (!P.bodies.includes(c.b)) continue; const x = c.b.parts[c.i]; if (!x) continue;
       if (x.lit) { x.lit = false; P.events.push({ type: 'hiss', at: [...c.x], of: [x.of, null] }); } x.heat = 0; x.soaked = 20;

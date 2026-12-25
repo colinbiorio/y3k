@@ -12,14 +12,14 @@
 //   a movement   a push on whatever the body is wearing: no form to go back to,
 //                because it never left it
 import * as THREE from 'three';
-import { HOLO_MAX_SCENES, SEAT, eyeAt, holoGlsl, isSo, goes, livingGlsl, moteAt, movesGlsl, rehearse, rehearsing, talk, touching, lasts, whereAt } from './holo.mjs';
-import { MAKE_REACH, standOn } from './make.mjs';
+import { HOLO_MAX_SCENES, SEAT, eyeAt, LIB, SONG_LIB, WHERE, holoGlsl, isSo, goes, livingGlsl, moteAt, movesGlsl, lasts, whereAt } from './holo.mjs';
+import { ACROSS, codeOf, codeOfMove, pictureOf, readerGlsl } from './holo-code.mjs';
+import { PLAIN, STAGE, WIDE, inked, standFor, standIn, workOut } from './holo-work.mjs';
+export { STAGE, standFor };
 import { beatIn } from './holo-sound.mjs';
-import { BANDS as SONG_BANDS, ROWS as SONG_ROWS, createSong, pretend } from './song.mjs';
+import { BANDS as SONG_BANDS, ROWS as SONG_ROWS, createSong } from './song.mjs';
 import { FACE_POINTS, motesOnFace, onStage } from './meet.mjs';
 
-const WIDE = 160;                  // texels a row, as carry.js
-export const STAGE = 1.5 / 9;      // the stage's nine is a little inside the frame a phone shows
 const SLOTS = 3;                   // movements at once: a laugh can start inside a gasp
 export const LEAVE_S = 1.8;        // how long the body takes to go over, and to come back
 
@@ -41,17 +41,23 @@ in vec4 vP, vC, vE;
 void main(){ oP = vP; oC = vC; oE = vE; }`;
 const RANDOMS = 'vec3 uR = vec3(hHash(uint(gl_VertexID + 11)), hHash(uint(gl_VertexID + 70001)), hHash(uint(gl_VertexID + 140009))); float uI = float(gl_VertexID) / (uCount - 1.0);';
 
-const filmVert = (holo, moves, from) => HEAD + /* glsl */`
-uniform sampler2D uStandP, uStandC;
+const NOTHING = [0, 0, 0, 0], pick = (names) => names.map((n) => [n, WHERE[n]]);
+// what each kind of program can read; the words are holo.mjs's own
+const FILM_READS = pick(['beat', 'voice', 'them', 'near', 'nx', 'ny', 'nz', 'loud', 'low', 'high', 'hit']), LIFE_READS = pick(['voice', 'them', 'thinking', 'near', 'nx', 'ny', 'quiet', 'face', 'smile', 'close', 'facex', 'facey', 'mood', 'hour', 'back']);
+/** own: its scenes as words of its own (what needs more than the reader has, holo-code.mjs); otherwise it is the same program for every film. */
+const filmVert = (own, holo, moves, from) => HEAD + /* glsl */`
+uniform sampler2D uStandP, uStandC; uniform float uPlain;      // uPlain: what was given no colour keeps the body's own (quiet-life.mjs)
 uniform float uRows, uDur[${HOLO_MAX_SCENES}], uFit[${HOLO_MAX_SCENES}], uStill[${HOLO_MAX_SCENES}], uGrain[${HOLO_MAX_SCENES}], uSparse[${HOLO_MAX_SCENES}], uMeter[${HOLO_MAX_SCENES}];
 uniform int uStand[${HOLO_MAX_SCENES}];
 uniform int uK, uWas; uniform float uT, uWasT, uGo, uLife, uDaylight; uniform vec2 uBeat; uniform vec4 uSense; uniform vec3 uWhere; uniform mat3 uEyeQ[2]; uniform vec4 uEye[2]; uniform float uSeat; uniform vec3 uHeard;     // what it hears itself play, in this scene and in the one it is leaving
-${holoGlsl(holo, moves, from)}
+${own ? holoGlsl(holo, moves, from) : readerGlsl(LIB + SONG_LIB, FILM_READS, true) + `
+uniform int uCodeAt[${HOLO_MAX_SCENES}];
+#define hScene(k, t, s, dur, uI, uR, B, P, C, H, E, K) hDo(uCodeAt[k], t, s, dur, uI, uR, B, P, C, H, E, K)`}
 void mote(int j, int k, float t, vec3 uR, float uI, out vec4 p, out vec4 c, out vec4 e){
   ivec2 at = texel(); vec4 B, tint; int n = uStand[k];
   if (n < 0) { B = vec4(uIn * texelFetch(uBody, at, 0).xyz / ${STAGE.toFixed(6)}, 0.0); tint = vec4(0.86, 0.9, 1.0, 0.0); }
   else { at.y += n * int(uRows); B = texelFetch(uStandP, at, 0); tint = texelFetch(uStandC, at, 0); }
-  vec3 P = B.xyz, C = tint.rgb, E = vec3(1.0); vec2 H = vec2(-9.0, 0.85); float K = n < 0 ? 0.0 : 1.0, fine = n < 0 ? 1.0 : tint.a, dur = uDur[k], s = clamp(t / dur, 0.0, 1.0);
+  vec3 P = B.xyz, C = tint.rgb, E = vec3(1.0); vec2 H = vec2(-9.0, 0.85); float K = n < 0 || (uPlain > 0.5 && distance(tint.rgb, vec3(0.86, 0.9, 1.0)) < 0.01) ? 0.0 : 1.0, fine = n < 0 ? 1.0 : tint.a, dur = uDur[k], s = clamp(t / dur, 0.0, 1.0);
   hScene(k, t, s, dur, uI, uR, B, P, C, H, E, K);
   if (H.x > -5.0) C = hWheel(H);
   if (!(dot(P, P) < 1e6)) P = B.xyz;
@@ -102,10 +108,10 @@ void main(){
   ${PLACE}
 }`;
 
-const moveVert = (moves, names) => HEAD + /* glsl */`
+const moveVert = (own, moves, names) => HEAD + /* glsl */`
 uniform int uMk[${SLOTS}]; uniform float uMt[${SLOTS}];
 uniform float uUnder; uniform sampler2D uUnderP, uUnderC, uUnderE;     // how it was living as this began (livingVert)
-${movesGlsl(moves, names)}
+${own ? movesGlsl(moves, names) : readerGlsl(LIB, []) + '\nuniform int uCodeAt[40];\n#define hMove(k, t, uI, uR, part, P, C, H, E, K) hDo(uCodeAt[k], t, 0.0, 1.0, uI, uR, vec4(P, part), P, C, H, E, K)'}
 void main(){
   ${RANDOMS}
   vec3 at = uIn * texelFetch(uBody, texel(), 0).xyz / ${STAGE.toFixed(6)};
@@ -148,9 +154,12 @@ void main(){
 }`;
 
 // How it lives: the last way and the new one, both going on while the one becomes the other.
-const livingVert = (was, now) => HEAD + /* glsl */`
+const livingVert = (own, was, now) => HEAD + /* glsl */`
 uniform float uAge, uAgeWas, uGo, uMuch;
-${livingGlsl(was, now)}
+${own ? livingGlsl(was, now) : 'uniform vec4 uSense; uniform vec3 uWhere, uFace, uSelf; uniform vec2 uFaceAt;\n' + readerGlsl(LIB, LIFE_READS) + `
+uniform int uCodeAt[2];
+#define lvNow(t, s, dur, uI, uR, B, P, C, H, E, K) hDo(uCodeAt[1], t, s, dur, uI, uR, B, P, C, H, E, K)
+#define lvWas(t, s, dur, uI, uR, B, P, C, H, E, K) hDo(uCodeAt[0], t, s, dur, uI, uR, B, P, C, H, E, K)`}
 void main(){
   ${RANDOMS}
   vec4 B = vec4(uIn * texelFetch(uBody, texel(), 0).xyz / ${STAGE.toFixed(6)}, 0.0);
@@ -175,29 +184,6 @@ void main(){
   ${PLACE}
 }`;
 
-const golden = Math.PI * (3 - Math.sqrt(5));
-const hash01 = (i, k) => { const v = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); };
-const PLAIN = [0.86, 0.9, 1];
-
-// Where 24,000 motes stand before a scene moves them, in the stage's own numbers.
-export function standFor(scene, count, letters, far = null) {
-  if (scene.stand === 'make') {
-    const s = standOn(scene.make, count, { letters, plain: PLAIN, number: scene.parts, within: scene.eye ? MAKE_REACH : undefined, apart: far && ((i, j) => !!far[i] && !!far[j] && far[i].some((v, k) => Math.abs(v - far[j][k]) > 1.5)) });
-    if (s) {
-      const skin = s.area * STAGE * STAGE / (4 * Math.PI);
-      return { put: (i, o) => { for (let k = 0; k < 3; k++) o[k] = s.pos[i * 3 + k] * s.by + s.mid[k]; o[3] = s.part[i]; }, rgb: s.rgb, fine: s.fine, grain: Math.min(1.25, Math.max(0.42, 1.75 * Math.sqrt(skin))), sparse: Math.min(1.5, Math.max(0, 1.75 * Math.sqrt(skin) - 1.25)) };
-    }
-  }
-  if (scene.stand === 'cloud') return { put: (i, o) => { for (let k = 0; k < 3; k++) { const u = hash01(i + 1, k) * 2 - 1; o[k] = k ? u * [0, 9, 5][k] : 11 * u / (1 - 0.42 * u * u); } o[3] = 0; }, rgb: null, grain: 1 };
-  return { put: (i, o) => { const y = 1 - 2 * i / (count - 1), r = Math.sqrt(Math.max(0, 1 - y * y)); o[0] = 5 * r * Math.cos(golden * i); o[1] = 5 * y; o[2] = 5 * r * Math.sin(golden * i); o[3] = 0; }, rgb: null, grain: 1 };
-}
-// A movement whose light would flash keeps its motion and loses its light.
-const LIGHT = new Set(['glow', 'show', 'size', 'red', 'green', 'blue', 'hue', 'sat']);
-function steady(m, moves, count) {
-  const at = standFor({ stand: 'orb' }, count), o = [0, 0, 0, 0];
-  const r = rehearse({ lines: [{ op: 'do', name: 'it', at: 0 }], seconds: m.seconds }, { it: m }, (id) => { at.put(id, o); return { x: o[0], y: o[1], z: o[2], part: 0, c: PLAIN }; }, count, 60);
-  return r.still ? { ...m, lines: m.lines.filter((l) => l.op !== 'color' && !(l.op === 'set' && LIGHT.has(l.v))) } : m;
-}
 const breathe = () => new Promise((r) => { setTimeout(r, 0); });
 const nextFrame = () => new Promise((r) => { requestAnimationFrame(() => setTimeout(r, 0)); });
 
@@ -209,11 +195,12 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
   let target = null;
   const into = () => (target ||= new THREE.WebGLMultipleRenderTargets(WIDE, rows, 3, { type: THREE.HalfFloatType, format: THREE.RGBAFormat,
     minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, stencilBuffer: false, generateMipmaps: false }));
-  const shared = { uBody: { value: null }, uIn: { value: new THREE.Matrix3() }, uOut: { value: new THREE.Matrix3() }, uCount: { value: count }, uTo: { value: new THREE.Vector2(WIDE, rows) }, uHeard: { value: new THREE.Vector3(9, 0, 0) },
+  const shared = { uBody: { value: null }, uPlain: { value: 0 }, uIn: { value: new THREE.Matrix3() }, uOut: { value: new THREE.Matrix3() }, uCount: { value: count }, uTo: { value: new THREE.Vector2(WIDE, rows) }, uHeard: { value: new THREE.Vector3(9, 0, 0) },
     uSong: { value: null }, uSongAt: { value: 0 }, uSongOn: { value: 0 }, uMusic: { value: new THREE.Vector4() } };
   // what it moves to, while a flow is on (song.mjs)
   let song = null, tune = null;
   function listen(dt) {
+    if (film?.holo.again) { shared.uSongOn.value = 0; shared.uMusic.value.set(0, 0, 0, 0); if (song) return; }      // seen again (holo-again.js): nothing that is heard now is in it, nor what was heard then
     if (!song) { song = createSong(); tune = new THREE.DataTexture(song.past, SONG_BANDS, SONG_ROWS, THREE.RedFormat, THREE.UnsignedByteType); tune.minFilter = tune.magFilter = THREE.LinearFilter; tune.wrapT = THREE.RepeatWrapping; tune.unpackAlignment = 1; shared.uSong.value = tune; }
     const s = hears(); song.feed(s?.spec || null, s?.hz || 1, dt);
     if (song.on || shared.uSongOn.value) tune.needsUpdate = true;
@@ -222,8 +209,26 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
   function program(vertexShader, own) {
     const mat = new THREE.ShaderMaterial({ uniforms: { ...shared, ...own }, vertexShader, fragmentShader: FRAG, glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, blending: THREE.NoBlending });
     const pts = new THREE.Points(geo, mat), scene = new THREE.Scene(); pts.frustumCulled = false; scene.add(pts);
-    return { scene, mat, u: own, free() { mat.dispose(); } };
+    return { scene, mat, u: own, free() { mat.dispose(); own.uCode?.value.dispose(); } };
   }
+  // The one that reads any scene, made ready and used once before there is a scene: its first use is held for as long as any
+  // program's is, and it is the only one there will be. It is never let go.
+  let ready = null;
+  function warm() {
+    if (!able()) return Promise.resolve();
+    return (ready ||= (async () => {
+      const blank = (type) => { const t = new THREE.DataTexture(type === THREE.FloatType ? new Float32Array(4) : new Uint8Array(4), 1, 1, THREE.RGBAFormat, type); t.needsUpdate = true; return { value: t }; }, few = (v) => ({ value: new Array(HOLO_MAX_SCENES).fill(v) });
+      const p = program(filmVert(false), { ...read([NOTHING], HOLO_MAX_SCENES), uStandP: blank(THREE.FloatType), uStandC: blank(THREE.UnsignedByteType), uRows: { value: rows }, uDur: few(1), uFit: few(1), uStill: few(0), uGrain: few(1), uSparse: few(0), uMeter: few(1), uStand: few(-1), uK: { value: 0 }, uWas: { value: -1 }, uT: { value: 0 }, uWasT: { value: 0 }, uGo: { value: 1 }, uLife: { value: 0 }, uBeat: { value: new THREE.Vector2() }, uEyeQ: { value: [new THREE.Matrix3(), new THREE.Matrix3()] }, uEye: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uSeat: { value: SEAT }, uSense: { value: new THREE.Vector4() }, uWhere: { value: new THREE.Vector3() }, uDaylight: { value: 0 } });
+      await build(p.scene, into()); if (film || way || run.length) return;      // something is on already: that has made it ready
+      const was = [uniforms.uGuideP.value, uniforms.uGuideC.value, uniforms.uGuideE.value]; draw(p); [uniforms.uGuideP.value, uniforms.uGuideC.value, uniforms.uGuideE.value] = was;
+    })().catch(() => {}));
+  }
+  // what a program reads its scenes from (holo-code.mjs); null: one of them needs a program of its own
+  const read = (codes, many) => {
+    if (globalThis.y3kOwn || codes.includes(null)) return null;
+    const { data, rows: high, at } = pictureOf(codes), t = new THREE.DataTexture(data, ACROSS, high, THREE.RGBAFormat, THREE.FloatType); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true;
+    return { uCode: { value: t }, uCodeAt: { value: Array.from({ length: many }, (_, k) => at[k] ?? 0) } };
+  };
   // did the card take it? three only says so in the console
   const stands = (p) => { try { const g = renderer.getContext(), q = renderer.properties.get(p.mat).currentProgram?.program; return !q || g.getProgramParameter(q, g.LINK_STATUS); } catch { return true; } };
   // a second place to write: how it lives, for a movement to begin from
@@ -251,11 +256,6 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
   }
   let day = 0;
   const before_ = (holo, k) => holo.scenes.slice(0, k).reduce((n, s) => n + lasts(s), 0);
-  function* standing(at) {
-    const p = new Float32Array(WIDE * rows * 4), c = new Uint8Array(WIDE * rows * 4), o = [0, 0, 0, 0];
-    for (let j = 0; j < count; j++) { at.put(j, o); p.set(o, j * 4); for (let n = 0; n < 3; n++) c[j * 4 + n] = 255 * (at.rgb ? at.rgb[j * 3 + n] : PLAIN[n]); c[j * 4 + 3] = at.fine ? 255 * at.fine[j] : 255; if (j % 2000 === 1999) yield; }
-    return { p, c };
-  }
   /** before: the same film as it was loaded when less of it was written; only what is new is worked out.
    *  It gets a program of its own, with the new scenes and the one they follow: a card makes a program
    *  ready at its first use, in the middle of a frame, and the whole film again cost up to 250 ms. */
@@ -265,22 +265,11 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
     const seen = [...had.seen], P = [...had.P], C = [...had.C], stand = [...had.stand], grain = [...had.grain], fit = [...had.fit], still = [...had.still], meter = [...had.meter];
     list.slice(0, stand.length).forEach((s, k) => { if (!meter[k]) s.eye = null; });      // read again as more of it is written: what was found out about its first scenes still stands
     for (let k = stand.length; k < list.length; k++) {
-      const s = list[k];
-      let at;
-      if (s.stand === 'body') { stand.push(-1); grain.push(1); at = standFor({ stand: 'orb' }, count); }
-      else {
-        const far = goes(s, moves), key = s.stand === 'make' ? JSON.stringify([s.make, s.parts, far]) : s.stand, i = seen.findIndex((x) => x.key === key);
-        if (i >= 0) { stand.push(i); at = seen[i].at; }
-        else {
-          at = standFor(s, count, letters, far);
-          stand.push(seen.length); seen.push({ key, at });
-          const { p, c } = await share(standing(at));
-          P.push(p); C.push(c);
-        }
-        grain.push(at.grain);
-      }
-      onStep?.((k + 0.5) / (list.length + 1)); await breathe();
-      const o = [0, 0, 0, 0], r = await share(rehearsing({ ...s, grain: at.grain, sense: (t) => ({ ...talk(t), ...touching(t), ...pretend(t), beat: beatIn(holo, k, t, before_(holo, k) + t) }) }, moves, (id) => { at.put(id, o); return { x: o[0], y: o[1], z: o[2], part: o[3], c: at.rgb ? [at.rgb[id * 3], at.rgb[id * 3 + 1], at.rgb[id * 3 + 2]] : PLAIN }; }, count));
+      const s = list[k], body = s.stand === 'body', key = body ? '' : s.stand === 'make' ? JSON.stringify([s.make, s.parts, goes(s, moves)]) : s.stand, i = body ? -1 : seen.findIndex((x) => x.key === key);
+      onStep?.((k + 0.5) / (list.length + 1));
+      const { r, grain: rough, sparse, p, c } = await workOut('scene', { holo: { scenes: list.slice(0, k + 1), sounds: holo.sounds }, moves, k, count, ink: inked(s, letters), known: i >= 0 }, share);
+      if (body || i >= 0) stand.push(i); else { stand.push(seen.length); seen.push({ key, sparse, at: standIn(p, c) }); P.push(p); C.push(c); }
+      grain.push(rough);
       // one that looks at nothing for most of it is seen from the seat; but in a flow, where it is only that all of it has left, it ends there
       const left = r.gone && holo.flows, lost = r.blind && !left; if (left) s.gone = r.gone;
       meter.push(lost ? 0 : r.meter || 1); if (lost) s.eye = null;
@@ -294,8 +283,9 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
     had = { seen, P, C, stand, grain, fit, still, meter };
     const pad = (a, v) => { a = [...a]; while (a.length < HOLO_MAX_SCENES) a.push(v); return a; };
     const sp = tex(P, Float32Array, THREE.FloatType), sc = tex(C, Uint8Array, THREE.UnsignedByteType);
-    const p = program(filmVert(holo, moves, Math.max(0, begin - 1)), { uStandP: { value: sp }, uStandC: { value: sc }, uRows: { value: rows }, uDur: { value: pad(list.map((s) => s.seconds), 1) }, uFit: { value: pad(fit, 1) },
-      uStill: { value: pad(still, 0) }, uGrain: { value: pad(grain, 1) }, uSparse: { value: pad(stand.map((n) => seen[n]?.at.sparse || 0), 0) }, uMeter: { value: pad(meter.map((v) => v || 1), 1) }, uStand: { value: pad(stand, 0) }, uK: { value: 0 }, uWas: { value: -1 }, uT: { value: 0 }, uWasT: { value: 0 }, uGo: { value: 1 }, uLife: { value: 0 }, uBeat: { value: new THREE.Vector2() }, uEyeQ: { value: [new THREE.Matrix3(), new THREE.Matrix3()] }, uEye: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uSeat: { value: SEAT }, uDaylight: { value: 0 }, uSense: { value: new THREE.Vector4() }, uWhere: { value: new THREE.Vector3() } });
+    const code = read(list.map((s) => codeOf(s.lines, moves)), HOLO_MAX_SCENES);
+    const p = program(filmVert(!code, holo, moves, Math.max(0, begin - 1)), { ...code, uStandP: { value: sp }, uStandC: { value: sc }, uRows: { value: rows }, uDur: { value: pad(list.map((s) => s.seconds), 1) }, uFit: { value: pad(fit, 1) },
+      uStill: { value: pad(still, 0) }, uGrain: { value: pad(grain, 1) }, uSparse: { value: pad(stand.map((n) => seen[n]?.sparse || 0), 0) }, uMeter: { value: pad(meter.map((v) => v || 1), 1) }, uStand: { value: pad(stand, 0) }, uK: { value: 0 }, uWas: { value: -1 }, uT: { value: 0 }, uWasT: { value: 0 }, uGo: { value: 1 }, uLife: { value: 0 }, uBeat: { value: new THREE.Vector2() }, uEyeQ: { value: [new THREE.Matrix3(), new THREE.Matrix3()] }, uEye: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uSeat: { value: SEAT }, uDaylight: { value: 0 }, uSense: { value: new THREE.Vector4() }, uWhere: { value: new THREE.Vector3() } });
     const part = { begin, p, scenes: list, had, gone: false, free() { if (this.gone) return; this.gone = true; p.free(); sp.dispose(); sc.dispose(); } };
     // the parts that were there go over to the longer film with it
     const kept = { holo, parts: [...(before?.parts || []), part], fit, still, had, open: false, free() { for (const o of this.parts) o.free(); } };
@@ -333,11 +323,12 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
   // ---- movements ---------------------------------------------------------
   let lib = null, run = [], wanted = 0; const calmed = new Map();
   async function learn(moves) {
-    const calm = (m) => { const k = JSON.stringify([m.seconds, m.lines]); if (!calmed.has(k)) calmed.set(k, steady(m, moves, count)); return calmed.get(k); };
-    moves = Object.fromEntries(Object.entries(moves).map(([n, m]) => [n, calm(m)]));
-    const mine = ++wanted, names = Object.keys(moves).filter((n) => moves[n].lines.length);
+    const calm = async (m) => { const k = JSON.stringify([m.seconds, m.lines]); if (!calmed.has(k)) calmed.set(k, await workOut('move', { m, count }, share)); return calmed.get(k); };
+    const mine = ++wanted; moves = Object.fromEntries(await Promise.all(Object.entries(moves).map(async ([n, m]) => [n, await calm(m)])));
+    if (mine !== wanted) return;
+    const names = Object.keys(moves).filter((n) => moves[n].lines.length);
     if (!able() || !names.length) return;
-    const p = program(moveVert(moves, names), { uMk: { value: new Array(SLOTS).fill(-1) }, uMt: { value: new Array(SLOTS).fill(0) },
+    const code = names.length <= 40 ? read(names.map((n) => codeOfMove(moves[n])), 40) : null, p = program(moveVert(!code, moves, names), { ...code, uMk: { value: new Array(SLOTS).fill(-1) }, uMt: { value: new Array(SLOTS).fill(0) },
       uUnder: { value: 0 }, uUnderP: { value: null }, uUnderC: { value: null }, uUnderE: { value: null } });
     await build(p.scene, into());
     if (mine !== wanted || !stands(p)) { p.free(); return; }
@@ -348,20 +339,18 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
   // What it goes on doing while it is only there, with someone (holo.mjs readLiving).
   const TURN_S = 1.6;                       // one way of living becomes the next in this long
   let way = null, asked = 0, much = 0, stale = true, rest = 0;
-  const feel = { voice: 0, them: 0, thinking: 0, near: 0, nx: 0, ny: 0, quiet: 0, face: 0, facex: 0, facey: 0, smile: 0, close: 0 };
-  const live = { uAge: { value: 0 }, uAgeWas: { value: 0 }, uGo: { value: 1 }, uMuch: { value: 0 }, uSense: { value: new THREE.Vector4() }, uWhere: { value: new THREE.Vector3() }, uFace: { value: new THREE.Vector3() }, uFaceAt: { value: new THREE.Vector2() } };
+  let ghost = null;                         // while a performance is seen again: where they touched it the first time (holo-tape.mjs)
+  const feel = { voice: 0, them: 0, thinking: 0, near: 0, nx: 0, ny: 0, quiet: 0, face: 0, facex: 0, facey: 0, smile: 0, close: 0, mood: 0.15, hour: 12, back: 0 };
+  const live = { uSelf: { value: new THREE.Vector3() }, uAge: { value: 0 }, uAgeWas: { value: 0 }, uGo: { value: 1 }, uMuch: { value: 0 }, uSense: { value: new THREE.Vector4() }, uWhere: { value: new THREE.Vector3() }, uFace: { value: new THREE.Vector3() }, uFaceAt: { value: new THREE.Vector2() } };
   /** From now on, this (null: nothing). */
   async function living(l) {
     const mine = ++asked;
     if (!l) { if (way) way.ending = true; return true; }
     if (way && !way.ending && way.l.src === l.src) return true;
     if (!able()) return false;
-    const orb = standFor({ stand: 'orb' }, count), o = [0, 0, 0, 0];
-    // rehearsed through some talk: if its light would flash it keeps its motion and loses its light
-    const r = await share(rehearsing({ lines: l.lines, seconds: 24, sense: talk }, {}, (id) => { orb.put(id, o); return { x: o[0], y: o[1], z: o[2], part: 0, c: PLAIN }; }, count, 90), true);
+    const now = await workOut('living', { l, count }, share);          // rehearsed: if its light would flash it keeps its motion and loses its light
     if (mine !== asked) return false;
-    const now = r.still ? { ...l, lines: l.lines.filter((v) => v.op !== 'color' && !(v.op === 'set' && LIGHT.has(v.v))) } : l;
-    const was = way && !way.ending ? way.now : null, p = program(livingVert(was, now), live);
+    const was = way && !way.ending ? way.now : null, code = read([was ? codeOf(was.lines) : NOTHING, codeOf(now.lines)], 2), p = program(livingVert(!code, was, now), { ...live, ...code });
     await build(p.scene, beneath());
     if (mine !== asked || !stands(p)) { p.free(); return false; }
     way?.p.free();
@@ -399,11 +388,13 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
 
   // The senses, smoothed: a voice is heard in its swells, not its syllables, so light that follows it cannot flicker.
   function sense(dt) {
+    if (ghost) { for (const n of ['voice', 'them', 'thinking', 'near', 'face', 'smile', 'close']) feel[n] = 0; const g = ghost(); if (g) Object.assign(feel, g); return {}; }
     const s = senses() || {}, k = 1 - Math.exp(-dt / 0.25), to = (v) => (Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0);
     for (const n of ['voice', 'them', 'thinking', 'near', 'face', 'smile', 'close']) feel[n] += (to(s[n]) - feel[n]) * k;
     if (s.near) { const n = feel.near < 0.12 ? 1 : 1 - Math.exp(-dt / 0.09); feel.nx += (S9(s.nx) - feel.nx) * n; feel.ny += (S9(s.ny) - feel.ny) * n; }      // a new touch begins where it is
     if (s.face) { feel.facex += (S9(s.facex) - feel.facex) * k; feel.facey += (S9(s.facey) - feel.facey) * k; }
     live.uFace.value.set(feel.face, feel.smile, feel.close); live.uFaceAt.value.set(feel.facex, feel.facey);
+    feel.mood += (to(s.mood) - feel.mood) * (1 - Math.exp(-dt / 2)); feel.hour = Number.isFinite(s.hour) ? s.hour : 12; feel.back += (to(s.back) - feel.back) * k; live.uSelf.value.set(feel.mood, feel.hour, feel.back);
     feel.quiet = feel.voice > 0.06 || feel.them > 0.06 || feel.thinking > 0.3 ? 0 : feel.quiet + dt;
     live.uSense.value.set(feel.voice, feel.them, feel.thinking, feel.near); live.uWhere.value.set(feel.nx, feel.ny, Math.min(feel.quiet, 1e4));
     return s;
@@ -419,8 +410,10 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
       if (go && !rest && !run.length && start(r.name)) rest = 4;
     }
   }
+  let later = null;
   function start(name) {
     const k = lib ? lib.names.indexOf(name) : -1;
+    if (k >= 0 && film?.holo.quiet) { leaving = true; later = name; return true; }      // what it does by itself makes way, and then it is done
     if (k < 0 || film) return false;
     if (run.length >= SLOTS) run.shift();
     run.push({ k, t: 0, long: lib.long[k] }); return true;
@@ -429,7 +422,7 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
   return {
     /** How bright the sky is behind it, 0 to 1 (place-stage.js dayOf). */
     get day() { return day; }, set day(v) { day = v; },
-    able, load, learn, living, mirror,
+    able, load, learn, living, mirror, warm,
     /** How far the body has become their face: 0 to 1. */
     get mirrored() { return shown; }, get mirroring() { return seen; },
     /** How it lives now, as it was written; and what it feels of who is there. */
@@ -437,7 +430,7 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
     /** Take the stage with a loaded film, from its beginning or from a moment in it. */
     show(kept, from = 0, tick = null) {
       if (film && film !== kept) film.free();
-      film = kept; T = from; hold = false; lag = { k: -1, s: 0 }; slack = 0; playing = true; leaving = false; onTick = tick;
+      film = kept; later = null; T = from; hold = false; lag = { k: -1, s: 0 }; slack = 0; playing = true; leaving = false; onTick = tick;
       front.copy(rig.quaternion).invert();          // the stage faces them now, however the body had turned; a hand can still turn it
     },
     /** The film that is on has more written: the longer one goes on from where it is. kept.open: more is still
@@ -480,8 +473,8 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
     glimpse(n = 36) {
       if (!film) return null;
       let all = 0; const w = whereAt(film.holo, T), s = film.holo.scenes[w.k], part = film.parts.findLast((o) => o.scenes.includes(s)), i = part ? part.had.stand[part.scenes.indexOf(s)] : -1;
-      const at = i >= 0 ? part.had.seen[i].at : (plainOrb ||= standFor({ stand: 'orb' }, count)), o = [0, 0, 0, 0], sum = [0, 0, 0], mid = [0, 0, 0], heard = { voice: feel.voice, them: feel.them, near: 0, nx: 0, ny: 0, beat: 0, loud: song?.loud || 0, low: song?.low || 0, high: song?.high || 0, hit: song?.hit || 0 };
-      for (let k = 0; k < n; k++) { const id = Math.floor((k + 0.5) * count / n); at.put(id, o); const m = moteAt(s.lines, {}, { id, count, t: w.t, seconds: s.seconds, at: { x: o[0], y: o[1], z: o[2], part: o[3], c: at.rgb ? [at.rgb[id * 3], at.rgb[id * 3 + 1], at.rgb[id * 3 + 2]] : PLAIN }, sense: heard }), l = Math.min(1.5, m.glow) * m.show * Math.min(1.5, m.size); m.c.forEach((v, j) => { sum[j] += v * l / n; }); all += l; mid[0] += m.x * l; mid[1] += m.y * l; mid[2] += m.z * l; }
+      const at = i >= 0 ? part.had.seen[i].at : (plainOrb ||= { ...standFor({ stand: 'orb' }, count), colour: () => PLAIN }), o = [0, 0, 0, 0], sum = [0, 0, 0], mid = [0, 0, 0], heard = { voice: feel.voice, them: feel.them, near: 0, nx: 0, ny: 0, beat: 0, ...(film.holo.again || !song ? { loud: 0, low: 0, high: 0, hit: 0 } : { loud: song.loud, low: song.low, high: song.high, hit: song.hit }) };
+      for (let k = 0; k < n; k++) { const id = Math.floor((k + 0.5) * count / n); at.put(id, o); const m = moteAt(s.lines, {}, { id, count, t: w.t, seconds: s.seconds, at: { x: o[0], y: o[1], z: o[2], part: o[3], c: at.colour(id) }, sense: heard }), l = Math.min(1.5, m.glow) * m.show * Math.min(1.5, m.size); m.c.forEach((v, j) => { sum[j] += v * l / n; }); all += l; mid[0] += m.x * l; mid[1] += m.y * l; mid[2] += m.z * l; }
       if (all > 0) sum.mid = mid.map((v) => v / all);
       return sum;
     },
@@ -489,11 +482,13 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
     get song() { return song; },
     /** They have just spoken: whatever is on answers with a ring of light, at once. much: how strongly. */
     hear(much = 1) { shared.uHeard.value.set(0, much, held() ? 0 : 0.9 * much); },
+    /** fn → { near, nx, ny } or null, in the place of every sense there is; null: they are felt as they come. */
+    set ghost(fn) { ghost = fn; },
     hold(on) { hold = !!on; }, get slack() { return slack; }, get held() { return lag.k >= 0 && film && whereAt(film.holo, T).k === lag.k ? lag.s : 0; },
     leave() { if (film) leaving = true; },
     /** Where the film that is on is seen from, or null while that is only the seat. */
     get pose() { return film && moved ? pose : null; },
-    get on() { return !!film; }, get leaving() { return leaving; }, get playing() { return playing && !!film && !leaving; }, get time() { return T; }, get film() { return film; },
+    get on() { return !!film; }, /** …and it is only something it turns into by itself. */ get quiet() { return !!film?.holo.quiet; }, get leaving() { return leaving; }, get playing() { return playing && !!film && !leaving; }, get time() { return T; }, get film() { return film; },
     /** Do one of the movements it keeps, over whatever the body is. */
     move: start,
     moving: () => run.length > 0,
@@ -513,7 +508,7 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
         else if (want) heed(dt);
       }
       else if (film) sense(dt);
-      if (film) listen(dt);
+      if (film && !film.holo.quiet) listen(dt); else if (film) { shared.uSongOn.value = 0; shared.uMusic.value.set(0, 0, 0, 0); }
       const lives = !!way && much > 0;
       if (glassy && !run.length && !lives) {        // what was going on is laid down first, as for a film
         front.copy(rig.quaternion).invert();       // a mirror faces whoever looks in it, however the body was turned
@@ -530,8 +525,8 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
           if ((hold || film.open && w.k === film.holo.scenes.length - 1) && T + dt >= end) { if (lag.k !== w.k) lag = { k: w.k, s: 0 }; T = Math.max(T, end - 1e-3); lag.s += dt; slack += dt; }
           else T = Math.min(film.holo.seconds, T + dt);
         }
-        over = Math.max(0, Math.min(1, over + (leaving ? -dt : dt) / LEAVE_S));
-        const w = place(film);
+        over = Math.max(0, Math.min(1, over + (leaving ? -dt * (film.holo.quiet ? 1.8 : 1) : dt) / LEAVE_S));
+        const w = place(film); shared.uPlain.value = film.holo.quiet ? 1 : 0;
         // the hand that turns the body turns the film; the turning it had when the film began is taken out
         shared.uOut.value.setFromMatrix4(m4.makeRotationFromQuaternion(front));
         shared.uIn.value.setFromMatrix4(m4.makeRotationFromQuaternion(q.copy(front).invert()));
@@ -540,7 +535,7 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
         draw(w.p);
         uniforms.uGuideMode.value = 1; uniforms.uGuide.value = over;
         onTick?.({ T, k: w.k, over, leaving, done: !film.open && T >= film.holo.seconds });
-        if (leaving && over <= 0) { const f = film; film = null; uniforms.uGuide.value = 0; f.free(); onTick?.({ gone: true }); onTick = null; }
+        if (leaving && over <= 0) { const f = film; film = null; uniforms.uGuide.value = 0; f.free(); onTick?.({ gone: true }); onTick = null; if (later) { const n = later; later = null; start(n); } }
         return;
       }
       for (const r of run) r.t += dt;

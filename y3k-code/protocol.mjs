@@ -61,6 +61,8 @@ export const EVENTS = [
   'compact.changed',
   // staying awake while there is work (0.3.52, awake.mjs): the switch, and what the computer is held awake for now
   'awake.changed',
+  // lighter helpers (0.3.66): the model the helpers run on, as the person chose it
+  'helpers.changed',
   // the vendor's own event, for the debug drawer only
   'raw',
 ];
@@ -112,6 +114,7 @@ export const COMMANDS = {
   'compact.set': { window: N(true) },
   // staying awake while there is work (0.3.52): the person's switch, for this computer
   'awake.set': { on: B(true) },
+  'helpers.set': { model: S(20, false) },   // (none: leave the helpers to Claude Code)
   'burn.set': { on: B(true) },
   'burn.status': {},
   'agents.list': {},

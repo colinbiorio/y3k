@@ -25,7 +25,7 @@ export function createRig(list) {
     reach(a, b, end, target, pole) {
       const ia = id[a], ib = id[b], ie = id[end], S = R.place(ia), r1 = vd.copy(at[ib]).sub(at[ia]), l1 = r1.length(), l2 = at[ie].distanceTo(at[ib]), dir = V().copy(target).sub(S), full = dir.length(), d = Math.min(l1 + l2 - 1e-4, Math.max(Math.abs(l1 - l2) + 1e-4, full)); dir.normalize();
       const k = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - k * k)), side = V().copy(pole).addScaledVector(dir, -pole.dot(dir)).normalize(), E = V().copy(S).addScaledVector(dir, k).addScaledVector(side, h), T = V().copy(S).addScaledVector(dir, d);
-      const restA = V().copy(at[ib]).sub(at[ia]), restB = V().copy(at[ie]).sub(at[ib]), restN = V().crossVectors(restA, restB); if (restN.lengthSq() < 1e-10) restN.crossVectors(restA, pole); const newA = V().copy(E).sub(S), newB = V().copy(T).sub(E), newN = V().crossVectors(newA, newB); if (newN.lengthSq() < 1e-12) newN.crossVectors(newA, side);
+      const restA = V().copy(at[ib]).sub(at[ia]), restB = V().copy(at[ie]).sub(at[ib]), restN = V().crossVectors(restA, restB); if (restN.lengthSq() < 1e-10) restN.crossVectors(pole, restA); const newA = V().copy(E).sub(S), newB = V().copy(T).sub(E), newN = V().crossVectors(newA, newB); if (newN.lengthSq() < 1e-12) newN.crossVectors(newA, side);
       frame(newA, newN, qa); frame(restA, restN, qb); W[ia].copy(qa).multiply(qb.invert()); R.place(ib); frame(newB, newN, qa); frame(restB, restN, qb); W[ib].copy(qa).multiply(qb.invert()); R.place(ie); return full <= l1 + l2;
     },
     // where a place that lay at `v` on the resting body, and belongs to a bone, is now

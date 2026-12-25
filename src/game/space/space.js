@@ -23,9 +23,15 @@ import { SPACE_KEY } from './door.js';
 import { PC, known, nearestTo, places, star, starAt, lyWords } from '../stars/star.mjs';
 import { createSystem } from '../stars/system.mjs';
 import { KIND_WORDS } from '../stars/settle.mjs';
+import { OWN as ITS } from '../stars/own.mjs';
 import { createCross, crossAt, stepCross } from '../stars/cross.mjs';
+import { isSight, PLACES_IN, SIGHTS, createSight, sight } from '../sights/sights.mjs';
 import { createGather } from '../stars/gather.js';
 import { comeTo, createPainter, setOut, starsLit, turnBack } from '../stars/house.js';
+import { addWay, backWords, before, GLASS, glassFor, glassWords, LOG_KEY, next as nextOf, passed, readLog, seenAt, wayside, wayWords, worthALook } from './voyage.mjs';
+import { SHIP_KEY } from './ashore.mjs';
+// what lies out there: one of the great sights (../sights/), or a star
+const whose = (id) => sight(id) || star(id), isOne = (id) => !!sight(id) || known(id), LIT = { lit: 1, ready: true, ticket: '' };
 export const OUT = 14, HOME = 15, HOME_WIDE = 0.06;   // km up where it comes out; km up, and radians off, where the island takes it back
 const HOME_AT = readSite(ISLAND), FOV = 55, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), ease = (r, dt) => 1 - Math.exp(-r * dt);
 // what one is taken down to by itself: the island; and Karnak, as it stood (../city/)
@@ -49,7 +55,7 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
   const sol = createSol(), kept = keptSpace(storage); let ms = when(); const up = from && worldAt(from.body)?.page ? worldAt(from.body) : null, by0 = up ? up.o.id : from?.body || 'earth';       // up: off the ground of another star's world
   let sys = up ? createSystem(star(up.star), up.page) : sol; sol.update(ms); sys.update(ms);
   // another star's worlds, where it was left: asked for again, and only the star until they come
-  const back0 = !from && (known(kept?.star) || known(kept?.cross?.to)) && (kept.star !== 'sol' || kept.cross) ? { at: known(kept.star) ? kept.star : 'sol', cross: known(kept.cross?.to) ? kept.cross : null } : null;
+  const back0 = !from && (isOne(kept?.star) || isOne(kept?.cross?.to)) && (kept.star !== 'sol' || kept.cross) ? { at: isOne(kept.star) ? kept.star : 'sol', cross: isOne(kept.cross?.to) ? kept.cross : null } : null;
   const earth = sol.by.earth, G0 = () => groundWay(sol.turn(earth), HOME_AT.lat, HOME_AT.lon);
   let F = null;
   if (from) { const G = from.lat === undefined ? G0() : groundWay(sys.turn(sys.by[by0]), from.lat, from.lon); F = createFlight({ near: by0, rel: G.up.map((x) => x * (sys.by[by0].r + OUT)), eye: eyeFrom(G, from.yaw, clamp(from.pitch, -0.05, 0.06)), kind }); F.v = turned(F.eye, [0, 0, -1]).map((x) => x * 6); F.thr = Math.min(4, from.thr || 0); }
@@ -87,7 +93,12 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
   hud.innerHTML = '<div class="space-names" aria-hidden="true"></div><i class="space-mark" hidden></i><i class="space-to" hidden></i><div class="space-veil"></div>';
   const list = document.createElement('div'); list.className = 'space-list'; list.hidden = true; list.setAttribute('role', 'dialog'); list.setAttribute('aria-label', 'where to');
   const open = document.createElement('button'); open.type = 'button'; open.className = 'space-open login-alt'; open.textContent = 'where to';
-  root.append(hud, open, list);
+  const glassOpen = document.createElement('button'), bookOpen = document.createElement('button'), book = document.createElement('div'), eyepiece = document.createElement('div');
+  glassOpen.type = bookOpen.type = 'button'; glassOpen.className = 'space-open space-to-glass login-alt'; bookOpen.className = 'space-open space-to-book login-alt'; glassOpen.textContent = 'telescope'; bookOpen.textContent = 'the log'; glassOpen.setAttribute('aria-pressed', 'false');
+  book.className = 'space-list space-book'; book.hidden = true; book.setAttribute('role', 'dialog'); book.setAttribute('aria-label', 'the log');
+  eyepiece.className = 'space-glass'; eyepiece.hidden = true; eyepiece.innerHTML = '<i class="space-rim" aria-hidden="true"></i><div class="space-seen"><p aria-live="polite"></p><div class="space-chips"></div><div class="space-near"><button type="button" data-near="-" aria-label="wider">−</button><button type="button" data-near="+" aria-label="closer">+</button><button type="button" data-near="x">close</button></div></div>';
+  const caption = eyepiece.querySelector('p'), chips = eyepiece.querySelector('.space-chips');
+  root.append(hud, eyepiece, open, glassOpen, bookOpen, list, book);
   const names = hud.querySelector('.space-names'), mark = hud.querySelector('.space-mark'), to = hud.querySelector('.space-to'), veil = hud.querySelector('.space-veil'), pool = [];
   const groundKey = () => (sys === sol ? (landable(F.near) ? F.near : null) : solid(sys.by[F.near]?.look) ? keyOf(sys.id, F.near) : null);
   const haze = () => { const k = sys === sol && ['moon', 'mars'].includes(F.near) ? null : worldAt(groundKey()), c = k && (k.air ? k.sky : [0.004, 0.004, 0.006]).map((v) => Math.round(255 * Math.min(1, v * 1.2) ** 0.4545)); veil.style.background = c ? `rgb(${c})` : ''; veil.dataset.over = F.near === 'moon' || F.near === 'mars' ? F.near : 'earth'; };      // what the way down and up goes through: the Earth's cloud, Mars's dust, the Moon's nothing
@@ -95,17 +106,23 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
   // ---- the other stars: the way there (X), and which this one is
   let X = null, wait = null, asked = false, brush = createPainter(), queue = [], told = { lit: new Set(), near: new Set() }, find = '', starAim = null, starLook = 0; const pages = new Map();
   const place = () => (X ? crossAt(X.c) : (sys.place || [0, 0, 0]).map((x, i) => x + whereIs(F, sys)[i] / PC));
-  const starOf = (t) => (typeof t === 'string' && t[0] === '*' && known(t.slice(1)) ? star(t.slice(1)) : null), called = (t) => the(sys.by[t]?.name || starOf(t)?.name || 'it'), offTo = (s) => { const p = place(); return Math.hypot(s.p[0] - p[0], s.p[1] - p[1], s.p[2] - p[2]); };
+  const starOf = (t) => (typeof t === 'string' && t[0] === '*' && isOne(t.slice(1)) ? whose(t.slice(1)) : null), called = (t) => the(sys.by[t]?.name || starOf(t)?.name || 'it'), offTo = (s) => { const p = place(); return Math.hypot(s.p[0] - p[0], s.p[1] - p[1], s.p[2] - p[2]); };
   const at = () => whereIs(F, sys), gap = (b, p = at()) => Math.max(0, len(sub(b.at, p)) - b.r);
   function draw() {
-    const p = at(), row = (b, moon) => { const d = gap(b, p); return `<button type="button" class="space-row${moon ? ' moon' : ''}${b.id === target ? ' on' : ''}" data-to="${b.id}"><b>${esc(b.name)}</b><small>${farWords(d)} · ${timeWords(d / C)}</small></button>`; };
+    const p = at(), row = (b, moon) => { const d = gap(b, p); return `<button type="button" class="space-row${moon ? ' moon' : ''}${b.id === target ? ' on' : ''}" data-to="${b.id}"><b>${esc(b.name)}${b.look?.own ? `<i>${ITS[b.look.own].far}</i>` : ''}</b><small>${farWords(d)} · ${timeWords(d / C)}</small></button>`; };
     const tops = sys.list.filter((b) => !b.parent || b.parent === 'sun').sort((a, b) => len(a.at) - len(b.at));
     list.innerHTML = `<div class="space-head"><h3>where to</h3><small>${esc(yearWords(ms))} · the times are light's own</small><button type="button" class="space-x" data-x aria-label="close">×</button><button type="button" class="space-stars-open" data-stars>to the stars</button></div>
       <button type="button" class="space-row home" data-to="home"><b>home, ${sys === sol && !X ? 'the island' : 'the solar system'}</b><small>${sys !== sol || X ? lyWords(offTo(star('sol'))) : F.near === 'earth' && !F.journey ? 'down through the air' : 'first to the Earth'}</small></button>
       ${sys === sol && !X && !wait ? `<button type="button" class="space-row home" data-to="city"><b>${DOWN.city.row}</b><small>${F.near === 'earth' && !F.journey ? 'down through the air' : 'first to the Earth'}</small></button>` : ''}
       ${X || wait ? '' : tops.map((b) => row(b) + sys.list.filter((m) => m.parent === b.id && b.id !== 'sun').map((m) => row(m, true)).join('')).join('')}
+      <div class="space-head sights"><h3>the great sights</h3><small>real ones, each where it is</small></div>${greatRows()}
       <div class="space-head stars"><h3>the stars</h3><small>nobody has seen most of these: a star's worlds form while you fly there, and stay for everyone</small></div>
       <input class="space-find" type="search" placeholder="find a star" aria-label="find a star" autocomplete="off" spellcheck="false" maxlength="40" value="${esc(find)}"><div class="space-stars"></div>`; drawStars();
+  }
+  // the great sights; at one that has places in it, those first
+  function greatRows() {
+    const inside = !X && sys.sight ? Object.entries(PLACES_IN[sys.id] || {}).map(([k, v]) => [`${sys.id}:${k}`, v.name]) : [], one = ([id, name]) => { const s = sight(id), d = offTo(s); return `<button type="button" class="space-row great${'*' + id === target ? ' on' : ''}" data-to="*${id}"><b>${esc(name)}</b><small>${d < 1e-3 ? 'you are here' : `${id.includes(':') ? '' : `${esc(s.name)} · `}${lyWords(d)}`}</small></button>`; };
+    return [...inside, ...Object.entries(SIGHTS).filter(([id]) => id !== sys.id || X).sort((a, b) => a[1].far - b[1].far).map(([id, s]) => [id, s.row])].map(one).join('');
   }
   let names9 = null;
   function drawStars() {
@@ -126,7 +143,7 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
   /** a place chosen: on the way already, the way bends to it; else it is marked, and the light key goes */
   function choose(id) {
     if (id === 'home' && (sys !== sol || X)) { if (X?.id === 'sol') return; target = '*sol'; return go(); }
-    const s = starOf(id); if (s) { if (s.id === sys.id && !X) return; target = id; if (X) return go(); say(`${s.name} · ${lyWords(offTo(s))} · ${told.lit.has(s.id) ? 'somebody has been there' : 'nobody has been there: its worlds form while you fly'} · ${goKey()} goes`, 9); keep(); return; }
+    const s = starOf(id); if (s) { if (s.id === sys.id && !X && offTo(s) < 1e-3) return; target = id; if (X) return go(); say(`${s.name} · ${lyWords(offTo(s))} · ${s.sight ? s.what : told.lit.has(s.id) ? 'somebody has been there' : 'nobody has been there: its worlds form while you fly'} · ${goKey()} goes`, 9); keep(); return; }
     if (DOWN[id]) { if (sys !== sol || X) return; if (F.near === 'earth' && !F.journey) { target = null; return homeward(DOWN[id]); } target = 'earth'; return go(); }
     const b = sys.by[id]; if (!b || X) return; target = id;
     if (F.journey) return go();
@@ -140,22 +157,22 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
     if (F.journey?.to === target) return;
     if (len(sub(b.at, p)) < standOff(b) * 1.3) { say(`${the(b.name)} is right here`, 3); return; }
     const past = !!F.journey; if (past) giveUp(F, sys, p);
-    F.journey = depart((id, t) => { sys.update(t); const q = [...sys.by[id].at]; sys.update(ms); return q; }, sys, p, target, ms);
+    const left = past ? '' : F.near; F.journey = depart((id, t) => { sys.update(t); const q = [...sys.by[id].at]; sys.update(ms); return q; }, sys, p, target, ms); if (left && left !== sys.star.id) F.journey.from = left; setOff();
     F.thr = 0; F.orbit = null;
     // the light goes straight: a world in the way is stepped round first (to its side, a little out)
     say(`${past ? 'turned, ' : ''}to ${the(b.name)}, at the speed of light · there in ${timeWords((F.journey.arrives - ms) / 1000)}${F.journey.arrives - ms > 90000 ? ' · you can leave, it goes on without you' : ''}`, 7); keep();
   }
   // ---- to another star. What it is by falls behind; its worlds form while it is on its way (../stars/)
   async function crossTo(id) {
-    if (asked || X?.id === id) return; const s = star(id); if (!X && sys.id === id) return; let k = { lit: 1, ready: true, ticket: '' };
-    if (id !== 'sol') { asked = true; try { k = pages.get(id)?.lit ? pages.get(id) : await setOut(id); } catch { asked = false; F.thr = Math.min(F.thr, 9); say('the way there could not be found just now', 5); return; } asked = false; if (gone) return; pages.set(id, k); }
+    if (asked || X?.id === id) return; const s = whose(id); if (!X && sys.id === id && !s.spot) return; let k = LIT;
+    if (id !== 'sol' && !s.sight) { asked = true; try { k = pages.get(id)?.lit ? pages.get(id) : await setOut(id); } catch { asked = false; F.thr = Math.min(F.thr, 9); say('the way there could not be found just now', 5); return; } asked = false; if (gone) return; pages.set(id, k); }
     const was = X; if (was) leave(was, id !== was.from); set(s, k, { from: was ? was.from : sys.id }); target = null;
-    say(k.ready ? `to ${s.name} · ${lyWords(X.c.L)}` : `to ${s.name} · ${lyWords(X.c.L)} · nobody has been there: its worlds form while you fly`, 7); keep();
+    say(k.ready ? `to ${s.spot && sys.id === s.id ? PLACES_IN[s.id][s.spot].name : s.name} · ${lyWords(X.c.L)}` : `to ${s.name} · ${lyWords(X.c.L)} · nobody has been there: its worlds form while you fly`, 7); keep();
   }
   function set(s, k, { from, under = false }) {
-    const p = under ? star(from).p : place(), start = X || under ? null : { sys, at: at() }, N = s.id === sys.id ? sys : s.id === 'sol' ? sol : createSystem(s, k.S); if (F.journey) giveUp(F, sys, at()); X?.gather?.dispose(); guide = null; coming = 0;
-    X = { id: s.id, name: s.name, from, k, sys: N, start, c: createCross(p, s.p, { quick: k.ready, under }), made: s.id === 'sol' ? 1 : 0, open: !!k.lit, end: null, gather: null }; F.cross = true; F.orbit = null; F.v = [0, 0, 0]; F.thr = 0; F.low = false; queue = [];
-    if (!k.ready) X.gather = createGather(sky.layer, { seed: k.S.seed, way: X.c.way, lite }); if (s.id !== 'sol' && N !== sys) paint(X, !k.ready); else { X.made = 1; X.open = true; }
+    const p = under ? whose(from).p : place(), key9 = s.key || s.id, start = X || under ? null : { sys, at: at() }, N = s.id === sys.id ? sys : s.id === 'sol' ? sol : s.sight ? createSight(s.id) : createSystem(s, k.S); if (F.journey) giveUp(F, sys, at()); X?.gather?.dispose(); guide = null; coming = 0;
+    X = { id: key9, name: s.spot && N === sys ? PLACES_IN[s.id][s.spot].name : s.name, from, k, sys: N, start, c: createCross(p, s.p, { quick: k.ready, under, glide: !!s.sight && N === sys, slow: s.sight === 'cloud' && N !== sys ? 9 : 0 }), made: s.id === 'sol' ? 1 : 0, sight: s.sight ? s : null, begun: s.sight ? sky.ready(s) : null, open: !!k.lit, end: null, gather: null }; F.cross = true; F.orbit = null; F.v = [0, 0, 0]; F.thr = 0; F.low = false; queue = [];
+    if (!k.ready) X.gather = createGather(sky.layer, { seed: k.S.seed, way: X.c.way, lite }); if (s.sight) X.open = true; else if (s.id !== 'sol' && N !== sys) paint(X, !k.ready); else { X.made = 1; X.open = true; }
   }
   function paint(x, fine, rest = 0) { const id = x.id; brush.paint(x.k.S, { first: x.sys.first, fine, lite, rest }, { face: (w, m) => queue.push([id, w, m]), made: (v) => { if (X === x) { x.made = v; if (v >= 1 && !x.open && !x.asking) light1(x); } } }); }
   // everything is made: from now on it is so for everyone
@@ -171,15 +188,16 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
     }
   }
   /** off that way: what had formed there is left for the nearest star nobody has reached */
-  function leave(x, quiet) { if (x.k.lit || x.id === 'sol') return; pages.delete(x.id); turnBack(x.id, x.from, x.k.ticket).then((r) => { const s = r?.left && star(r.left); if (s && !gone) { told.near.add(s.id); say(`what had formed for ${x.name} goes to ${s.name}, the nearest star nobody has reached`, 8); } }).catch(() => {}); void quiet; }
+  function leave(x, quiet) { if (x.k.lit || x.id === 'sol' || x.sight) return; pages.delete(x.id); turnBack(x.id, x.from, x.k.ticket).then((r) => { const s = r?.left && star(r.left); if (s && !gone) { told.near.add(s.id); say(`what had formed for ${x.name} goes to ${s.name}, the nearest star nobody has reached`, 8); } }).catch(() => {}); void quiet; }
   function turnRound() {
     if (X.c.part === 'in' || X.c.part === 'there') { say('nearly there', 2); return; } const x = X, id = x.from; leave(x);
-    const k = id === 'sol' ? { lit: 1, ready: true } : pages.get(id); if (!k) { target = '*sol'; go(); return; } set(star(id), k, { from: id }); say(`turned round, back to ${the(star(id).name)}`, 5); keep();
+    const k = id === 'sol' || isSight(id) ? LIT : pages.get(id); if (!k) { target = '*sol'; go(); return; } set(whose(id), k, { from: id }); say(`turned round, back to ${the(whose(id).name)}`, 5); keep();
   }
   function crossing(dt) {
-    const x = X, c = x.c, part = stepCross(c, dt, x.made, x.open);
+    const x = X, c = x.c; if (x.begun) x.made = x.begun(); const part = stepCross(c, dt, x.made, x.open);
     if (sys !== x.sys && c.gone > c.L / 2) { sky.forget(); sys = x.sys; sys.update(ms); haze(); }
     const near = sys === x.sys && c.gone > c.L / 2;
+    if (near && !x.end && x.sight) { const w = x.sys.come(x.sight); x.world = x.sys.by[w.id]; x.end = w.rel; x.look = w.look; }
     if (near && !x.end) { const b = x.sys.by[x.id === 'sol' ? 'earth' : x.sys.first], back = c.way.map((v) => -v), sun = unit(b.at).map((v) => -v), Z = x.sys.turn(b).slice(6, 9), lit = dot(Z, sun) < 0 ? -1 : 1;
       // on the side its star lights, and over the lit face of its rings
       const d = b === sys.star ? back : unit(add(add(sun, back, 0.55), Z, b.look?.ring ? 0.45 * lit : 0)); x.world = b; x.end = d.map((v) => v * standOff(b)); }
@@ -188,24 +206,25 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
     x.gather?.frame(dt, x.made, (part === 'away' && c.t > c.R * 0.6) || (part === 'over' && c.m < 0.985) ? 1 : 0);
     if (part === 'there') {
       const b = x.world; X = null; x.gather?.dispose(); F.cross = false; F.at = null; F.near = b.id; F.rel = [...x.end]; F.v = [0, 0, 0]; F.thr = 0; F.idle = 0; armed = true; target = null; light = Math.min(light, 0.3);
-      say(x.id === 'sol' ? 'the Earth' : `${b.name}${b.look ? ` · ${KIND_WORDS[b.look.t]}` : ''}${x.first ? ' · you are the first here, and these worlds are now the same for everyone' : x.loose ? ' · you have lit many stars today, so these worlds are not kept yet' : ''}`, 9); keep(); if (x.id !== 'sol' && x.k.ready && x.sys.list.length > 1) paint(x, true, 12); return null;
+      say(x.id === 'sol' ? 'the Earth' : x.sight ? (c.calm < 1 ? x.name : `${x.name} · ${touch ? SIGHTS[x.sight.id].what : SIGHTS[x.sight.id].say}`) : `${b.name}${b.look ? ` · ${KIND_WORDS[b.look.t]}${b.look.own ? ` · ${ITS[b.look.own].far}` : ''}` : ''}${x.first ? ' · you are the first here, and these worlds are now the same for everyone' : x.loose ? ' · you have lit many stars today, so these worlds are not kept yet' : ''}`, x.sight ? 14 : 9); keep(); if (x.id !== 'sol' && !x.sight && x.k.ready && x.sys.list.length > 1) paint(x, true, 12); return null;
     }
-    return { world: part === 'in', way: part === 'in' && c.in > c.R * 0.45 ? unit(sub(x.world.at, F.at)) : c.way, v: C * c.v, begun: true, gone: c.age < 3 || part === 'in' ? 0 : Infinity, along: c.way };
+    return { world: part === 'in', way: part === 'in' && c.in > c.Rin * 0.45 ? (x.sight ? x.look : unit(sub(x.world.at, F.at))) : c.way, up: part === 'in' ? x.sys.up : null, v: C * c.v, begun: true, gone: c.age < 3 || part === 'in' ? 0 : Infinity, along: c.way };
   }
   // left here last time: its worlds are asked for again, and it goes on
   async function again0() {
-    wait = back0; F.near = 'sun'; const s0 = star(back0.at); if (back0.at !== 'sol') { sys = createSystem(s0, { list: [] }); sys.update(ms); } F.rel = [0, sys.star.r * 400, sys.star.r * 900]; F.eye = looking(F.rel.map((x) => -x)); F.q = shipFor(F.eye);
+    wait = back0; F.near = 'sun'; const s0 = whose(back0.at); if (back0.at !== 'sol') { sys = s0.sight ? createSight(s0.id) : createSystem(s0, { list: [] }); if (s0.sight) sky.ready(s0); sys.update(ms); } F.rel = [0, sys.star.r * 400, sys.star.r * 900]; F.eye = looking(F.rel.map((x) => -x)); F.q = shipFor(F.eye);
     for (let i = 0; !gone; i++) {
       try {
-        if (back0.at !== 'sol') { const k = await setOut(back0.at); pages.set(back0.at, k); }
-        const w = back0.cross, k = w && w.to !== 'sol' ? await setOut(w.to, String(w.ticket || '')) : { lit: 1, ready: true }; if (gone) return; wait = null;
-        if (w) { if (w.to !== 'sol') pages.set(w.to, k); set(star(w.to), k, { from: known(w.from) ? w.from : 'sol', under: true }); return; }
+        if (back0.at !== 'sol' && !s0.sight) { const k = await setOut(back0.at); pages.set(back0.at, k); }
+        const w = back0.cross, k = w && w.to !== 'sol' && !sight(w.to) ? await setOut(w.to, String(w.ticket || '')) : { lit: 1, ready: true }; if (gone) return; wait = null;
+        if (w) { if (w.to !== 'sol' && !sight(w.to)) pages.set(w.to, k); set(whose(w.to), k, { from: isOne(w.from) ? w.from : 'sol', under: true }); return; }
+        if (s0.sight) { const f = cleanFlight(kept.flight, sys), at9 = sys.come(s0), kind = F.kind; if (f) { Object.assign(F, f); F.kind = kind; } else { F.near = at9.id; F.rel = at9.rel; F.eye = looking(at9.look, sys.up || [0, 1, 0]); F.q = shipFor(F.eye); } target = sys.by[kept.target] ? kept.target : null; clock = 0; return; }
         const h = pages.get(back0.at); sky.forget(); sys = createSystem(s0, h.S); sys.update(ms); const f = cleanFlight(kept.flight, sys), b = sys.by[sys.first]; if (f) { const kind = F.kind; Object.assign(F, f); F.kind = kind; } else { F.near = b.id; F.rel = unit(add(unit(b.at).map((x) => -x), [0, 1, 0], 0.4)).map((x) => x * standOff(b)); F.eye = looking(F.rel.map((x) => -x)); F.q = shipFor(F.eye); }
         target = sys.by[kept.target] ? kept.target : null; clock = 0; paint({ id: sys.id, sys, k: h }, false); const mine = sys; setTimeout(() => { if (!gone && sys === mine && !X) paint({ id: sys.id, sys, k: h }, true, 12); }, 6000); return;
       } catch (e) { if (i === 0) say('the stars do not answer just now: it is tried again', 6); await new Promise((f) => setTimeout(f, 5000)); }
     }
   }
-  function stop() { if (X) return turnRound(); const p = at(); F.at = null; giveUp(F, sys, p); say('out of the light', 3); keep(); }
+  function stop() { if (X) return turnRound(); const p = at(); if (F.journey) log = writeLog(log.map((v) => (v.left === F.journey.left ? { ...v, off: true } : v))); F.at = null; giveUp(F, sys, p); say('out of the light', 3); keep(); }
   // down to the island by itself (or to Karnak): round the Earth and down through the air
   function homeward(d) {
     const R = len(F.rel), G = groundWay(sys.turn(earth), d.lat, d.lon), a = Math.acos(clamp(dot(unit(F.rel), G.up), -1, 1)), high = R - earth.r;
@@ -225,8 +244,50 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
     if (sys !== sol && !worldAt(groundKey())) meet(sys.id, pages.get(sys.id).S); haze();
     const f = sys.turn(b), u = unit(F.rel), c = (k) => dot(u, [f[k], f[k + 1], f[k + 2]]), lat = Math.asin(clamp(c(6), -1, 1)) * 180 / Math.PI, lon = Math.atan2(c(3), c(0)) * 180 / Math.PI, e = eyeBack(groundWay(f, lat, lon), F.eye), thr = F.thr; coming = 1e-3; F.thr = 0; F.v = [0, 0, 0]; F.orbit = null; keep(); onGround({ ...e, lat, lon, thr, kind: F.kind, ...(b === earth ? {} : { body: groundKey() }) });
   }
-  function keep() { sinceSave = 0; if (wait) return; try { const f = keepFlight(F); storage?.setItem?.(SPACE_KEY, JSON.stringify({ v: 1, in: !gone, flight: f, target, star: X ? X.from : sys.id, ...(X ? { cross: { to: X.id, from: X.from, ticket: X.k.ticket || '' } } : {}) })); } catch { /* it is still flown */ } }
+  function keep() { sinceSave = 0; if (wait) return; try { const f = keepFlight(F); storage?.setItem?.(SPACE_KEY, JSON.stringify({ v: 1, in: !gone, flight: f, target, star: X ? X.from : sys.id, at: Date.now(), ...(X ? { cross: { to: X.id, from: X.from, ticket: X.k.ticket || '' } } : {}) })); ; if (F.journey && !gone) storage?.setItem?.(SHIP_KEY, JSON.stringify({ to: sys.by[F.journey.to].name, due: Date.now() + F.journey.arrives - ms })); else storage?.removeItem?.(SHIP_KEY); } catch { /* it is still flown */ } }
   let again = () => {}, gone = false, homing = false, braked = false, turnedBack = false;
+
+  // ---- THE VOYAGE (voyage.mjs): what is come to on the way, the log of it, and the telescope
+  const nameOf = (id) => sys.by[id]?.name || id, writeLog = (l) => { try { storage?.setItem?.(LOG_KEY, JSON.stringify(l)); } catch { /* for this visit */ } return l; };
+  let log = readLog((() => { try { return storage?.getItem?.(LOG_KEY); } catch { return null; } })()), way = [], told9 = 0, back9 = null, glass = null, sideways = false;
+  /** a journey under way: what will be come to, and its line in the log */
+  function setOff(at0 = ms) { way = wayside(F.journey, sys, ms); told9 = passed(way, at0).length; log = writeLog(addWay(log, F.journey, sys.id)); if (!book.hidden) drawBook(); }
+  function sights() { return worthALook(sys, at()).filter((x) => x.b.id !== 'earth' || F.near !== 'earth' || F.journey); }
+  function showGlass(on = !glass, id = null) {
+    if (!!on === !!glass && !id) return; if (on && (X || wait)) { say('between the stars there is nothing near enough to turn it to', 4); return; }
+    if (!on) { glass = null; root.classList.remove('in-glass'); eyepiece.hidden = true; glassOpen.setAttribute('aria-pressed', 'false'); return; }
+    showBook(false); showList(false); const l = sights(), first = id || [F.journey?.to, target, aim].find((x) => l.some((y) => y.b.id === x)) || (l.find((x) => x.b.kind !== 'star') || l[0])?.b.id;
+    glass ||= { q: [...F.eye], fov: GLASS.wide, want: GLASS.wide, on: null, said: '', listed: '', t: 0 }; root.classList.add('in-glass'); eyepiece.hidden = false; glassOpen.setAttribute('aria-pressed', 'true'); if (first) turnGlass(first);
+  }
+  function turnGlass(id) { const b = sys.by[id]; if (!b || !glass) return; glass.on = id; const d = len(sub(b.at, at())); glass.want = glassFor(b.ring ? b.ring[1] : b.look?.ring ? b.look.ring[1] * b.r : b.r, d); glass.seen = 0; }
+  function lookThrough(hands, dt) {
+    const g = glass, l = sights(), k = g.fov / FOV, lx = hands?.look?.[0] || 0, ly = hands?.look?.[1] || 0, z = (hands?.zoom || 0) + (hands?.glass || 0), side = hands?.move?.[0] || 0;
+    if (Math.hypot(lx, ly) > 0.004) g.on = null; if (lx || ly) g.q = qnorm(qmul(g.q, qmul(qaxis([0, 1, 0], lx * k * 1.6), qaxis([1, 0, 0], ly * k * 1.6))));
+    if (z) g.want = clamp(g.want * Math.exp(z * 1.2), GLASS.narrow, GLASS.wide); if (Math.abs(side) < 0.3) sideways = false; else if (!sideways && l.length) { sideways = true; const i = l.findIndex((x) => x.b.id === g.on); turnGlass(l[(i + (side > 0 ? 1 : -1) + l.length) % l.length].b.id); }
+    if (g.on && !sys.by[g.on]) g.on = null; g.fov *= Math.exp(Math.log(g.want / g.fov) * ease(3.2, dt));
+    if (g.on) { const o = unit(sub(sys.by[g.on].at, at())), up = turned(g.q, [0, 1, 0]), to9 = looking(o, up); g.q = slerp(g.q, to9, g.seen > 1.2 ? 1 : ease(5, dt)); g.seen = Math.acos(clamp(dot(turned(g.q, [0, 0, -1]), o), -1, 1)) < 2e-5 ? 2 : g.seen; }
+    // the chips, and what is said under it
+    const list9 = l.map((x) => x.b.id).join() + g.on; if (list9 !== g.listed) { g.listed = list9; chips.innerHTML = l.map((x) => `<button type="button" data-see="${x.b.id}" aria-pressed="${x.b.id === g.on}">${esc(x.b.name)}</button>`).join(''); }
+    if (clock > g.t) { g.t = clock + 0.4; const b = g.on ? sys.by[g.on] : null, d = b ? len(sub(b.at, at())) : 0, by = b ? before(sys, at(), b) : null, text = b ? glassWords(b, d, by) : `${Math.round(FOV / g.fov)} times as large as by eye`; if (text !== g.said) { g.said = text; caption.textContent = text; } if (b && !by && g.seen === 2 && F.journey && log[0]?.left === F.journey.left && !log[0].seen.includes(b.id)) log = writeLog([{ ...log[0], seen: [...log[0].seen, b.id] }, ...log.slice(1)]); }
+  }
+  // ---- the log: what has been come to on this way and what is still to come; and the ways before it
+  function showBook(on = book.hidden) { book.hidden = !on; root.classList.toggle('space-listing', on || !list.hidden); if (on) { document.exitPointerLock?.(); showGlass(false); drawBook(); book.querySelector('.space-x').focus({ preventScroll: true }); } else if (book.contains(document.activeElement)) renderer.domElement.focus({ preventScroll: true }); }
+  const sols = createSol().by, nameIn = (v, id) => (v.star === sys.id ? sys.by[id]?.name : v.star === 'sol' ? sols[id]?.name : null) || id;
+  function drawBook() {
+    const J = F.journey, ago = (v) => { const s = (ms - v.arrives) / 1000; return s < 0 ? '' : s < 86400 ? `${timeWords(s)} ago` : `${Math.floor(s / 86400)} day${s < 172800 ? '' : 's'} ago`; }, saw = (v) => (v.seen.length ? `<i>through the telescope: ${esc(v.seen.map((x) => nameIn(v, x)).join(', '))}</i>` : '');
+    const now = J ? `<ol class="space-way">${[{ words: J.from ? `left ${the(nameOf(J.from))}` : 'set out', at: J.left }, ...way.map((m) => ({ words: wayWords(m, nameOf, J), at: m.at })), { words: the(nameOf(J.to)), at: J.arrives }].map((m) => `<li class="${m.at <= ms ? 'gone' : ''}"><b>${esc(m.words)}</b><small>${m.at <= ms ? (ms - m.at < 45000 ? 'now' : `${timeWords((ms - m.at) / 1000)} ago`) : `in ${timeWords((m.at - ms) / 1000)}`}</small></li>`).join('')}</ol>${log[0]?.left === J.left ? saw(log[0]) : ''}` : '';
+    const old = log.filter((v) => !J || v.left !== J.left);
+    book.innerHTML = `<div class="space-head"><h3>${J ? `to ${esc(the(nameOf(J.to)))}` : 'the log'}</h3><small>${J ? `${timeWords((J.arrives - ms) / 1000)} left · it goes on while you are away` : 'the ways this ship has gone'}</small><button type="button" class="space-x" data-x aria-label="close">×</button></div>${now}${old.length ? `${J ? '<div class="space-head stars"><h3>before</h3></div>' : ''}<ol class="space-way old">${old.map((v) => `<li><b>${v.from ? `${esc(the(nameIn(v, v.from)))} to ` : 'to '}${esc(the(nameIn(v, v.to)))}${v.star === 'sol' ? '' : ` · ${esc(whose(v.star)?.name || '')}`}${saw(v)}</b><small>${timeWords((v.arrives - v.left) / 1000)}${v.off ? ' · turned off' : ago(v) ? ` · ${ago(v)}` : ''}</small></li>`).join('')}</ol>` : J ? '' : '<p class="space-none">no way of any length has been flown yet: choose a far world, and go at the speed of light</p>'}`;
+  }
+  const onBook = (e) => { if (e.target.closest?.('[data-x]')) showBook(false); }, onBookKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); showBook(false); } }, onGlass = (e) => { const b = e.target.closest?.('[data-see],[data-near]'); if (!b || !glass) return; if (b.dataset.see) turnGlass(b.dataset.see); else if (b.dataset.near === 'x') showGlass(false); else glass.want = clamp(glass.want * (b.dataset.near === '+' ? 0.6 : 1.7), GLASS.narrow, GLASS.wide); b.blur?.(); }, onGlassOpen = () => showGlass(), onBookOpen = () => showBook();
+  book.addEventListener('click', onBook); book.addEventListener('keydown', onBookKey); eyepiece.addEventListener('click', onGlass); glassOpen.addEventListener('click', onGlassOpen); bookOpen.addEventListener('click', onBookOpen);
+  // aboard again on a way that went on alone: what was come to meanwhile
+  if (!from && F.journey) { sys.update(ms); const was = clamp(ms - Math.max(0, Date.now() - (Number(kept?.at) || Date.now())), F.journey.left, ms); if (log[0]?.left === F.journey.left) { way = wayside(F.journey, sys, ms); told9 = passed(way, ms).length; } else setOff(); back9 = { words: backWords(F.journey, way, was, ms, nameOf), min: Math.round((Math.min(ms, F.journey.arrives) - was) / 60000), t: performance.now() }; }
+  function voyage() {          // each thing as it is come to
+    const n = passed(way, ms).length; if (n > told9) { told9 = n; if (F.journey) say(wayWords(way[n - 1], nameOf, F.journey), 9); if (!book.hidden) drawBook(); }
+    if (!book.hidden && clock > bookAt) { bookAt = clock + 10; const y = book.scrollTop, x = document.activeElement?.matches?.('.space-book .space-x'); drawBook(); book.scrollTop = y; if (x) book.querySelector('.space-x').focus({ preventScroll: true }); }
+  }
+  let bookAt = 0;
 
   const V = new THREE.Vector3(), IQ = new THREE.Quaternion(), WHITE = new THREE.Color(1, 1, 1);
   function labels(w, h) {
@@ -236,20 +297,20 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
     for (const b of [...bodies, ...seen]) {
       const o = sub(b.at, p), d = len(o); V.set(...o).divideScalar(d).applyQuaternion(IQ);
       const px = b.r / d * k * h, x = (V.x / -V.z * k / camera.aspect + 1) / 2 * w, y = (1 - V.y / -V.z * k) / 2 * h, on = V.z < -0.05 && x > -20 && x < w + 20 && y > -20 && y < h + 20;
-      rows.push({ b, d, px, x, y, on, off: Math.acos(clamp(-V.z, -1, 1)), dir: [V.x, V.y], wide: sys.by[b.parent] && b.parent !== 'sun' ? len(sub(b.at, sys.by[b.parent].at)) / d : 9 });
+      rows.push({ b, d, px, x, y, on, off: Math.acos(clamp(-V.z, -1, 1)), dir: [V.x, V.y], wide: sys.by[b.parent] && b.parent !== 'sun' ? len(sub(b.at, sys.by[b.parent].at)) / d * (glass ? FOV / glass.fov : 1) : 9 });
     }
     // is it behind a nearer world?
     const behind = (r) => rows.some((s) => s !== r && s.d < r.d && s.px > 8 && Math.hypot(s.x - r.x, s.y - r.y) < s.px * 0.97 && s.on);
     aim = null; let best = 0.055;
     for (const r of rows) if (r.on && r.b.id[0] !== '*' && !behind(r)) { const o = Math.max(0, r.off - r.b.r / r.d); if (o < best && r.px < h * 0.45) { best = o; aim = r.b.id; } }
     if (!aim && starAim && !X && !wait) { const s = rows.find((r) => r.b.id === '*' + starAim); if (s && !behind(s)) aim = s.b.id; }
-    const show = rows.filter((r) => r.on && r.px < h * 0.4 && ((r.b.id === target && !(r.b.id[0] === '*' && behind(r))) || r.b.id === aim || (r.b.id[0] !== '*' && r.wide > 0.05 && !behind(r)))).sort((a, b) => (b.b.id === target) - (a.b.id === target) || (b.b.id === aim) - (a.b.id === aim) || (b.b.parent === 'sun' || !b.b.parent) - (a.b.parent === 'sun' || !a.b.parent) || b.b.r - a.b.r), put = [];
+    const show = rows.filter((r) => r.on && !(glass && r.b.id === glass.on) && r.px < h * 0.4 && ((r.b.id === target && !(r.b.id[0] === '*' && behind(r))) || r.b.id === aim || (r.b.id[0] !== '*' && r.wide > 0.05 && !behind(r)))).sort((a, b) => (b.b.id === target) - (a.b.id === target) || (b.b.id === aim) - (a.b.id === aim) || (b.b.parent === 'sun' || !b.b.parent) - (a.b.parent === 'sun' || !a.b.parent) || b.b.r - a.b.r), put = [];
     for (const r of show) { const x = r.x, y = r.y + r.px + 9; if (put.length < 16 && !put.some((q) => Math.abs(q.lx - x) < 74 && Math.abs(q.ly - y) < 26)) { r.lx = x; r.ly = y; put.push(r); } }
     while (pool.length < put.length) { const e = document.createElement('span'); names.append(e); pool.push({ e, text: '' }); }
     pool.forEach((o, i) => { const r = put[i]; if (!r) { if (!o.e.hidden) o.e.hidden = true; return; } const full = r.b.id === target || r.b.id === aim, text = full ? `${r.b.name}\n${farWords(Math.max(0, r.d - r.b.r))}` : r.b.name; if (o.text !== text) { o.text = text; o.e.textContent = text; } o.e.hidden = false; o.e.classList.toggle('on', full); o.e.style.transform = `translate(${r.lx.toFixed(1)}px, ${r.ly.toFixed(1)}px) translateX(-50%)`; });
     const T = rows.find((r) => r.b.id === target);
-    mark.hidden = !(T && T.on && T.px < h * 0.4); if (!mark.hidden) { const s = Math.max(26, 2 * T.px + 16); mark.style.transform = `translate(${(T.x - s / 2).toFixed(1)}px, ${(T.y - s / 2).toFixed(1)}px)`; mark.style.width = mark.style.height = `${s.toFixed(0)}px`; }
-    to.hidden = !(T && !T.on); if (!to.hidden) { const a = Math.atan2(-T.dir[1], T.dir[0]), m = Math.min(w, h) * 0.3; to.style.transform = `translate(${(w / 2 + Math.cos(a) * m).toFixed(1)}px, ${(h / 2 + Math.sin(a) * m).toFixed(1)}px) rotate(${a.toFixed(3)}rad)`; }
+    mark.hidden = !!glass || !(T && T.on && T.px < h * 0.4); if (!mark.hidden) { const s = Math.max(26, 2 * T.px + 16); mark.style.transform = `translate(${(T.x - s / 2).toFixed(1)}px, ${(T.y - s / 2).toFixed(1)}px)`; mark.style.width = mark.style.height = `${s.toFixed(0)}px`; }
+    to.hidden = !!glass || !(T && !T.on); if (!to.hidden) { const a = Math.atan2(-T.dir[1], T.dir[0]), m = Math.min(w, h) * 0.3; to.style.transform = `translate(${(w / 2 + Math.cos(a) * m).toFixed(1)}px, ${(h / 2 + Math.sin(a) * m).toFixed(1)}px) rotate(${a.toFixed(3)}rad)`; }
   }
   // the star it looks at: among those the eye can see, the one nearest the middle, a bright one sooner
   function lookStars() {
@@ -262,7 +323,7 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
   // what it is by: the world whose pull rules there; out between the planets, the nearest
   const beside = (p) => { const b = sys.by[F.near]; return b === sys.star && gap(b, p) > 60 * b.r ? nearest(sys, p) : { b, high: gap(b, p) }; };
   function line() {
-    if (wait) return `${star(wait.at).name} · its worlds are being found again`;
+    if (wait) return `${whose(wait.at).name}${sight(wait.at) ? '' : ' · its worlds are being found again'}`;
     if (X) { const c = X.c; return `to ${the(X.name)} · ${c.part === 'in' ? 'coming in' : `${lyWords(c.L - c.gone)} left`}${X.k.ready ? '' : c.part === 'in' ? '' : X.made >= 1 ? ' · its worlds have formed' : ` · its worlds are ${X.made < 0.3 ? 'gathering' : X.made < 0.75 ? 'forming' : 'nearly there'} · ${Math.floor(X.made * 100)}%`}`; }
     const p = at(), J = F.journey, N = beside(p);
     if (J) { const a = along(J, ms); return `to ${the(sys.by[J.to].name)} · ${clockWords(a.left)} · ${farWords(a.rest)} left · ${speedWords(a.v)}`; }
@@ -271,8 +332,9 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
   }
   function hint() {
     if (!list.hidden) return '';
+    if (glass) return touch ? 'drag to turn it · choose a world below' : `${key('left')} and ${key('right')} to the next world · the wheel, closer · ${key('fly')} puts it down`;
     if (wait) return ''; if (X) return touch ? 'where to turns the way · pull the throttle down to turn round' : `look about · ${key('board')} for the list turns the way · ${key('back')} turns round`;
-    const J = F.journey; if (J) return touch ? 'where to turns the way · pull the throttle down to come out of the light' : `look about · ${key('board')} for the list turns the way · ${key('back')} comes out of the light`;
+    const J = F.journey; if (J) return touch ? 'where to turns the way · pull the throttle down to come out of the light' : `look about · ${key('fly')} the telescope · ${key('mode')} the log · ${key('board')} for the list turns the way · ${key('back')} comes out of the light`;
     if (guide) return '';
     const a = aim && aim !== target && !touch ? `click for ${called(aim)} · ` : '';
     return touch ? 'the stick flies it · it turns where you look · where to, for the worlds' : `${a}${target ? `${goKey()} goes to ${called(target)} · ` : ''}${key('forward')} flies · it turns where you look · 1 to 9 the throttle · ${key('back')} brakes · ${key('board')} where to`;
@@ -282,8 +344,8 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
     if (gone) return; clock += dt; ms = when(); sys.update(ms);
     const S = KIND[F.kind];
     if (inp && !paused) {
-      if (inp.board) showList();
-      const hands = list.hidden ? inp : { look: [0, 0], move: [0, 0] }, back = (hands.move?.[1] || 0) < -0.3; if (!back) braked = false; else if (F.journey || X) braked = true;
+      if (inp.board) { showGlass(false); showBook(false); showList(); } if (inp.flyToggle) showGlass(); if (inp.modeToggle) showBook();
+      const hands = glass && !X ? { look: [0, 0], move: [0, 0] } : list.hidden && book.hidden ? inp : { look: [0, 0], move: [0, 0] }, back = (hands.move?.[1] || 0) < -0.3; if (!back) braked = false; else if (F.journey || X) braked = true;
       if (hands.attackPressed && aim) choose(aim);
       if ((F.journey || (X && !turnedBack)) && back) { turnedBack = !!X; stop(); } if (!back) turnedBack = false;
       if (guide && (back || Math.abs(hands.move?.[0] || 0) > 0.3 || hands.move?.[1] > 0.3)) { guide = null; F.v = [0, 0, 0]; }
@@ -296,13 +358,13 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
     // ---- the way
     let a = null;
     if (!wait && queue.length && queue[0][0] !== (X || sys).id && queue[0][0] !== sys.id) queue.shift(); else if (queue.length && queue[0][0] === sys.id) { const q = queue.shift(); sky.face(q[1], q[2]); }
-    if (X) { a = crossing(dt); if (a) { const want = looking(a.way, turned(F.eye, [0, 1, 0])); F.q = slerp(F.q, shipFor(want), ease(2.4, dt)); if (a.gone < C) F.eye = slerp(F.eye, want, ease(a.world ? 5 : 2.6, dt)); F.push += (1.2 - F.push) * ease(3, dt); F.bank *= 1 - ease(3, dt); a.way = a.along; } }
+    if (X) { a = crossing(dt); if (a) { const want = looking(a.way, a.up || turned(F.eye, [0, 1, 0])); F.q = slerp(F.q, shipFor(want), ease(2.4, dt)); if (a.gone < C) F.eye = slerp(F.eye, want, ease(a.world ? 5 : 2.6, dt)); F.push += (1.2 - F.push) * ease(3, dt); F.bank *= 1 - ease(3, dt); a.way = a.along; } }
     if (F.journey) {
       a = along(F.journey, ms); F.at = a.at;
-      if (a.done) { const b = sys.by[F.journey.to]; arrive(F); F.eye = looking(sub(b.at, at()), [0, 1, 0]); F.q = shipFor(F.eye); target = null; a = null; armed = true; say(`${the(b.name)}`, 5); keep(); }
+      if (a.done) { const b = sys.by[F.journey.to]; arrive(F); F.eye = looking(sub(b.at, at()), [0, 1, 0]); F.q = shipFor(F.eye); target = null; a = null; armed = true; if (back9?.words) { say(back9.words, 14); back9.words = ''; } else say(`${the(b.name)}`, 5); way = []; told9 = 0; if (!book.hidden) drawBook(); keep(); }
       else { const want = looking(a.way, turned(F.eye, [0, 1, 0])); F.q = slerp(F.q, shipFor(want), ease(2.4, dt)); if (!a.begun || a.gone < C) F.eye = slerp(F.eye, want, ease(2.6, dt)); F.push += (1.2 - F.push) * ease(3, dt); F.bank *= 1 - ease(3, dt); }
     }
-    const inLight = a && X ? X.c.v : a ? clamp(Math.min(1, a.v / C * 1.05) + (a.begun ? 0 : 0.12 * clamp(1 - (F.journey.left - ms) / 1800, 0, 1)), 0, 1) : 0; light += (inLight - light) * (dt > 0 ? ease(inLight > light ? 5 : 3.2, dt) : 1);
+    const inLight = a && X ? X.c.v * X.c.calm : a ? clamp(Math.min(1, a.v / C * 1.05) + (a.begun ? 0 : 0.12 * clamp(1 - (F.journey.left - ms) / 1800, 0, 1)), 0, 1) : 0; light += (inLight - light) * (dt > 0 ? ease(inLight > light ? 5 : 3.2, dt) : 1);
     // ---- home again
     const p = at();
     if (F.near === 'earth' && !F.journey) {
@@ -313,7 +375,8 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
     } else if (groundKey() && !F.journey && !X && !wait) {          // …or on another world whose ground is known (../worlds/)
       const b = sys.by[F.near], high = len(F.rel) - b.r; if (high > 22) armed = true;
       if (armed && high < HOME && !coming) downOn(b);
-    } else if (F.low && clock > sayLow) { sayLow = clock + 14; const b = nearest(sys, p).b; say(b.solid ? `${the(b.name)} · ${b.comet ? 'a heap of ice and black dust, too small and loose to stand a ship on' : 'its ground is unlit: nobody has come down on it yet'}` : `${the(b.name)} has no ground to come down on`, 6); }
+    } else if (F.low && clock > sayLow) { sayLow = clock + 14; const b = nearest(sys, p).b; say(b.still ? `${the(b.name)} · nothing that goes much nearer comes back, light too` : b.solid ? `${the(b.name)} · ${b.comet ? 'a heap of ice and black dust, too small and loose to stand a ship on' : 'its ground is unlit: nobody has come down on it yet'}` : `${the(b.name)} has no ground to come down on`, 6); }
+    if (glass && X) showGlass(false); if (F.journey) { voyage(); if (back9?.words && clock > 2) { say(back9.words, 14); back9.words = ''; } }
     // ---- the eye, behind the ship
     zoom = Math.max(z || 0, S.view); const aspect = w / h, wantFov = FOV + 8 * F.thr / 9 + 16 * light; fov += (wantFov - fov) * ease(4, dt); camera.fov = fov; camera.aspect = aspect; camera.near = Math.max(0.1, zoom * 0.02); camera.far = 4000 + zoom * 10; camera.updateProjectionMatrix();
     camera.quaternion.set(...F.eye); const off = turned(F.eye, [0, zoom * 0.22, zoom]); camera.position.set(0, 0, 0); camera.updateMatrixWorld();
@@ -335,6 +398,13 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
     // ---- among a planet's rings: their ice
     { const R = F.journey || X ? { gap: Infinity } : ringNear(sys, p), b = R.b; let on = false; if (R.gap < 4) { const k = b.ring || [b.look.ring[0] * b.r, b.look.ring[1] * b.r]; on = ice.update(sub(p, b.at), sys.turn(b), k, ringFull(b), b.id === 'saturn' ? [0.95, 0.86, 0.74] : [0.9, 0.9, 0.92]); const off9 = on && ice.push(hull.position.toArray(), Math.min(6, S.length * 0.4)); if (off9) { const l = len(off9), n = unit(off9), s = dot(F.v, n); F.rel = add(F.rel, n, Math.min(l, 40 * dt) / 1000); if (s < 0) F.v = add(F.v, n, -s); } if (on && ice.read() > 20 && clock - ringSay > 90) { ringSay = clock; say(`among ${the(b.name)}'s rings · ice, from grains to the size of a house`, 6); } } if (!on) ice.hide(); }
     // ---- the picture
+    if (glass) {          // through the telescope: only the sky, and each world as it was when the light one sees left it
+      lookThrough(inp && !paused ? inp : null, dt); const b = glass.on ? sys.by[glass.on] : null, fam = (id) => (sys.by[id]?.parent && sys.by[id].parent !== 'sun' ? sys.by[id].parent : id), late = b && b !== sys.star && len(sub(b.at, p)) > 2 * C && (F.at || fam(F.near) !== fam(b.id)) ? { id: b.id, ms: seenAt(ms, len(sub(b.at, p))) } : null;
+      camera.fov = glass.fov; camera.near = 0.1; camera.updateProjectionMatrix(); if (late) { sys.update(ms, late); if (glass.seen === 2) glass.q = looking(unit(sub(b.at, p)), turned(glass.q, [0, 1, 0])); }
+      camera.quaternion.set(...glass.q); camera.updateMatrixWorld();
+      again = (d = 0) => { sky.draw(sys, p, camera, { dt: d, light: 0, way: null, t: clock, glass: glass?.on || '' }); }; again(dt); labels(w, h); if (late) sys.update(ms);
+      veil.style.opacity = 0; if ((sinceSave += dt) > 4) keep(); return;
+    }
     again = (d = 0) => { sky.draw(sys, p, camera, { dt: d, light, way: a ? a.way : light > 0.01 ? aheadOf(F.q) : null, t: clock, from: X ? place() : null }); renderer.clearDepth(); renderer.render(scene, camera); };
     again(dt);
     labels(w, h); veil.style.opacity = Math.max(coming ? Math.min(0.86, coming * 0.7) : 0, wait ? 0.25 : 0, 1 - clock / 1.6).toFixed(3); if (!list.hidden && clock > listAt && !document.activeElement?.matches?.('.space-find')) { listAt = clock + 5; const f = document.activeElement?.dataset?.to; draw(); if (f) list.querySelector(`[data-to="${f}"]`)?.focus({ preventScroll: true }); }
@@ -346,11 +416,13 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
   function back() { gone = homing = false; coming = 0; F.rel = unit(F.rel).map((x) => x * (sys.by[F.near].r + 60)); F.v = [0, 0, 0]; F.thr = 0; armed = true; }
   /** left behind. forget: false where the page is closed while it flies (it is there again next time) */
   function dispose({ stay = false } = {}) {
-    gone = !stay; keep(); gone = true; list.removeEventListener('click', onList); list.removeEventListener('input', onFind); brush.stop(); X?.gather?.dispose(); list.removeEventListener('keydown', onKey); open.removeEventListener('click', onOpen); hud.remove(); list.remove(); open.remove(); root.classList.remove('space-listing');
+    gone = !stay; keep(); gone = true; list.removeEventListener('click', onList); list.removeEventListener('input', onFind); brush.stop(); X?.gather?.dispose(); list.removeEventListener('keydown', onKey); open.removeEventListener('click', onOpen); hud.remove(); list.remove(); open.remove(); for (const e of [eyepiece, glassOpen, bookOpen, book]) e.remove(); root.classList.remove('in-glass'); root.classList.remove('space-listing');
     if (figure) hull.remove(figure.group); for (const x of mats) x.m.envMapIntensity = x.k; art.dispose(); env.dispose(); ice.dispose(); sky.dispose(); renderer.autoClear = true;
   }
   if (back0) again0();
   if (up) { const k = { S: up.page, lit: 1, ready: true, ticket: '' }, mine = sys; pages.set(sys.id, k); paint({ id: sys.id, sys, k }, false); setTimeout(() => { if (!gone && sys === mine && !X) paint({ id: sys.id, sys, k }, true, 12); }, 6000); }
-  return { frame, back, again: () => again(1e-6), dispose, hint, line, ship, wear, get art() { return art; }, env: env.texture, choose, go, showList, camera, sh, flight: F, get sys() { return sys; }, get cross() { return X; }, set thr(v) { if ((F.journey || X) && v < 9.5) stop(); F.thr = clamp(v, 0, 10); }, get thr() { return F.journey || X ? 10 : F.thr; }, get light() { return light; }, get homing() { return homing || coming > 0; }, get listing() { return !list.hidden; },
-    read: () => ({ star: { id: sys.id, name: sys.id === 'sol' ? 'the Sun' : sys.name, by: beside(at()).b.name, t: beside(at()).b.look?.t || '' }, cross: X ? { to: X.id, name: X.name, made: X.made, part: X.c.part, m: X.c.m, ready: X.k.ready, first: X.first } : null, near: F.near, high: beside(at()).high, by: beside(at()).b.id, v: len(F.v), thr: F.thr, target, aim, journey: F.journey ? { to: F.journey.to, ...along(F.journey, ms), at: undefined, way: undefined } : null, guide: !!guide, light, orbit: !!F.orbit, kind: F.kind, line: line(), at: at(), gain: sky.read.gain }) };
+  return { frame, back, again: () => again(1e-6), dispose, hint, line, ship, wear, get art() { return art; }, env: env.texture, choose, go, showList, camera, sh, flight: F, get sys() { return sys; }, get cross() { return X; }, set thr(v) { if ((F.journey || X) && v < 9.5) stop(); F.thr = clamp(v, 0, 10); }, get thr() { return F.journey || X ? 10 : F.thr; }, get light() { return light; }, get homing() { return homing || coming > 0; }, get listing() { return !list.hidden || !book.hidden; }, get glass() { return !!glass; }, showGlass, showBook,
+    /** what its AI is told of the way: what has been come to, what comes next, whether they have just come back */
+    voyage: () => { if (!F.journey && !glass && !(back9 && performance.now() - back9.t < 600000 && back9.min >= 1)) return null; const l = passed(way, ms), n = nextOf(way, ms), short = (m) => ({ k: m.k, ...(m.id ? { id: m.id } : {}), ...(m.in ? { in: true } : {}), min: Math.round(Math.abs(m.at - ms) / 60000) }); return { from: F.journey?.from || '', past: l.slice(-3).map(short), next: n ? short(n) : null, glass: glass?.on || '', away: back9 && performance.now() - back9.t < 600000 ? back9.min : 0 }; },
+    read: () => ({ star: { id: sys.id, name: sys.id === 'sol' ? 'the Sun' : sys.name, by: beside(at()).b.name, t: beside(at()).b.look?.t || '', own: beside(at()).b.look?.own || '', sight: sys.sight ? sys.id : '' }, cross: X ? { to: X.id, name: X.name, made: X.made, part: X.c.part, m: X.c.m, ready: X.k.ready, first: X.first, great: !!X.sight } : null, near: F.near, high: beside(at()).high, by: beside(at()).b.id, v: len(F.v), thr: F.thr, target, aim, journey: F.journey ? { to: F.journey.to, ...along(F.journey, ms), at: undefined, way: undefined } : null, guide: !!guide, light, orbit: !!F.orbit, kind: F.kind, line: line(), at: at(), gain: sky.read.gain }) };
 }
