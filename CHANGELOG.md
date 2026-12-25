@@ -5,7 +5,11 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **The great sights between the stars** (`src/game/sights/`; GAME.md "The great sights"). Five real places a ship can fly
+- **2026-12-25** (latest) — **kode says how much a whole conversation has read again** (`src/code/state.js`, `src/code/render/context-panel.js`).
+  In the context panel, beside "Makes room at", one line now says what the conversation has read again so far and over
+  how many turns ("So far this conversation has re-read 3M tokens over 2 turns."). It stands beside the one choice that
+  keeps it down. Said for Claude Code, as a turn's own is. The page only. Test: `test/code-client.test.mjs`.
+- **2026-12-25** — **The great sights between the stars** (`src/game/sights/`; GAME.md "The great sights"). Five real places a ship can fly
   to, each where the real one is: the nearest black hole known, which bends the sky and shows its star twice; the great one at the middle of the
   Galaxy, with its gas; the first pulsar ever found, turning at its true pace; two dead stars that circle each other in seven minutes; and the
   Orion Nebula, to fly into and about in. All drawn by code, no new art files, nothing on the server. What is coloured in or made up is
