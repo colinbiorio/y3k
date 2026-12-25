@@ -19,14 +19,13 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  part:
-    name: part ${{ matrix.part }} of 4
+  crowd:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4]
+        how: ['100 60 60', '300 120 60', '1000 240 120', '200 60 5']
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 20
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with:
@@ -34,4 +33,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24.14.0
-      - run: node scripts/test-part.mjs ${{ matrix.part }} 4
+      - run: |
+          docker run -d --name y --cpus=0.5 --memory=512m --memory-swap=512m -p 18744:18744 -e PORT=18744 -e DATA_DIR=/tmp/d -v "$PWD:/app" -w /app node:24 sh -c 'mkdir -p /tmp/d && node server.mjs'
+          sleep 8; ulimit -n 60000; node crowd.mjs . ${{ matrix.how }}; docker inspect y --format '{{.State.Status}} oom {{.State.OOMKilled}}'; docker logs y 2>&1 | tail -5
