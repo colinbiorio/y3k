@@ -58,6 +58,7 @@ import { createWaitChip } from './wait-chip.js';
 import { createHoloPlayer } from './holo-player.js';
 import { createHoloFlow } from './holo-flow.js';
 import { createPlaces } from './places.js';
+import { createPlaceSound } from './place-sound.js';
 import { createFirst } from './first.mjs';
 import { tellOnce } from './way-back.js';
 import { createAsks } from './ask-it.mjs';
@@ -3040,6 +3041,9 @@ const places = createPlaces({
   body, fields: keyFields, said: () => recentTurns(6), note: (text) => toast(text, 6000), refused: reloaded, enter: (env) => applyRoom({ env }),
   room: () => body.room?.(), here: () => !viewing(), signedIn: () => !!(account && myPresence),
 });
+// …and what is heard there (src/place-sound.js): never into an open microphone, nor over a hologram, music, the game or kode
+createPlaceSound({ here: () => body.placeNow(), talking: () => !!currentSpeak,
+  hushed: () => !document.body.classList.contains('in-home') || document.body.classList.contains('in-code') || viewing() || voiceMode || voice.isListening() || holos.playing || body.stage.on || music.state().playing || social.inGame() });
 // /place a harbour at dusk · /place alone: the ones there are, in Settings
 const placed = (text) => { const w = text.replace(/^\/place\s*/i, ''); const pic = chatImageB64; if (pic) clearChatImage(); if (w || pic) places.ask(w, pic); else settings.open('room'); };
 // …and a picture they gave with the line is the place it is asked for, unless its words are a change or a name (src/places.js)

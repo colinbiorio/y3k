@@ -4702,6 +4702,7 @@ export function createBody(container) {
     // The same photographs, one world a frame, cached for the page:
     // -> Promise<Array<{ id, url }>>. What the Room tab should use.
     envThumbnailsAsync: (n) => envs.thumbnailsAsync(n),
+    placeNow: () => envs.place,                  // the place that is on, as read, or null (src/place-sound.js)
     placePicture: (w, h) => envs.picture(w, h),   // where it is, without it (src/places.js)
     // what it feels now, for a body it has elsewhere (game/beside.js): its mood, its colours, and its voice while it speaks
     heart: () => ({ mood: currentMoodName, tints: (SCHEME_BY_KEY[currentSchemeKey] || SCHEMES[0]).preview, speaking: speakingBoost > 0, level: audioLevel }),
