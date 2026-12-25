@@ -5,7 +5,12 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **The game is heard** (`src/game/sound.js`; GAME.md). The sea, louder the nearer it is; the wind,
+- **2026-12-25** (latest) — **The five ships made again, and a shipyard** (`src/game/ships/`, `src/game/shipyard.js`;
+  GAME.md). Every ship is now put together from plates over a frame, with gaps, worn edges, windows set down in their
+  walls, vents, fins and bare machinery, and keeps the size, seat and engines it had. From the ships list, **customize
+  them** opens the shipyard: the ship turns in a hangar while its paint, trim, marks, finish, fins and drive are chosen,
+  each ship keeping its own. Tests: `test/shipyard.test.mjs`; `node scripts/void-smoke.mjs yard` (and `yard small`).
+- **2026-12-24** — **The game is heard** (`src/game/sound.js`; GAME.md). The sea, louder the nearer it is; the wind,
   with height and speed; steps on sand, floor and water; crickets on the island at night; and every weapon and bot. A shot
   comes from its own side, and duller from behind. All of it is made in the browser, goes low while the person or their
   AI speaks, and has a switch under the game's controls. Tests: `test/game-sound.test.mjs`.

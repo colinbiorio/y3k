@@ -84,3 +84,14 @@ export function swatchOf(choice, option) {
   if (choice === 'drive' && DRIVES[option]) return [css(DRIVES[option])];
   return null;
 }
+// what the menu shows for a ship as it looks: its six rows, each option's colour and whether it is on
+export const rowsOf = (kind, look) => { const l = cleanLook(kind, look); return CHOICES.map((c) => ({ id: c.id, options: c.options.map((o) => ({ id: o, on: l[c.id] === o, swatch: swatchOf(c.id, o) })) })); };
+
+// what of the canvas is left to see a ship in: the larger of what is beside the sheet and what is over it, inside the room the
+// page's own frame leaves. All are rectangles on the page; answered as parts of the canvas [x0, y0, x1, y1]
+export function roomLeft(canvas, room, sheet) {
+  const W = canvas.right - canvas.left, H = canvas.bottom - canvas.top; if (!(W > 0) || !(H > 0)) return [0, 0, 1, 1];
+  const R = { l: Math.max(canvas.left, room.left), r: Math.min(canvas.right, room.right), t: Math.max(canvas.top, room.top), b: Math.min(canvas.bottom, room.bottom) }, area = (q) => Math.max(0, q.r - q.l) * Math.max(0, q.b - q.t);
+  const beside = { ...R, r: Math.min(R.r, sheet.left) }, over = { ...R, b: Math.min(R.b, sheet.top) }, best = area(beside) >= area(over) ? beside : over, q = area(best) > 0 ? best : area(R) > 0 ? R : { l: canvas.left, r: canvas.right, t: canvas.top, b: canvas.bottom };
+  return [(q.l - canvas.left) / W, (q.t - canvas.top) / H, (q.r - canvas.left) / W, (q.b - canvas.top) / H];
+}

@@ -7,7 +7,7 @@
 // two fingers. Every choice is seen on it at once: paint, trim, marks, finish and drive are only numbers to its hull; other
 // fins make it again. What is chosen is kept for each ship (ships/looks.js), and the ship already out there wears it too.
 import { SHIPS, KIND } from './ships.js';
-import { CHOICES, SHIP_KINDS, freshLook, randomLook, cleanLook, reshapes, swatchOf } from './ships/looks.js';
+import { CHOICES, SHIP_KINDS, freshLook, randomLook, cleanLook, reshapes, rowsOf, roomLeft } from './ships/looks.js';
 import { stepTo } from './chooser.js';
 import { createHangar } from './ships/hangar.js';
 
@@ -19,17 +19,6 @@ export const LINES = {
   ark: 'the explorer: a garden in a turning ring, and a dome to steer from',
   carrier: 'the temple: five terraces, hangars in its sides, four hundred metres of it',
 };
-export const rowsOf = (kind, look) => { const l = cleanLook(kind, look); return CHOICES.map((c) => ({ id: c.id, options: c.options.map((o) => ({ id: o, on: l[c.id] === o, swatch: swatchOf(c.id, o) })) })); };
-
-// what of the canvas is left to see a ship in: the larger of what is beside the sheet and what is over it, inside the room the
-// page's own frame leaves. All are rectangles on the page; answered as parts of the canvas [x0, y0, x1, y1]
-export function roomLeft(canvas, room, sheet) {
-  const W = canvas.right - canvas.left, H = canvas.bottom - canvas.top; if (!(W > 0) || !(H > 0)) return [0, 0, 1, 1];
-  const R = { l: Math.max(canvas.left, room.left), r: Math.min(canvas.right, room.right), t: Math.max(canvas.top, room.top), b: Math.min(canvas.bottom, room.bottom) }, area = (q) => Math.max(0, q.r - q.l) * Math.max(0, q.b - q.t);
-  const beside = { ...R, r: Math.min(R.r, sheet.left) }, over = { ...R, b: Math.min(R.b, sheet.top) }, best = area(beside) >= area(over) ? beside : over, q = area(best) > 0 ? best : area(R) > 0 ? R : { l: canvas.left, r: canvas.right, t: canvas.top, b: canvas.bottom };
-  return [(q.l - canvas.left) / W, (q.t - canvas.top) / H, (q.r - canvas.left) / W, (q.b - canvas.top) / H];
-}
-
 // `arts`: each kind's drawing; `looks()`: how all five look now; `set(kind, look)`: one of them looks otherwise (kept, and worn
 // out there); `rects()`: { canvas, room } on the page
 export function createShipyard({ doc = globalThis.document, arts, looks, set, rects, onClose = () => {} } = {}) {
