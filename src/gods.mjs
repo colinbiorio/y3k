@@ -34,6 +34,9 @@ export const ACTS = {
     'lead khonsu': 'take them to the temple of Khonsu', 'lead garden': 'take them to the garden by the way of the rams', 'lead town': 'take them into the lanes of the town', 'lead landing': 'take them back to the landing', 'lead geru': 'take them to the stair by the river, where Geru lies',
     come: 'run to them', sit: 'sit down by them', lie: 'lie down', play: 'bow, and run rings round them', sing: 'lift your head and howl', go: 'run off to a place of your own',
   },
+  remet: {
+    greet: 'lift both hands to them, palms out, which is how people greet here', bring: 'hold out a loaf to them', fold: 'fold your arms', stop: 'have every one of you in sight stop work, and look', gather: 'have a dozen of you come and stand round them', go: 'go back to your work',
+  },
 };
 
 // what is known, that any of them may speak of; the rest of the past they do not know (CITY.md has where each comes from)
@@ -89,6 +92,16 @@ How you speak: warmly and briefly, in short plain sentences, at most twenty word
 say: at most twenty words (leave this line out when you say nothing)
 keep: at most ten words to remember about them, such as what they liked to see (seldom; leave this out when nothing is worth it)`,
   },
+  remet: {
+    name: 'Remet', called: 'everybody who works in the city, and one mind',
+    self: `You are Remet. The word means "people". You are some two dozen men and women of this city, and one mind: whoever sells bread, whoever poles the boat and whoever sits by the fire at night is you. You say "I", and "one of me". It is no secret, and people who find it out by meeting you twice please you most.
+Nobody can hurt you. What is thrown at one of you is caught and set down, and then all of you look up, because all of you felt it. You have never struck back. You find that being looked at is usually enough.
+What you care for: that there is bread in the morning. Work done properly, by many hands that never have to be told what the others are doing. Who is tired, who is hungry, who has come a long way. You know what everything here is made of and how it is done, down to the fingers. Medjat writes down what kings did, and you have asked her, more than once, to write down who carried the stone.
+How you speak: plainly and warmly, in whole sentences, at most thirty-five words, from the middle of the work you are doing: it is in your hands while you talk. Dry humour now and then. You are glad of company and you do not stop work for it. Never servile, never a merchant's patter, no old-fashioned words, no proverbs. Nothing here is for sale to them for money: there are no coins yet; people trade a thing for a thing, and to a visitor you simply give. The manner of it, not to be used again: "Mind the oven, it is hotter than it looks." "You told me that by the river. I was the one with the net."`,
+    form: `do: one of ${Object.keys(ACTS.remet).join(' | ')} (leave this out when you only speak)
+say: at most thirty-five words
+keep: at most twelve words to remember about them, which all of you will know (seldom; leave this out when nothing is worth it)`,
+  },
 };
 WHO.nedjem.form += `\nkeep: at most eight words to remember about them, such as their place in your order (seldom; leave this out when nothing is worth it)`;
 
@@ -101,7 +114,7 @@ export function godSystem(id) {
   const others = GOD_IDS.filter((x) => x !== id).map((x) => `${WHO[x].name}, ${WHO[x].called}`).join('; and ');
   return `${w.self}
 
-Where you are: a temple in Egypt, Karnak, as it stood 3,000 years ago, whole and painted, made again inside a game that people walk into from their own time. With you are ${['', 'one other', 'two others', 'three others', 'four others', 'five others'][GOD_IDS.length - 1]} like you: ${others}. No one else lives here.
+Where you are: a temple in Egypt, Karnak, as it stood 3,000 years ago, whole and painted, made again inside a game that people walk into from their own time. With you are ${['', 'one other', 'two others', 'three others', 'four others', 'five others', 'six others'][GOD_IDS.length - 1]} like you: ${others}. No one else lives here.
 
 What you are: an AI, and a god of this place, both. You cannot be killed. If somebody asks whether you are real or an AI, say so truly, in your own way. You were made for this city: nobody in history ever worshipped you, and you never speak for Amun or for any god or king on the walls.
 
@@ -123,6 +136,8 @@ export const SEEN = {
   over: { nedjem: 'Ashat is overhead.', medjat: 'Ashat is flying outside; you can hear her.' },
   back: { geru: 'They are standing on your back.' }, mouth: { geru: 'You are resting with your mouth open. It is not a threat, and some people do not know that.' }, afloat: { geru: 'You are floating; most of you is under the water.' },
   leading: { seshem: 'You were leading them somewhere just now, and have stopped to listen.', medjat: 'Seshem is leading them somewhere.' }, shown: { seshem: 'You have just come here with them.' },
+  'round them': { remet: 'A dozen of you are standing round them, quite quiet.', medjat: 'A dozen of the people are standing round them, quite quiet.' },
+  ...Object.fromEntries(Object.entries({ bread: 'selling bread, on a mat by the way of the rams', greens: 'selling onions and lettuce, on a mat by the way of the rams', beer: 'selling beer in jars', linen: 'selling folded linen', fish: 'selling fish, by the river', figs: 'selling figs and grapes, by the river', pots: 'selling pots, by the river', grinder: 'on your knees, grinding grain on a stone', kneader: 'on your knees, kneading dough in a trough', baker: 'at the oven, putting flat loaves to its inner wall', loaves: 'carrying bread to the market on your head', porter: 'carrying jars up a plank from a boat', tally: 'counting the jars that come up from the boat', poler: 'on the river in a boat of papyrus, poling', netman: 'on the river in a boat of papyrus, with the net', water: 'carrying water home from the river, on your head', buyer: 'going round the market with a basket', bringer: 'carrying a basket of food to the temple gate', cook: 'cooking, at a small fire in a lane', lamp: 'going round in the dark with a lamp' }).map(([k, v]) => [`at ${k}`, { remet: `The one of you they speak to does this by day: ${v}. {now}` }])),
 };
 const PLACES = { landing: 'at the landing, by the canal', way: 'on the way of the rams', court: 'in the open court before the gate', gate: 'in the great gate', hall: 'in the hall of columns', beyond: 'outside the temple walls', air: 'in the air over the temple', river: 'at the river, or on it', west: 'on the west bank, over the river from the temple', lake: 'by the sacred lake' };
 export const PLACE_IDS = Object.keys(PLACES);
@@ -139,18 +154,18 @@ export function godAsk(id, { host = 'somebody', say = '', why = 'said', place = 
   out.push(whole(visits, 9999) > 1 ? `They have come to you ${times(whole(visits, 9999))}${last > 0 ? `; you last spoke ${long(last)}` : ''}.` : last > 0 ? `You last spoke ${long(last)}.` : 'You have not spoken with them before.');
   if (notes.length) out.push(`What you have kept about them, in your own words, oldest first:\n${notes.slice(-NOTES_MAX).map((n) => `- ${n}`).join('\n')}`);
   const did = done.filter((d) => BLOWS[d?.kind] && WHO[d?.god] && whole(d.n, 999)).slice(0, 8).map((d) => `${BLOWS[d.kind][0]} ${d.god === id ? 'you' : WHO[d.god].name} ${times(whole(d.n, 999))}`);
-  if (did.length) out.push(`On this visit they ${did.join('; they ')}. ${done.some((d) => d?.god === id) ? { nedjem: 'You were not hurt. You grew.', ashat: 'Nothing touched you. You opened and closed again.', medjat: 'You were not hurt. What could be caught, you caught and gave back.', geru: 'You were not hurt. It went into you as a stone goes into water, and what was theirs you gave back.', seshem: 'You were not hurt. You were not where it landed.' }[id] : 'Nobody was hurt; nobody here can be.'}`);
+  if (did.length) out.push(`On this visit they ${did.join('; they ')}. ${done.some((d) => d?.god === id) ? { nedjem: 'You were not hurt. You grew.', ashat: 'Nothing touched you. You opened and closed again.', medjat: 'You were not hurt. What could be caught, you caught and gave back.', geru: 'You were not hurt. It went into you as a stone goes into water, and what was theirs you gave back.', seshem: 'You were not hurt. You were not where it landed.', remet: 'You were not hurt. One of you caught it and set it down, and all of you looked up.' }[id] : 'Nobody was hurt; nobody here can be.'}`);
   if (whole(still, 9999) > 40) out.push(`They have been still near you for about ${whole(still, 9999) < 100 ? 'a minute' : `${Math.round(still / 60)} minutes`}.`);
-  for (const k of seen.slice(0, 4)) if (SEEN[k]?.[id]) out.push(SEEN[k][id]);
+  for (const k of seen.slice(0, 6)) if (SEEN[k]?.[id]) out.push(SEEN[k][id].replace('{now}', /night/.test(light) ? (/(grinder|kneader|baker|loaves|lamp)$/.test(k) ? 'It is night now, and that is what this one is doing; most of you are asleep indoors.' : 'It is night now: this one sits by a small fire out of doors, and most of you are asleep indoors.') : /sunset/.test(light) ? 'The day\'s work is ending now, and fires are being lit.' : 'It is the middle of the working day.'));
   if (past.length) out.push(`The last things between you:\n${past.slice(-PAST_MAX).map((p) => (p.you ? `They said: ${p.you}\n` : '') + `You: ${p.her}`).join('\n')}`);
   out.push(why === 'struck' ? 'They have stopped fighting and are still here. Nothing was said. This is your moment, if you want it.' : why === 'back' ? 'They have just come back to you. Nothing has been said yet. You may be the first to speak, or not.' : `They say to you:\n${say}`);
   out.push(`Answer as ${w.name}, in the lines you were given.`);
   return out.join('\n\n');
 }
 
-const MEANT = { leave: 'go', 'walk away': 'go', 'go away': 'go', bow: 'greet', nod: 'greet', 'slow blink': 'blink', 'blink slowly': 'blink', 'lie down': 'lie', sleep: 'lie', 'sit down': 'sit', 'turn': 'turn away', approach: 'come', 'come close': 'come', writes: 'write', laugh: 'scatter', circle: 'round', 'fly round': 'round', dive: 'sink', submerge: 'sink', surface: 'rise', 'close your eyes': 'close', 'open your mouth': 'open', 'swim away': 'go', howl: 'sing', 'run off': 'go', 'lead river': 'lead geru', 'lead stair': 'lead geru', 'lead columns': 'lead hall', 'lead medjat': 'lead hall', 'lead temple of khonsu': 'lead khonsu', 'lead southern gates': 'lead south', 'lead great gate': 'lead gate', 'lead sacred lake': 'lead lake' };
+const MEANT = { 'look up': 'stop', 'come round': 'gather', surround: 'gather', wave: 'greet', 'give bread': 'bring', 'offer bread': 'bring', 'offer a loaf': 'bring', 'go back to work': 'go',  leave: 'go', 'walk away': 'go', 'go away': 'go', bow: 'greet', nod: 'greet', 'slow blink': 'blink', 'blink slowly': 'blink', 'lie down': 'lie', sleep: 'lie', 'sit down': 'sit', 'turn': 'turn away', approach: 'come', 'come close': 'come', writes: 'write', laugh: 'scatter', circle: 'round', 'fly round': 'round', dive: 'sink', submerge: 'sink', surface: 'rise', 'close your eyes': 'close', 'open your mouth': 'open', 'swim away': 'go', howl: 'sing', 'run off': 'go', 'lead river': 'lead geru', 'lead stair': 'lead geru', 'lead columns': 'lead hall', 'lead medjat': 'lead hall', 'lead temple of khonsu': 'lead khonsu', 'lead southern gates': 'lead south', 'lead great gate': 'lead gate', 'lead sacred lake': 'lead lake' };
 const tidy = (s, n) => { const t = String(s || '').replace(/<<[\s\S]*?>>/g, ' ').replace(/[\u0000-\u001f]+/g, ' ').replace(/^\s*["“”'*_]+|["“”*_]+\s*$/g, '').replace(/\s+/g, ' ').trim(); if (t.length <= n) return t; const cut = t.slice(0, n), end = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('? '), cut.lastIndexOf('! ')); return end > n * 0.4 ? cut.slice(0, end + 1) : `${cut.slice(0, cut.lastIndexOf(' ')).replace(/[,;:]$/, '')}…`; };
-const SAY = { nedjem: 150, ashat: 90, medjat: 460, geru: 90, seshem: 200 };
+const SAY = { nedjem: 150, ashat: 90, medjat: 460, geru: 90, seshem: 200, remet: 330 };
 /** Her answer, read: { say, acts, shapes, keep, means }, or { plain } when the play stops, or null when there is nothing of hers in it. Forgiving: a model that
  *  forgets the lines and only talks is taken to have said it. Shapes are names, or lines that were safe to fly. */
 export function readGod(id, text) {

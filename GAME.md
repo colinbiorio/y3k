@@ -302,7 +302,24 @@ own ai. but i want them to be realistic though -- like it should have to follow 
   engineer's.
 - **How to look:** `test/build.test.mjs` for the laws. `Y3K.game.make({ build })` in a page stands one up without a mind.
 
-#### What turns, bends and burns (25 December 2026)
+#### Changed, not built again (25 December 2026)
+
+A thing that stands can be asked to be otherwise. Building it anew lost its place, its water and whatever its maker had not
+thought to repeat, so a change is a small answer of its own.
+
+- **Its AI is shown the design** (`there.mjs` plans): the thing they stand on, the last one built or changed, the nearest; two
+  at most, within 60 m, 72 pieces between them. It is the design as it is now, legs cut to the slope and snapped pieces and all,
+  written as a maker writes it (`writeBuild`), a number before each line and a row of the same piece in one line.
+- **It writes only what is different**: `<<change: its name`, then "11: a new line", "8-10: gone", and lines with no number to
+  add. `readChange` reads it, `buildFrom` believes only what the lists allow, `changed` makes the new design.
+- **`T.alter` sets it up where it was**, at its heading, whole and upright. A boat keeps its way. A piece that was not touched
+  keeps its fire. New legs reach the ground on a slope. What is fixed only to a turning part turns with it, though nobody said
+  so (six new sails on a mill). Where a new piece would go into something else that stands there, nothing is changed.
+- **Tried** with a real Claude, eight asks: all eight changed what stood there, and stood or floated after.
+- `test/build-change.test.mjs`; `Y3K.game.make({ change })` in a page does it without a mind.
+- **Left:** a change is not undone by a word yet, and people or animals aboard are not asked to step aside.
+
+### What turns, bends and burns (25 December 2026)
 
 - **What turns** (`things/hinge.js`): a wheel about its own line; a door, a seesaw, a mill's sails about a line its AI names
   ("turning about y at x y z"). A greased bearing drags a little. A cart rolls down a slope and slows on the flat.
@@ -2516,8 +2533,31 @@ a known planet. `where to` lists the nearest and finds the rest by name, and a s
   has its own pull, air and light: blue air and a sea to swim in, sand, snow, a bright cloud the star is never seen through, orange
   haze, lava in the cracks of black rock. Its planets and moons hang in the sky where they are, a giant's rings too. What is built
   there weighs what it would, and nothing burns. The server keeps only the day a country was first lit.
-- **Not yet**: nobody can name these worlds (a name is words a stranger reads). No life, weather, rivers or clouds are on them; the
+- **Not yet**: nobody can name these worlds (a name is words a stranger reads). No weather, rivers or clouds are on them; the
   lava does not burn.
+
+### What a world has of its own (25 December 2026, `src/game/stars/own.mjs`, `own-art.js`)
+
+So that first light on a world is a discovery: nearly every world with seas, and two in three of the others, have one thing that few
+others have, and every system with ground has at least one such world.
+
+- **Alive**: `leaves` (forests), `lamps`, `drift` (bells in the air), `under` (light beneath the ice). **Not alive**: `crystal`, `arch`,
+  `columns`, `blades` (of ice), `plume`.
+- **What is made up, and what follows.** Nobody knows of life round any star, so all of that is this universe's own, its AI is told to
+  say so, and a world that astronomers have measured never has any. What it is like follows from the place: taller where the pull is
+  less; nearly black leaves round a cool red star, pale ones round a hot one; crowns that face their star, so that where it never
+  moves a whole country leans one way; drifters only where the air is as heavy as the Earth's or more. The rest really forms so: lava that
+  cools slowly cracks into six-sided columns, a high sun cuts ice into blades that lean to it, and moons kneaded by a giant blow
+  vapour, each grain of which falls back on its own arc.
+- **The word is kept, the things are not.** The server puts one word on a new world's page (`own`); where each piece stands is
+  worked out from its place on the globe, the same for everyone. A page kept before this has no such word, and that world is as it was.
+- **Among them**: one walks round the trunks, climbs the columns and passes under the arches. Lamps lean away and brighten as one
+  comes near, tall crowns draw in, and by night leaves shut and glow at their edges.
+- **Room to arrive**: one is never set down inside a blade or a trunk, and a ship that sets down slowly clears the place under it for as
+  long as somebody stays about; one that flies past, or through an arch, moves nothing.
+- **From the ship** the list and the line on coming to a world give a hint ("a glitter on its ground"), never the thing itself.
+- Measured on the M2 Air, the Mac busy with other work: 16.6 to 21 ms a frame; at phone size some 20.
+- Not yet: they make no sound, nothing walks or feeds, and nothing of it shows on the face seen from space.
 
 ## What is next
 

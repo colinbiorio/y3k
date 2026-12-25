@@ -10,6 +10,39 @@ top, and move "(latest)" to it.*
   small one could land ahead of a large one picked before it. Now that a message's pictures are drawn in your own words
   that order is seen: each joins before any picked after it, however long it took to read. The page only: no update of
   y3kode is needed. Test: `test/kode-drop.test.mjs`.
+- **2026-12-25** — **Nothing holds a picture while its AI performs** (`src/holo-code.mjs`, `src/holo-work.mjs`,
+  `src/holo-worker.js`, `src/sound-ready.js`; `test/holo-code.test.mjs`). In a flow, and in the show in the game's sky, a picture was
+  now and then held for a twentieth of a second to most of a second. Four causes, found by recording what the page and the card did in
+  each long picture, and each mended where it was. (1) Every scene was a program of its own, and a card holds the page at the first use
+  of a program, for longer the longer it is: a scene is now read as data, by one program that is made ready once. A scene too long for
+  it (over 200 steps; the longest of 549 that real Claudes wrote had 92) is still a program of its own. (2) What is worked out about a
+  scene before it is shown is done in a worker, and on the page only where there is none. (3) Chromium holds the page while it opens the
+  speakers for the first time: they are opened by a silent, muted sound at the first press, and a film begins without waiting for them.
+  (4) The game asked every new program for its errors, which waits for it, and the show's motes were made for the wrong scene and made
+  again in the first picture. On an M2 Air, in 30 to 45 seconds of scenes never drawn before: at home the longest wait went from 749 ms
+  to 50 (a quiet moment); with the processor slowed to a quarter, waits over 50 ms went from ten to three. In the game (the Mac busy) one
+  of about 0.2 s is left at the very start, and after it the longest was 40 ms in the last run. Not measured on a real phone.
+- **2026-12-25** — **The door opens a little sooner** (`src/doorstep.js`, `index.html`). The sign-in card waited for the 44 KB feel engine,
+  which it does not use. It comes in with the rest of the house now. Measured on this computer as a slow phone on slow 4G, old and new in turn:
+  about 2.6 s to 2.4 s; the rest of the site arrives when it did. Test: `test/doorstep.test.mjs`.
+- **2026-12-25** — **The map names another world's ground for what it is** (`src/game/menu.js`). The card for where one last stood
+  called the Moon's ground, and any other world's, "the wild ground of the Earth". Test: `test/game.test.mjs`.
+- **2026-12-25** — **Worlds of other stars with something of their own** (`src/game/stars/own.mjs`, `own-art.js`; GAME.md "What a world has of
+  its own"). Most worlds that form from now on have one thing that few others have: forests whose crowns turn to their star and shut at
+  night, meadows of living lamps, bells that drift in heavy air, light that runs under ice, crystals taller than a person, arches of
+  stone, six-sided columns to climb, blades of ice, plumes. From the ship there is only a hint of it. What is alive is made up, and
+  said to be: never on a world that astronomers have measured. The person's AI is told what they stand among. A world somebody
+  had already reached stays as it was. Test: `test/stars.test.mjs`.
+- **2026-12-25** — **What stands is changed by asking** (`src/build.mjs` writeBuild, readChange, changed; `things/things.js` alter;
+  GAME.md "Changed, not built again"). "Make the mast taller", "put a cabin on the raft", "add some windows": the person's AI is shown the
+  design of what is near as it stands, each line numbered, and writes only what is to be different. The thing stays where it is, a boat
+  keeps its way, a fire that was not touched burns on, and what had fallen or broken is whole again and upright. Tests:
+  `test/build-change.test.mjs`.
+- **2026-12-25** — **The ancient city is at work: Remet, a sixth god, who is all of its people** (`src/game/city/remet*.js`, `hearth.js`, `src/gods.mjs`;
+  CITY.md "Remet's day"). Some two dozen men and women sell, grind, bake, carry, fish and cook, from day through sunset to lamplight, and they are one mind: whoever is spoken
+  to, the same one answers and remembers. What is thrown at one is caught, and all of them stop and look; whoever goes on is stood round. Cooking fires light the walls by them and
+  smoke. Also: on a computer that finds the city heavy, the plainer city no longer replaces it while one of the gods is answering, and whoever is there stays where they stood
+  (`view.js` `plain`). Tests: `test/city.test.mjs`, `test/gods.test.mjs`.
 - **2026-12-25** — **The show in the sky stays in sight** (`styles.css`). The page steps back a few seconds into a flow, and in the game
   it stepped the game back too: the picture went, and the still orb behind it was all that was left. The game's own picture hangs on the
   page itself, not in the home panel. Test: `test/drones.test.mjs`.

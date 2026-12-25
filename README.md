@@ -44,6 +44,8 @@ of its own, hosted by their account. The rails around the room are its places.
   the world round it changes while it plays: sky, sun, sea, weather, lightning
   (`around`, `placeRound` in `src/place.mjs`), all put back after. How it was watched is
   told to the AI that made it, once, with the person's next line.
+  A scene is read as data by one program (`src/holo-code.mjs`) and worked out in a worker (`src/holo-work.mjs`), so a new one
+  holds no picture; a new word in the language needs its line in both `src/holo.mjs` and `src/holo-code.mjs`.
   Before a bright sky each mote looks at how bright it is behind itself, and stands out from it (`behind` in `src/place-stage.js`).
 - **The flow** (`flow.mjs`, `src/holo-flow.js`) — `/flow`: a performance with no
   end. While one scene plays the next few are written, and what the person says is

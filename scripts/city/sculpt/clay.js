@@ -153,8 +153,8 @@ export function fewer(P0, F0, want, { care = null, colours = null, colourCare = 
     gone[b] = 1; stamp[a]++; for (const f of faces[b]) { if (!alive[f]) continue; const t = [F[3 * f], F[3 * f + 1], F[3 * f + 2]]; if (t.includes(a)) { alive[f] = 0; left--; } else { for (let k = 0; k < 3; k++) if (F[3 * f + k] === b) F[3 * f + k] = a; faces[a].push(f); } } faces[a] = faces[a].filter((f) => alive[f]); faces[b] = [];
     for (const v of round(a)) push(a, v);
   }
-  const to = new Int32Array(nv).fill(-1), OP = [], OF = []; for (let f = 0; f < nf; f++) if (alive[f]) for (let k = 0; k < 3; k++) { const v = F[3 * f + k]; if (to[v] < 0) { to[v] = OP.length / 3; OP.push(P[3 * v], P[3 * v + 1], P[3 * v + 2]); } OF.push(to[v]); }
-  return { P: Float64Array.from(OP), F: OF };
+  const to = new Int32Array(nv).fill(-1), OP = [], OF = [], from = []; for (let f = 0; f < nf; f++) if (alive[f]) for (let k = 0; k < 3; k++) { const v = F[3 * f + k]; if (to[v] < 0) { to[v] = OP.length / 3; from.push(v); OP.push(P[3 * v], P[3 * v + 1], P[3 * v + 2]); } OF.push(to[v]); }
+  return { P: Float64Array.from(OP), F: OF, from };
 }
 
 // ---- kept small: one file (src/game/city/pack.js tells how; figure.js reads it)
