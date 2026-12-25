@@ -5,7 +5,15 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **Weather worth a roof, and birds in the trees** (`src/game/weather.js`, `things/rain.js`, `weather-art.js`; GAME.md "The weather").
+- **2026-12-25** (latest) — **Your own pictures are drawn in your own words in kode** (y3kode 0.3.65). A picture put in a message
+  was a count ("2 images"), and not even that once the conversation was opened again. The engine now keeps the first
+  eight pictures of a message as it keeps one the coder shows (the same folder and bounds, and only a page of the
+  account the conversation belongs to is given one), and the page draws them small where they were said. A press opens
+  one large. Those past the eighth are counted, and one that is no longer kept is said in words. Pictures are also asked
+  for when they come near what is seen, the coder's shown ones too, and not all at once when a conversation opens.
+  Nothing leaves the computer. It needs "update y3kode". `y3k-code/show.mjs`, `y3k-code/engine.mjs`,
+  `src/code/render/items.js`, `src/code/code-view.js`; `test/code-show.test.mjs`, `test/code-client.test.mjs`.
+- **2026-12-25** — **Weather worth a roof, and birds in the trees** (`src/game/weather.js`, `things/rain.js`, `weather-art.js`; GAME.md "The weather").
   Cloud, wind, rain and snow come and go on the island and the open Earth, and its AI can bring some when asked. Rain puts out a fire in the open,
   runs off a roof and fills what holds water, by the litre. Animals come in out of it. A storm comes only when somebody asks for one, and
   leans on what is built: what stands thin and alone may fall. Birds settle in the trees. Tests: `test/weather.test.mjs`.
