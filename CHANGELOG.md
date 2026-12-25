@@ -11,6 +11,23 @@ top, and move "(latest)" to it.*
   was never asked for. Now the ask goes out when any conversation it continues carried the memory, so a long
   conversation under keep going has its journal and checklist again after the next restart. The switch in the coding
   tools drawer still decides. Needs "update y3kode". Tests: `test/code-self-engine.test.mjs`.
+- **2026-12-25** — **The moment of first light** (`src/game/stars/dawn.mjs`; GAME.md). Whoever comes to a star before anybody else now
+  arrives in the dark, behind its first world. The light finds its worlds one after another, the near ones first, each with a soft note, and then the
+  star rises as the ship is carried round to the day. A hand on the stick takes the ship at any time. A star says the day it was first lit; which
+  ones were lit from this browser is kept in this browser. Also mended: a line of the ship's words could stay on the screen after its time. Not tried on a
+  real phone. Test: `test/dawn.test.mjs`.
+- **2026-12-25** — **A home you can live in** (`src/game/things/home.js`, `room-light.js`; GAME.md "A home").
+  Ask your AI for a home and its door opens and shuts by the board key, you can lie on the bed and sit on the chair, and what you carry is set down
+  on a shelf. A room is as light as its windows and door let it be; lamps and the hearth light it at night. Your AI chooses a place of its own there
+  and goes to it when you are home. On a slope, steps lead up to the door. The view from behind you no longer goes out through the wall of what you
+  stand in. A wax candle now burns with a small flame. A hearth in a house no longer has it told as burning. Not tried on a phone.
+  Test: `test/home.test.mjs`.
+- **2026-12-25** — **Just ask** (`src/begin.mjs`; `test/begin.test.mjs`). A performance with no end, a duet, being seen, the mirror and the last performance again
+  each began with a typed command that nobody would guess. Now a presence knows what it can begin, and begins it from ordinary words: "dance for me", "can you see me?",
+  "play that again" (`<<begin: flow>>` in its reply). What the person's own words asked for starts. What it thought of by itself is a small card with two buttons, which goes away
+  alone and, once put away, is not followed by another. The page decides which it is, not the reply, since a reply can be moved by a page it has read. Whatever spends more
+  of a plan or opens a camera goes through the same sheet as before. The first time music is played here, once and never again, a card says that it could dance to it; no
+  mind is asked for that. "Stop" ends a performance. The typed commands still work.
 - **2026-12-25** — **"Take me somewhere beautiful"** (`src/show.mjs`, `src/game/space/lead.mjs`; GAME.md "It is your guide"). Asked in the
   game, a person's own AI chooses a place for them, says why, and the ship flies there by itself with both aboard: Mount Fuji, a fjord, the Earth over
   the edge of the Moon, Saturn's night side, the Orion Nebula, twenty-two in all, and any planet or large moon by name. What it wants to have said on
