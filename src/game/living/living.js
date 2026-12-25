@@ -1,0 +1,71 @@
+// living.js — WHAT LIVES IN A PLACE (../../live.mjs): the plants somebody's AI has sown here and the creatures it has brought to
+// life, each by its own laws (plant.js, beast.js), with the ground, the light, the water and the air of the place. Plain data in,
+// plain data out; living-art.js draws it.
+import { cleanLive } from '../../live.mjs';
+import { ray } from '../things/hull.js';
+import { age, fitted, grown, howPlant, look, sow, suits } from './plant.js';
+
+export const MOST = 24, REACH = 34;            // of them in a place (a field is one); m it looks for ground that suits it
+const TAU = Math.PI * 2, CLEAR = { glass: 0.88, ice: 0.7 };
+// the ways to look for the sky from a leaf: straight up, and round it
+const UPS = [[0, 1, 0], ...Array.from({ length: 5 }, (_, i) => [Math.cos(i * TAU / 5) * 0.5, 0.866, Math.sin(i * TAU / 5) * 0.5]), ...Array.from({ length: 5 }, (_, i) => [Math.cos(i * TAU / 5 + 0.6) * 0.87, 0.5, Math.sin(i * TAU / 5 + 0.6) * 0.87])];
+const ROUND = Array.from({ length: 8 }, (_, i) => [Math.cos(i * TAU / 8 + 0.2) * 0.98, 0.2, Math.sin(i * TAU / 8 + 0.2) * 0.98]);
+
+/** `floor`, `sea`, `here` { g, air }: as things.js has them. `ground(x, z)`: { is, warm, wet, deep }. `things`: () → what is built here. `bed`: no soil of its own (the void): what is sown brings a bed of earth */
+export function createLiving({ site = 'void', floor = () => 0, sea = null, here = {}, ground = null, things = () => null, trunks = null, bed = false, kept = null } = {}) {
+  const T = { site, list: [], bed, events: [] }; let next = 1;
+  const bodies = () => things()?.physics.bodies || [], g = here.g ?? 9.81, air = here.air ?? 1.225;
+  const steep = (x, z) => Math.hypot(floor(x + 0.6, z) - floor(x - 0.6, z), floor(x, z + 0.6) - floor(x, z - 0.6)) / 1.2;
+  function soil(x, z) { if (bed) return { is: 'soil', warm: 20, wet: 0.8 }; const y = floor(x, z); if (sea !== null && y < sea - 0.03) return { is: 'sea', warm: 18, wet: 1, ...(ground?.(x, z) || {}), is: 'sea', deep: sea - y }; const o = { is: 'soil', warm: 20, wet: 0.7, ...(ground?.(x, z) || {}) }; if (o.is === 'soil' && steep(x, z) > 0.95) o.is = 'rock'; return o; }
+  // what a line from a point meets of what is built: 0 where something solid stops it, less than 1 through glass
+  function through(p, way, far = 40) { let k = 1; for (const b of bodies()) { const dx = b.p[0] - p[0], dy = b.p[1] - p[1], dz = b.p[2] - p[2], t = dx * way[0] + dy * way[1] + dz * way[2]; if (t < -b.r || dx * dx + dy * dy + dz * dz - t * t > b.r * b.r) continue; for (let i = 0; i < b.at.length; i++) if (ray(b.at[i], p, way, far)) { k *= CLEAR[b.parts[i].of] ?? 0; if (!k) return 0; } } return k; }
+  const met = (p, way, far = 40) => { let d = Infinity; for (const b of bodies()) for (const o of b.at) { const h = ray(o, p, way, far); if (h && h.t < d) d = h.t; } return d; };
+  const W = T.W = {
+    floor, sea, g, air, ground: soil,
+    // the crowns of the trees over it take their share too
+    sky(x, y, z, me = null) { let n = 0; for (const w of UPS) n += through([x, y, z], w); n /= UPS.length; for (const L of T.list) if (L.kind === 'plant' && L !== me && L.d.branches && L.wilt < 0.7) { const h = L.d.stem.tall * grown(L), r = L.d.branches.long * grown(L); if (h > 1) for (const p of L.list) if (p.y + h * p.size * 0.7 > y && Math.hypot(p.x - x, p.z - z) < r * p.size * 0.8) n *= 0.6; } if (trunks) { let near = 0; for (const t of trunks(x, z)) if (Math.hypot(t.x - x, t.z - z) < 3) near++; n *= 0.88 ** Math.min(4, near); } return n; },
+    roof: (x, y, z) => met([x, y, z], [0, 1, 0]),
+    shut: (x, y, z) => bodies().length > 0 && [...UPS, ...ROUND].every((w) => met([x, y, z], w, 60) < 60),
+    free: (x, z) => !bodies().some((b) => b.at.some((o) => o.lo < floor(x, z) + 0.05 && Math.hypot(o.p[0] - x, o.p[2] - z) < o.r + 0.05 && ray(o, [x, floor(x, z) + 0.02 - 0.6, z], [0, 1, 0], 0.7))) && !(trunks && trunks(x, z).some((t) => Math.hypot(t.x - x, t.z - z) < (t.r || 0.3) + 0.25)),
+  };
+
+  /** life begins, before a body at `p` looking `yaw`: { did: 'up', t, m } or 'full', 'nowhere' */
+  T.grow = (raw, { p, yaw }) => {
+    const d = cleanLive(raw); if (!d) return { did: 'nothing' }; if (T.list.length >= MOST) return { did: 'full' };
+    return d.kind === 'plant' ? plant(d, p, yaw) : T.bear ? T.bear(d, p, yaw) : { did: 'nothing' };
+  };
+  function plant(d, p, yaw) {
+    // ahead of them first, clear of them by as much as it will be wide; then wherever near is the best for it
+    const wide = Math.max(d.many > 1 ? d.over : 0, d.branches ? d.branches.long * 0.5 : 0, d.leaves && !d.branches ? d.leaves.long * 0.35 : 0), away = 1.4 + Math.min(9, wide + (d.stem.tall > 3 ? 2 : 0)); let best = null;
+    const airless = air < 0.3;
+    for (let r = airless ? 0 : away; r < away + (bed ? 6 : REACH) && !(best && best.s > 0.85); r += airless ? 0.8 : 2) for (let k = 0; k < (r === away || r === 0 ? 1 : 14); k++) {
+      const a = yaw + Math.ceil(k / 2) * (k % 2 ? 1 : -1) * TAU / 14, x = p[0] + Math.sin(a) * r, z = p[2] + Math.cos(a) * r; if (!W.free(x, z) || Math.hypot(x - p[0], z - p[2]) < 0.6) continue; const y = floor(x, z); let s = suits(d, soil(x, z)) * (0.3 + 0.7 * Math.min(1, W.sky(x, y + 0.2, z) * 1.6)) * (steep(x, z) > 0.7 ? 0.7 : 1); if (airless) s = W.shut(x, y + 0.3, z) ? 1 : 0.01;
+      s -= r * 0.004; if (d.stem.tall > 1 && T.list.some((L) => L.kind === 'plant' && L.list.some((q) => Math.hypot(q.x - x, q.z - z) < Math.min(3, (d.stem.tall + L.d.stem.tall) * 0.12)))) s *= 0.3; if (!best || s > best.s) best = { x, z, y, s };
+    }
+    if (!best) return { did: 'full' };
+    const roof = W.roof(best.x, best.y + 0.05, best.z), f = fitted(d, W, roof), L = { id: next++, kind: 'plant', name: d.name, d: f, t: 0, grow: 0, x: best.x, z: best.z }; const under = airless && best.s > 0.5;
+    L.list = sow(f, W, { x: best.x, z: best.z, seed: L.id * 7 + 3, spread: under ? Math.min(f.over, 1) : f.over, free: (x, z) => W.free(x, z) && (!under || W.shut(x, floor(x, z) + 0.3, z)), any: airless }); if (!L.list.length) L.list = [{ x: best.x, y: best.y, z: best.z, turn: 0, size: 1, soil: suits(f, soil(best.x, best.z)), v: 1, open: 1, lag: 0 }];
+    if (airless) for (const q of L.list) q.soil = 1; look(L, W); T.list.push(L); return { did: 'up', t: L, m: Math.round(Math.hypot(best.x - p[0], best.z - p[2])), poor: L.good < 0.3, noair: L.noair, low: roof < d.stem.tall };
+  }
+  T.step = (dt, person = null, hour = {}) => { if (dt <= 0) return; T.list = T.list.filter((L) => (L.kind === 'plant' ? age(L, dt, W) : T.live(L, dt, person, hour))); };
+  T.live = () => true;
+  T.how = (L) => (L.kind === 'plant' ? howPlant(L) : T.howBeast(L));
+  T.remove = (L) => { T.list = T.list.filter((x) => x !== L); };
+  T.at = (id) => T.list.find((t) => t.id === id);
+  T.named = (name) => { const w = String(name || '').toLowerCase().replace(/^(the|a|an|my|our|your)\s+/, '').trim(); return (w && [...T.list].reverse().find((t) => t.name.toLowerCase().includes(w) || w.split(' ').some((x) => x.length > 3 && t.name.toLowerCase().includes(x)))) || null; };
+  const whereOf = (L) => (L.kind === 'plant' ? L.list[0] : { x: L.list[0].p[0], z: L.list[0].p[2] });
+  T.tell = (p) => T.list.map((L) => { const a = L.list.reduce((m, q) => Math.min(m, q.p ? Math.hypot(q.p[0] - p[0], q.p[2] - p[2]) : Math.hypot(q.x - p[0], q.z - p[2])), Infinity); return { id: L.id, name: L.name, kind: L.kind, how: T.how(L), many: L.list.length, m: Math.round(a), ...(L.kind === 'plant' ? { tall: Math.round(L.d.stem.tall * grown(L) * 100) / 100 } : { kg: L.laws.kg }) }; }).sort((a, b) => a.m - b.m);
+  /** a trunk is walked round, not through */
+  T.solve = (s) => { for (const L of T.list) if (L.kind === 'plant' && L.d.stem.many === 1 && L.d.stem.tall > 1.2) { const r = L.d.stem.r * grown(L); if (r < 0.02) continue; for (const q of L.list) { const dx = s.p[0] - q.x, dz = s.p[2] - q.z, l = Math.hypot(dx, dz), k = r * q.size + 0.28; if (l < k && s.p[1] < q.y + L.d.stem.tall * grown(L) && s.p[1] > q.y - 1) { const u = l > 1e-4 ? [dx / l, dz / l] : [1, 0]; s.p[0] = q.x + u[0] * k; s.p[2] = q.z + u[1] * k; } } } };
+  T.shift = (dx, dz) => { for (const L of T.list) for (const q of L.list) if (q.p) { q.p[0] -= dx; q.p[2] -= dz; for (const f of q.feet || []) { f.at[0] -= dx; f.at[2] -= dz; } if (q.to) { q.to[0] -= dx; q.to[2] -= dz; } q.home[0] -= dx; q.home[1] -= dz; } else { q.x -= dx; q.z -= dz; } };
+  const r3 = (v) => Math.round(v * 1e3) / 1e3;
+  T.keep = () => T.list.map((L) => ({ d: { kind: L.kind, name: L.name, ...L.d }, t: Math.round(L.t), at: L.list.map((q) => (q.p ? [r3(q.p[0]), r3(q.p[1]), r3(q.p[2]), r3(q.yaw)] : [r3(q.x), r3(q.z), r3(q.turn), r3(q.size)])), ...(L.kind === 'plant' ? { grow: Math.round(L.grow), gen: L.gen || 0 } : {}) }));
+  function back(k) {
+    const d = cleanLive(k?.d); if (!d || !Array.isArray(k.at) || !k.at.length || !k.at.every((a) => Array.isArray(a) && a.length === 4 && a.every(Number.isFinite))) return; const t = Number.isFinite(k.t) ? Math.max(0, k.t) : 0;
+    if (d.kind === 'animal') { T.wake?.(d, k.at.slice(0, 8), t); return; }
+    const L = { id: next++, kind: 'plant', name: d.name, d, t, grow: Math.max(0, +k.grow || 0), gen: Math.max(0, Math.round(+k.gen) || 0) }; L.list = k.at.slice(0, d.many).map(([x, z, turn, size]) => { const s = suits(d, soil(x, z)); return { x, y: floor(x, z), z, turn, size: Math.max(0.3, Math.min(1.5, size)), soil: air < 0.3 ? 1 : s, v: s, open: 1, lag: 0 }; }); T.list.push(L);
+  }
+  T.restore = (list) => { for (const k of (Array.isArray(list) ? list : []).slice(0, MOST)) back(k); };
+  if (kept) T.restore(kept);
+  return T;
+}
