@@ -77,6 +77,7 @@ import { mendAsk, PLACE_HINT, placeAsk, placeSystem, standsIn } from './places.m
 import { PLACE_MAX_TEXT, placeWhole, readPlace } from './src/place.mjs';
 import { FIRST_PLACES } from './src/first-places.mjs';
 import { GOD_IDS, GOD_SAY_MAX, godAsk, godSystem, NOTES_MAX, PAST_MAX, readGod } from './src/gods.mjs';
+import { LETTER_MAX } from './src/word-between.mjs';
 import { HOLO_MAX_TEXT, holoWhole, publicHolo, moveName, readLiving, readHolo, readMoves } from './src/holo.mjs';
 import { FIRST_MOVES } from './src/holo-moves.mjs';
 import { MOMENTS, readQuiet } from './src/quiet-life.mjs';
@@ -6018,7 +6019,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       if (forAnother(req, b?.as)) return json(409, RELOAD);
       if (!GOD_IDS.includes(b?.god)) return json(400, { error: 'there is no such god here' });
       const line = (v, n) => dataSafe(typeof v === 'string' ? v : '').replace(/\s+/g, ' ').trim().slice(0, n), rows = (v, n) => (Array.isArray(v) ? v.slice(-n) : []);
-      const why = b.why === 'back' || b.why === 'struck' ? b.why : 'said', say = line(b.say, GOD_SAY_MAX);
+      const why = b.why === 'back' || b.why === 'struck' || (b.why === 'letter' && b.letter?.text) ? b.why : 'said', say = line(b.say, GOD_SAY_MAX);
       if (why === 'said' && !say) return json(400, { error: 'nothing was said' });
       const own = lifeBrain(user, b);
       if (!own) return json(200, { available: false, why: 'none' });
@@ -6028,6 +6029,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       try {
         const ask = godAsk(b.god, { host: user.username, say, why, place: line(b.place, 12), year: /^\d{1,4} (BC|AD)$/.test(b.year) ? b.year : '', light: line(b.light, 40), done: rows(b.done, 24), seen: rows(b.seen, 6), sky: rows(b.sky, 9),
           past: rows(b.past, PAST_MAX).map((p) => ({ you: line(p?.you, GOD_SAY_MAX), her: line(p?.her, 460) })).filter((p) => p.her), notes: rows(b.notes, NOTES_MAX).map((n) => line(n, 160)).filter(Boolean),
+          letter: why === 'letter' ? { from: line(b.letter.from, 12), text: line(b.letter.text, LETTER_MAX), opened: b.letter.opened === true } : null, out: rows(b.out, 3).map((l) => ({ to: line(l?.to, 12), text: line(l?.text, LETTER_MAX), there: l?.there === true })), met: rows(b.met, 12), waiting: rows(b.waiting, 3),
           visits: b.visits, last: Number(b.last) || 0, still: b.still, companion: b.beside === true ? line(presences.presenceOfOwner(user.id)?.name, 40) : '' });
         const out = await own.p.chat(own.key, own.model, [{ role: 'user', content: ask }], null, false,
           { system: godSystem(b.god), raw: true, effort: 'low', source: sourceOf(req), holds: bodyHeld(req) }).catch(thrownOut);
