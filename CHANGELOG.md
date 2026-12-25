@@ -5,7 +5,20 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **A folder of many projects is described to kode's coder at the start** (y3kode 0.3.59;
+- **2026-12-25** (latest) — **What a busy computer showed in kode** (y3kode 0.3.61; `y3k-code/engine.mjs` found, rowsToShow;
+  `proc.mjs` versionOf). **"Not installed", when it was:** Claude Code is asked its version as y3kode starts, and one that
+  took over ten seconds was taken for missing until somebody pressed refresh, its conversations and the room's thinking
+  refused with it. Slow is not missing now, and a no is asked again before it is said. **Files that had not changed:** after a
+  conversation's first edit every later turn was said to have changed files, the first six of the whole conversation, and
+  that went into the presence's memory of it. A turn names its own now. **More of a long conversation:** opened again, it is
+  the last 5,000 rows of its file, and half of those could be bookkeeping a later row had replaced. Those are passed over:
+  one long conversation shows 101 of the person's messages where it showed 18.
+- **2026-12-25** — **Tests that failed only on a busy machine** (`test/fakes/rows.mjs`). `code-hands-engine` needed
+  a second try three times in one night, and a second try costs a landing its whole run. A test reads a stand-in's log while
+  the stand-in is still writing it, and sometimes got half a line. Eighteen test files read only the lines that have ended
+  now. That file's two minutes are for each check, not for all of it, and `outward` waits 30 s for its card, not 8. What a
+  test asks for is the same; nothing in y3kode changed.
+- **2026-12-24** — **A folder of many projects is described to kode's coder at the start** (y3kode 0.3.59;
   `y3k-code/workspace.mjs` projectsNote, `y3k-code/engine.mjs` systemFor). Asked which copy in a folder of 71 projects was
   worked on last, a real coder began with git status in every one and was still in that command seven minutes later. Now,
   in a folder that is no repository itself and holds four or more, its instructions say how many there are, which twelve

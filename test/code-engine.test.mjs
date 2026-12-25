@@ -19,9 +19,9 @@ import { lineDiff, editPreview, writePreview, parseUnified, countChanges } from 
 import { refusalFor, inspectFolder, browse, listFiles, findFiles, projectsIn, projectsNote, PROJECTS_SHOWN } from '../y3k-code/workspace.mjs';
 import { chooseAuth, checkKey, publicCatalog, authState, keyChoice, keyChosen, PROVIDERS } from '../y3k-code/providers.mjs';
 import { createConsentDesk, terminalConsent, fixedConsent, describe } from '../y3k-code/consent.mjs';
-import { createEngine, OPENS, ANSWERS, trackAsks } from '../y3k-code/engine.mjs';
+import { createEngine, OPENS, ANSWERS, trackAsks, rowsToShow } from '../y3k-code/engine.mjs';
 import { WAITING } from '../y3k-code/computer.mjs';
-import { childEnv } from '../y3k-code/proc.mjs';
+import { childEnv, versionOf } from '../y3k-code/proc.mjs';
 import { toolKind, riskOf, capOutput } from '../y3k-code/adapters/base.mjs';
 
 let passed = 0;
@@ -1140,6 +1140,49 @@ await aok('workspace.files: a trusted folder\'s file names, matched to what is t
   assert.ok(!all.some((f) => /node_modules|\.secrets/.test(f)), 'not the dependency tree, not dot-folders (no git here: the walk skips them)');
   assert.deepEqual((await engine.handle({ cmd: 'workspace.files', cwd: repo, q: 'src/c' })).files.slice(0, 2), ['src/code/', 'src/code/view.js']);
   assert.equal((await engine.handle({ cmd: 'workspace.files', cwd: repo, q: 'x'.repeat(201) })).ok, false, 'a long query is refused, not cut');
+});
+
+// A LONG CONVERSATION, OPENED AGAIN (0.3.61): what a later row replaced is passed over, and nothing else is
+await aok('a long conversation opens with more of itself: repeated lists, older limits and older progress are passed over; refusals, words and the last row stay', async () => {
+  const five = { kind: 'five_hour', utilization: 0.1 }, week = { kind: 'seven_day', utilization: 0.2 }, rows = [];
+  const add = (e) => rows.push({ seq: rows.length + 1, ...e });
+  add({ type: 'usage.limits', status: 'allowed', windows: [week] });
+  add({ type: 'usage.limits', status: 'rejected', windows: [five] });
+  for (let i = 0; i < 40; i++) {
+    add({ type: 'message.user', text: `line ${i}` }); add({ type: 'files.changed', paths: ['/w/a.js'] });
+    add({ type: 'usage.limits', status: 'allowed', windows: [five] }); add({ type: 'subagent.progress', taskId: 't', tokens: i });
+  }
+  add({ type: 'files.changed', paths: ['/w/a.js'] });
+  const kept = rowsToShow(rows), of = (t) => kept.filter((e) => e.type === t);
+  assert.equal(of('message.user').length, 40); assert.deepEqual(of('subagent.progress').map((e) => e.tokens), [39], 'the newest says it');
+  assert.deepEqual(of('files.changed').map((e) => e.seq), [4, rows.length], 'the first of a run, and the last row');
+  assert.deepEqual(of('usage.limits').map((e) => [e.status, e.windows[0].kind]), [['allowed', 'seven_day'], ['rejected', 'five_hour'], ['allowed', 'five_hour']], 'a window no later row names is kept');
+  assert.equal(rowsToShow(rows, 50).filter((e) => e.type === 'message.user').length, 40, 'they took the place of what was said');
+  const whole = [{ type: 'usage.limits', status: 'allowed', windows: [week] }, { type: 'usage.limits', status: null, windows: [] }, { type: 'message.user', text: 'x' }];
+  assert.deepEqual(rowsToShow(whole), whole.slice(1), 'a whole answer replaces all before it');
+  assert.deepEqual(rowsToShow([]), []);
+});
+
+// A TOOL THAT WAS SLOW, OR NOT THERE FOR A MOMENT (0.3.61)
+await aok('a tool slow to say its version is here, not "not installed"; one that was missing is looked for again before a no', async () => {
+  const slow = join(base, 'slow-tool'); writeFileSync(slow, '#!/bin/sh\nexec sleep 5\n', { mode: 0o755 });
+  const v = await versionOf(slow, { timeout: 200 });
+  assert.deepEqual([v.installed, v.slow, v.version], [true, true, null]);
+  assert.equal((await versionOf(join(base, 'no-such-tool'), { timeout: 200 })).installed, false);
+  // Claude Code in the middle of updating itself as y3kode starts, and there again a moment later
+  const late = join(base, 'late-claude.mjs');
+  const env = { ...process.env, CLAUDE_CONFIG_DIR: join(base, 'late-claude-home'), FAKE_CLAUDE_LOG: join(base, 'late-fake.log') };
+  const repo = join(base, 'late-repo'); mkdirSync(repo);
+  const engine = createEngine({ store: createStore(join(base, 'cfg-late')), consent: fixedConsent(true), env, bins: { claude: late } });
+  try {
+    assert.equal((await engine.detectAll()).find((p) => p.id === 'claude').installed, false);
+    assert.equal((await engine.handle({ cmd: 'workspace.open', path: repo })).ok, true);
+    const start = () => engine.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask' });
+    assert.equal((await start()).code, 'not-installed', 'still not there: said');
+    symlinkSync(join(dirname(fileURLToPath(import.meta.url)), 'fakes', 'claude.mjs'), late);
+    const r = await start(); assert.equal(r.ok, true, r.error);
+    await engine.handle({ cmd: 'session.stop', sid: r.sid });
+  } finally { engine.shutdown(); }
 });
 
 // A FOLDER OF MANY PROJECTS (0.3.59): more files than are kept, and none of the projects is lost for it

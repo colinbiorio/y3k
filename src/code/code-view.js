@@ -760,7 +760,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     let st = needsYou(S) ? 'waiting' : liveSessions(S).some((x) => x.state === 'running') ? 'running' : 'idle';
     if (e.type === 'turn.ended') {
       const x = S.sessions.get(e.sid);
-      if (e.status === 'success' && x?.changedThisTurn) st = 'done';
+      if (e.status === 'success' && x?.turnFiles?.size) st = 'done';
       else if (e.status === 'error') st = 'error';
     }
     if (st === lastReact || (st === 'idle' && lastReact === 'done')) return;

@@ -6,6 +6,7 @@
 // in an untrusted folder, the skip-everything mode is never passed, a parent
 // session's identity and other providers' keys never reach the child, and every
 // decision is recorded.
+import { rowsOf } from './fakes/rows.mjs';
 import assert from 'node:assert';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, statSync, existsSync, realpathSync, chmodSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -50,7 +51,7 @@ const waitFor = (pred, ms = 8000) => new Promise((resolve, reject) => {
   const t = setTimeout(() => { un(); reject(new Error('timed out waiting; last events: ' + events.slice(-6).map((e) => e.type).join(', '))); }, ms);
   const un = engine.subscribe((e) => { if (pred(e)) { clearTimeout(t); un(); resolve(e); } });
 });
-const fakeLog = () => (existsSync(LOG) ? readFileSync(LOG, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+const fakeLog = () => rowsOf(LOG);
 
 console.log('the command line:');
 
@@ -312,6 +313,9 @@ await ok('allowed: the edit happens, and its green/red diff comes back', async (
   const res = events.find((e) => e.type === 'tool.result' && e.callId === perm.callId);
   assert.deepEqual(res.diff[0].hunks[0].lines, [' hello', '-world', '+y3k']);
   assert.ok(events.some((e) => e.type === 'files.changed' && e.paths.some((p) => p.endsWith('hello.txt'))));
+  // (0.3.61) said by a step that changed one, and by no other
+  const said = events.map((e, i) => (e.type === 'files.changed' ? events.slice(0, i).findLast((x) => x.type === 'tool.result') : null)).filter(Boolean);
+  assert.ok(said.length && said.every((r) => r.diff?.length), 'a step with no edit said that files had changed');
   assert.ok(events.some((e) => e.type === 'permission.resolved' && e.requestId === perm.requestId && e.decision === 'allow'));
 });
 

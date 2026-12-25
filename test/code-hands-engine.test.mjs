@@ -8,6 +8,7 @@
 //   The model that answered: a thought says it (the reply's own, else the init line's, else the one that wrote the
 //   most); the effort asked for reaches Claude Code; the models heard keep their efforts and rapid.
 // Every outside thing is a stand-in (test/fakes/claude.mjs); no real browser is opened and no model is called.
+import { rowsOf } from './fakes/rows.mjs';
 import assert from 'node:assert';
 import { request } from 'node:http';
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, rmSync, statSync, readdirSync, symlinkSync, chmodSync, realpathSync } from 'node:fs';
@@ -33,7 +34,9 @@ import { spawnSync } from 'node:child_process';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const FAKE = join(ROOT, 'test', 'fakes', 'claude.mjs');
 let passed = 0;
-const ok = async (name, fn) => { await fn(); passed += 1; console.log('  ✓ ' + name); };
+// Two minutes for each check, not for the file: on a busy machine the whole of it took longer than that, hung nowhere.
+let watchdog = null;
+const ok = async (name, fn) => { await fn(); watchdog?.refresh(); passed += 1; console.log('  ✓ ' + name); };
 const line = (o) => JSON.stringify(o);
 // What the site's /api/code/self answers, as the page passes it on (as in code-self-engine).
 const SELF = (v = 'v1aaaaaa') => ({
@@ -977,8 +980,8 @@ const engine = createEngine({ store, consent, env, bins: { claude: FAKE, gh: FAK
 const pairing = createPairing({ load: store.tokens, save: store.setTokens });
 const http = createHttp({ engine, pairing });
 port = await http.listen(0);
-const watchdog = setTimeout(() => { console.error('watchdog'); process.exit(3); }, 120000);
-const logged = () => (existsSync(LOG) ? readFileSync(LOG, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+watchdog = setTimeout(() => { console.error('watchdog'); process.exit(3); }, 120000);
+const logged = () => rowsOf(LOG);
 const until = async (fn, what) => { for (let i = 0; i < 200; i++) { const v = fn(); if (v) return v; await new Promise((r) => setTimeout(r, 25)); } throw new Error('never: ' + what); };
 const thinkSpawn = () => logged().filter((x) => x.kind === 'spawn' && x.argv.includes('--system-prompt-file')).pop();
 // the coding sessions' spawns (not the thoughts'), and the lines each one was sent (by its process)
@@ -1115,7 +1118,7 @@ try {
     const log = join(base, 'where.log');
     const st = createStore(join(base, 'config-where'));
     st.setConfig({ signIn: true });
-    const spawns = () => (existsSync(log) ? readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter(isSessionSpawn) : []);
+    const spawns = () => rowsOf(log).filter(isSessionSpawn);
     const fileOf = async (r) => {
       const sp = await until(() => spawns().find((x) => x.argv.includes(r.providerSessionId)), `the spawn of ${r.sid}`);
       const at = sp.argv.indexOf('--append-system-prompt-file');
@@ -1165,7 +1168,7 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
     chmodSync(OLD, 0o755);
     const st = createStore(join(base, 'config-old'));
     st.setConfig({ signIn: true });
-    const all = () => (existsSync(log) ? readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+    const all = () => rowsOf(log);
     const up = (r) => until(() => all().find((x) => isSessionSpawn(x) && x.argv.includes(r.providerSessionId)), `the older client, up for ${r.sid}`);
     const sent = (needle) => all().filter((x) => x.kind === 'in' && x.msg?.type === 'user').map((x) => textOf(x.msg)).find((t) => t.includes(needle));
     const eng = createEngine({ store: st, consent: async () => true, env: { ...env, FAKE_CLAUDE_LOG: log, CLAUDE_CONFIG_DIR: join(base, 'claude-home-old') }, bins: { claude: OLD }, handsRoom: true, system: 'darwin' });
@@ -1218,7 +1221,7 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
     chmodSync(REFUSES, 0o755);
     const st = createStore(join(base, 'config-refuses'));
     st.setConfig({ signIn: true });
-    const tried = () => (existsSync(tries) ? readFileSync(tries, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+    const tried = () => rowsOf(tries);
     const eng = createEngine({ store: st, consent: async () => true, env: { ...env, FAKE_CLAUDE_LOG: log, CLAUDE_CONFIG_DIR: join(base, 'claude-home-refuses') }, bins: { claude: REFUSES }, handsRoom: true, system: 'darwin' });
     const heard = [];
     const un = eng.subscribe((e) => { if (e.type === 'notice' || e.type === 'session.ended') heard.push(e); });
@@ -1240,7 +1243,7 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
       assert.deepEqual(tried()[0].slice(-3), ['--strict-mcp-config', '--setting-sources', 'user']);
       assert.ok(!heard.some((e) => e.code === 'old-client'), 'it was taken for an option to do without');
       // nothing is held against this client: a kode conversation on it starts as ever, and never carried the option
-      const all = () => (existsSync(log) ? readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+      const all = () => rowsOf(log);
       const kode = await eng.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask', owner: OWNER });
       assert.equal(kode.ok, true, kode.error);
       const sp = await until(() => all().find((x) => isSessionSpawn(x) && x.argv.includes(kode.providerSessionId)), 'kode\'s conversation, up');
@@ -1262,7 +1265,7 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
     const log = join(base, 'norow.log');
     const st = createStore(join(base, 'config-norow'));
     st.setConfig({ signIn: true });
-    const all = () => (existsSync(log) ? readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+    const all = () => rowsOf(log);
     const eng = createEngine({ store: st, consent: async () => true, env: { ...env, FAKE_CLAUDE_LOG: log, CLAUDE_CONFIG_DIR: join(base, 'claude-home-norow') }, bins: { claude: FAKE }, handsRoom: true, system: 'darwin' });
     const idx = join(st.sessionsDir, 'index.jsonl');
     const heard = [];
@@ -1817,7 +1820,7 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
         assert.equal((await old.handle({ cmd: 'workspace.open', path: repo })).ok, true);
         const r = await old.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask' });
         assert.equal(r.ok, true, r.error);
-        const sp = await until(() => (existsSync(log) ? readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).find((x) => x.kind === 'spawn' && x.argv.includes(r.providerSessionId)) : null), 'its spawn');
+        const sp = await until(() => rowsOf(log).find((x) => x.kind === 'spawn' && x.argv.includes(r.providerSessionId)), 'its spawn');
         const { file, json } = settingsOf(sp);
         assert.deepEqual(json, denyRules(st.dir), version);
         assert.equal(json.hooks, undefined);
@@ -1895,7 +1898,7 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
     const log = join(base, 'shipped.log');
     const st = createStore(join(base, 'config-shipped'));
     st.setConfig({ signIn: true });
-    const spawns = () => (existsSync(log) ? readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter(isSessionSpawn) : []);
+    const spawns = () => rowsOf(log).filter(isSessionSpawn);
     const rows = () => { try { return readFileSync(join(st.sessionsDir, 'index.jsonl'), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch { return []; } };
     const mine = { ...env, FAKE_CLAUDE_LOG: log };
     // as it ships (nothing passed, or nothing at all): awake, though a setting and every variable say off
@@ -2040,7 +2043,7 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
       // and ready, the hands' start: its settings written, the sandbox in them
       const a = make(hands);
       assert.match((await a.start()).providerSessionId, /^[0-9a-f-]{36}$/);
-      const spawned = await until(() => (existsSync(log) ? readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).find((x) => x.kind === 'spawn') : null), 'the hands\' spawn');
+      const spawned = await until(() => rowsOf(log).find((x) => x.kind === 'spawn'), 'the hands\' spawn');
       const at = spawned.argv[spawned.argv.indexOf('--settings') + 1];
       assert.ok(at.startsWith(tmp + '/'), 'its settings, in the folder it was given');
       assert.equal(JSON.parse(readFileSync(at, 'utf8')).sandbox.enabled, true);
@@ -2054,7 +2057,7 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
     const log = join(base, 'linux.log');
     const st = createStore(join(base, 'config-linux'));
     st.setConfig({ signIn: true });
-    const spawns = () => (existsSync(log) ? readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter(isSessionSpawn) : []);
+    const spawns = () => rowsOf(log).filter(isSessionSpawn);
     const notices = [];
     for (const system of ['linux', 'win32']) {
       const other = createEngine({ store: st, consent, env: { ...env, FAKE_CLAUDE_LOG: log }, bins: { claude: FAKE }, handsRoom: true, system });
@@ -2199,8 +2202,8 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
     un();
   });
 
-  await ok('the engine is 0.3.59 (the hands\' part came with 0.3.27, their sandbox with 0.3.31, the folder\'s own setup left out with 0.3.32, and they woke with 0.3.33; keep going\'s step-down came with 0.3.34, their push with 0.3.35, komputer waits for the person with 0.3.36, and the waker\'s step with 0.3.37; komputer\'s stop takes its question back with 0.3.38; macOS may be asking, and a stop ends typing at a piece\'s edge, with 0.3.39; komputer\'s bar over the screen holds while a step is under way with 0.3.40; a stop on the computer ends the run it stopped with 0.3.41; the person\'s stop of every coding session holds with 0.3.42; komputer\'s window says macOS may be asking with 0.3.43), and its package says so', () => {
-    assert.equal(VERSION, '0.3.59');   // (the checklist's tool, 23 Dec 2026)
+  await ok('the engine is 0.3.61 (the hands\' part came with 0.3.27, their sandbox with 0.3.31, the folder\'s own setup left out with 0.3.32, and they woke with 0.3.33; keep going\'s step-down came with 0.3.34, their push with 0.3.35, komputer waits for the person with 0.3.36, and the waker\'s step with 0.3.37; komputer\'s stop takes its question back with 0.3.38; macOS may be asking, and a stop ends typing at a piece\'s edge, with 0.3.39; komputer\'s bar over the screen holds while a step is under way with 0.3.40; a stop on the computer ends the run it stopped with 0.3.41; the person\'s stop of every coding session holds with 0.3.42; komputer\'s window says macOS may be asking with 0.3.43), and its package says so', () => {
+    assert.equal(VERSION, '0.3.61');   // (the checklist's tool, 23 Dec 2026)
     assert.equal(JSON.parse(readFileSync(join(ROOT, 'y3k-code', 'package.json'), 'utf8')).version, VERSION);
   });
 } finally {
