@@ -15,7 +15,7 @@ let passed = 0; const ok = async (name, fn) => { await fn(); passed += 1; consol
 
 console.log('what each of them is told:');
 await ok('each is told who she is, that she is an AI and says so, that nobody can kill her, and what is known of the temple', () => {
-  assert.deepEqual(GOD_IDS, ['nedjem', 'ashat', 'medjat']);
+  assert.deepEqual(GOD_IDS, ['nedjem', 'ashat', 'medjat', 'geru']);
   for (const id of GOD_IDS) {
     const s = godSystem(id); assert.ok(s.startsWith(`You are ${godName(id)}`)); assert.ok(!/undefined|\$\{|NaN/.test(s), id);
     assert.match(s, /What you are: an AI, and a god of this place, both\. You cannot be killed\. If somebody asks whether you are real or an AI, say so truly/);
@@ -68,7 +68,7 @@ await ok('read back whole, whatever was in it, and no longer than she can be tol
   assert.equal(k.notes.length, NOTES_MAX); assert.equal(k.past.length, PAST_MAX); assert.equal(k.notes[0].length, 160); assert.equal(k.past[0].you.length, GOD_SAY_MAX);
 });
 await ok('where somebody stands has a word for everywhere', () => {
-  const seen = new Set(); for (let a = -400; a < 200; a += 7) for (let c = -90; c <= 90; c += 9) for (const y of [0, 12, 40]) { const p = placeOf(a, y, c); assert.ok(PLACE_IDS.includes(p), p); seen.add(p); } assert.equal(seen.size, PLACE_IDS.length);
+  const seen = new Set(); for (let a = -700; a < 280; a += 7) for (let c = -90; c <= 90; c += 9) for (const y of [0, 12, 40]) { const p = placeOf(a, y, c); assert.ok(PLACE_IDS.includes(p), p); seen.add(p); } assert.equal(seen.size, PLACE_IDS.length);
 });
 await ok('it leaves with the account', () => assert.match(read('src/brain.js'), /const ACCOUNT_KEYS = \[[\s\S]*?'y3k\.gods',[\s\S]*?\];/));
 
