@@ -1,7 +1,7 @@
 // holo-sound.test.mjs — what is heard with a hologram (24 Dec 2026; src/holo-sound.mjs).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { readSound, settled, soundText, notesIn, heldAt, levelAt, beatAt, beatIn, pitch, createHoloSound, STRUCK, HELD, WEATHER, SOUNDS_MAX } from '../src/holo-sound.mjs';
+import { readSound, settled, soundText, notesIn, heldAt, levelAt, beatAt, beatIn, pitch, createHoloSound, silentIn, tuneAt, tuneIn, lastsFor, homeward, STRUCK, HELD, WEATHER, SOUNDS_MAX } from '../src/holo-sound.mjs';
 import { readHolo, publicHolo, moteAt, rehearse, holoGlsl, touching, SENSES } from '../src/holo.mjs';
 import { colorOf, roomOf } from '../src/tags.mjs';
 import { composerSystem } from '../holograms.mjs';
@@ -33,6 +33,32 @@ ok('a scene\'s chords share it; one alone, and weather, go on for as long as it 
   assert.deepEqual(heldAt(s, 5), { u: 5, notes: [45, 48], dur: 3 }); assert.equal(heldAt(S('bell C5'), 1), null); assert.equal(heldAt(S('sea to 4'), 5), null);
   assert.equal(levelAt(S('sea swell loud'), 5, 10), 0.5); assert.equal(levelAt(S('sea fade loud'), 10, 10), 0);
 });
+ok('a tune: notes of any length, struck hard or barely, one slid into; whoever plays it, one at a time', () => {
+  const l = 'flute D4*1.5 F4*.5 ~A4*3 - G4? F4! every .5 soft', s = S(l), e = notesIn(s, 0, 3.9);
+  assert.deepEqual(s.steps, [[62], [65], [69], [], [67], [65]]); assert.deepEqual(e.map((x) => x.u), [0, 0.75, 1, 3, 3.5]); assert.deepEqual(e.map((x) => x.dur), [0.75, 0.25, 1.5, 0.5, 0.5]);
+  assert.equal(e[2].slide, 65); assert.ok(e[3].force < 1 && e[4].force > 1); assert.equal(notesIn(s, 4, 4.1)[0].notes[0], 62, 'and round again');
+  assert.deepEqual(heldAt(s, 2), { u: 2, notes: [69], dur: 0.5 }); assert.equal(heldAt(s, 2.7), null, 'a rest is a rest');
+  const cut = []; for (let a = 0; a < 9; a = +(a + 0.017).toFixed(6)) cut.push(...notesIn(s, a, Math.min(9, +(a + 0.017).toFixed(6)))); assert.deepEqual(cut.map((x) => x.u), notesIn(s, 0, 9).map((x) => x.u));
+  assert.deepEqual(readSound('pad C3 E3 | A2 C3').steps, [[48, 52], [45, 48]], 'chords are as they were'); assert.equal(readSound('pad C3 E3').lens, undefined); assert.deepEqual(readSound('strings C3+G3*4 A2*2').steps, [[48, 55], [45]]);
+  assert.deepEqual(readSound('drum x*2 - x? x!').steps, [[36], [], [36], [36]]); assert.ok(readSound('flute H4*2').odd); assert.equal(readSound('bell C4*0').lens[0], 0.125); assert.equal(readSound('bell C4*999').lens[0], 32);
+  assert.equal(S('flute C4*2 D4 E4', 8).every, 2, 'with no pace said, once through fills the scene');
+  for (const x of [l, 'keys C4 D4*2 E4? once slowing every .7', 'silence from 6 to 8', 'strings C3+G3*4 ~A2 every 1']) assert.deepEqual(S(soundText(S(x)).slice(6)), S(x));
+});
+ok('slowing, its last notes come later and later', () => {
+  const u = notesIn(S('keys C4 D4 E4 F4 G4 every .5 once slowing'), 0, 60).map((e) => e.u), gaps = u.slice(1).map((v, i) => v - u[i]); assert.equal(u.length, 5); assert.ok(gaps.every((g, i) => !i || g > gaps[i - 1])); });
+ok('silence: nothing begins in it, of the scene or of the film', () => {
+  const h = readHolo('sound bell C5 every 1 loud\nscene 9s\n  sound silence from 3 to 5\n  y += beat', { colorOf }); assert.deepEqual(h.odd, []);
+  assert.ok(silentIn(h, 0, 4, 4) && !silentIn(h, 0, 5, 5)); assert.equal(beatIn(h, 0, 4, 4), 0); assert.equal(beatIn(h, 0, 5, 5), 1); assert.deepEqual(notesIn(h.scenes[0].sounds[0], 0, 9), []); });
+ok('the body can be moved by the tune: how high it is, come to quickly and never jumped to', () => {
+  const s = S('flute C3*2 C6*2 -*2 every .5'); assert.equal(tuneAt(s, 0.5), 0); assert.ok(tuneAt(s, 1.02) < 0.4); assert.ok(tuneAt(s, 1.6) > 0.99); assert.ok(tuneAt(s, 2.6) > 0.99, 'a rest keeps the last');
+  let was = tuneAt(s, 0); for (let u = 0; u < 9; u += 0.004) { const v = tuneAt(s, u); assert.ok(v >= 0 && v <= 1 && Math.abs(v - was) < 0.1, `${u}`); was = v; }
+  const h = readHolo('scene 9s\n  sound pad C3 E3\n  sound flute C6*9 C6 every 1\n  y = 6*tune', { colorOf }); assert.deepEqual(h.odd, []); assert.equal(tuneIn(h, 0, 2, 2), 1); assert.equal(tuneIn({ scenes: [{ sounds: [] }], sounds: [] }, 0, 1, 1), 0);
+  assert.equal(moteAt(h.scenes[0].lines, {}, { id: 3, count: 100, t: 1, seconds: 9, at: { x: 0, y: 0, z: 0, part: 0, c: [1, 1, 1] }, sense: { tune: 0.5 } }).y, 3); assert.match(holoGlsl(h, {}), /gTune/); });
+ok('an ending is kept by its scene, is played once, and is over in eight seconds', () => {
+  const h = readHolo('scene 9s\n  ending keys F#4 E4*1.5 B3*4? every .7 slowing\n  ending sound pad E2 B2 E3 soft\n  ending kazoo C4\n  y += 1', { colorOf }), e = h.scenes[0].ending;
+  assert.equal(h.odd.length, 1); assert.equal(e.length, 2); assert.ok(e.every((s) => s.once)); assert.equal(h.scenes[0].sounds.length, 0, 'it is not heard before'); assert.ok(lastsFor(e) > 3 && lastsFor(e) <= 8);
+  const own = homeward('sound flute E4*1.5 G4 - B4*2 A4 E4*3 every .4 soft'); assert.deepEqual(own[0].steps, [[64], [67], [71], [64]], 'one that wrote none goes home on its own theme'); assert.ok(lastsFor(own) <= 8 && !readSound(soundText(own[0]).slice(6)).odd); assert.equal(homeward('pad C3'), null); assert.equal(homeward(''), null);
+  assert.equal(lastsFor(['bell ' + 'C4*32 '.repeat(60)].map((l) => S(l))), 8); assert.equal(readHolo('scene 9s\n  y += 1', { colorOf }).scenes[0].ending, undefined); });
 const TEXT = `hologram: One
 sound sea quiet
 sound choir C3 E3 swell   // the promise I made
