@@ -74,6 +74,10 @@ test/.tmp-world/
 .safety.json.tmp
 .worn.json
 .worn.json.tmp
+.common.json
+.common.json.tmp
+.told.json
+.told.json.tmp
 
 # the inheritance: a private record, and the marker that says it landed
 airden_*.json

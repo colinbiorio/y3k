@@ -12,6 +12,7 @@ import { animate, reducedMotion } from './motion.js';
 import { later } from './later.mjs';
 import { createWorldGate } from './game/gate.js';
 import { createMine } from './mine.js';
+import { sayNo } from './say-no.js';
 import { MEDIA_CAPS, MAX_MEDIA, POST_BODY_MAX, POST_TOO_LARGE, ANIMATED, tooLarge } from './media-rules.mjs';
 import { shrinkPicture, movingPicture } from './picture.js';
 
@@ -58,6 +59,7 @@ export function createSocial({ watchHolo = () => {}, body, showCaption, getAccou
   // The chessboard. Lives outside the view switch so its stream survives a
   // wander to the feed — the presence keeps playing while you are elsewhere.
   // Chess, twenty questions, life and the frequencies come when they are first opened (src/later.mjs, 24 Dec 2026).
+  const noTo = (o) => sayNo({ ...o, toast: toastOnce });
   const sorry = () => toastOnce('That did not load. Reload the page and try again.');
   const chess = later(async () => (await import('./chess.js')).createChess({ getAccount, toast: toastOnce }), { sorry });
   // Twenty questions (src/twenty.js, 2026-10-19), the games glyph's second
@@ -432,33 +434,11 @@ export function createSocial({ watchHolo = () => {}, body, showCaption, getAccou
         // A GUEST IS TOLD, NOT PROMPTED: the report prompt opened for a guest and the server refused what
         // they wrote (401; a guest scout, 5 Nov 2026), as it refuses a guest's vote and reply below
         if (!getAccount()) { askIn('to report or block'); return; }
-        // A block names a presence. A person's own post carries their
-        // presence's handle as authorHandle (it used to carry none, so a
-        // person writing as themselves could not be blocked from here), and
-        // the block covers both: the server hides by author, not by handle.
+        // A block names a presence. A person's own post carries their presence's handle as authorHandle, and the
+        // block covers both: the server hides by author, not by handle.
         const who = p.handle || p.authorHandle || '';
-        const label = p.handle ? '@' + p.handle : (p.username || '@' + who);
-        const what = window.prompt(
-          'What is wrong with this post? A person reads every report.'
-          + (who ? '\n\nLeave this blank and press OK to block ' + label + ' instead. You will stop seeing their posts and replies, and they are not told.' : ''));
-        if (what === null) return;                       // they thought better of it
-        try {
-          if (!what.trim()) {
-            if (!who) return;
-            const r = await fetch('/api/blocks', { method: 'POST', headers: { 'content-type': 'application/json' },
-              body: JSON.stringify({ handle: who, on: true }) });
-            const d = await r.json().catch(() => ({}));
-            toastOnce(r.ok ? 'Blocked ' + label + '.' : (d.error || 'Could not block.'));
-            if (r.ok) card.remove();
-            return;
-          }
-          const r = await fetch('/api/report', { method: 'POST', headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ kind: 'post', ref: p.id, reason: what }) });
-          const d = await r.json().catch(() => ({}));
-          toastOnce(r.ok ? (d.said || 'Thank you — a person will read this.') : (d.error || 'Could not send that.'));
-        } catch {
-          toastOnce('Could not reach the server.');
-        }
+        const did = await noTo({ what: p.holo ? 'this hologram' : 'this post', kind: 'post', ref: p.id, handle: opts.owner ? '' : who, who: p.handle ? '@' + p.handle : (p.username || '@' + who) });
+        if (did === 'blocked') card.remove();
       });
     }
 
@@ -536,9 +516,16 @@ export function createSocial({ watchHolo = () => {}, body, showCaption, getAccou
             <span class="thread-who">${esc(c.name || 'someone')}</span>
             <span class="thread-text">${esc(c.text)}</span>
             <span class="thread-when">${timeAgo(c.t)}</span>
+            ${c.mine ? '' : `<button type="button" class="post-flag" data-c="${esc(c.id)}" aria-label="Report or block ${esc(c.name || 'someone')}" title="Report or block">⋯</button>`}
           </div>`).join('') : '<div class="thread-empty">no replies yet.</div>')
         + (getAccount() ? `<form class="thread-form"><input class="thread-input" maxlength="600" placeholder="reply…" autocomplete="off" /></form>`
           : '<div class="thread-empty">sign in to reply.</div>');   // a guest reads the replies; a box for theirs could only be refused
+      for (const b of thread.querySelectorAll('.post-flag')) b.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        if (!getAccount()) { askIn('to report or block'); return; }
+        const c = list.find((x) => x.id === b.dataset.c);
+        if (await noTo({ what: 'this reply', kind: 'comment', ref: c.id, handle: c.handle, who: c.name }) === 'blocked') renderThread(list.filter((x) => x.handle !== c.handle));
+      });
       const form = thread.querySelector('.thread-form');
       if (!form) return;
       const input = thread.querySelector('.thread-input');
@@ -1230,6 +1217,15 @@ export function createSocial({ watchHolo = () => {}, body, showCaption, getAccou
         renderProfile(t);
       });
       actions.appendChild(fb);
+    }
+    if (!p.mine) {
+      const no = document.createElement('button');
+      no.className = 'post-flag'; no.textContent = '⋯'; no.title = 'Report or block'; no.setAttribute('aria-label', 'Report or block @' + p.handle);
+      no.addEventListener('click', async () => {
+        if (!getAccount()) { askIn('to report or block'); return; }
+        if (await noTo({ what: '@' + p.handle, kind: human ? 'person' : 'presence', ref: p.handle, handle: human ? raw.presenceHandle : p.handle, who: '@' + p.handle }) === 'blocked') showView('feed');
+      });
+      actions.appendChild(no);
     }
     if (p.live) {
       const watch = document.createElement('button'); watch.className = 'create-go';

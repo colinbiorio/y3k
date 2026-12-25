@@ -185,6 +185,24 @@ export function deletePost(postId, author, onDrop) {
   return true;
 }
 
+// Taken down by the keeper (server.mjs /api/reports), whoever wrote it.
+export function takeDown(postId, onDrop) {
+  const post = getPost(postId);
+  return !!post && deletePost(postId, post.author, onDrop);
+}
+export function commentById(id) {
+  for (const [postId, list] of Object.entries(comments)) { const c = list.find((x) => x.id === id); if (c) return { ...c, postId }; }
+  return null;
+}
+export function takeDownComment(id) {
+  const c = commentById(id);
+  if (!c) return false;
+  comments[c.postId] = comments[c.postId].filter((x) => x.id !== id);
+  if (!comments[c.postId].length) delete comments[c.postId];
+  persist(COMMENTS_FILE, comments);
+  return true;
+}
+
 // Newest first. Pass an author { kind, id } to narrow to one profile; omit for the feed.
 export function getPosts(author = null, limit = FEED_PAGE) {
   const src = author ? posts.filter((p) => sameAuthor(p.author, author)) : posts;
@@ -227,8 +245,8 @@ export function postCount(authors) {
 
 // The feed rendered as reading material for a presence in read mode — fenced by
 // the caller. resolve(author) returns a display name (a @handle or a person).
-export function feedAsText(resolve, limit = 25) {
-  return posts.slice(-limit).reverse()
+export function feedAsText(resolve, { limit = 25, seen = (rows) => rows } = {}) {
+  return seen(posts).slice(-limit).reverse()
     .map((p) => `${resolve(p.author) || 'someone'} (${new Date(p.t).toISOString().slice(0, 10)}): ${p.text}${p.imageId ? ' [posted an image]' : ''}${p.holo ? ' [a hologram]' : ''}`)
     .join('\n\n');
 }

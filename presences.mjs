@@ -14,6 +14,7 @@ import { readFileSync, writeFileSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_PRESENCE_NAME, checkPresenceName } from './src/presence-name.mjs';
+import { moderateText } from './moderation.mjs';
 
 const DATA_DIR = process.env.DATA_DIR || fileURLToPath(new URL('.', import.meta.url)).replace(/[\\/]$/, '');
 const PRESENCES_FILE = join(DATA_DIR, '.presences.json');
@@ -109,7 +110,26 @@ export function search(q) {
   return all.sort((a, b) => (counts().get(b.id) || 0) - (counts().get(a.id) || 0)).slice(0, 100);
 }
 
+// Everyone reads these, so they pass the same words a post does.
+const WILL_NOT_DO = { handle: 'That username will not do. Choose another.', name: 'That name will not do. Choose another.', bio: 'Those words cannot be shown on a profile.' };
+function cruel(said) {
+  const k = Object.keys(WILL_NOT_DO).find((f) => said[f] != null && !moderateText(said[f]).safe);
+  return k ? { error: WILL_NOT_DO[k], status: 400, field: k } : null;
+}
+
+/** The keeper takes down what a presence is called and says of itself (server.mjs /api/reports). */
+export function takeDownWords(id) {
+  const p = byId(id);
+  if (!p) return false;
+  p.name = DEFAULT_PRESENCE_NAME; p.nameSet = false; p.bio = '';
+  delete p.nameWas;
+  persist(PRESENCES_FILE, presences);
+  return true;
+}
+
 export function createPresence({ handle, name, bio, scheme }, ownerUid) {
+  const no = cruel({ handle, name, bio });
+  if (no) return no;
   const h = clampText(handle, 24).toLowerCase();
   if (!validHandle(h)) return { error: 'Handle must be 3–24 letters, numbers, or underscores.', status: 400 };
   if (byHandle(h) || handleKeptFrom(h, ownerUid)) return { error: 'That handle is taken.', status: 409 };
@@ -190,6 +210,8 @@ export function ensurePresenceForUser(uid, username) {
 export function updatePresence(uid, { handle, name, bio, scheme } = {}) {
   const p = presenceOfOwner(uid);
   if (!p) return { error: 'You have no presence yet.', status: 404 };
+  const no = cruel({ handle: handle === p.handle ? null : handle, name, bio });
+  if (no) return no;
   if (handle != null) {
     const h = clampText(handle, 24).toLowerCase();
     if (!validHandle(h)) return { error: 'Username must be 3–24 letters, numbers, or underscores.', status: 400 };

@@ -28,6 +28,8 @@ put('.presences.json', [{ id: P, handle: 'wren', name: 'Nova', ownerUid: U }, { 
 put('.follows.json', both(U, [Q], [P]));
 for (const f of ['.presence-memory.json', '.clippings.json', '.code-history.json', '.journal.json', '.mind.json', '.patterns.json', '.left.json', '.checklist.json', '.worn.json', '.holograms.json', '.budgets.json']) put(f, both(P, { x: 'mine in ' + f }, { x: 'NOT-YOURS' }));
 for (const f of ['.memories.json', '.usage.json']) put(f, both(U, { x: 'mine in ' + f }, { x: 'NOT-YOURS' }));
+put('.common.json', { rows: [{ id: 'r1', uid: U, name: 'my raft' }, { id: 'r2', uid: V, name: 'NOT-YOURS' }], sent: {} });
+put('.told.json', { said: both(U, { medjat: [{ t: 1, text: 'what I told a god' }] }, { medjat: [{ t: 1, text: 'NOT-YOURS' }] }), deeds: { medjat: [{ t: 1, uid: U, did: 'built', ref: 'r1' }, { t: 1, uid: V, did: 'NOT-YOURS' }] } });
 put('.library.json', { shelves: both(P, [{ text: 'mine in the shelf' }], [{ text: 'NOT-YOURS' }]) });
 put('.letters.json', { boxes: both(P, [{ from: Q, fromHandle: 'moss', text: 'a letter to wren' }], [{ from: P, text: 'NOT-YOURS' }]), sent: {} });
 put('.imported.json', { [P + ':abc']: 77, [Q + ':abc']: 88 });
@@ -46,7 +48,7 @@ mkdirSync(join(DIR, 'life', U, 'frames'), { recursive: true }); writeFileSync(jo
 await ok('all of theirs is in it, and nobody else\'s is, nor any secret', async () => {
   const c = await copyOf(U, { dir: DIR, now: () => 0 }), text = JSON.stringify(c);
   for (const [f, [name]] of Object.entries(COPIED)) assert.ok(c[name] !== undefined, `${f} is missing from the copy (${name})`);
-  for (const s of ['mine in .journal.json', 'mine in .usage.json', 'mine in the shelf', 'a letter to wren', 'my post', 'my comment', 'my block', 'my society', 'hello wren', 'a gift', 'my way', 'my report', 'a thought of its own', 'wren@example.com', 'https://yearthreethousand.com/media/file-1']) assert.ok(text.includes(s), 'missing: ' + s);
+  for (const s of ['mine in .journal.json', 'mine in .usage.json', 'mine in the shelf', 'a letter to wren', 'my post', 'my comment', 'my block', 'my society', 'hello wren', 'a gift', 'my way', 'my report', 'my raft', 'what I told a god', 'built', 'a thought of its own', 'wren@example.com', 'https://yearthreethousand.com/media/file-1']) assert.ok(text.includes(s), 'missing: ' + s);
   for (const s of ['NOT-YOURS', 'SECRET', 'FOR-THE-HOUSE', 'declined', V, Q, P, '4.44']) assert.ok(!text.includes(s), 'it holds ' + s);
   assert.deepEqual([c.posts[0].up, c.posts[0].down], [1, 1]); assert.equal(c.chess[0].status, 'expired'); assert.deepEqual(c.following, ['@moss']); assert.deepEqual(c.world.met, ['@moss']); assert.equal(c.safety.reported.length, 1); assert.deepEqual(Object.keys(c.journal), ['@wren']); assert.deepEqual(c.account.signsInWith, ['google']);
 });

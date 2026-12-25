@@ -598,6 +598,7 @@ function kommandPane() {
       ['shelf', 'Shelf', 'texts for your presence'],
       ['kommands', 'Kommands', 'typed commands'],
       ['usage', 'Usage', 'API spending'],
+      ['reports', 'Reports', 'what people reported'],
       ['inherit', 'Inheritance', 'import airden files'],
     ];
     const pane = (id, inner) =>
@@ -892,6 +893,7 @@ function kommandPane() {
         // sign in, and the one person allowed to run it is ALREADY signed in
         // right here. A password typed into a script to reach a session the
         // browser is already holding is a step that should not exist.
+        pane('reports', '<div id="reports-list" class="reports"><p class="muted">…</p></div>') +   // the keeper's alone (src/reports.js)
         pane('inherit',
           '<div class="muted">Imports the files kept by the original airden into your presence. Journal lines go into its journal, complete pieces onto its shelf, and its observations into its record. Everything imported is marked as inherited, and nothing it already has is replaced.</div>' +
           '<div class="row"><label class="btn" for="inh-files">Choose airden files…</label>' +
@@ -1048,7 +1050,7 @@ function kommandPane() {
     // Hidden for EVERYONE until the answer comes back saying otherwise. The
     // guest branch below returns early, so hiding-on-not-founder would leave a
     // signed-out visitor looking at it; only revealing is safe.
-    hideTab('inherit');
+    hideTab('inherit'); hideTab('reports');
     // NO ANSWER IS NOT "NOBODY" (door.js). When the site does not say, the pane stays on what this page already
     // knows, and the site is asked again when the pane or the sheet is opened again.
     if (isSignedIn()) { $('auth-who').textContent = 'Signed in'; $('auth-sec').hidden = false; $('auth-none').hidden = true; }
@@ -1070,6 +1072,7 @@ function kommandPane() {
       // the inheritance is the keeper's alone — the rail entry does not exist
       // for anyone else, and the route refuses them anyway
       if (u.founder) showTab('inherit'), wireInheritance();
+      if (u.founder) { showTab('reports'); onPaneShown.reports = paintKeeper; if (shownPane === 'reports') paintKeeper(); }
       $('auth-sec').hidden = false;
       $('auth-none').hidden = true;
       // only a signed-in person has one to close, and the founder's is never
@@ -1100,6 +1103,8 @@ function kommandPane() {
     function tabOf(id) { return bodyEl.querySelector('.set-tab[data-pane="' + id + '"]'); }
     function hideTab(id) { const t = tabOf(id); if (t) { t.hidden = true; t.style.display = 'none'; } }
     function showTab(id) { const t = tabOf(id); if (t) { t.hidden = false; t.style.display = ''; } }
+
+    function paintKeeper() { import('./reports.js').then((m) => m.paintReports($('reports-list')), () => {}); }
 
     function wireInheritance() {
       const files = $('inh-files'), picked = $('inh-picked');

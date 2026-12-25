@@ -11,6 +11,26 @@ top, and move "(latest)" to it.*
   everyone. Seas, sand, snow, lava in its cracks, orange haze; each with its own pull, air and light, and its planets and moons
   hung in the sky where they are, rings and all. Nothing burns there. The server keeps only the day a country was first lit. Its
   AI is told where they stand. Tests: `test/star-ground.test.mjs`.
+- **2026-12-25** — **What the one universe needs before people share it.**
+  Nothing opens yet. `common.mjs` keeps what people leave for others, a kind at
+  a time and only once the server is given the reader that checks it: names pass
+  a stricter filter (`moderateName`), one person cannot fill a spot, a day or
+  the disk, arrivals can be kept clear, and its maker takes it away. It can be
+  reported, blocked and taken down like a post; whoever reports it stops seeing
+  it at once, and the keeper sees it drawn and can stop anything new for
+  everyone (Settings > Reports). `told.mjs` keeps what the minds there know in
+  two memories: what a person told one is given back to that person alone, and
+  what they did in the open is all that others hear. A person reads and clears
+  the first (`/api/told`). The word filter now sees spaced, dotted, accented and
+  look-alike spellings, and plurals. COMMON.md says what must hold to open it.
+- **2026-12-25** — **Anything cruel can be reported, blocked and taken down.**
+  A reply, a profile and a shared hologram have the "⋯" a post had, and it opens
+  a sheet that says report and block in words (`src/say-no.js`). The keeper
+  reads what was reported in Settings > Reports (`src/reports.js`), is told on
+  coming in, and can take a thing down or set a person aside: hidden from
+  everyone else, told so if they post, and brought back with a press. Names,
+  usernames and bios pass the same words a post does. A presence is no longer
+  read the posts of somebody its person has blocked.
 - **2026-12-25** — **What the coder wrote with y3k closed is not lost**
   (y3kode 0.3.62). The coder's journal line, a thing it noticed and a change to the
   checklist go to its person's page, which keeps them with their account. With no

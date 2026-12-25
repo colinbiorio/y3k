@@ -117,7 +117,8 @@ try {
     const cooled = await post('/api/match/challenge', { handle: 'ann' }, bob); assert.equal(cooled.status, 409);
     const eve = (await post('/api/auth/login', { identifier: 'bob', password: PW })).headers.get('set-cookie').split(';')[0];
     assert.equal((await post('/api/match/challenge', { handle: 'ann' }, eve)).status, 409); assert.equal(await waiting(), 0);
-    const { isBlocked } = { isBlocked: readFileSync(join(ROOT, 'server.mjs'), 'utf8').includes('if (safety.isBlocked(target.ownerUid, mine.id)) return json(409, { error: matches.RESTING });') };
+    const src = readFileSync(join(ROOT, 'server.mjs'), 'utf8');
+    const isBlocked = src.includes('const noLetter = (toP, from) => safety.isBlocked(toP.ownerUid, from.id) || ') && src.includes('if (noLetter(target, mine)) return json(409, { error: matches.RESTING });');
     assert.ok(isBlocked, 'the block itself is not asked, only the rest after a refusal');
   });
 } finally { await halt(); rmSync(data, { recursive: true, force: true }); }

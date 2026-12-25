@@ -308,6 +308,7 @@ document is to be mended; where they disagree about what is *promised*, ask Coli
 - [`CODE.md`](CODE.md) — kode: the nine non-negotiable lines.
 - [`HANDS.md`](HANDS.md) — when a presence may reach past the room.
 - [`WORLD.md`](WORLD.md) — one planet for small minds.
+- [`COMMON.md`](COMMON.md) — what must hold before people share one universe.
 - [`GAME.md`](GAME.md) — the open world: the ask, the stages, where it stands.
 - [`MIND.md`](MIND.md) — how a presence stays alive between moments.
 - [`LANGUAGE.md`](LANGUAGE.md) — what a mind says to become light.

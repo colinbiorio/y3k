@@ -583,10 +583,10 @@ function openAccountPane({ here }) {
     'auth-none-line': { textContent: 'You are not signed in. Sign in to post.' }, 'auth-signin': { textContent: 'Sign in' } };
   const tabs = [], blocks = [], asks = [], shown = {};
   const $ = (id) => (els[id] ||= { hidden: false, textContent: '', innerHTML: '', type: 'password', placeholder: '', autocomplete: '', named: '', setAttribute(k, v) { this.named = `${k}=${v}`; } });
-  const again = new Function('$', 'isSignedIn', 'askWho', 'SOMEONE', 'NOBODY', 'NO_ANSWER', 'esc', 'hideTab', 'showTab', 'wireInheritance', 'paintBlocks', 'onPaneShown', 'wayBack', 'myCopy',
+  const again = new Function('$', 'isSignedIn', 'askWho', 'SOMEONE', 'NOBODY', 'NO_ANSWER', 'esc', 'hideTab', 'showTab', 'wireInheritance', 'paintBlocks', 'onPaneShown', 'wayBack', 'myCopy', 'paintKeeper', 'shownPane',
     `let askAccountNow = null;\n${accountPane}\nreturn askAccountNow;`)(
     $, () => here, () => { const d = defer(); asks.push(d); return d.p; }, SOMEONE, NOBODY, NO_ANSWER, (s) => String(s).replace(/</g, '&lt;'),
-    (id) => tabs.push('hide ' + id), (id) => tabs.push('show ' + id), () => tabs.push('wire'), () => blocks.push(1), shown, () => {}, () => {});
+    (id) => tabs.push('hide ' + id), (id) => tabs.push('show ' + id), () => tabs.push('wire'), () => blocks.push(1), shown, () => {}, () => {}, () => {}, 'account');
   // which of its two halves stands: the account's, or "You are not signed in"
   const stands = () => [!$('auth-sec').hidden && 'account', !$('auth-none').hidden && 'not signed in'].filter(Boolean).join(' and ');
   return { $, tabs, blocks, asks, again, shown, stands };
@@ -611,7 +611,7 @@ await ok('Settings → Account: no answer is not "not signed in", and the site i
   assert.equal(p.$('acct-close-wrap').hidden, false);
   assert.equal(p.$('acct-close-pw').type, 'password');
   assert.equal(p.blocks.length, 1);
-  assert.deepEqual(p.tabs, ['hide inherit'], 'the inheritance is shown to someone who is not the founder');
+  assert.deepEqual(p.tabs, ['hide inherit', 'hide reports'], 'the inheritance is shown to someone who is not the founder');
   p.again(); p.shown.account();
   assert.equal(p.asks.length, 2, 'asked again after an answer');
   assert.ok(/\n    refreshName\(\);\n    askAccountNow\?\.\(\);/.test(SET), 'opening the sheet again does not ask');
@@ -631,7 +631,7 @@ await ok('…and an answer is taken as it is: nobody, a guest, the founder, an a
   assert.equal(guest.asks.length, 2);
   const keeper = openAccountPane({ here: true });
   keeper.asks[0].res({ is: SOMEONE, who: { id: 'u0', username: 'keeper', founder: true } }); await settle();
-  assert.deepEqual(keeper.tabs, ['hide inherit', 'show inherit', 'wire']);
+  assert.deepEqual(keeper.tabs, ['hide inherit', 'hide reports', 'show inherit', 'wire', 'show reports']);
   assert.equal(keeper.$('acct-close-wrap').hidden, true, 'the founder\'s account can be closed from here');
   const noPassword = openAccountPane({ here: true });
   noPassword.asks[0].res({ is: SOMEONE, who: { id: 'u2', username: 'g', hasPassword: false } }); await settle();
@@ -647,7 +647,7 @@ await ok('…and a page that came in as a guest does not say "Signed in as": it 
   assert.equal(p.$('auth-none-line').textContent, 'This browser is signed in as a<da, but this page came in as a guest. Load it again to come in as a<da.');
   assert.equal(p.$('auth-signin').textContent, 'Load again');
   assert.equal(p.$('auth-who').innerHTML, '');
-  assert.deepEqual(p.tabs, ['hide inherit'], 'the inheritance is opened on a guest\'s page');
+  assert.deepEqual(p.tabs, ['hide inherit', 'hide reports'], 'the inheritance is opened on a guest\'s page');
   assert.equal(p.blocks.length, 0);
   assert.equal(p.$('acct-close-wrap').hidden, true);
   // asked again each time it is opened; and when the site then says nobody, the guest's own words are back, and that stands

@@ -36,7 +36,8 @@ export function canBegin({ seconds, scenes, took }) {
 
 /** stage: body.stage · fields(): the brain's own (keyFields) · said(): the turns just had · may(): can a film begin now
  *  take/give: the floor · speaker(onEnd): a fresh voice · room(): the room's id · enterRoom(id) · note(text): a small line */
-export function createHoloPlayer({ canvas = () => null, eachFrame = () => {}, stage, fields, said, may, take, give, speaker, room, enterRoom, note, consent = async () => null, guestMay = may, plainSpeaker = speaker, refused = () => false, name = () => 'Your presence', who = () => null, doc = document }) {
+const linked = /^[0-9a-f-]{36}$/;   // one that was shared has its post's id; a part of the page has a name
+export function createHoloPlayer({ canvas = () => null, eachFrame = () => {}, stage, fields, said, may, take, give, speaker, room, enterRoom, note, report = null, consent = async () => null, guestMay = may, plainSpeaker = speaker, refused = () => false, name = () => 'Your presence', who = () => null, doc = document }) {
   let films = [], texts = [], moves = readMoves(FIRST_MOVES, colorOf), at = 0;
   let state = 'none', busy = false, job = null, ui = null, loaded = null, wanting = 0, mine = 0;
   let told = false;        // how to see one again, said once
@@ -60,11 +61,12 @@ export function createHoloPlayer({ canvas = () => null, eachFrame = () => {}, st
     const back = btn('holo-step', '‹', 'The one before', () => turn(1)), next = btn('holo-step', '›', 'The one after', () => turn(-1));
     const note_ = btn('holo-forget holo-sound', '', 'Its sound', () => { sound.quiet = !sound.quiet; try { localStorage.setItem(QUIET, sound.quiet ? '1' : '0'); } catch { /* private mode */ } draw(); });
     const share = btn('holo-forget holo-share', 'share', 'Share this one', () => sharing());
+    const no = btn('holo-forget holo-no', 'report', 'Report this one', () => report(films[at]));
     const save = btn('holo-forget holo-save', 'save', 'Save it as a video', () => { if (made?.id === films[at]?.id) made.hand(); else play(true); });
     const gone = btn('holo-forget', 'forget', 'Forget this one', () => forget()), x = btn('holo-x', '✕', 'Close', () => close());
     const line = el('input', 'holo-line'); line.type = 'range'; line.min = 0; line.max = 1000; line.value = 0; line.setAttribute('aria-label', 'Where in it');
     line.addEventListener('input', () => { if (show && !show.saving) { hush(); stage.seek(+line.value / 1000 * span()); show.k = -1; show.quiet = true; } });
-    pill.append(go, title, time, back, next, note_, share, save, gone, x); box.append(words, line, pill); doc.body.append(box);
+    pill.append(go, title, time, back, next, note_, share, no, save, gone, x); box.append(words, line, pill); doc.body.append(box);
     // the field itself is the button while it plays: a press that did not drag
     let down = null;
     doc.addEventListener('pointerdown', (e) => { down = state === 'playing' && !box.contains(e.target) ? [e.clientX, e.clientY] : null; }, true);
@@ -74,7 +76,7 @@ export function createHoloPlayer({ canvas = () => null, eachFrame = () => {}, st
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
       else if (e.key === ' ' && !e.target.closest?.('button')) { e.preventDefault(); e.stopPropagation(); press(); }
     }, true);
-    return { box, words, go, title, time, back, next, note_, share, save, gone, line };
+    return { box, words, go, title, time, back, next, note_, share, no, save, gone, line };
   }
   function draw(what = {}) {
     if (state === 'none') { if (ui) ui.box.hidden = true; return; }
@@ -89,6 +91,7 @@ export function createHoloPlayer({ canvas = () => null, eachFrame = () => {}, st
     ui.back.hidden = ui.next.hidden = state === 'playing' || films.length < 2 || f === visit; ui.back.disabled = at >= films.length - 1; ui.next.disabled = at <= 0;
     ui.note_.hidden = state !== 'playing' || !heard(show?.film); ui.note_.textContent = sound.quiet ? 'sound off' : 'sound on'; ui.note_.setAttribute('aria-pressed', String(!sound.quiet));
     ui.share.hidden = state !== 'ready' || f === draft || f === visit || !f?.id; ui.share.textContent = f?.shared ? 'shared' : 'share';
+    ui.no.hidden = !report || state !== 'ready' || f !== visit || !linked.test(f?.id || '');
     ui.save.hidden = ui.share.hidden || !kindOf() || !canvas(); ui.save.disabled = !!what.loading; ui.save.textContent = made && made.id === f?.id ? 'keep it' : 'save';
     if (show?.saving) { ui.box.dataset.saving = ''; ui.title.textContent = `saving “${f?.title || ''}”`; ui.go.hidden = ui.note_.hidden = true; } else delete ui.box.dataset.saving;
     ui.gone.hidden = state !== 'ready' || f === draft || f === visit || !what.shelf && ui.box.dataset.shelf === undefined;

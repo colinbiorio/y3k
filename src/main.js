@@ -56,6 +56,7 @@ import { createRoomHands, handsOffered, cueWords } from './room-hands.js';
 import { createWaits, waitLine, waitNote, WAIT_SEEN_MS } from './wait.mjs';
 import { createWaitChip } from './wait-chip.js';
 import { createHoloPlayer } from './holo-player.js';
+import { sayNo } from './say-no.js';
 import { createHoloFlow } from './holo-flow.js';
 import { createPlaces } from './places.js';
 import { createPlaceSound } from './place-sound.js';
@@ -1888,6 +1889,7 @@ function homeContext() {
   }
   setMoodTag('calm');
   if (myPresence) setTimeout(() => { if (stillHome()) leftWord.look(); }, 1200);   // a line it left while they were away
+  if (account?.founder) setTimeout(() => import('./reports.js').then((m) => m.waiting()).then((n) => { if (n) toastTo(n === 1 ? 'Something was reported. Look at it.' : `${n} things were reported. Look at them.`, 12000, () => settings.open('reports')); }, () => {}), 8000);   // the keeper's queue (src/reports.js)
   if (account?.noWayBack) setTimeout(() => { if (stillHome() && !first.on && $('wake').hidden && !document.body.classList.contains('panel-open')) tellOnce(account, (line) => toastTo(line, 12000, () => settings.open('account'))); }, 14000);
 }
 
@@ -3032,6 +3034,7 @@ const holos = createHoloPlayer({
   speaker: (onEnd) => voice.speaker({ ...settings.speakWith(settings.getActive()), onStart: () => {}, onLevel: () => {}, onEnd }),
   room: () => body.room?.(), enterRoom: (env) => applyRoom({ env }),
   note: (text) => toast(text, 7000), consent,
+  report: (f) => (account ? sayNo({ what: `“${f.title}”`, kind: 'post', ref: f.id, toast: (t) => toast(t, 7000) }) : toast('Sign in to report it.', 5000)),
   // somebody else's, shared: a guest may watch too, and it is said in this browser's own voice. Not their presence's,
   // whose words these are not, and never through a voice service, which would be their money.
   guestMay: () => { const b = document.body.classList; return !busy && !currentSpeak && !aloud() && b.contains('in-home') && !b.contains('in-code') && !viewing(); },
