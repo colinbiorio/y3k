@@ -5,7 +5,11 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **From the pilot's seat** (`src/game/ships/seat.js`, `pane.js`; GAME.md). Each of the five
+- **2026-12-25** (latest) — **The stand-in for Claude Code reads its lines in order** (`test/fakes/claude.mjs`). The test of a
+  stop pressed while Claude Code is still starting timed out once in the cloud. Each waiting line had a timer of its own, and
+  on a busy machine the second line could overtake the first, which a real Claude Code cannot do. They wait in one queue
+  now. y3kode did as it should, and is unchanged.
+- **2026-12-25** — **From the pilot's seat** (`src/game/ships/seat.js`, `pane.js`; GAME.md). Each of the five
   ships can be flown from inside, over the island, in the void and among the worlds: step in with the closer key or the
   button "from the seat", out with the further key or "from outside", and it is remembered. A pane of glass before the eye
   says how fast, where and how high. V held turns the head while the ship goes on. The person's AI is aboard now, inside or

@@ -433,10 +433,15 @@ function credits() {
 const rl = createInterface({ input: process.stdin });
 // FAKE_CLAUDE_DEAF_MS: from a line that says "still starting", nothing is read for that long, then all of it in order
 // (a real one whose connections are slow to come up: a stop sent meanwhile waits with the rest)
+// (in ONE queue: a timer for each line let a later one overtake an earlier on a busy machine, 25 Dec 2026, and a real one
+// reads its input in order)
 let deafTill = 0;
+const unread = [];
+const readOn = () => { while (unread.length) heardLine(unread.shift()); };
 rl.on('line', (line) => {
-  if (!deafTill && process.env.FAKE_CLAUDE_DEAF_MS && /still starting/.test(line)) deafTill = Date.now() + Number(process.env.FAKE_CLAUDE_DEAF_MS);
-  if (Date.now() < deafTill) setTimeout(() => heardLine(line), deafTill - Date.now()); else heardLine(line);
+  if (!deafTill && process.env.FAKE_CLAUDE_DEAF_MS && /still starting/.test(line)) { deafTill = Date.now() + Number(process.env.FAKE_CLAUDE_DEAF_MS); setTimeout(() => { deafTill = 1; readOn(); }, deafTill - Date.now()); }
+  unread.push(line);
+  if (deafTill <= 1) readOn();
 });
 function heardLine(line) {
   let m;
