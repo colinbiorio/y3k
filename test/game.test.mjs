@@ -622,6 +622,11 @@ ok('where no lock is to be had a drag looks, measured by where the pointer went'
   wire.off();
 });
 
+ok('a phone\'s first minutes: the fighting buttons come with a fight, the walking line goes once they have walked, and a spark says where the light is', () => {
+  const view = readFileSync(new URL('../src/game/view.js', import.meta.url), 'utf8'), css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
+  for (const l of ["root.classList.toggle('at-peace', !K.armed && !K.fightT)", 'K.armed = true; listWeapons(false)', "if (touch) return K.learned > THUMBED ? ''", 'class="game-way" data-to="0"', 'J.where(LAMPS[0])']) assert.ok(view.includes(l), 'view.js lacks ' + l);
+  for (const l of ['.game-root.at-peace .game-tfight { display: none; }', '.game-way[data-to="-1"]', '.game-way[data-to="1"]']) assert.ok(css.includes(l), 'styles.css lacks ' + l);
+});
 ok('a thumb on the left of the glass is the stick, a finger on the right looks', () => {
   const { win, doc, el } = fakePage(), inp = I.createInput();
   const wire = I.wireInput(inp, { el, win, doc });

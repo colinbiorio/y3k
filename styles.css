@@ -2282,6 +2282,8 @@ body.gated .invite-card { display: none; }
 @media (max-width: 560px) { #wake { top: auto; bottom: calc(var(--hole-b, 0px) + 14px); gap: 10px; padding: 12px 16px; } }
 @media (max-width: 560px) { #arrive.first { top: auto; bottom: calc(var(--hole-b, 0px) + 14px); gap: 10px; padding: 12px 16px; } }
 @media (max-width: 560px) { body:has(:is(#wake, #arrive.first):not([hidden])) :is(#caption, #chat-history) { opacity: 0; } }
+/* …and with them what belongs to them: the dashes that fold them, and the air mark, which looked out from behind the card */
+@media (max-width: 560px) { body:has(:is(#wake, #arrive.first):not([hidden])) :is(.chat-fold, .chat-air) { visibility: hidden; } }
 @keyframes invite-in { from { opacity: 0; transform: translateY(-12px); } to { opacity: 1; transform: none; } }
 .invite-line { color: #dfe3ea; font-size: 0.92rem; }
 .invite-actions { display: flex; gap: 8px; align-items: center; flex: none; }
@@ -6711,6 +6713,13 @@ body.in-void:not(.airden) .chat-air { visibility: hidden; }
 .game-plan-btn kbd { font: inherit; font-size: 0.68rem; padding: 1px 6px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.2); color: #c9d2dc; background: rgba(0, 0, 0, 0.2); }
 @media (pointer: coarse) { .game-plan-btn { min-height: 44px; } }
 /* the thumb's buttons stand inside the panel's hole (on a phone its edge and the rail's glyphs are 58px in) */
+.game-way { position: absolute; top: 38%; width: 9px; height: 9px; margin: 0 10px; z-index: 2; pointer-events: none; opacity: 0; transition: opacity 0.6s ease;
+  background: linear-gradient(135deg, #ffe2a6, #c98a2b); box-shadow: 0 0 14px 3px rgba(226, 165, 66, 0.65); transform: rotate(45deg); }
+.game-way[data-to="-1"] { left: var(--hole-l, 0px); } .game-way[data-to="1"] { right: var(--hole-r, 0px); }
+.game-way:not([data-to="0"]) { opacity: 1; animation: game-way 1.8s ease-in-out infinite alternate; }
+@keyframes game-way { from { scale: 0.8; } to { scale: 1.35; } }
+:root[data-motion="less"] .game-way { animation: none; }
+.game-root:is(.in-space, .in-seat) .game-way { display: none; }
 .game-touch { position: absolute; right: calc(var(--hole-r, 0px) + 12px); bottom: calc(var(--hole-b, 0px) + 30px); z-index: 2;
   display: flex; align-items: flex-end; gap: 12px; }
 .game-tbtn { width: 62px; height: 62px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.18); color: #eceef2; font: inherit;
@@ -6720,6 +6729,7 @@ body.in-void:not(.airden) .chat-air { visibility: hidden; }
 /* the ring's three, smaller, beside the thumb's others */
 .game-tfight { display: flex; gap: 8px; align-items: flex-end; }
 .game-tfight .game-tbtn { width: 52px; height: 52px; font-size: 0.66rem; }
+.game-root.at-peace .game-tfight { display: none; }   /* view.js hud: they come with a fight, or with a weapon taken from the list */
 /* THE FIGHT over the picture: the mark the ring goes for (it swells and brightens as the ring is spun up, and breaks into
    dashes while it guards), how much the body has left (survival only), and a flush round the edges when it is hit */
 .game-hud { position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: 0; transition: opacity 0.3s; --charge: 0; --hp: 1; --hurt: 0; }
@@ -7065,7 +7075,7 @@ body:has(#game-yard:not([hidden])) :is(.game-touch, .game-bar, .game-hint, .game
 .space-head h3 { margin: 0; font-size: 0.9rem; font-weight: 600; } .space-head small { grid-column: 1; font-size: 0.68rem; color: rgba(222, 230, 246, 0.7); }
 .space-x { grid-row: 1 / 3; grid-column: 2; width: 36px; height: 36px; border: 0; border-radius: 50%; background: none; color: inherit; font-size: 1.2rem; cursor: pointer; }
 .space-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; width: 100%; min-height: 36px; padding: 6px 8px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; font-size: 0.8rem; text-align: left; cursor: pointer; }
-.space-row b { font-weight: 550; } .space-row small { font-size: 0.68rem; color: rgba(222, 230, 246, 0.66); text-align: right; }
+.space-row b { font-weight: 550; } .space-row small { font-size: 0.68rem; color: rgba(222, 230, 246, 0.66); text-align: right; } .space-row b i { display: block; font-style: normal; font-weight: 400; font-size: 0.68rem; color: rgba(222, 230, 246, 0.66); } .space-row small { flex: none; max-width: 55%; }
 .space-row.moon { padding-left: 24px; min-height: 30px; font-size: 0.74rem; }
 .space-row:is(:hover, :focus-visible) { background: rgba(170, 195, 255, 0.14); } .space-row.on { box-shadow: inset 0 0 0 1px rgba(190, 210, 255, 0.5); }
 .space-head.stars { margin-top: 10px; padding-top: 12px; border-top: 1px solid rgba(190, 210, 255, 0.16); } .space-stars-open { grid-column: 1; justify-self: start; min-height: 32px; margin-top: 6px; padding: 5px 12px; border: 0; border-radius: 10px; color: inherit; background: rgba(170, 195, 255, 0.14); font: inherit; font-size: 0.74rem; cursor: pointer; } .space-none { margin: 8px; font-size: 0.74rem; color: rgba(222, 230, 246, 0.7); }
