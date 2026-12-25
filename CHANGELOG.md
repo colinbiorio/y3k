@@ -5,7 +5,15 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **A sky where things happen** (`src/game/space/events.mjs`, `heavens.js`, `watch.js`; GAME.md "What happens
+- **2026-12-25** (latest) — **A stranger's walk, on a phone** (`src/game/view.js`, `src/game/journey.js`, `src/main.js`, `styles.css`). The whole
+  way from the front door to the island's shore, by taps and thumbs alone, and what stopped a newcomer mended:
+  - **The first light opens.** "Walk into it" did nothing until one had gone three metres off and come back, and the ring stands 1.7 m from it.
+  - **A gold spark** at the edge of the picture says where the light is while it is out of sight. Walking straight on went past it.
+  - **The fighting buttons come with a fight**, or with a weapon taken from the list. They stood over the AI beside the person.
+  - The walking line goes once they have walked, and a first machine is met with words a phone's buttons make sense of.
+  - "Another way" to give their AI a mind opens on the other ways. Two stray marks no longer show around the first card.
+  Tests: `test/journey.test.mjs`, `test/game.test.mjs`.
+- **2026-12-25** — **A sky where things happen** (`src/game/space/events.mjs`, `heavens.js`, `watch.js`; GAME.md "What happens
   in the sky"). Eclipses of the Sun and the Moon, close meetings of planets and showers of meteors, found from the clockwork for the
   place one stands on and the date 3,000 years back. By night the island and the wild Earth have the true stars, the planets and the
   Moon with its own face and phase, and the night's light comes from where that Moon is. The other worlds have the same stars, their
