@@ -5,7 +5,13 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **A second visit asks for only what changed** (`delivery.mjs` "a second visit", `server.mjs`). Every visit asked the server
+- **2026-12-25** (latest) — **Tyre, a second ancient city, on the Earth itself** (`src/game/tyre/`, TYRE.md; `src/game/earth/cities.mjs`, `cities.js`). An
+  island city of 974 BC in the sea where it stood, with its harbours, its tall houses, its temple of two pillars and the vats of its purple. It is no place
+  apart: the country round it is the Earth the game already has, and one can come to it by the map, by ship or by swimming. Three AI gods live
+  there, who cannot be killed: a purple cloth in many empty garments, a ship with a horse's head who will take you round the island, and the
+  twenty-two letters, who answer in words that stand in the air. How the city looked is mostly not known, and TYRE.md says what was chosen. All of it is
+  drawn by code. Round things in both cities were drawn inside out and are mended (`city/build.js` body). Not tried on a real phone. Test: `test/tyre.test.mjs`.
+- **2026-12-25** — **A second visit asks for only what changed** (`delivery.mjs` "a second visit", `server.mjs`). Every visit asked the server
   about each file it already had, some 165 of them, before the house could open. Now the page names its files by what is in them
   (`/src/main.js?v=1a2b3c4d`), in its tags and through its importmap for every import early or late, and a file asked for by the name of what
   it is now may be kept for good. The source is written as it was. Asked for by an old name, or by none (a worker, a browser without
