@@ -5,7 +5,13 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **The map names another world's ground for what it is** (`src/game/menu.js`). The card for where one last stood
+- **2026-12-25** (latest) — **The night over the ancient city** (`src/game/city/night.js`, `overhead.js`, over `space/heavens.js`; CITY.md "Coming and
+  going"). The stars over Karnak stood in their true places and could hardly be seen: a picture open for great fires has no room for them. Now they are
+  drawn as an eye has them that has been out of the light a while, with the Milky Way over the temple, fewer beside a fire and all of them in the dark. Meteors fall at
+  their true rate. When the Earth's shadow is on the Moon the sky goes dark and the Moon turns red (`events.mjs` shadeOf). Look up at Orion and one
+  is told that he was Sah here; the gods know what stands overhead and what was just looked at. No new picture is fetched for any of it. Test: `test/city.test.mjs`,
+  `test/events.test.mjs`.
+- **2026-12-25** — **The map names another world's ground for what it is** (`src/game/menu.js`). The card for where one last stood
   called the Moon's ground, and any other world's, "the wild ground of the Earth". Test: `test/game.test.mjs`.
 - **2026-12-25** — **Worlds of other stars with something of their own** (`src/game/stars/own.mjs`, `own-art.js`; GAME.md "What a world has of
   its own"). Most worlds that form from now on have one thing that few others have: forests whose crowns turn to their star and shut at

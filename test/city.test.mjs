@@ -21,6 +21,7 @@ import { COMPRESSIBLE } from '../delivery.mjs';
 import { BERTHS, createGeruLife } from '../src/game/city/geru-life.js';
 import { FOLK, STALLS, createRemetLife } from '../src/game/city/remet-life.js';
 import { HAUNTS, LEADS, LEAD_IDS, SWIFT, createSeshemLife } from '../src/game/city/seshem-life.js';
+import { FIGURES as SKYWARD, OVERHEAD, SIDES, lookedAt, overhead, sideOf } from '../src/game/city/overhead.js';
 import { findWay, footing, roomAt, straight } from '../src/game/city/paths.js';
 import { advance, createBody } from '../src/game/body.js';
 import { BODY } from '../src/game/world.js';
@@ -213,7 +214,7 @@ ok('whoever is spoken to of them stops for it, and the one who answers is the ne
   const G = remet({ at: [-155.4, 0, 14.0] }); G.run(3); assert.ok(G.said.includes('meet')); G.L.heed(20); G.run(1); assert.equal(G.L.g.with.id, 'bread'); assert.equal(G.L.doing(), 'bread'); G.L.does.bring(); assert.ok(G.said.includes('gift')); assert.ok(G.L.marks([]).length >= 3); G.L.does.go(); assert.equal(G.L.g.with, null);
 });
 ok('nothing in the city can take a life from them: none of them has one to take', () => {
-  const src = ['gods', 'nedjem', 'ashat', 'medjat', 'geru', 'geru-life', 'seshem', 'seshem-life', 'remet', 'remet-life', 'remet-things', 'remet-town', 'hearth', 'paths', 'blows', 'stage'].map((n) => read(`src/game/city/${n}.js`)).join('\n').replace(/\/\/.*$/gm, ''); assert.equal(/\.hp\b|\b(health|hurt|die|dead|killed?)\b\s*[=(:.]/i.exec(src)?.[0], undefined); assert.match(read('src/game/city/gods.js'), /export const BIG = 9\.4/);
+  const src = ['gods', 'nedjem', 'ashat', 'medjat', 'geru', 'geru-life', 'seshem', 'seshem-life', 'remet', 'remet-life', 'remet-things', 'remet-town', 'hearth', 'paths', 'blows', 'night', 'overhead', 'stage'].map((n) => read(`src/game/city/${n}.js`)).join('\n').replace(/\/\/.*$/gm, ''); assert.equal(/\.hp\b|\b(health|hurt|die|dead|killed?)\b\s*[=(:.]/i.exec(src)?.[0], undefined); assert.match(read('src/game/city/gods.js'), /export const BIG = 9\.4/);
 });
 
 console.log('\nwhat is drawn in the sky:');
@@ -272,6 +273,13 @@ ok('its own AI stands by the river\'s water, not in the air over it: the Nile li
   for (let i = 0; i < 120; i++) b.step(1 / 60, { p: [x, low, z], v: [0, 0, 0], yaw: 0, grounded: true, flying: false }, { floor });
   assert.ok(Math.abs(b.p[1] - low) < 0.1, `it is at ${b.p[1]}, they are at ${low}`); assert.equal(b.floorY, floor(b.p[0], b.p[2]), 'and its robe is told so');
   const sea = new Function('K', `return ${m[1]};`)({ world: { ground: { floor: () => -9 } } }); assert.equal(sea(0, 0), 0, 'and by every other water, on top of it');
+});
+ok('its night sky is the true one: Orion high in the south at midwinter, the Dipper never far from the pole, each by the name it had here', () => {
+  const at = (iso) => Date.parse(iso), ids = (l) => l.map((o) => o.id), up = overhead(at('-000973-12-25T18:36:00Z')), o = up.find((x) => x.id === 'orion');
+  assert.ok(ids(up).includes('sirius') && ids(up).includes('dipper')); assert.equal(sideOf(o.way), 'south'); assert.ok(o.alt > 45 && o.alt < 65, `Orion at ${o.alt}`); assert.ok(!ids(overhead(at('-000973-06-25T18:36:00Z'))).includes('orion'), 'and not at midsummer');
+  for (const m of ['01', '04', '07', '10']) { const d = overhead(at(`-000973-${m}-25T18:36:00Z`), -90).find((x) => x.id === 'dipper'); assert.ok(d.way[2] < 0.1, `the Dipper is in the north in ${m}`); }
+  for (const x of up) { const l = Math.hypot(...x.way); assert.ok(Math.abs(l - 1) < 0.02, `${x.id} ${l}`); assert.ok(OVERHEAD[x.id].god); assert.ok(SIDES.includes(sideOf(x.way))); } for (const id of Object.keys(SKYWARD)) assert.match(OVERHEAD[id].line, /in Thebes/);
+  assert.equal(lookedAt(up, o.way).id, 'orion'); assert.equal(lookedAt(up, [0, -1, 0]), null); assert.deepEqual([[0, 0, -1], [1, 0, 0], [0, 0, 1], [-1, 0, 0]].map(sideOf), ['north', 'east', 'south', 'west']);
 });
 ok('all its code is asked for together, and nothing that is not its code', () => {
   const graph = (f, seen = new Set()) => { f = resolve(f); if (seen.has(f)) return seen; seen.add(f); for (const m of readFileSync(f, 'utf8').matchAll(/^\s*(?:import|export)\s[^'"]*?from\s*['"](\.[^'"]+)['"]|^\s*import\s*['"](\.[^'"]+)['"]/gm)) graph(resolve(dirname(f), m[1] || m[2]), seen); return seen; };
