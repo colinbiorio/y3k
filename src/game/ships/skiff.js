@@ -76,7 +76,7 @@ export function createSkiffArt({ lite = false, look = null } = {}) {
   // its landing gear (./gear.js): down when it is slow and low, folded away in flight
   const gear = createGear(body, GEAR.skiff, S.keel, K.hull); gear.geos.forEach(K.geo);
   return {
-    group: K.group, wear: K.wear, look: () => K.look, triangles: F.count,
+    group: K.group, body, wear: K.wear, within: K.within, look: () => K.look, triangles: F.count,
     update(s, { t = 0, night = 0 } = {}) {
       K.place(s, t, night);
       gear.update(s.gear ?? 1);

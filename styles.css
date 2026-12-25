@@ -6989,6 +6989,21 @@ body:has(#game-yard:not([hidden])) :is(.game-touch, .game-bar, .game-hint, .game
   padding: 12px; border-radius: 18px; color: #eef1ff; background: rgba(8, 11, 24, 0.72); backdrop-filter: blur(16px) saturate(1.2); box-shadow: 0 0 0 1px rgba(180, 200, 255, 0.2), 0 18px 50px rgba(0, 0, 0, 0.5); }
 .space-list[hidden] { display: none; }
 .space-listing .space-open { visibility: hidden; }
+/* aboard: the eye in the pilot's seat, or behind the ship (ships/seat.js); under `where to` in space */
+.game-seat { top: calc(var(--hole-t, 0px) + 98px); }
+.game-seat[hidden] { display: none; }
+/* in the seat the pane of glass says it, so the hint keeps off the pane and the line in the sky is only for a screen reader */
+.game-root.in-seat .game-hint { bottom: auto; top: var(--hint-t, calc(var(--hole-t, 58px) + 14px)); }
+.game-root.in-seat.in-space .game-light { opacity: 0; }
+@media (pointer: coarse) { .game-seat { top: calc(var(--hole-t, 0px) + (100% - var(--hole-t, 0px) - var(--hole-b, 0px)) * 0.3); padding: 10px 14px; } }
+.game-root.in-seat :is(.game-tfight, #game-t-dash) { visibility: hidden; }
+/* a list open under the bar is not covered by what stands there */
+.game-root:has(#game-ship-list:not([hidden])) :is(.space-open, .game-light) { visibility: hidden; }
+/* a phone's bar is taller: in space its line and its button are kept clear of it, and inside the glass */
+@media (pointer: coarse) {
+  .in-space .space-open:not(.game-seat) { top: calc(var(--hole-t, 0px) + (100% - var(--hole-t, 0px) - var(--hole-b, 0px)) * 0.3 - 46px); padding: 10px 14px; }
+  .in-space .game-light { top: calc(var(--hole-t, 0px) + 86px); max-width: calc(100% - var(--hole-l, 0px) - var(--hole-r, 0px) - 16px); box-sizing: border-box; white-space: normal; text-align: center; }
+}
 .space-head { display: grid; grid-template-columns: 1fr auto; align-items: center; padding: 2px 6px 8px; }
 .space-head h3 { margin: 0; font-size: 0.9rem; font-weight: 600; } .space-head small { grid-column: 1; font-size: 0.68rem; color: rgba(222, 230, 246, 0.7); }
 .space-x { grid-row: 1 / 3; grid-column: 2; width: 36px; height: 36px; border: 0; border-radius: 50%; background: none; color: inherit; font-size: 1.2rem; cursor: pointer; }
