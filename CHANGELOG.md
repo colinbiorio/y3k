@@ -5,7 +5,13 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **What you build and what lives there meet** (`src/game/living/built.js`; GAME.md "What it grows").
+- **2026-12-25** (latest) — **A fifth god in the ancient city: Seshem, a hound who knows every way there** (`src/game/city/seshem-life.js`, `seshem.js`,
+  `paths.js`; CITY.md "Seshem's ways"). He comes to meet whoever arrives. Stay by him, or ask him for a place, and he leads the way: ahead, looking back, waiting, and
+  leaving prints of light to follow. He knows ten places. Nothing thrown at him finds him there; he takes it for a game. With an AI connected he answers in a few warm words.
+  `paths.js` finds a way on foot between any two places on the temple's side of the river. The gods know where the hall and the lake lie from the gate. On a phone the button to
+  speak to a god no longer covers the line above it. Tests: `test/city.test.mjs`, `test/gods.test.mjs`.
+
+- **2026-12-25** — **What you build and what lives there meet** (`src/game/living/built.js`; GAME.md "What it grows").
   Birds settle on roofs and rails. A fence keeps a fox from the rabbits if it is higher than a fox leaps. Animals cross a bridge,
   sleep under a roof, run to one when they are frightened, and keep off a fire by its heat. What you sow is grazed and comes up
   again, and a fence can be asked for round it. Its AI is told how high each can leap and how wide each is spread. Tests:
@@ -33,6 +39,7 @@ top, and move "(latest)" to it.*
 - **2026-12-25** — **Beside you on the river too** (`src/game/view.js`). The Nile of the ancient city lies four metres lower
   than every other water in the game, and a person's own AI stayed at the old height: on the way over it hung in the sky above
   them. It stands by the water now. Test: `test/city.test.mjs`.
+
 - **2026-12-25** — **A fourth god in the ancient city: Geru, a crocodile who carries you over the Nile** (`src/game/city/geru-life.js`, `geru.js`,
   `water.js`; CITY.md "Geru's back"). He lies by the landing. Stand still on his back and he swims to the west bank, and home again. What strikes him goes in as a
   stone goes into water, and a thrown ring is given back. With an AI connected he answers in one to five words, or none. The river has waves, rings and a wake now.
