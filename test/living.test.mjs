@@ -4,6 +4,8 @@ import { GROW_HINT, MOST_BEASTS, MOST_PLANTS, bodyLaws, cleanLive, lifeOf, paces
 import { buildBegun, parseBuild, readBuild } from '../src/build.mjs';
 import { createLiving } from '../src/game/living/living.js';
 import { beastShape } from '../src/game/living/beast-shape.js';
+import { hunts, spared } from '../src/game/living/together.js';
+import { callOf, throatOf } from '../src/game/living/voice.js';
 import { plantShape, grownTo } from '../src/game/living/plant-shape.js';
 import { createThings } from '../src/game/things/things.js';
 let passed = 0; const ok = (name, fn) => { fn(); passed++; console.log(`  ✓ ${name}`); };
@@ -74,5 +76,31 @@ ok('nothing goes astray in ten minutes, and what is kept comes back', () => {
 ok('the shapes are whole and not too heavy to draw', () => {
   for (const d of [D.FOX, D.BIRD]) for (const lite of [false, true]) { const { pos: P, idx: I } = beastShape(d, { lite }).skin; assert.ok(P.length && P.every(Number.isFinite)); assert.ok(I.reduce((a, b) => Math.max(a, b), 0) < P.length / 3); assert.ok(I.length / 3 < 70000); }
   for (const d of [D.FLOWER, D.OAK]) { const s = plantShape(d, { seed: 3 }); for (const k of ['solid', 'leaf']) { const P = s[k]?.pos; if (P) assert.ok(P.every(Number.isFinite)); } assert.ok(typeof grownTo === 'function'); }
+});
+// ---- together (src/game/living/together.js, voice.js)
+const RABBIT = 'a rabbit\nanimal\nbody 0 .13 -.1 0 .135 .08 .07 .06 #9a7b5c\nneck 0 .15 .1 0 .19 .145 .04 .035\nhead 0 .2 .15 0 .185 .21 .038 .02\nleg .035 .12 .09 .038 .065 .075 .036 0 .1 .017 .009\nleg .05 .12 -.09 .06 .06 -.03 .055 0 -.08 .036 .013\neats plants\ntemper shy\nhops\nlives 9';
+const HARE = readLive(RABBIT + '\nmany 5'), PAIR = cleanLive({ ...D.FOX, eats: 'meat', many: 2 }), all = (w, d) => w.list.find((L) => L.name === d.name), up = (L) => L.list.filter((q) => !q.dying);
+const seedy = (s, fn) => { const was = Math.random; Math.random = () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; try { return fn(); } finally { Math.random = was; } };
+ok('a fox hunts a rabbit, never the other way, nor its own kind, nor what is far too big for it', () => {
+  const w = createLiving({ here: EARTH, ground: soil }); for (const d of [HARE, PAIR]) w.grow(d, at); const r = all(w, HARE), f = all(w, PAIR); assert.ok(hunts(f, r)); assert.ok(!hunts(r, f)); assert.ok(!hunts(f, f));
+  const big = w.grow(cleanLive({ ...D.FOX, name: 'a great beast', eats: 'plants', parts: D.FOX.parts.map((p) => ({ ...p, n: p.n.map((v) => v * 6) })) }), at).t; assert.ok(!hunts(f, big));
+});
+ok('for six hours a small world holds: none dies out, none fills the place, and the last few are never taken', () => seedy(7, () => {
+  const w = createLiving({ here: EARTH, ground: soil }); for (const d of [HARE, PAIR]) w.grow(d, at); let taken = 0; const seen = new Set();
+  for (let i = 0; i < 6 * 3600 * 20; i++) { w.step(1 / 20, null, {}); w.events.length = 0; if (i % 200) continue; const r = all(w, HARE), f = all(w, PAIR); assert.ok(r && f, 'one kind is gone after ' + i / 20 + ' s'); assert.ok(up(r).length <= 11 && up(f).length <= 11); for (const q of r.list) if (q.taken && !seen.has(q)) { seen.add(q); taken++; } }
+  assert.ok(taken > 2, 'they hunt: ' + taken); assert.equal(spared(all(w, HARE)), 3); for (const L of w.list) for (const q of L.list) assert.ok(Math.hypot(q.p[0], q.p[2]) < 400);
+}));
+ok('what is caught lies down and is gone in a minute; a bird comes down before it rests', () => seedy(3, () => {
+  const w = createLiving({ here: EARTH, ground: soil }), L = w.grow({ ...HARE }, at).t; L.list[0].taken = true; run(w, 60); assert.ok(L.list.length <= 5 && !L.list.some((q) => q.taken));
+  const b = createLiving({ here: EARTH, ground: soil }), B = b.grow({ ...D.BIRD, many: 5 }, at).t; let flew = 0; for (let i = 0; i < 1200 * 30; i++) { b.step(1 / 30, null, {}); for (const q of B.list) { if (q.alt > 1.5) { flew++; assert.ok(!['lie', 'sleep', 'eat'].includes(q.mode), q.mode + ' at ' + q.alt); } } } assert.ok(flew > 300);
+}));
+ok('a herd that is kept comes back with its young still young', () => {
+  const w = createLiving({ here: EARTH, ground: soil }), L = w.grow(HARE, at).t; L.t = 5000; L.list[1].at = 4900; const u = createLiving({ here: EARTH, ground: soil, kept: JSON.parse(JSON.stringify(w.keep())) }); assert.equal(u.list[0].list[1].at, 4900);
+  const old = JSON.parse(JSON.stringify(w.keep())); for (const k of old) k.at = k.at.map((a) => a.slice(0, 4)); assert.equal(createLiving({ here: EARTH, ground: soil, kept: old }).list.length, 1, 'and one kept before this does too');
+});
+ok('the heavier the lower; a kind has its own tune, its young a higher one; fish are silent', () => {
+  const v = (d) => throatOf(createLiving({ here: EARTH, ground: soil }).grow(d, at).t), fox = v(PAIR), big = v(cleanLive({ ...PAIR, name: 'x', parts: PAIR.parts.map((p) => ({ ...p, n: p.n.map((n) => n * 3) })) })); assert.ok(big.hz < fox.hz * 0.6); assert.deepEqual(v(PAIR), fox); assert.equal(v(D.BIRD).way, 'whistle');
+  assert.ok(callOf(fox, { young: 1 })[0][1] > callOf(fox)[0][1]); for (const w of [fox, big, v(D.BIRD)]) for (const why of ['call', 'alarm']) { const p = callOf(w, { why }); assert.ok(p.length && p.length <= 10); for (const x of p) assert.ok(x[1] > 20 && x[2] > 20 && x[1] < 16000 && x[3] > 0 && x[3] < 3 && x[4] < 1.3); }
+  const fish = readLive('a fish\nanimal\nbody 0 .1 -.1 0 .1 .1 .04 .04\ntail 0 .1 -.1 0 .1 -.2 .03 .01\nfin 0 .14 0 0 .2 -.05 .05\nskin scales\nswims'), s = createLiving({ floor: () => -20, sea: 0, here: EARTH }).grow(fish, at).t; assert.equal(throatOf(s), null);
 });
 console.log(`living: ${passed} passed`);

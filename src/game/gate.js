@@ -19,7 +19,7 @@ export function createWorldGate({ societies, loadVoid = () => import('./view.js'
     // its code is about a megabyte: over a slow connection that is eight seconds in which the tap looked unheard
     const wait = view ? 0 : setTimeout(() => { if (mine === token && isOpen) grid.innerHTML = '<p class="game-coming" role="status">the world is coming…</p>'; }, 350);
     try {
-      if (!view) { const m = await loadVoid(); view = view || m.createGameView({ toast, storage, heart, toSocieties: () => go('societies') }); }
+      if (!view) { const t0 = performance.now(), m = await loadVoid(); await m.ready?.(performance.now() - t0); view = view || m.createGameView({ toast, storage, heart, toSocieties: () => go('societies') }); }
       clearTimeout(wait);
       if (mine !== token || !isOpen || which !== 'void') return;     // they left, or chose the other world, while it was fetched
       grid.innerHTML = '';

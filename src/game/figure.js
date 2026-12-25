@@ -21,6 +21,7 @@ import { createMantis } from './bodies/mantis.js';
 import { createOctopus } from './bodies/octopus.js';
 import { createLight } from './bodies/light.js';
 
+export { createHuman, createLight };             // (the town's people, and the person's own AI: folk-art.js, beside-art.js)
 const MAKE = { human: createHuman, robot: createRobot, mantis: createMantis, octopus: createOctopus, light: createLight };
 
 export function createFigure({ kind, look = null, lite = false } = {}) {
