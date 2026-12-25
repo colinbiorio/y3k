@@ -17,7 +17,7 @@ const STARS = `float sh(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; ret
 vec3 starsOf(vec3 d) { vec3 e = uTurn * d, a = abs(e), c = vec3(0.0); // on the six sides of a box, each star in its own cell
   vec2 q; float f; if (a.x > a.y && a.x > a.z) { q = e.yz / a.x; f = sign(e.x); } else if (a.y > a.z) { q = e.xz / a.y; f = 2.0 * sign(e.y); } else { q = e.xy / a.z; f = 3.0 * sign(e.z); }
   float band = dot(e, normalize(vec3(0.48, 0.42, 0.77))), milk = exp(-band * band * 22.0) * (0.45 + 0.9 * rf(q * 4.0 + f)); c += vec3(0.055, 0.062, 0.085) * milk;
-  for (int k = 0; k < 2; k++) { float n = k == 0 ? 46.0 : 105.0; vec2 p = q * n, i = floor(p); float h = sh(vec3(i, f + float(k) * 9.0)); if (h > (k == 0 ? 0.90 : 0.86 - 0.22 * milk)) { vec2 o = vec2(sh(vec3(i, 1.3 + f)), sh(vec3(i, 4.1 + f))) * 0.8 + 0.1; float r = length(fract(p) - o) / n, w = max(fwidth(q.x) + fwidth(q.y), 0.0012), b = k == 0 ? 0.16 + 1.9 * pow(fract(h * 61.0), 7.0) : 0.06 + 0.16 * fract(h * 61.0); c += mix(vec3(1.0, 0.82, 0.64), vec3(0.72, 0.84, 1.0), fract(h * 137.0)) * b * smoothstep(w, 0.0, r); } }
+  for (int k = 0; k < 2; k++) { float n = k == 0 ? 46.0 : 105.0; vec2 p = q * n, i = floor(p); float h = sh(vec3(i, f + float(k) * 9.0)); if (h > (k == 0 ? 0.94 : 0.90 - 0.22 * milk)) { vec2 o = vec2(sh(vec3(i, 1.3 + f)), sh(vec3(i, 4.1 + f))) * 0.8 + 0.1; float r = length(fract(p) - o) / n, w = max(fwidth(q.x) + fwidth(q.y), 0.0012), b = k == 0 ? 0.16 + 1.9 * pow(fract(h * 61.0), 7.0) : 0.06 + 0.16 * fract(h * 61.0); c += mix(vec3(1.0, 0.82, 0.64), vec3(0.72, 0.84, 1.0), fract(h * 137.0)) * b * smoothstep(w, 0.0, r); } }
   return c; }`;
 
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z), C3 = (r, g, b) => new THREE.Color(r, g, b);
