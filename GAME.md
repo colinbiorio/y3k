@@ -2185,6 +2185,12 @@ from the front, the three-quarter and the side.
 - There is nothing to do yet but move. Stage 6 gives survival its reason.
 - No full-screen button yet. The standing hint is long.
 
+### Space (25 December 2026, `src/game/space/`)
+
+A ship that climbs past 2.4 km leaves the air and flies among the Sun, the planets and their moons, at their true places
+3,000 years ago; 1 to 9 set the throttle, R lists where to, 0 goes there at the speed of light (real time, also while away),
+back comes out of it, and "home, the island" brings it down. How it is made, and what is not made yet: `src/game/space/README.md`.
+
 ## What is next
 
 Each stage ends the way the first two did: playable, looked at in a browser,

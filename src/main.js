@@ -2596,7 +2596,7 @@ async function handle(text, attachedImage, { private: priv = false, page = null,
   // WHERE THE TWO OF THEM ARE IN THE GAME (there.mjs), and, asked what it sees there, one picture from its own eyes. A picture
   // they gave, or the camera they opened, comes first.
   const there = hosting && browse ? thereOf(social.there()) : null;
-  if (there?.beside && there.place !== 'town' && theirs && !image && asksToSee(said)) { image = social.gameEyes(looksTo(said)); if (image) there.eyes = true; }
+  if ((there?.beside || there?.space) && there.place !== 'town' && theirs && !image && asksToSee(said)) { image = social.gameEyes(looksTo(said)); if (image) there.eyes = true; }
   if (theirs) { if (said) lastSaid = said; roomHands?.heard(); waits?.heard(); }
   else if (unasked) roomHands?.cameBack();   // what it reaches for now, or in a turn this one leads to, waits for their yes
   // (as this turn begins: what it reaches for is judged by the turn it was written in, and goes with what they had said by then)

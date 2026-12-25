@@ -5,7 +5,16 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **The first journey** (`src/game/journey.js`, `journey-art.js`; GAME.md). A light stands asleep in
+- **2026-12-25** (latest) — **Fly the ship among the worlds** (`src/game/space/`; its README; GAME.md "Space"). A ship that
+  climbs past 2.4 km over the island leaves the air: the Sun, the planets and their moons, 34 bodies, each at its true place,
+  size and turning, with its own face, air, rings, shadows and eclipses. The throttle runs to a tenth of light; the light key
+  goes to a world one has chosen, at the speed of light and no faster, so the Moon is seconds, Mars minutes, Neptune hours,
+  on the real clock and also while one is away; it may be turned or given up on the way. Let go near a world and the ship
+  falls round it as it would. "Home" comes down through the air to the island. The map has it too. The year is now 3,000
+  years back (`src/game/solar/clock.js` ERA, the one place that says so): 2027 is 974 BC, and the sky is the sky of then.
+  The person's AI is told where the ship is, and can be shown what is outside. Grounds other than the island's are not
+  made yet. Tests: `test/space.test.mjs`.
+- **2026-12-25** — **The first journey** (`src/game/journey.js`, `journey-art.js`; GAME.md). A light stands asleep in
   the void, and it takes two to wake it: the person, and the AI who walks beside them. It opens onto the island, where
   three more stand along the beach, each asking the two for something else: to walk with it, to stand back to back, to
   hold a thread of light across the water. Nobody can fail it, what is left half done waits, and no turn of a mind is

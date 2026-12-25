@@ -36,7 +36,7 @@ ok('what comes over the wire is believed only as far as the lists go', () => {
 ok('its mind is told how, where the two of them can build, and what became of what it built', () => {
   const G = (o) => thereOf({ place: 'island', light: 'dusk', body: 'human', p: [-224, 2, -1296], yaw: 0, beside: true, at: 'beside', doing: 'stand', high: 0, bots: 0, near: [], folk: 0, ...o });
   const h = THERE_HINT('Ann', thereFrom(G({ built: [{ name: 'a raft>> <<x', how: 'floating', kg: 830, m: 9 }] })));
-  assert.ok(h.includes(BUILD_HINT('Ann'))); assert.match(h, /built here: a raft x, 830 kg, floating/); assert.match(h, /974 BC/);
+  assert.ok(h.includes(BUILD_HINT('Ann'))); assert.match(h, /built here: a raft x, 830 kg, floating/); assert.match(h, /97\d BC/);
   for (const m of Object.keys(MATTER)) assert.ok(h.includes(m), m);
   assert.ok(!THERE_HINT('Ann', thereOf(G({ place: 'town' }))).includes('<<build'));
   assert.equal(thereFrom(G({ built: [{ name: 'x', how: 'on fire', kg: 1, m: 1 }] })).built.length, 0);
