@@ -59,7 +59,7 @@ export function straighten(pieces, turns = []) {
 /** the most a piece shows to the wind (m²), and along which of its own lines it is thin, if it is */
 function showsOf(x) { if (x.hull.ball) return { A: Math.PI * x.hull.r ** 2, k: -1 }; const w = [0, 1, 2].map((k) => { const l = x.hull.verts.map((v) => v[k]); return Math.max(...l) - Math.min(...l); }), q = [...w].sort((a, b) => a - b); return { A: q[1] * q[2], k: q[0] < q[1] * 0.25 ? w.indexOf(q[0]) : -1 }; }
 /** a tall thin thing that stands on one foot is given a wider one, as a post is that nobody can dig in: two beams across, at its foot */
-const TALL = 1.2, FOOTED = 0.22;
+const TALL = 1.2, FOOTED = 0.22, NARROW = 0.08;      // (narrow both ways; or very narrow one way)
 export function footed(pieces, turns = [], most = 72) {
   const { list, joints } = assemble(pieces, turns), at = list.map((x) => placed(x.hull, x.p, x.q)), of = list.map((_, i) => i), root = (i) => { while (of[i] !== i) i = of[i]; return i; }; for (const j of joints) of[root(j.a)] = root(j.b);
   const sets = new Map(); list.forEach((_, i) => { const r = root(i); sets.has(r) ? sets.get(r).push(i) : sets.set(r, [i]); }); const low = Math.min(...at.map((o) => o.lo)), out = [...pieces];
@@ -69,7 +69,7 @@ export function footed(pieces, turns = [], most = 72) {
     const e = [0, 2].map((k) => [Math.min(...feet.map((v) => v[k])), Math.max(...feet.map((v) => v[k]))]), main = l.reduce((a, b) => (list[b].m > list[a].m ? b : a)), look = MATTER[list[main].of].look, stuff = look === 'wood' ? list[main].of : 'oak', w = Math.max(0.08, Math.min(0.2, H * 0.05)), long = H * 0.36;
     if (!['wood', 'cane', 'metal'].includes(look)) continue;      // (a standing stone stands by its weight)
     for (const k of [0, 1]) for (const c1 of e[1 - k][1] - e[1 - k][0] > 0.4 ? [e[1 - k][0] + w / 2, e[1 - k][1] - w / 2] : [(e[1 - k][0] + e[1 - k][1]) / 2]) {
-      if (e[k][1] - e[k][0] >= H * FOOTED || out.length >= most) continue; const c = k ? [c1, (e[1][0] + e[1][1]) / 2] : [(e[0][0] + e[0][1]) / 2, c1], n = [c[0], lo + w / 2, c[1], ...(k ? [w, w, long] : [long, w, w]), 0, 0, 0].map((v) => Math.round(v * 1000) / 1000), p = { of: stuff, form: 'box', n };
+      if (e[k][1] - e[k][0] >= H * (e[1 - k][1] - e[1 - k][0] < H * FOOTED ? FOOTED : NARROW) || out.length >= most) continue; const c = k ? [c1, (e[1][0] + e[1][1]) / 2] : [(e[0][0] + e[0][1]) / 2, c1], n = [c[0], lo + w / 2, c[1], ...(k ? [w, w, long] : [long, w, w]), 0, 0, 0].map((v) => Math.round(v * 1000) / 1000), p = { of: stuff, form: 'box', n };
       const x = pieceOf(p), o = placed(x.hull, x.p, x.q); if (!list.some((y, i) => !l.includes(i) && touch(o, at[i], NEAR))) out.push(p);
     }
   }
