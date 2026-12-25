@@ -4,6 +4,7 @@
 import { bodyLaws, lifeOf, paces } from '../../live.mjs';
 import { beastBones } from './beast-shape.js';
 import { seeded } from './plant-shape.js';
+import { among, brood, crop, green, hunts, roam, spared } from './together.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), TAU = Math.PI * 2, turnTo = (a, b, k) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return a + clamp(d, -k, k); };
 export const GROWS = 150, FED = 14;                     // s from young to full size; s of eating that fills it
@@ -20,31 +21,43 @@ export const big = (L, q) => { const u = clamp((L.t - q.lag * GROWS - (q.at || 0
 export function live(L, dt, T, person, hour) {
   const W = T.W, d = L.d, N = L, all = lifeOf(d.years); L.t += dt; L.look = (L.look ?? 0) - dt; if (L.look <= 0) { L.look = 2; const q = L.list[0]; L.noair = !W.breath && !W.shut(q.p[0], q.p[1] + 0.3, q.p[2]); }
   // where there are two of a kind and they are fed, there are young
-  if (L.list.length > 1 && L.list.length < Math.min(8, d.many + 2) && L.t > GROWS * 2 && (L.brood = (L.brood ?? all / 5) - dt) < 0) { L.brood = all / 4; const m = L.list.find((q) => q.fed > 0.5 && !q.dying); if (m) { const R = seeded(L.id * 77 + Math.round(L.t)), y = born([...m.p], L, R); y.at = L.t; L.list.push(y); } }
+  if (L.t > GROWS * 1.5) { const s = brood(L, T); if (s === null || L.noair) L.brood = null; else if ((L.brood = Math.min(L.brood ?? s, s) - dt) < 0) { L.brood = s; const m = L.list.find((q) => q.fed > 0.4 && !q.dying && L.t - (q.at || 0) > GROWS); if (m) { const R = seeded(L.id * 77 + Math.round(L.t)), y = born([...m.p], L, R); y.at = L.t; y.lag = 0; y.home = [...m.home]; L.list.push(y); } } }
+  if (!L.noair) roam(L, T, dt, (x, z, q) => goes(x, z, { p: [x, 0, z] }, W, L.nature, T) && (L.nature.flies || W.seen(q.p, [x, 0, z], L.nature.leg || L.nature.girth)));
   for (const q of L.list) one(q, L, dt, T, person, hour, all);
   L.list = L.list.filter((q) => !(q.dying > (L.noair ? 45 : 75))); return L.list.length > 0;
 }
 function one(q, L, dt, T, person, hour, all) {
-  const W = T.W, d = L.d, N = L.nature, R = Math.random, age = L.t - (q.at || 0), old = age / all, k = big(L, q), spry = old > 0.8 ? 0.6 : 1, water = N.swims && !N.legs;
-  if (old > 1 || L.noair) q.dying = (q.dying || 0) + dt; else if (q.dying && !L.noair) q.dying = 0;
+  const W = T.W, d = L.d, N = L.nature, R = Math.random, age = L.t - (q.at || 0), old = age / all, k = big(L, q), span = 0.92 + (q.seed % 1) * 0.3, spry = old > 0.8 ? 0.6 : 1, water = N.swims && !N.legs;
+  if (q.taken) q.dying = Math.max(1.1, q.dying || 0) + dt * 1.6; else if (old > span || L.noair) q.dying = (q.dying || 0) + dt; else if (q.dying && !L.noair) q.dying = 0;
   if (q.dying > (L.noair ? 5 : 1)) { q.mode = 'lie'; q.v *= 1 - Math.min(1, dt * 3); q.alt = Math.max(0, q.alt - dt * 3); q.down = Math.min(1, q.down + dt * 0.8); q.head += (0.9 - q.head) * dt; settle(q, W, N, k, dt); return; }
   // (its fire: the bigger, the longer a meal lasts it)
-  q.fed = clamp(q.fed - dt / (110 * L.laws.kg ** 0.25 + 30) * (q.v > N.walk * 1.5 ? 2 : 1) * (q.alt > 0.3 ? 2 : 1), 0, 1); q.left -= dt;
+  q.spent = Math.max(0, (q.spent || 0) - dt); q.hush = Math.max(0, (q.hush || 0) - dt); q.fed = clamp(q.fed - dt / ((110 * L.laws.kg ** 0.25 + 30) * (d.eats === 'meat' || d.eats === 'fish' ? 2.5 : 1)) * (q.v > N.walk * 1.5 ? 2 : 1) * (q.alt > 0.3 ? 1.3 : 1) * (q.mode === 'sleep' ? 0.35 : q.mode === 'lie' ? 0.7 : 1), 0, 1); q.left -= dt;
   const dx = person ? q.p[0] - person.p[0] : 99, dz = person ? q.p[2] - person.p[2] : 99, near = Math.hypot(dx, dz), fast = person ? Math.hypot(person.v?.[0] || 0, person.v?.[2] || 0) : 0;
   // it gets used to somebody who keeps still near it, and forgets that at once when they run at it
   q.used = near > 14 ? Math.max(0, (q.used || 0) - dt / 300) : Math.max(0, Math.min(1, (q.used || 0) + (fast > 3 ? -dt * 0.6 : fast < 1.6 ? dt / 45 : 0)));
   const wary = { shy: 7, calm: 1.6, bold: 0 }[d.temper] * (1 - 0.8 * q.used) + (fast > 4 ? 4 : 0) * (d.temper === 'bold' ? 0 : 1);
-  if (near < wary && q.mode !== 'flee' && N.laws !== undefined) { q.mode = 'flee'; q.left = 2.5 + R() * 2; q.to = null; if (N.flies && T.W.roof(q.p[0], q.p[1] + N.girth, q.p[2]) > 6) { q.mode = 'fly'; q.left = 9 + R() * 8; q.to = null; } }
-  if (q.left <= 0 || (q.to && Math.hypot(q.to[0] - q.p[0], q.to[2] - q.p[2]) < Math.max(0.25, N.long * 0.4) && q.mode === 'go')) next(q, L, T, person, near, hour, R);
+  if (near < wary && q.mode !== 'flee' && N.laws !== undefined) { q.mode = 'flee'; q.left = 2.5 + R() * 2; q.to = null; if (N.flies && T.W.roof(q.p[0], q.p[1] + N.girth, q.p[2]) > 6) { q.mode = 'fly'; q.left = 9 + R() * 8; q.to = null; aloft(L); } }
+  // what hunts it, seen: it looks up, and if that comes on, it goes, and the others with it
+  const S = q.sees || {}, foe = S.threat; if (foe && (N.laws.stands || N.flies || water)) { const scared = q.mode === 'flee' || (q.mode === 'fly' && q.left > 3); if (!scared) { q.mode = 'flee'; call(q, L, T, 'alarm'); if (N.flies && W.roof(q.p[0], q.p[1] + N.girth, q.p[2]) > 6) { q.mode = 'fly'; q.to = null; aloft(L); } } q.scare = foe.q; q.left = Math.max(q.left, q.mode === 'fly' ? 7 : 1.6); }
+  else if (q.mode !== 'flee') { q.scare = null; const up = d.many > 1 && q.mode !== 'sleep' && !(q.ran > L.t) && S.mates?.find((o) => o.m < 6 + N.long * 4 && o.q.scare && o.q.left > 1 && (o.q.mode === 'flee' || o.q.mode === 'fly')); if (up && !(q.mode === 'fly')) { q.mode = up.q.mode; if (q.mode === 'fly') aloft(L); q.left = up.q.left; q.to = null; q.scare = up.q.scare; q.ran = L.t + 12; } }
+  if (q.mode === 'stalk' || q.mode === 'chase') hunt(q, L, dt, T, R);
+  // (what is in the air comes down first: a bird lands)
+  if ((q.left <= 0 && q.mode !== 'fly' && (q.mode !== 'land' || q.left < -25)) || (q.to && Math.hypot(q.to[0] - q.p[0], q.to[2] - q.p[2]) < Math.max(0.25, N.long * 0.4) && q.mode === 'go')) next(q, L, T, person, near, hour, R);
   let want = 0, face = null; const run = N.run * spry * Math.sqrt(k), walk = N.walk * spry * Math.sqrt(k);
+  // it stands off from what it has caught, its head to it
+  if (q.mode === 'eat' && q.catch && q.meat) { const mx = q.meat.p[0] - q.p[0], mz = q.meat.p[2] - q.p[2], m = Math.hypot(mx, mz); face = Math.atan2(mx, mz); if (m < q.reach) { const s = Math.min(dt * 0.6, q.reach - m), ux = m > 0.05 ? mx / m : Math.sin(q.yaw), uz = m > 0.05 ? mz / m : Math.cos(q.yaw); if (goes(q.p[0] - ux * s, q.p[2] - uz * s, q, W, N, T)) { q.p[0] -= ux * s; q.p[2] -= uz * s; } } }
+  else if (q.mode !== 'eat' && !q.shares) q.meat = null;
   if (q.mode === 'go' && q.to) { want = walk * (q.hurry ? 2 : 1); face = Math.atan2(q.to[0] - q.p[0], q.to[2] - q.p[2]); }
-  else if (q.mode === 'flee') { want = run; face = Math.atan2(dx, dz) + Math.sin(q.seed + L.t) * 0.4; q.rest -= dt * 0.12; }
+  else if (q.mode === 'stalk') { want = walk * 0.7; face = Math.atan2(q.prey.q.p[0] - q.p[0], q.prey.q.p[2] - q.p[2]); }
+  else if (q.mode === 'chase') { want = run * 1.22; const o = q.prey.q, u = clamp(q.gap / Math.max(1, run), 0, 1) * o.v; face = Math.atan2(o.p[0] + Math.sin(o.yaw) * u - q.p[0], o.p[2] + Math.cos(o.yaw) * u - q.p[2]); q.rest -= dt * 0.05; }
+  else if (q.mode === 'flee') { want = run; face = q.scare ? Math.atan2(q.p[0] - q.scare.p[0], q.p[2] - q.scare.p[2]) + Math.sin(q.seed + L.t * 1.7) * 0.5 : Math.atan2(dx, dz) + Math.sin(q.seed + L.t) * 0.4; q.rest -= dt * 0.12; }
   else if (q.mode === 'look' && person && near < 14) face = Math.atan2(-dx, -dz);
+  if (face !== null && (q.mode === 'go' || q.mode === 'flee')) { face = among(q, L, face, q.mode === 'flee' ? 1.6 : 1); if (q.mode === 'go' && d.many > 1 && q.to && S.mates?.length) { const v = S.mates.reduce((a, o) => a + (o.q.mode === 'go' ? o.q.v : 0), 0) / S.mates.length; if (v > 0.1) want = want * 0.7 + v * 0.3; } }
   if (!N.laws?.stands && N.legs && !N.flies) want *= 0;
   // ---- in the air: up while there is somewhere to go, a circle round, and down to stand again
   if (q.mode === 'fly' && N.flies) {
-    const v = clamp(N.wing.v * 1.15, 1.2, 15); if (!q.to || Math.hypot(q.to[0] - q.p[0], q.to[2] - q.p[2]) < v * 0.8) { const a = R() * TAU, r = 5 + R() * Math.min(38, v * 3.5); q.to = [q.home[0] + Math.cos(a) * r, 0, q.home[1] + Math.sin(a) * r]; q.high = 2.2 + R() * Math.min(14, v * 1.3); }
-    if (q.left < 0) { q.mode = 'land'; const s = spotBy(q, T, N, R, 14); q.to = s; } want = v; face = Math.atan2(q.to[0] - q.p[0], q.to[2] - q.p[2]); q.vy += clamp(((q.high || 3) - q.alt) * 0.8 - q.vy, -3, 3) * dt * 2; q.rest -= dt * 0.012;
+    const v = clamp(N.wing.v * 1.15, 1.2, 15); const flock = d.many > 1, K = flock ? (L.sky ||= {}) : q; if (!K.to || Math.hypot(K.to[0] - q.p[0], K.to[2] - q.p[2]) < v * 0.8) { const a = R() * TAU, r = 5 + R() * Math.min(38, v * 3.5), h = flock && L.herd ? L.herd : q.home; K.to = [h[0] + Math.cos(a) * r, 0, h[1] + Math.sin(a) * r]; K.high = 2.6 + R() * Math.min(14, v * 1.3); } if (flock && !(K.left > L.t - 25)) K.left = L.t + 14 + R() * 24; if (flock) { q.to = [...K.to]; q.high = Math.max(1.5, K.high + ((q.seed % 5) - 2.5) * N.long * 0.7); if (!q.scare) q.left = Math.max(-1, K.left - L.t + (q.seed % 3)); }
+    if (q.left < 0) { q.mode = 'land'; if (L.sky) L.sky.to = null; const s = spotBy(q, T, N, R, 14); q.to = s; } want = v; face = Math.atan2(q.to[0] - q.p[0], q.to[2] - q.p[2]); if (flock) face = among(q, L, face, 1.8); q.vy += clamp(((q.high || 3) - q.alt) * 0.8 - q.vy, -3, 3) * dt * 2; q.rest -= dt * 0.012;
   } else if (q.mode === 'land') { const l = q.to ? Math.hypot(q.to[0] - q.p[0], q.to[2] - q.p[2]) : 0, v = clamp(N.wing.v, 1, 12); want = clamp(l * 0.9, 0.4, v); face = q.to ? Math.atan2(q.to[0] - q.p[0], q.to[2] - q.p[2]) : null; q.vy += (clamp(clamp(l * 0.35 - 0.4, 0, 9) - q.alt, -2.4, 1.5) - q.vy) * Math.min(1, dt * 3); if (q.alt <= 0.02 && l < 2.5) { q.mode = 'look'; q.left = 2 + R() * 3; q.alt = 0; q.vy = 0; q.home = [q.p[0], q.p[2]]; } }
   else if (q.alt > 0) q.vy -= W.g * dt * 0.4; else q.vy = 0;
   q.alt = Math.max(0, q.alt + q.vy * dt); if (q.alt === 0 && q.vy < 0) q.vy = 0;
@@ -53,15 +66,28 @@ function one(q, L, dt, T, person, hour, all) {
   q.v += (want - q.v) * Math.min(1, dt * (q.alt > 0.1 ? 1.4 : 4)); const s = q.v * dt, nx = q.p[0] + Math.sin(q.yaw) * s, nz = q.p[2] + Math.cos(q.yaw) * s;
   if (q.alt > 1 || goes(nx, nz, q, W, N, T)) { q.p[0] = nx; q.p[2] = nz; } else { q.v *= 0.3; if (q.mode === 'flee') q.yaw += dt * 5; else { q.to = null; q.left = Math.min(q.left, 0.4); } }
   q.step = (q.step + (q.v * dt) / Math.max(0.03, strideOf(N, q.v, k, W.g))) % 1e4; q.flap += dt * (N.wing ? N.wing.beat * (q.vy > 0.3 || q.alt < 2 ? 1 : 0.75) : 1);
-  const lying = q.mode === 'lie' || q.mode === 'sleep' || (N.legs && !N.laws.stands && !N.flies); q.down += clamp((lying ? 1 : 0) - q.down, -dt * 1.4, dt * 0.9); const low = q.mode === 'eat' ? 1 : q.mode === 'sleep' ? 0.8 : 0; q.head += clamp(low - q.head, -dt * 1.6, dt * 1.6);
-  if (q.mode === 'eat') { q.fed = Math.min(1, q.fed + dt / FED); if (q.meal && q.meal.grow > 0) q.meal.grow = Math.max(q.meal.grow * 0.5, q.meal.grow - dt * Math.min(0.6, L.laws.kg * 0.01)); }
+  const lying = q.mode === 'lie' || q.mode === 'sleep' || (N.legs && !N.laws.stands && !N.flies); q.down += clamp((lying ? 1 : 0) - q.down, -dt * 1.4, dt * 0.9); const low = q.mode === 'eat' ? 1 : q.mode === 'stalk' ? 0.45 : q.mode === 'sleep' ? 0.8 : 0; q.head += clamp(low - q.head, -dt * 1.6, dt * 1.6);
+  if (q.mode === 'eat') { const grass = !q.meal && !q.catch && (d.eats === 'plants' || d.eats === 'seeds'); q.fed = Math.min(1, q.fed + dt / (grass ? 30 * L.laws.kg ** 0.25 + 10 : FED) * (grass ? 0.25 + 0.75 * green(T, q.p[0], q.p[2]) : 1)); if (grass) crop(T, q.p[0], q.p[2], dt, L.laws.kg); if (q.meal && q.meal.grow > 0) q.meal.grow = Math.max(q.meal.grow * 0.5, q.meal.grow - dt * Math.min(0.6, L.laws.kg * 0.01)); }
+  if (q.answer > 0 && (q.answer -= dt) <= 0) call(q, L, T, 'call');
   if (q.mode === 'lie' || q.mode === 'sleep') q.rest = Math.min(1, q.rest + dt / 40); else q.rest = Math.max(0, q.rest - dt / 600);
   settle(q, W, N, k, dt);
 }
 /** the length of a stride at a speed: longer as it goes faster, by the pull (Alexander) */
 export const strideOf = (N, v, k, g) => { const h = Math.max(0.02, (N.leg || N.girth * 1.5) * k); return 2.3 * h * Math.max(0.12, (v * v) / (g * h)) ** 0.3; };
+/** a flock that was put up stays up for a while */
+function aloft(L) { if (L.d.many > 1) { L.sky ||= {}; L.sky.left = Math.max(L.sky.left || 0, L.t + 12); } }
+/** after what it means to eat: slowly and low, then a short rush; it is soon out of breath */
+function hunt(q, L, dt, T, R) {
+  const N = L.nature, P = q.prey, o = P?.q, stop = () => { q.prey = null; q.mode = 'look'; q.left = 3 + R() * 3; q.to = null; }; if (!o || !P.L.list.includes(o) || o.dying || P.L.list.filter((x) => !x.dying).length <= spared(P.L)) return stop();
+  q.gap = Math.hypot(o.p[0] - q.p[0], o.p[2] - q.p[2]); q.left = 5; q.at0 = (q.at0 || 0) + dt; const near = clamp(N.run * 1.4, 1.2, 9), touch = (N.long + P.L.nature.long) * 0.42;
+  if (q.mode === 'stalk') { if (q.gap < near || (o.mode === 'flee' && q.gap < near * 2)) { q.mode = 'chase'; q.at0 = 0; } else if (q.at0 > 40 || q.gap > 60) { q.spent = 25; stop(); } return; }
+  if (q.gap < touch && o.alt < 0.4 + (N.flies ? 9 : 0)) { o.taken = true; q.prey = null; q.meat = o; q.reach = N.long * 0.5 + P.L.nature.long * 0.3; q.mode = 'eat'; q.catch = true; q.left = 16 + R() * 6; q.fed = Math.max(q.fed, 0.4); q.spent = 900; for (const m of L.list) if (m !== q && Math.hypot(m.p[0] - q.p[0], m.p[2] - q.p[2]) < 25 && !m.dying) { m.prey = null; m.mode = 'go'; m.to = [o.p[0] + Math.sin(m.seed) * touch, 0, o.p[2] + Math.cos(m.seed) * touch]; m.left = 9; m.shares = 12; m.meat = o; m.reach = q.reach; } return; }
+  if (q.at0 > 6.5 || q.gap > 45) { q.spent = 45 + R() * 45; q.rest = Math.min(q.rest, 0.3); stop(); }
+}
+/** it calls: view.js hears T.events (voice.js has the sound). No more often than its breath lets it */
+export function call(q, L, T, why) { if (q.hush > 0 || q.dying || (why === 'alarm' && T.now < (L.cried || 0))) return; if (why === 'alarm') L.cried = T.now + 9; q.hush = why === 'alarm' ? 2.5 : 5; T.events.push({ type: 'call', at: [q.p[0], q.p[1] + L.nature.girth, q.p[2]], L, q, why, young: Math.max(0, 1 - (L.t - (q.at || 0)) / GROWS) }); if (T.events.length > 24) T.events.shift(); }
 function settle(q, W, N, k, dt) { const y0 = W.floor(q.p[0], q.p[2]), sea = W.sea, y = N.swims && sea !== null && y0 < sea ? Math.max(y0 + N.girth * k - N.low * k, sea - Math.max(0.12, Math.min(1.2, (sea - y0) * 0.45)) - N.girth * k) : sea !== null && !N.swims && y0 < sea - 0.4 ? sea - 0.4 : y0, to = y + q.alt; q.p[1] += q.alt > 0.05 ? to - q.p[1] : (to - q.p[1]) * Math.min(1, dt * 12); }
-function goes(x, z, q, W, N, T) { const y = W.floor(x, z), wet = W.sea !== null && y < W.sea - 0.05; if (N.swims && !N.legs) return wet && y < W.sea - N.girth * 1.6; if (wet && !N.swims && y < W.sea - Math.max(0.08, N.leg * 0.5)) return false; if (Math.abs(y - W.floor(q.p[0], q.p[2])) > Math.max(0.12, Math.hypot(x - q.p[0], z - q.p[2]) * 1.6)) return false;
+export function goes(x, z, q, W, N, T) { const y = W.floor(x, z), wet = W.sea !== null && y < W.sea - 0.05; if (N.swims && !N.legs) return wet && y < W.sea - N.girth * 1.6; if (wet && !N.swims && y < W.sea - Math.max(0.08, N.leg * 0.5)) return false; if (Math.abs(y - W.floor(q.p[0], q.p[2])) > Math.max(0.12, Math.hypot(x - q.p[0], z - q.p[2]) * 1.6)) return false;
   const pad = Math.min(1.5, Math.max(0.06, N.girth * 1.3)), up = Math.max(0.05, Math.min(0.6, (N.leg || N.girth) * 0.8)), room = W.room(x, y + up, z, pad);
   if (room < pad && room <= W.room(q.p[0], W.floor(q.p[0], q.p[2]) + up, q.p[2], pad)) return false;          // its own width off a wall, but it may always back away from one
   return W.free(x, z) || !W.free(q.p[0], q.p[2]);
@@ -69,20 +95,24 @@ function goes(x, z, q, W, N, T) { const y = W.floor(x, z), wet = W.sea !== null 
 function spotBy(q, T, N, R, far) { for (let i = 0; i < 12; i++) { const a = R() * TAU, r = (0.25 + 0.75 * R()) * far * (1 - i / 13), x = q.home[0] + Math.cos(a) * r, z = q.home[1] + Math.sin(a) * r; if (goes(x, z, { p: [x, 0, z] }, T.W, N, T) && (!q.p || N.flies || T.W.seen(q.p, [x, 0, z], N.leg || N.girth))) return [x, 0, z]; } return [q.home[0], 0, q.home[1]]; }
 /** what it does next, by what it lacks most */
 function next(q, L, T, person, near, hour, R) {
-  const N = L.nature, d = L.d, go = (to, left = 14, hurry = false) => { q.mode = 'go'; q.to = to; q.left = left; q.hurry = hurry; }; q.meal = null; q.hurry = false;
+  const N = L.nature, d = L.d, go = (to, left = 14, hurry = false) => { q.mode = 'go'; q.to = to; q.left = left; q.hurry = hurry; }; q.meal = null; q.catch = false; q.hurry = false;
+  if (q.shares > 0) { q.shares = 0; q.mode = 'eat'; q.catch = true; q.left = 9 + R() * 4; return; }
+  const S = q.sees || {}; if (S.prey && (N.laws.stands || N.flies || (N.swims && !N.legs))) { q.prey = S.prey; q.mode = 'stalk'; q.at0 = 0; q.left = 5; return; }
+  // one calls now and then; one of its kind that hears it may answer
+  if (R() < (hour?.night ? 0.02 : 0.08)) { call(q, L, T, 'call'); const m = S.mates?.[0]; if (m && m.m < 30) m.q.answer = 0.7 + R() * 0.9; }
   if (N.swims && !N.legs) return go(spotBy(q, T, N, R, 12), 6 + R() * 6);
   if (N.legs && !N.laws.stands && !N.flies) { q.mode = R() < 0.5 ? 'look' : 'lie'; q.left = 5; return; }
   if (hour?.night && R() < 0.8) { q.mode = 'sleep'; q.left = 20 + R() * 20; return; }
   if (q.rest < 0.25) { q.mode = 'lie'; q.left = 18 + R() * 14; return; }
-  if (q.fed < 0.6 && d.eats !== 'light') {
+  if (q.fed < (d.eats === 'plants' ? 0.88 : 0.6) && d.eats !== 'light' && !(['meat', 'fish'].includes(d.eats) && q.fed > 0.2 && T.list.some((M) => M.kind === 'animal' && M.list.length > spared(M) && hunts(L, M)))) {
     // there is a plant that somebody grew: it goes to that; else it crops, pecks or roots about where it stands
     if (d.eats === 'plants' || d.eats === 'seeds') { let best = null; for (const P of T.list) if (P.kind === 'plant' && !(P.wilt > 0.6) && (P.d.stem.tall < 1.5 || !P.d.branches)) for (const s of P.list) { const m = Math.hypot(s.x - q.p[0], s.z - q.p[2]); if (m < 25 && (!best || m < best.m)) best = { m, P, s }; } if (best) { if (best.m < N.long * 0.7 + 0.4) { q.mode = 'eat'; q.left = 6 + R() * 6; q.meal = best.P; q.yaw = Math.atan2(best.s.x - q.p[0], best.s.z - q.p[2]); return; } const u = (best.m - N.long * 0.5 - 0.1) / best.m; return go([q.p[0] + (best.s.x - q.p[0]) * u, 0, q.p[2] + (best.s.z - q.p[2]) * u], 20); } }
-    const g = T.W.ground(q.p[0], q.p[2]).is; if (g !== 'lava' && !(T.bed && d.eats !== 'insects') && (g !== 'shore' || d.eats !== 'plants') && R() < 0.75) { q.mode = 'eat'; q.left = 5 + R() * 7; return; }
+    const g = T.W.ground(q.p[0], q.p[2]).is; if (g !== 'lava' && !(T.bed && d.eats !== 'insects') && (g !== 'shore' || d.eats !== 'plants') && R() < (q.fed < 0.5 ? 0.95 : 0.75) * (d.eats === 'plants' ? 0.2 + 0.8 * green(T, q.p[0], q.p[2]) : 1)) { q.mode = 'eat'; q.left = (5 + R() * 7) * (1 + 2 * (1 - q.fed)); return; }
   }
   if (person && d.temper === 'bold' && near > 2.5 && near < 25 && R() < 0.6) { const u = (near - 1.3 - N.long * 0.5) / near; return go([q.p[0] + (person.p[0] - q.p[0]) * u, 0, q.p[2] + (person.p[2] - q.p[2]) * u], 10); }
-  const r = R(), up = N.flies && T.W.roof(q.p[0], q.p[1] + N.girth, q.p[2]) > 6; if (up && r < 0.4) { q.mode = 'fly'; q.left = 10 + R() * 16; q.to = null; return; } if (r < 0.7) return go(spotBy(q, T, N, R, 9), 14); q.mode = r < 0.92 ? 'look' : 'lie'; q.left = 3 + R() * 5;
+  const r = R(), up = N.flies && T.W.roof(q.p[0], q.p[1] + N.girth, q.p[2]) > 6; if (up && r < 0.4 && d.many > 1 && S.mates?.length) { if (L.sky) { L.sky.left = 0; L.sky.to = null; } for (const m of [{ q, m: 0 }, ...S.mates]) if (m.m < 14 && ['look', 'go', 'eat'].includes(m.q.mode)) { m.q.mode = 'fly'; m.q.left = 12; m.q.to = null; } return; } if (up && r < 0.4) { q.mode = 'fly'; q.left = 10 + R() * 16; q.to = null; return; } if (r < 0.7) return go(spotBy(q, T, N, R, 9), 14); q.mode = r < 0.92 ? 'look' : 'lie'; q.left = q.mode === 'lie' ? 14 + R() * 16 : 3 + R() * 5;
 }
-export function howBeast(L) { const q = L.list[0], N = L.nature; if (!q) return 'dead'; if (L.noair) return 'noair'; if (q.dying) return 'dead'; if (N.legs && !N.laws.stands && !N.flies) return 'lying'; if (q.alt > 0.2) return 'flying'; if (N.swims && !N.legs) return 'swimming'; if (q.mode === 'eat') return 'eating'; if (q.mode === 'flee') return 'fleeing'; if (q.mode === 'sleep') return 'asleep'; if (q.mode === 'lie') return 'resting'; if (q.fed < 0.12) return 'hungry'; if (L.t < GROWS * 0.8) return 'young'; if (L.t > lifeOf(L.d.years) * 0.8) return 'old'; return q.mode === 'look' ? 'looking' : 'wandering'; }
+export function howBeast(L) { const q = L.list[0], N = L.nature; if (!q) return 'dead'; if (L.noair) return 'noair'; if (q.dying) return 'dead'; if (N.legs && !N.laws.stands && !N.flies) return 'lying'; if (q.alt > 0.2) return 'flying'; if (N.swims && !N.legs) return 'swimming'; if (q.mode === 'eat') return 'eating'; if (q.mode === 'flee') return 'fleeing'; if (q.mode === 'stalk' || q.mode === 'chase') return 'hunting'; if (q.mode === 'sleep') return 'asleep'; if (q.mode === 'lie') return 'resting'; if (q.fed < 0.12) return 'hungry'; if (L.t < GROWS * 0.8) return 'young'; if (L.t > lifeOf(L.d.years) * 0.8) return 'old'; return q.mode === 'look' ? 'looking' : 'wandering'; }
 /** they come to life near (x, z): { list } or null where they could not be */
 export function bring(L, W, T, p, yaw, R) {
   const N = L.nature, free = (x, z) => goes(x, z, { p: [x, 0, z] }, W, N, T) && W.free(x, z), airless = !W.breath; let at = airless ? W.indoors(p, free) : null;
