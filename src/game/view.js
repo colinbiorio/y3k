@@ -553,7 +553,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
   const cityPage = () => ({ root, storage, touch, say, focus: focusCanvas, free: () => { wire?.release(); input.clear(); }, key: () => actKey('board'), beside: () => !!K?.beside?.p, can: () => !K.aboard && !K.body.light && !chooser?.isOpen() && !menu?.isOpen(), play: (...a) => sound.play(...a), eye: () => K?.eye, yaw: () => K.eye.yaw + Math.PI });
   function cityIn(to, at, tell) {
     if (at?.kind) { K.body.seated = null; const sh = K.aboard?.kind === at.kind ? K.aboard : placeShip(K.body, floorAt, at.kind), f = [Math.sin(to.yaw), Math.cos(to.yaw)]; K.world.ships = [sh]; sh.p = [...to.over]; sh.yaw = to.yaw; sh.thr = clamp(at.thr || 3, 1, 6); sh.v = [f[0] * 60, -8, f[1] * 60]; sh.gear = 0; sh.light = null; K.aboard = sh; board(sh, K.body); K.eye.yaw = to.yaw + Math.PI; K.eye.pitch = -0.2; }
-    if (tell) say(cityLine(!!K.aboard), 8);
+    if (tell) say(cityLine(!!K.aboard), 8); else say('', 0);      // (it said that it was coming)
   }
   async function placeTo(name, tell = true, at = null) {
     name = cleanPlace(name); if (name === 'earth') { at ||= st.spot; if (!at) return; }
@@ -586,6 +586,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
       // the true sky's own files are read only where the address asks for it; if they cannot be, the island keeps the sky it had
       if (name === 'island' && TRUE_SKY && !SKY) { try { SKY = await import('./sky.js'); } catch (e) { console.error('[island] the true sky could not be fetched', e); } }
       if (!root) return;
+      if (name === 'city' && !K.worlds.city) say('the city is coming…', 60);          // CITY
       const city = name === 'city' ? { stage: await openCity({ renderer: K.renderer, lite: K.lite, light: st.light, own: TRUE_SKY, page: cityPage() }), at: await cityArrival(), world: (K.worlds.city ||= await cityWorld()) } : null;          // CITY
       if (!root) { city?.stage.dispose(); return; }          // CITY
       if (city && K.space) endSpace();          // CITY

@@ -3304,6 +3304,7 @@ button.hand-chip b { color: var(--muted); font-weight: 400; }
   z-index: 2; font-size: 0.86rem; }
 /* fullscreen: the panel chrome steps aside, the conversation stays */
 body.in-world .home-panel-head { display: none; }
+.game-coming { position: fixed; inset: auto 0 calc(50% - 10px); margin: 0; text-align: center; visibility: visible; color: #fff; font-size: 15px; text-shadow: 0 1px 8px #000; z-index: 46; pointer-events: none; }
 body.panel-open.in-world #chat { opacity: 1; pointer-events: auto; z-index: 45; }
 body.panel-open.in-world #caption.show { opacity: 1; z-index: 45; }
 /* the void is white, and so are the words: they have ground of their own there, as at twenty questions */
