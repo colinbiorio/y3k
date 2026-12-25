@@ -15,6 +15,7 @@ import { readFileSync, writeFileSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sourceOf } from './security.mjs';
+import { moderateText } from './moderation.mjs';
 
 const FOUNDER_EMAIL = 'colinbiorio@gmail.com';
 const FOUNDER_USERNAME = 'y3klay';
@@ -220,6 +221,7 @@ async function signup(body, source) {
   const usernameLower = String(body.username || '').trim().toLowerCase();
   if (!validEmail(email)) return { status: 400, error: 'Enter a valid email.' };
   if (!validUsername(usernameLower)) return { status: 400, error: 'Username must be 3–24 letters, numbers, or underscores.' };
+  if (!moderateText(usernameLower).safe) return { status: 400, error: 'That username will not do. Choose another.' };
   if (!validPassword(body.password)) return { status: 400, error: 'Password must be at least 8 characters.' };
   // AGE, DECLARED. This place carries other people's writing and a mind that
   // answers in its own words, and neither is for children: the App Store rates
@@ -631,7 +633,7 @@ const PROVIDER = {
 
 function usernameFromEmail(email, provider) {
   let base = String(email || '').split('@')[0].toLowerCase().replace(/[^a-z0-9_]/g, '');
-  if (base.length < 3) base = `${provider}${crypto.randomInt(1000, 9999)}`;
+  if (base.length < 3 || !moderateText(base).safe) base = `${provider}${crypto.randomInt(1000, 9999)}`;
   base = base.slice(0, 20);
   // never hand out the founder's name, and never collide
   let candidate = base === FOUNDER_USERNAME ? `${base}_` : base;

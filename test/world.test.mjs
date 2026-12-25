@@ -2129,7 +2129,7 @@ ok('anything can be reported, and anyone can be blocked', () => {
   assert.ok(srvSrc.includes('unblocked(posts.getPosts(), me?.id, (x) => x.author)'), 'the feed stopped matching blocks on the author');
   // and the mechanism has to be ON the thing, not buried in settings
   const social = readFileSync(join(ROOT, 'src/social.js'), 'utf8');
-  assert.ok(/class="post-flag"/.test(social) && /\/api\/report/.test(social), 'a post can no longer be reported from itself');
+  assert.ok(/class="post-flag"/.test(social) && /sayNo\(/.test(social) && /\/api\/report/.test(readFileSync(new URL('../src/say-no.js', import.meta.url), 'utf8')), 'a post can no longer be reported from itself');
 });
 
 ok('age is asked, never assumed, and OAuth never claims it was', () => {

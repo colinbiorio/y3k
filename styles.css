@@ -6148,6 +6148,12 @@ html[data-gfx="smooth"] .code-root .it:is(.as, .us, .tl, .or, .pm, .qs, .pl) { b
 .consent-more { margin: -4px 0 14px; } .consent-more summary { cursor: pointer; color: var(--muted); font-size: 0.84rem; } .consent-more .consent-note { margin: 8px 0 0; font-size: 0.84rem; }
 .consent-acts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 .consent-acts button { flex: 0 1 auto; }
+/* report or block (src/say-no.js), and the keeper's list of reports (src/reports.js) */
+.say-no-why { width: 100%; box-sizing: border-box; margin: 0 0 14px; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(200, 208, 218, 0.3); background: rgba(255, 255, 255, 0.05); color: inherit; font: inherit; font-size: 16px; resize: vertical; }
+.reports { display: grid; gap: 12px; }
+.report { padding: 12px 14px; border-radius: 14px; background: rgba(255, 255, 255, 0.04); overflow-wrap: anywhere; }
+.report h4 { margin: 0 0 6px; } .report p { margin: 6px 0 0; } .report a { color: #9fc4ff; } .report .row { margin-top: 10px; display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 8px; align-items: center; }
+.report-what { margin: 0; padding: 0 0 0 10px; border-left: 2px solid rgba(200, 208, 218, 0.3); max-height: 14em; overflow-y: auto; white-space: pre-line; }
 .consent-terms { display: inline-block; margin-top: 12px; font-size: 0.78rem; color: var(--muted); }
 :root[data-motion="less"] .consent-scrim { animation: none; }
 @media (max-width: 560px) { .consent-acts { flex-direction: column-reverse; } .consent-acts button { width: 100%; } }

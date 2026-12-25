@@ -2,6 +2,11 @@
 .env.*
 node_modules/
 .DS_Store
+.copies/
+.gone.json
+.bring-back.json
+.*.json.corrupt-*
+.*.json.before-*
 .accounts.json
 .accounts.json.tmp
 .memories.json

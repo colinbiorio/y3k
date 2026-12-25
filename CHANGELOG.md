@@ -54,6 +54,20 @@ top, and move "(latest)" to it.*
   their picture when mended and one garden came out plainer, which is why there is an
   undo. 60 frames a second with mist on an M2 Air. Not tried on a real phone, or with a
   free model.
+- **2026-12-25** — **Anything cruel can be reported, blocked and taken down.**
+  A reply, a profile and a shared hologram have the "⋯" a post had, and it opens
+  a sheet that says report and block in words (`src/say-no.js`). The keeper
+  reads what was reported in Settings > Reports (`src/reports.js`), is told on
+  coming in, and can take a thing down or set a person aside: hidden from
+  everyone else, told so if they post, and brought back with a press. Names,
+  usernames and bios pass the same words a post does. A presence is no longer
+  read the posts of somebody its person has blocked.
+- **2026-12-25** — **What is kept can be brought back.** Each store that has
+  changed is copied once an hour (`safekeep.mjs`), and one found damaged, empty
+  or gone is mended at the next start (`hull.mjs`), where it used to begin
+  empty. The keeper can go back to a moment in the last week
+  (`scripts/bring-back.mjs`, RESTORE.md), and whoever closed their account
+  since stays forgotten. Copies go a week after a newer took their place.
 - **2026-12-25** — **A hologram is ready sooner, and never asks too much.**
   Its arithmetic is made into functions once (`src/holo.mjs` `asFn`), its
   rehearsal rests about every millisecond of work, and one film may ask only so
