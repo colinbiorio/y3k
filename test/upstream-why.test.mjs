@@ -17,6 +17,7 @@
 // And a turn on someone's own Claude plan (own-relay.mjs) has words of its own
 // for the two refusals that are not the plan's limit (ownWhy): the page has a
 // line for each, and none is a provider's word or the plan's.
+import { rowsOf } from './fakes/rows.mjs';
 import assert from 'node:assert';
 import { spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, existsSync, writeFileSync } from 'node:fs';
@@ -528,7 +529,7 @@ server.kill('SIGTERM');
 await new Promise((r) => server.once('exit', r));
 server = await boot();
 
-const sent = () => (existsSync(LOG) ? readFileSync(LOG, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+const sent = () => rowsOf(LOG);
 const clearLog = () => writeFileSync(LOG, '');
 const post = (path, body, cookie) => fetch(BASE + path, { method: 'POST', headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}) }, body: JSON.stringify(body) });
 const messages = [{ role: 'user', content: 'hello' }];
