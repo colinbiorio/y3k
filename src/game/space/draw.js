@@ -172,7 +172,7 @@ void main() {
       float mN = dot(N, uSun), lit = smoothstep(-0.02, 0.06, mu0);
       vec3 sun = vec3(1.0), up = vec3(0.0);
       if (uH > 0.0) { sun = sunAt(G * 1.00001); up = (vec3(1.0) - exp(-uRay * 2.0)) * smoothstep(-0.12, 0.25, mu0) * 0.3; }
-      if (uRinged && P.z * uSun.z < 0.0) { float u = -P.z / uSun.z; sun *= pow(ringAt(length((P + u * uSun * uS).xy), 0.0).a, 1.0 / max(abs(uSun.z), 0.02)); }
+      if (uRinged && P.z * uSun.z < 0.0) { float u = -P.z / uSun.z; sun *= pow(ringAt(length((P + u * uSun * uS).xy), log2(max(1.0, foot / max(abs(uSun.z), 0.1) / (uRingOut - uRingIn) * 2048.0))).a, 1.0 / max(abs(uSun.z), 0.02)); }
       vec3 L = rho * (law(mN, mu) * lit * sun * shade + up);
       if (uKind == 2) {
         vec3 hv = normalize(uSun - w); float s = pow(max(dot(n, hv), 0.0), 260.0) * 0.55 + pow(max(dot(n, hv), 0.0), 30.0) * 0.07;      // the Sun on the sea, and off its waves
@@ -213,8 +213,8 @@ void main() {
   float keep = dot(through, vec3(0.333)); col = col * on * through + air; cover = 1.0 - (1.0 - on) * keep;
   // ---- the rings, before or behind
   if (uRinged) {
-    float sr = -Q.z / d.z, tr = tc + sr; vec3 R = Q + sr * d; float r = length(R.xy);
-    if (tr > 0.0 && (tr < tHit || on < 1.0)) {
+    float sr = -Q.z / d.z, tr = tc + sr; vec3 R = Q + sr * d; float r = length(R.xy); bool first = uFar && hit ? sr < -root / A : tr < tHit;          // (from far off, by the line's own middle: tr and tHit are too alike)
+    if (tr > 0.0 && (first || on < 1.0)) {
       vec4 s = ringAt(r, max(0.0, log2(max(1.0, uPix * tr / max(abs(w.z), 0.02) / (uRingOut - uRingIn) * 2048.0)) * 0.6));
       if (s.a < 0.999) {
         s.a = pow(s.a, max(0.15, 1.0 + 0.55 * ringlets(r, uPix * tr / max(abs(w.z), 0.02)))); s.a = mix(1.0, s.a, smoothstep(0.0, 1.0, tr * uR / 0.5));          // (nearer than half a km they are their own blocks of ice: ice.js)
@@ -223,7 +223,7 @@ void main() {
         vec3 D = uSun * uS; float a = dot(D, D), bd = dot(R, D), hh = sqrt(max(0.0, dot(R, R) - bd * bd / a)), al = -bd / sqrt(a);
         float dark = al < 0.0 ? 1.0 : smoothstep(-1.0, 1.0, (hh - 1.0) / (uSunR * al + uPix * tr)); 
         vec3 ring = s.rgb * uRingK * max(I, 0.0) * dark * uE; float Tv = pow(s.a, 1.0 / m);
-        if (tr < tHit) { col = ring + Tv * col; cover = 1.0 - Tv * (1.0 - cover); } else { col += (1.0 - cover) * ring; cover = 1.0 - (1.0 - cover) * Tv; }
+        if (first) { col = ring + Tv * col; cover = 1.0 - Tv * (1.0 - cover); } else { col += (1.0 - cover) * ring; cover = 1.0 - (1.0 - cover) * Tv; }
       }
     }
   }
