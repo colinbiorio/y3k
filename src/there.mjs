@@ -29,7 +29,7 @@ export const CITY_GODS = { nedjem: 'Nedjem, the cat', ashat: 'Ashat, the thousan
 /** the weather there (game/weather.js KINDS) */
 export const SKIES = { clear: 'fair, a cloud or two', cloudy: 'grey, the sky closed over', wind: 'a strong dry wind', drizzle: 'a fine drizzle', rain: 'rain', downpour: 'pouring rain', storm: 'a storm: driving rain, a gale and thunder' };
 export const BODIES = ['human', 'robot', 'mantis', 'octopus', 'light'];
-export const DOING = { stand: 'standing still', walk: 'walking', run: 'running', fly: 'flying', swim: 'swimming', air: 'in the air, mid-jump', sail: 'aboard a ship', light: 'travelling at the speed of light' };
+export const DOING = { stand: 'standing still', walk: 'walking', run: 'running', fly: 'flying', swim: 'swimming', air: 'in the air, mid-jump', sail: 'aboard a ship', light: 'travelling at the speed of light', sit: 'sitting down', lie: 'lying down' };
 export const THINGS = ['shelter', 'house', 'plinth', 'workshop', 'tower', 'hall', 'skiff', 'dart', 'dhow', 'ark', 'carrier'];
 // what can be pointed at on the island: [name, east, south] in the island's metres (island/lordhowe-shape.js peaks)
 export const SIGHTS = [['Mount Gower', 224, 3568], ['Mount Lidgbird', 688, 2000], ['Malabar Hill', -1856, -4144], ['Mount Eliza', -2592, -4112]];

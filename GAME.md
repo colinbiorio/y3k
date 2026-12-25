@@ -385,6 +385,25 @@ What a pump, a stream or a full tank lets go runs down over the land (`things/fi
   and its field is still wet. Nothing withers or dies behind anyone's back. It is worked out as the page opens; nothing runs meanwhile.
 - `things/field-art.js` draws the dark earth, the banks and the water. The land itself is not cut: the banks stand on it.
 
+### A home (25 December 2026)
+
+None of this is a kind of thing the design names. A door, a seat or a dark room is found in the shape of what was built (`things/home.js`).
+
+- **A door** is a tall thin panel hung on an upright line near one edge. The board key opens it away from the person, and shuts it;
+  walking into it opens it too. It is swung with a hand's strength, stops at what stands in its way, and is held where it was left,
+  so the wind does not swing it.
+- **A seat or a bed** is what is level, at a seat's height, with room over it: the same key sits down or lies down, and a step gets up.
+  What is light has to be called a chair, a stool or a bed; what is heavy need not be.
+- **What is carried is set down** on the table, shelf or floor looked at, by the same key.
+- **The light in a room** (`things/room-light.js`) comes in by its real openings: the house is cut into cells of 25 cm, and how much of the
+  sky each one sees, straight and off the walls, is worked out in a few milliseconds a frame when something in it moves. A shut room
+  with no window is dark, glass lets light in, and the sun itself falls through as before. One house at a time, the nearest.
+- **Lamps**: the three flames nearest the person are lights of their own (one on a light device). A candle burns with a candle's flame. A hearth
+  and a lamp that the house was built with do not set it on fire.
+- **Its AI's own place**: a design's `nook` line. While its person is at home its body goes there and stays, and comes along when they leave.
+- **On a slope** stone steps are laid up to a door that would stand too high to walk in by.
+- **Left:** nobody sleeps the night through yet; a cupboard's contents are loose things; no real phone tried.
+
 ### What turns, bends and burns (25 December 2026)
 
 - **What turns** (`things/hinge.js`): a wheel about its own line; a door, a seesaw, a mill's sails about a line its AI names
