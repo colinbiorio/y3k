@@ -3304,6 +3304,7 @@ button.hand-chip b { color: var(--muted); font-weight: 400; }
   z-index: 2; font-size: 0.86rem; }
 /* fullscreen: the panel chrome steps aside, the conversation stays */
 body.in-world .home-panel-head { display: none; }
+.game-coming { position: fixed; inset: auto 0 calc(50% - 10px); margin: 0; text-align: center; visibility: visible; color: #fff; font-size: 15px; text-shadow: 0 1px 8px #000; z-index: 46; pointer-events: none; }
 body.panel-open.in-world #chat { opacity: 1; pointer-events: auto; z-index: 45; }
 body.panel-open.in-world #caption.show { opacity: 1; z-index: 45; }
 /* the void is white, and so are the words: they have ground of their own there, as at twenty questions */
@@ -6818,12 +6819,27 @@ body.in-void:not(.airden) .chat-air { visibility: hidden; }
 .body-opt.on, .body-kind.on { border-color: rgba(255, 255, 255, 0.62); background: rgba(255, 255, 255, 0.14); color: var(--ink); }
 .body-opt:focus-visible, .body-kind:focus-visible { outline: 1px solid rgba(205, 213, 223, 0.8); outline-offset: 2px; }
 .body-dot { flex: none; width: 13px; height: 13px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.28); }
+.body-opts.n3, .body-opts.six { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.body-opts.n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.body-start { min-height: 34px; }
+#game-body-tabs:not(:empty) + #game-body-rows { min-height: 334px; }              /* the sheet keeps its size from word to word */
+.body-tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin-top: 14px; border-bottom: 1px solid rgba(255, 255, 255, 0.1); }
+.body-tab { min-height: 42px; padding: 4px 2px; border: 0; border-bottom: 1px solid transparent; margin-bottom: -1px; background: none; color: var(--muted); font: inherit; font-size: 0.8rem; cursor: pointer; }
+.body-tab:hover { color: var(--ink); }
+.body-tab.on { border-bottom-color: #ffcf7a; color: var(--ink); }
+.body-tab:focus-visible { outline: 1px solid rgba(205, 213, 223, 0.8); outline-offset: -3px; }
 .body-foot { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 16px; }
 @media (pointer: coarse) { .body-opt { min-height: 46px; } }
 @media (max-width: 720px) {
   #game-body { align-items: flex-end; justify-content: center; }
   /* over the foot of a phone the sheet covers the page's own bar: it is all but solid there, so nothing reads through it */
   #game-body .sheet { width: 100vw; max-height: 56vh; margin: 0; border-radius: 18px 18px 0 0; background: rgba(15, 17, 23, 0.97); }
+  #game-body-tabs:not(:empty) + #game-body-rows { min-height: 0; }
+  /* what is chosen comes first there: the pictures are lower, and the six to begin from are one line that slides */
+  #game-body .body-kind img { aspect-ratio: 1 / 1; object-position: 50% 12%; }
+  #game-body .body-line { display: none; }
+  #game-body .body-opts.six { display: flex; overflow-x: auto; scrollbar-width: none; margin-right: -14px; padding-right: 14px; }
+  #game-body .body-start { flex: 0 0 104px; }
   /* the bar's four words on one line at 390px */
   .game-bar { gap: 4px 2px; padding-left: 6px; padding-right: 6px; }
 }
@@ -7086,8 +7102,8 @@ body:has(#game-yard:not([hidden])) :is(.game-touch, .game-bar, .game-hint, .game
    as it was (a phone's covers the page's own bar and must not let it read through). */
 @media (min-width: 721px) { :root[data-glass="all"] #game-body .sheet { background: var(--wg-sheen-xl), linear-gradient(var(--wg-fill-xl), var(--wg-fill-xl));
   backdrop-filter: var(--wg-see-xl); -webkit-backdrop-filter: var(--wg-see-xl); box-shadow: var(--wg-lip), 0 30px 80px -24px rgba(0, 0, 0, 0.55); text-shadow: var(--wg-ink); }
-  :root[data-glass="all"] #game-body :is(.body-label, .body-opt, .body-kind, .muted) { color: rgba(236, 241, 248, 0.82); }
-  :root[data-glass="all"] #game-body :is(.body-opt.on, .body-kind.on) { color: #fff; } }
+  :root[data-glass="all"] #game-body :is(.body-label, .body-opt, .body-kind, .body-tab, .muted) { color: rgba(236, 241, 248, 0.82); }
+  :root[data-glass="all"] #game-body :is(.body-opt.on, .body-kind.on, .body-tab.on) { color: #fff; } }
 
 /* ===== kode IN UNIMAT (30 Nov 2026) ==========================================
    Colin, 29 Nov 2026: "the y3k kode chat bar still has some non-unimat features -- the model logo, the file clip, the

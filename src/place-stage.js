@@ -14,7 +14,7 @@ import { EXPR_LIB } from './holo.mjs';
 import { eyeAt, landUp, WEATHERS } from './place.mjs';
 import { bearingTo, createWalk, footing, headed, readWalk, shorter, standBefore } from './walk.mjs';
 
-const HOUSE = 0.8;      // how far a place's light goes down for a film
+const HOUSE = 0.8, SET = 0.3;      // how far a place's light goes down for a film; SET: one that goes about in it is seen in it, so noon stays noon
 const SKY_R = 92, FAR = 88, D = Math.PI / 180;
 const COARSE = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
 const rgb = (hex) => new THREE.Vector3(...[1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16) / 255));
@@ -240,6 +240,12 @@ export function glareOf(place) {
   return Math.max(0, Math.min(1, (most - 0.24) / 0.1));
 }
 
+/** How much of the whole sky is bright: noon and not a sunset, where what shines still shines. */
+export function noonOf(place) {
+  if (!place) return 0; const lum = (hex) => { const c = [1, 3, 5].map((k) => (parseInt(hex.slice(k, k + 2), 16) / 255) ** 2.2); return c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722; };
+  const v = Math.max(0, Math.min(1, (place.sky.slice(0, 3).reduce((n, c) => n + lum(c), 0) / 3 - 0.24) / 0.2)); return v * v * (3 - 2 * v);
+}
+
 export function createPlaceStage({ octCap, still = () => false, warm = null }) {
   const group = new THREE.Group(), V = () => new THREE.Vector3();
   // Every number a place slides between, and what the one that is on wants of it.
@@ -314,7 +320,7 @@ export function createPlaceStage({ octCap, still = () => false, warm = null }) {
   const goal = (p) => ({ uGlare: glareOf(p), uTop: rgb(p.sky[0]), uMid: rgb(p.sky[1]), uLow: rgb(p.sky[2]), uUnder: rgb(p.sky[3]), uSunC: rgb(p.sun?.c || '#fff0d0'), uMoonC: rgb(p.moon?.c || '#dfe6f5'), uFogC: rgb(p.fog?.c || p.sky[2]), uMistC: rgb(p.mist?.c || p.sky[2]), uMist: new THREE.Vector2(p.mist?.n || 0, p.mist?.y ?? -3), uCloudC: rgb(p.clouds?.c || '#c8ccd8'), uSeaC: rgb(p.sea?.c || '#12384a'),
     uSun: bearing(p.sun?.a ?? 0, p.sun?.h ?? -20), uMoon: bearing(p.moon?.a ?? 30, p.moon?.h ?? 40), uSunS: new THREE.Vector2(p.sun?.size || 1, p.sun ? 1 : 0), uMoonS: new THREE.Vector2(p.moon?.size || 1, p.moon ? 1 : 0),
     uFogN: p.fog?.n || 0, uCloudN: p.clouds?.n || 0, uSeaY: p.sea?.y ?? -2, uSwell: p.sea ? p.sea.swell : -1, uStars: p.stars, uAur: new THREE.Vector2(p.aurora?.n || 0, 0), uAurC: rgb(p.aurora?.c || '#6dffb8'), uAurD: rgb(p.aurora?.c2 || '#8a6dff') });
-  let film = false, aim = null, lift = null, over = 0, since = 0; const ROUND = [[0, 0], [1.2, 0], [-1.2, 0], [0, -2], [0, 1.2]];
+  let stageSet = false, film = false, aim = null, lift = null, over = 0, since = 0; const ROUND = [[0, 0], [1.2, 0], [-1.2, 0], [0, -2], [0, 1.2]];
   /** This place is to be here now. at once: as it is, for a page that has just opened or a room that has just been entered. */
   function show(p, now = false) {
     // somewhere else begins where it was written from: what the last one had flown (`go`) is not carried into its hills
@@ -340,7 +346,7 @@ export function createPlaceStage({ octCap, still = () => false, warm = null }) {
     if (!place) return;
     u.uT.value = t; u.uCloudT.value += dt * cloudV * 0.05;
     settle(1 - Math.exp(-dt * 1.1));
-    u.uHouse.value += ((film ? HOUSE * glareOf(place) : 0) - u.uHouse.value) * (1 - Math.exp(-dt * 1.4));
+    u.uHouse.value += ((film ? (stageSet ? SET : HOUSE) * glareOf(place) : 0) - u.uHouse.value) * (1 - Math.exp(-dt * 1.4));
     if (!still()) { flown.x += goV.x * dt; flown.y += goV.y * dt; }
     walk.tick(dt); u.uWalk.value.set(walk.x, walk.z); u.uGo.value.copy(flown).add(u.uWalk.value);
     for (let i = 0; i < 4; i++) u.uLamp.value[i].set(lampS[i].x - walk.x, lampS[i].y, lampS[i].z - walk.z, lampS[i].w);
@@ -376,6 +382,27 @@ export function createPlaceStage({ octCap, still = () => false, warm = null }) {
     if (Math.abs(lift) > 0.001) stand(lift);
     if (camera) { inv.copy(group.matrixWorld).invert(); local.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(inv); u.uEye.value.copy(local); for (const it of [...parts.values(), ...leaving]) if (it.key.startsWith('sky')) it.obj.position.copy(local); }
   }
+  // ---- a film that is seen from somewhere of its own (holo.mjs eyeAt) ----------------------------------------------------
+  // The motes are turned and carried until the place they are looked at from is where the person sits. So is all this, by the
+  // same turning: a dragon goes round the lighthouse that is there. After the film has been worked out for this frame, not before.
+  const F = new THREE.Matrix4(), base = new THREE.Matrix4(), ONE = new THREE.Vector3(1, 1, 1); let turned = false;
+  // While a film goes about in it, the place stands square, by its own numbers: its own slow sway and the step up over a rise come
+  // out, over a second. A lamp a film lit at the top of a lighthouse hung in the air a street away from it (25 Dec 2026).
+  const sq = { q: new THREE.Quaternion(), p: new THREE.Vector3(), go: 0, t: 0 }, E3 = new THREE.Euler();
+  function seenFrom(pose, seat, camera) {
+    if (!place || !pose) { turned = false; sq.go = 0; return; }
+    if (!turned) { turned = true; sq.t = u.uT.value; }
+    sq.go = Math.min(1, sq.go + Math.max(0, Math.min(0.1, u.uT.value - sq.t))); sq.t = u.uT.value;
+    const g = sq.go * sq.go * (3 - 2 * sq.go); sq.q.setFromEuler(E3.set(walk.pitch * D, walk.yaw * D, 0, 'XYZ')); sq.p.set(0, 0, 0);
+    group.quaternion.slerp(sq.q, g); group.position.lerp(sq.p, g);
+    group.updateMatrix(); base.copy(group.matrix);
+    // straight back to where they sit, and before that turned about the eye
+    F.makeRotationFromQuaternion(pose.q); const e = pose.at.clone().applyQuaternion(pose.q); F.setPosition(-e.x, -e.y, seat - e.z);
+    base.premultiply(F); base.decompose(group.position, group.quaternion, group.scale); group.scale.copy(ONE); group.updateMatrixWorld();
+    if (camera) { inv.copy(group.matrixWorld).invert(); local.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(inv); u.uEye.value.copy(local); const d = new THREE.Vector3(0, 0, -1).transformDirection(inv); u.uAhead.value.set(d.x * 5, d.z * 5); for (const it of [...parts.values(), ...leaving]) if (it.key.startsWith('sky')) it.obj.position.copy(local); }
+  }
+  /** How low an eye may be at a point of the room, or null where there is no ground to be under. */
+  const lowAt = (x, y, z) => { if (!place || (!place.land && !place.sea)) return -1e3; const n = (lift || 0) * (1 - sq.go); const g = (a, b) => Math.max(place.land ? landUp(place.land, a + u.uGo.value.x, b + u.uGo.value.y, u.uT.value) : -40, place.sea ? place.sea.y : -40); let top = -40; for (const [ax, az] of ROUND) top = Math.max(top, g(x + ax, z + az)); return top - n + 0.6; };
   // ---- going about in it (walk.mjs) -----------------------------------------------------------------------------------
   /** Where a line from the eye through that point meets the ground or the water, in the place's own numbers; or null for the sky. */
   function groundAt(ray) {
@@ -419,9 +446,9 @@ export function createPlaceStage({ octCap, still = () => false, warm = null }) {
     },
   };
   return {
-    group, u, show, tick, roam, asWritten: (camera, see) => { if (!place || !walk.out) return see(); const was = lift, o = over; return walk.asWritten(() => { lift = null; tick(0, u.uT.value, camera, 900); try { return see(); } finally { lift = was; over = o; } }); }, get place() { return place; }, get moving() { return leaving.size > 0 || [...parts.values()].some((o) => !o.ready || o.fade < 1); },
+    group, u, show, tick, roam, seenFrom, lowAt, strike: () => { if (!still() && u.uT.value - flashAt > 1.4) flashAt = u.uT.value; }, asWritten: (camera, see) => { if (!place || !walk.out) return see(); const was = lift, o = over; return walk.asWritten(() => { lift = null; tick(0, u.uT.value, camera, 900); try { return see(); } finally { lift = was; over = o; } }); }, get place() { return place; }, get moving() { return leaving.size > 0 || [...parts.values()].some((o) => !o.ready || o.fade < 1); },
     /** A hologram is on: a bright place goes down as a theatre does, and comes back up after it. */
-    house(on) { film = on; }, get glare() { return glareOf(place) * (1 - u.uHouse.value / HOUSE); },
+    house(on, set) { film = on; stageSet = !!set; }, get glare() { return glareOf(place) * (1 - u.uHouse.value / HOUSE); },
     tap(t) { tapAt = t; }, hear(v) { if (Number.isFinite(v)) level = Math.max(level, Math.min(1, v)); }, glow(c) { u.uOrb.value.set(c.r, c.g, c.b); },
     clear() { for (const it of [...parts.values(), ...leaving]) { it.gone = true; if (it.ready) free(it); } parts.clear(); leaving.clear(); first = true; place = null; },
   };

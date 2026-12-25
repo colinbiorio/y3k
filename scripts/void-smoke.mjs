@@ -15,7 +15,7 @@
 //          rebound, the three lights, the societies and back, leaving the tab
 //   pad    a controller (a made-up one: navigator.getGamepads answers for it)
 //   phone  a thumb on glass, 390 x 844 at two pixels a point, and frame times
-//   bodies the body sheet: the five kinds worn in turn, each of the 125 options put on once, the arrow keys,
+//   bodies the body sheet: the five kinds worn in turn, every option put on once, the arrow keys,
 //          the sheet clear of the body, each kind walked; `small` does it at a phone's size, by touch
 //   build  the shelter (stage 3): built with the key in front of the body, walked into through its door,
 //          its walls holding the body in, the eye kept inside, the room dim but for what gets in, at night
@@ -115,7 +115,7 @@ const end = async (code) => {
   console.log(JSON.stringify(out, null, 1));
   process.exit(code);
 };
-const dog = setTimeout(() => { out.errors.push('watchdog: took too long'); end(3); }, scene === 'bodies' ? 1500000 : scene === 'ship' ? 900000 : 420000);      // the bodies scene presses 125 options; the ship scene flies five, the carrier slow to start and stop
+const dog = setTimeout(() => { out.errors.push('watchdog: took too long'); end(3); }, scene === 'bodies' ? 1500000 : scene === 'ship' ? 900000 : 420000);      // the bodies scene presses every option; the ship scene flies five, the carrier slow to start and stop
 const check = (name, ok, got) => { out.checks[name] = ok ? 'ok' : 'NO: ' + JSON.stringify(got); if (!ok) out.errors.push('check failed: ' + name + ' ' + JSON.stringify(got)); };
 try {
   for (let i = 0; i < 80; i++) {
@@ -1137,10 +1137,10 @@ try {
     const press = (sel) => (phone ? page.locator(sel).tap() : page.locator(sel).click());
     const sheet = () => page.evaluate(() => {
       const s = document.getElementById('game-body'), b = s.querySelector('.sheet').getBoundingClientRect(), bar = document.querySelector('.game-bar').getBoundingClientRect();
-      return { open: !s.hidden, inside: s.contains(document.activeElement), kinds: s.querySelectorAll('.body-kind').length, rows: s.querySelectorAll('.body-row').length,
-        opts: s.querySelectorAll('.body-opt').length, on: [...s.querySelectorAll('.body-opt.on')].map((x) => x.dataset.option), box: [b.left, b.top, b.right, b.bottom].map(Math.round), bar: Math.round(bar.bottom),
+      return { open: !s.hidden, inside: s.contains(document.activeElement), kinds: s.querySelectorAll('.body-kind').length, rows: s.querySelectorAll('#game-body-rows .body-row').length,
+        opts: s.querySelectorAll('.body-opt[data-choice]').length, starts: s.querySelectorAll('.body-start').length, tabs: s.querySelectorAll('.body-tab').length, on: [...s.querySelectorAll('.body-opt[data-choice].on')].map((x) => x.dataset.option), box: [b.left, b.top, b.right, b.bottom].map(Math.round), bar: Math.round(bar.bottom),
         size: [innerWidth, innerHeight], pictures: [...s.querySelectorAll('.body-kind img')].filter((i) => i.complete && i.naturalWidth > 0).length,
-        cut: [...s.querySelectorAll('.body-opt span, .body-kind span')].filter((x) => x.scrollWidth > x.parentElement.clientWidth).map((x) => x.textContent) };
+        cut: [...s.querySelectorAll('.body-opt span, .body-kind span, .body-tab span')].filter((x) => x.scrollWidth > x.parentElement.clientWidth).map((x) => x.textContent) };
     });
     // the sheet's rows scrolled to their end: is its X still on the sheet, and is it what a finger there would press?
     const wayOut = () => page.evaluate(() => {
@@ -1152,7 +1152,8 @@ try {
     await press('#game-body-open'); await page.waitForFunction(() => !document.getElementById('game-body').hidden, null, { timeout: 5000 }); await sleep(1400 * slow);
     const first = await sheet(), r0 = await read();
     out.sheet = first;
-    check('the body sheet opens with five kinds and five rows of five, one of each on', first.open && first.kinds === 5 && first.rows === 5 && first.opts === 25 && first.on.length === 5, first);
+    const H = KINDS[0], G0 = H.groups[0].rows.map((id) => H.choices.find((c) => c.id === id));
+    check('the body sheet opens with five kinds, six people to begin from, five words along the top and the rows of the first, one of each on', first.open && first.kinds === 5 && first.starts === 6 && first.tabs === 5 && first.rows === G0.length && first.opts === G0.reduce((n, c) => n + c.options.length, 0) && first.on.length === G0.length, first);
     check('the five pictures arrived', first.pictures === 5, first.pictures);
     check('no name in the sheet is cut', first.cut.length === 0, first.cut);
     check('the focus goes into the sheet', first.inside, first.inside);
@@ -1163,14 +1164,16 @@ try {
     const turnTo = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
     check('the body has turned to face the eye', turnTo(r0.facing, r0.yaw) < 0.15, [r0.facing, r0.yaw]);
     await shot('02-human');
-    // each kind is worn, and each of its 25 options is put on once
+    // each kind is worn, and each of its options is put on once
     for (const k of KINDS) {
       await press(`.body-kind[data-kind="${k.id}"]`); await sleep(900 * slow);
       const r = await read(); check(`the ${k.id} is worn`, r.kind === k.id, r.kind);
       check(`the ${k.id} stands clear of the sheet`, clear(r), r.seen);
       if (k.id !== 'human') await shot(`02-${k.id}`);
       const missed = [];
+      for (const s of Object.keys(k.starts || {})) { await press(`[data-start="${s}"]`); await sleep(500 * slow); const g = await read(); if (JSON.stringify(g.look) !== JSON.stringify(k.starts[s])) missed.push('start:' + s); }
       for (const c of k.choices) for (const o of c.options) {
+        const g0 = k.groups?.find((g) => g.rows.includes(c.id)); if (g0 && o === c.options[0]) { await press(`.body-tab[data-tab="${g0.id}"]`); await sleep(900 * slow); await shot(`02-${k.id}-${g0.id}-${c.id}`); }
         await press(`.body-opt[data-choice="${c.id}"][data-option="${o}"]`); await sleep(140 * slow);
         const g = await read(); if (g.kind !== k.id || g.look[c.id] !== o) missed.push(c.id + ':' + o);
       }
