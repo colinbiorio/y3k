@@ -5,13 +5,23 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **A step's title wins over its time in kode** (`styles.css` .tl-title and .tl-at,
+- **2026-12-24** (latest) — **kode's coder finds what a compression lost, the short way** (y3kode 0.3.58;
+  `y3k-code/earlier.mjs`, `y3k-code/orb.mjs`, `y3k-code/adapters/claude.mjs` LOOK_BACK). In a long conversation
+  compressed three times, a real coder did look back without being asked, but mostly by writing scripts to read Claude
+  Code's own transcript file, which its summary names: one such answer took 45,000 tokens of its room. Now `earlier` is
+  always at hand instead of waiting to be searched for; each passage it finds has a mark, and the mark opens it whole, a
+  command with what it answered (12,000 characters at most, both ends kept); and a SessionStart hook names it right after
+  a compaction. What a script read out of Claude Code's transcript is not found again as if it were new. Tried again in a
+  new conversation after a third compression: the coder chose `earlier` by itself for both questions, and the harder
+  answer, over two looks, took 2,600 tokens. The hands still have neither. Tests: `test/code-earlier.test.mjs`,
+  `test/code-claude.test.mjs`, `test/code-hands-engine.test.mjs`.
+- **2026-12-24** — **A step's title wins over its time in kode** (`styles.css` .tl-title and .tl-at,
   `src/code/render/items.js`). In a narrow card the clock time took the room and a title was cut to a few letters. Now the
   time goes, whole, when the title would have under 200px (or under its own length), and holding the pointer over the
   card's head says it in full. Measured on a search card with a result count, before and after: at 260px wide the title
-  had 0 and has 35px, at 280 8 and 55, at 300 28 and 75, at 360 88 and 135.
-  After the time, a search's count ("12 results") gives way too, and how long it took stays. Those widths were measured
-  before the count gave way; this second step has not been measured in a browser.
+  had 0 and has 95px, at 280 8 and 115, at 300 28 and 135, at 360 88 and 192, which is all of it.
+  After the time, a search's count ("12 results") gives way too, and how long it took stays. Written by kode's own coder
+  in a trial of a long conversation. Test: `test/code-client.test.mjs`.
 - **2026-12-24** — **Esc stops at once in kode** (y3kode 0.3.57; `y3k-code/adapters/claude.mjs`). Claude Code reads
   nothing until it has finished starting, so a stop in a conversation's first seconds went unheard, 13 seconds once, under
   the word "Working". Measured on the real one: the line before such a stop is never run, it ends with one aborted result,

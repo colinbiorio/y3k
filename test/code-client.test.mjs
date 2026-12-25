@@ -921,6 +921,13 @@ await ok('the cost says who pays: a Claude plan covers it, an API key is billed,
   assert.equal(meters.billingOf({ authSource: 'none' }).plan, null, 'a plan it did not name is "your Claude plan"');
 });
 
+await ok('a step\'s card says when on its whole head too, where the time gives its room to the title (24 Dec 2026)', () => {
+  const it = { kind: 'tool', id: 'when1', status: 'ok', name: 'Bash', tkind: 'bash', title: 'Run it', input: { command: 'x' }, at: new Date(2026, 11, 24, 15, 57).getTime() };
+  const tipOf = (x) => /span\.tl-head title="([^"]*)"/.exec(serialize(renderItem(x, noCtx)));
+  assert.match((tipOf(it) || []).slice(1).join(''), /2026.*57/);
+  assert.equal(tipOf({ ...it, id: 'when2', at: undefined }), null, 'a card with no time said one');
+});
+
 await ok('a turn\'s summary, on its hairline: each part only where it was reported, and its files open the changes (2026-10-08)', async () => {
   const { workedFor } = await import('../src/code/render/items.js');
   assert.deepEqual([400, 4378, 59400, 102000, 3600000, 3780000].map(workedFor), ['0.4s', '4s', '59s', '1m 42s', '1h', '1h 3m']);

@@ -22,7 +22,7 @@ import { modelOf } from '../y3k-code/brain.mjs';
 import { describe, title, KINDS } from '../y3k-code/consent.mjs';
 import { validateCommand, COMMANDS } from '../y3k-code/protocol.mjs';
 import { COMMANDS as PAGE_COMMANDS } from '../src/code/protocol.js';
-import { denyRules, buildArgs, FORBIDDEN_ARGS, OPTIONAL_FLAGS, handsKeep, handsReady, rootPattern, browserHomes, siteHosts, ownPage, claudeEnv, handsEnv, COMPACT_KEEP, KEEP_HOOK_FILE,
+import { denyRules, buildArgs, FORBIDDEN_ARGS, OPTIONAL_FLAGS, handsKeep, handsReady, rootPattern, browserHomes, siteHosts, ownPage, claudeEnv, handsEnv, COMPACT_KEEP, LOOK_BACK, KEEP_HOOK_FILE,
   handsSandbox, ownAddresses, handsLoose, handsSettingsFiles, HANDS_LOOSE_KEYS, HANDS_SETTINGS_MAX, HOST_NEARBY, HOST_LASTS, HOST_UNREAD, createAdapter } from '../y3k-code/adapters/claude.mjs';
 import { handsVerdict, webVerdict, hookCommand, versionAtLeast, HANDS_OUTWARD_TOOLS, HANDS_ASK, HANDS_DENY, HANDS_KEEP_DIRS, HANDS_KEEP_FILES, HANDS_HOOK_SOURCE, HANDS_HOOK_MIN, HANDS_WEB_TOOLS, WEB_ADDRESS_MAX, WEB_HOST_MAX, HOOK_FILE,
   hostsVerdict, HANDS_SANDBOX_MIN, HANDS_SANDBOX_PLATFORMS, HANDS_SANDBOX_NEARBY, HANDS_CONFIG_DIRS } from '../y3k-code/hands.mjs';
@@ -1788,7 +1788,11 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
     const keepPath = h0.args.find((a) => a.endsWith(KEEP_HOOK_FILE));
     assert.ok(keepPath && existsSync(keepPath), 'the hook is a file of its own');
     assert.equal(statSync(keepPath).mode & 0o777, 0o600);
-    assert.deepEqual(json, denyRules(store.dir, { compact: { command: h0.command, args: h0.args } }));
+    // (0.3.58) and where to look for what a summary lost, after any compaction
+    assert.equal(json.hooks.SessionStart[0].matcher, 'compact');
+    const [h1] = json.hooks.SessionStart[0].hooks;
+    assert.equal(spawnSync(h1.command, h1.args, { encoding: 'utf8', input: '{}' }).stdout, LOOK_BACK);
+    assert.deepEqual(json, denyRules(store.dir, { compact: { command: h0.command, args: h0.args }, look: { command: h1.command, args: h1.args } }));
     const out = spawnSync(h0.command, h0.args, { encoding: 'utf8', input: JSON.stringify({ hook_event_name: 'PreCompact', trigger: 'auto', custom_instructions: null }) });
     assert.equal(out.status, 0);
     assert.equal(out.stdout, COMPACT_KEEP, 'what the hook prints is what Claude Code is told to keep');
