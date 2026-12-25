@@ -5,7 +5,10 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **Beside you on the river too** (`src/game/view.js`). The Nile of the ancient city lies four metres lower
+- **2026-12-25** (latest) — **A lighter front door** (`index.html`, `styles.css`, `icon-tab.png`). Every first load fetched the
+  italic font for marks with no words in them, and a 57 kB picture for the browser tab. The tab has a 5 kB one of its own, and
+  the italic comes when there is something in italics. 88 kB less of 1,130. Test: `test/download-glyph.test.mjs`.
+- **2026-12-25** — **Beside you on the river too** (`src/game/view.js`). The Nile of the ancient city lies four metres lower
   than every other water in the game, and a person's own AI stayed at the old height: on the way over it hung in the sky above
   them. It stands by the water now. Test: `test/city.test.mjs`.
 - **2026-12-25** — **A fourth god in the ancient city: Geru, a crocodile who carries you over the Nile** (`src/game/city/geru-life.js`, `geru.js`,

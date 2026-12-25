@@ -27,6 +27,9 @@
   font-style: italic;
   font-display: swap;
 }
+/* An <i> with nothing in it is a drawn mark, not a word. The browser gives it the italic all the same and fetched these
+   36 kB for it on every first load (25 Dec 2026). */
+i:empty { font-style: normal; }
 
 :root {
   --bg: #05030a;
