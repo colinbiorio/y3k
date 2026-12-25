@@ -41,7 +41,7 @@ scene 26s:
   u = x0*cos(a) + z0*sin(a)
   v = z0*cos(a) - x0*sin(a)
   y = mix(y0, y0*.16 + 1.1*sin(u*(.5 + .35*luck2) - t*.7) + .5*sin(v*.8 + t*.45), k)
-  x *= 1 + .5*k
+  x *= 1 + .28*k
   z *= 1 + .3*k
   turn x .3*k
   glow = 1 + .35*k*sin(u*(.5 + .35*luck2) - t*.7)` },
