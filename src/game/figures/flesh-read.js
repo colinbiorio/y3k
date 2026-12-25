@@ -20,7 +20,7 @@ export { sat, ss };
 // who: { man (-1 a woman … 1 a man), south, east (0 … 1 of a people's shape), wide, deep, limb (how the build differs: 1 is
 // the even one), belly, head (1; a child's is larger), and the face's own: nose, jaw, brow, cheek, lips, eyes (-1 … 1) }
 export function shapeOf(who = {}) {
-  const w = { man: 0, south: 0, east: 0, wide: 1, deep: 1, limb: 1, belly: 0, head: 1, nose: 0, jaw: 0, brow: 0, cheek: 0, lips: 0, eyes: 0, age: 0, ...who }, k = [w.man, w.south, w.east];
+  const w = { man: 0, south: 0, east: 0, wide: 1, deep: 1, limb: 1, belly: 0, head: 1, nose: 0, jaw: 0, brow: 0, cheek: 0, lips: 0, eyes: 0, age: 0, smile: 0.35, ...who }, k = [w.man, w.south, w.east];
   const blend = ([a, b, c, d]) => a.map((x, i) => x + k[0] * b[i] + k[1] * c[i] + k[2] * d[i]);
   const J = F.JOINTS.map(blend), E = F.EYES.map(blend), at = (n) => J[ID[n]], Hd = at('head'), sh = at('armL');
   // the shoulders of a broad one are further apart, and all the arm goes with them
@@ -47,6 +47,7 @@ export function shapeOf(who = {}) {
       const ck = bump(ax - 0.047, y - (eyeY - 0.03), (z - eyeZ + 0.004) * 0.7, 0.024); d[0] += w.cheek * 0.0045 * sx * ck; d[2] += w.cheek * 0.0035 * ck; const hol = bump(ax - 0.05, y - (eyeY - 0.062), (z - eyeZ + 0.012) * 0.7, 0.026); d[0] -= (0.005 * w.age + 0.0035 * Math.max(0, w.cheek)) * sx * hol; d[2] -= 0.004 * w.age * hol;
       const lp = bump(ax * 0.75, (y - (eyeY - 0.071)) * 1.7, z - (eyeZ + 0.018), 0.02); d[2] += w.lips * 0.0035 * lp; d[1] += w.lips * 0.0016 * lp * Math.sign(y - (eyeY - 0.0705));
       d[1] -= 0.004 * w.age * bump(ax - 0.045, y - (eyeY - 0.075), (z - eyeZ) * 0.6, 0.028);
+      const sm = bump(ax - 0.024, y - (eyeY - 0.071), (z - eyeZ) * 0.5, 0.012); d[1] += w.smile * 0.0042 * sm; d[0] += w.smile * 0.0016 * sx * sm; d[1] += w.smile * 0.0012 * bump(ax - 0.044, y - (eyeY - 0.034), (z - eyeZ) * 0.6, 0.02);
       const ey = bump(ax - 0.032, (y - eyeY) * 1.2, (z - eyeZ) * 0.7, 0.024); d[0] += (ew - 1) * 0.032 * sx * ey;
       x += head * d[0]; y += head * d[1]; z += head * d[2];
       if (w.head !== 1) { x += head * (x - Hd[0]) * (w.head - 1); y += head * (y - Hd[1]) * (w.head - 1); z += head * (z - Hd[2]) * (w.head - 1); }

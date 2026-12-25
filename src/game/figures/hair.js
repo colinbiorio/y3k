@@ -54,13 +54,14 @@ const outward = (S) => { const o = V(); return (p) => o.copy(p).sub(S.C).normali
 
 // the styles: each answers a geometry in the resting body's own space, and where what hangs from it is bound
 export function hairOf(shape, style, { lite = false, seed = 11, volume = 1 } = {}) {
-  const S = scalpOf(shape), k = S.k, B = ribbons(), rnd = seeded(seed * 97 + 5), out = outward(S), n = (x) => Math.round(x * (lite ? 0.55 : 1)), fat = lite ? 1.35 : 1, crown = V(0.012 * k, S.C.y + 0.075 * k, S.C.z - 0.04 * k), tie = { tail: V(0, S.C.y + 0.035 * k, S.C.z - 0.108 * k), braid: V(0, S.C.y - 0.05 * k, S.C.z - 0.094 * k), bun: V(0, S.C.y + 0.062 * k, S.C.z - 0.088 * k) };
+  const S = scalpOf(shape), k = S.k, B = ribbons(), rnd = seeded(seed * 97 + 5), out = outward(S), n = (x) => Math.round(x * (lite ? 0.55 : 1)), fat = lite ? 1.35 : 1, crown = V(0.012 * k, S.C.y + 0.075 * k, S.C.z - 0.04 * k), tie = { tail: V(0, S.C.y + 0.035 * k, S.C.z - 0.108 * k), braid: V(0, S.C.y - 0.05 * k, S.C.z - 0.094 * k), bun: V(0, S.C.y + 0.088 * k, S.C.z - 0.066 * k) };
   for (const t of Object.values(tie)) { const d = V().copy(t).sub(S.C), l = d.length(); t.copy(S.C).addScaledVector(d, (S.reach(d) + 0.009 * k) / l); }
   const lay = (p, to, nn) => { const d = V().copy(to); return d.addScaledVector(nn, -d.dot(nn)).normalize(); };
   if (style === 'crop' || style === 'short') {
     // short: turned out from the crown, forward over the brow and to one side, closer at the sides
     for (const r of S.roots(n(1500), seed)) { const o = S.over(r) / k, topk = ss(0.005, 0.07, o) * ss(-0.02, 0.04, r.y - S.C.y), front = ss(-0.02, 0.06, r.z - S.C.z) * topk, len = k * (0.014 + 0.026 * topk + 0.014 * front) * (0.75 + 0.5 * rnd()) * volume, tw = (rnd() - 0.5) * 0.7, lift = 0.10 + 0.55 * topk * rnd() + 0.35 * front;
       const pts = comb(S, r, 4, len, (p, u, nn) => { const d = lay(p, V(p.x - crown.x + 0.045 * k * front + tw * 0.04, (p.y - crown.y) * 1 - 0.02 * k, p.z - crown.z + 0.02 * k), nn); return d.addScaledVector(nn, lift * (1 - 0.9 * u) + 0.02).add(V(0.12 * tw, -0.25 * u * (1 - topk), 0)); }, (u) => k * (0.0012 + 0.007 * topk * Math.sin(Math.PI * Math.min(1, u * 1.1)) * (0.5 + rnd() * 0.6)));
+      if (pts.some((p) => Math.abs(p.x) > 0.0735 * k && p.y < S.eye[1] + 0.022 * k && p.z > S.eye[2] - 0.125 * k)) continue;                                 // (none across the ears)
       B.line(pts, (u) => fat * k * 0.0036 * (0.75 + 0.45 * topk) * (1 - 0.9 * u ** 1.5), out, rnd(), { dark: 0.42 }); }
   } else if (style === 'curls') {
     for (const r of S.roots(n(640), seed)) { const o = S.over(r) / k, topk = ss(0.0, 0.05, o), nn0 = V().copy(r).sub(S.C).normalize(), turns = 1.6 + 1.5 * rnd(), rad = k * (0.0046 + 0.0036 * rnd()), len = k * (0.016 + 0.036 * topk) * (0.75 + 0.5 * rnd()) * volume, a0 = rnd() * 6.283, steps = lite ? 9 : 14, side = V(1, 0.3, 0).cross(nn0).normalize(), up = V().crossVectors(nn0, side), lean = V(0, -0.55, 0.1 * ss(0, 0.05, r.z - S.C.z)), pts = [];

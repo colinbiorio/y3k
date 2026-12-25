@@ -5,7 +5,7 @@
 // deepen where the cloth is gathered. What is wholly under another thing is not drawn.
 import * as THREE from 'three';
 import { cloth } from '../shape.js';
-import { BONES, ID, normalsOf, smoothed, ss, sat } from './flesh-read.js';
+import { BONES, rings, normalsOf, smoothed, ss, sat } from './flesh-read.js';
 import { geometryOf } from './bones.js';
 
 const PI = Math.PI, ARM = new Set(BONES.flatMap(([n], i) => (/^(arm|fore|turn|hand|f\d.)[LR]$/.test(n) ? [i] : []))), LEG = new Set(BONES.flatMap(([n], i) => (/^(thigh|shin|foot|toe)/.test(n) ? [i] : []))), HAND = new Set(BONES.flatMap(([n], i) => (/^(hand|f\d.)/.test(n) ? [i] : []))), HEAD = new Set(BONES.flatMap(([n], i) => (/^(head|jaw|lid|under|brow)/.test(n) ? [i] : [])));
@@ -16,12 +16,14 @@ export function places(shape, m) {
     const x = m.pos[3 * i], y = m.pos[3 * i + 1], z = m.pos[3 * i + 2], ax = Math.abs(x); let arm = 0, leg = 0, hand = 0, head = 0;
     for (let j = 0; j < 4; j++) { const b = m.bi[4 * i + j], w = m.bw[4 * i + j]; if (ARM.has(b)) arm += w; if (LEG.has(b)) leg += w; if (HAND.has(b)) hand += w; if (HEAD.has(b)) head += w; }
     const at = Math.abs(Math.atan2(ax, z + 0.012)), aa = Math.abs(Math.atan2(ax - A[0], z - A[2])), al = Math.abs(Math.atan2(ax - T[0], z)), L = ss(0.4, 0.6, leg), a = arm > 0.5 ? aa : at + (al - at) * L;
-    out[i] = { i, x, y, z, ax, s: x < 0 ? -1 : 1, arm, leg, hand, head, d: A[1] - y, a, u: arm > 0.5 ? aa * 0.052 : at * 0.15 + (al * 0.075 - at * 0.15) * L, v: 1.75 - y, neck: Math.hypot(ax * 0.92, Math.min(0, y - nk[1] + 0.03) * 0.95, z - nk[2] - 0.012) - Math.max(0, y - nk[1] + 0.03) * 1.3 };
+    out[i] = { i, x, y, z, ax, s: x < 0 ? -1 : 1, arm, leg, hand, head, d: A[1] - y, a, u: arm > 0.5 ? aa * 0.052 : at * 0.15 + (al * 0.075 - at * 0.15) * L, v: 1.75 - y, t: at, neck: Math.hypot(ax * 0.92, Math.min(0, y - nk[1] + 0.006) * 0.95) - Math.max(0, y - nk[1] + 0.006) * 1.3 };
   }
   return out;
 }
 export function tailor({ rig, K, B, shape, lite = false, scale = 1 }) {
-  const T = lite ? shape.mesh('TIGHTS') : shape.tights(), Q = places(shape, T), body = shape.body, layers = [], cloths = [], draw = [];
+  const T = lite ? shape.mesh('TIGHTS') : shape.tights(), Q = places(shape, T), body = shape.body, near = rings(T), layers = [], cloths = [], draw = [];
+  // where the arm begins, evened out: a sleeve's hole is a curve
+  for (let k = 0; k < (lite ? 2 : 5); k++) { const a = Q.map((q, v) => { let s = 0; for (const o of near[v]) s += Q[o].arm; return 0.5 * q.arm + 0.5 * (s / (near[v].length || 1)); }); a.forEach((x, v) => { Q[v].arm = x; }); }
   // how shut in the cloth is: as the skin under it is
   const cell = (x, y, z) => Math.floor(x / 0.03 + 200) * 1e6 + Math.floor(y / 0.03 + 200) * 1e3 + Math.floor(z / 0.03 + 200), sums = new Map(); for (let v = 0; v < body.n; v++) { const k = cell(body.pos[3 * v], body.pos[3 * v + 1], body.pos[3 * v + 2]), s = sums.get(k); if (s) { s[0] += body.shut[v]; s[1]++; } else sums.set(k, [body.shut[v], 1]); }
   let shut = new Float32Array(T.n); for (let v = 0; v < T.n; v++) { let s = 0, n = 0; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) { const q = sums.get(cell(T.pos[3 * v] + a * 0.03, T.pos[3 * v + 1] + b * 0.03, T.pos[3 * v + 2] + c * 0.03)); if (q) { s += q[0]; n += q[1]; } } shut[v] = n ? sat(0.25 + 0.85 * s / n) : 0.9; }
@@ -55,7 +57,7 @@ export function tailor({ rig, K, B, shape, lite = false, scale = 1 }) {
       if (!soft.has(l.soft)) { const p = smoothed(T, lite ? Math.ceil(l.soft / 2) : l.soft, (v) => Math.max(Q[v].hand, 0)); soft.set(l.soft, { p, n: normalsOf(T, p) }); }
       const b = soft.get(l.soft), P = (l.pos = new Float32Array(3 * T.n)), over = layers.slice(z + 1).filter((o) => o.solid), sh = new Float32Array(4 * T.n);
       for (let v = 0; v < T.n; v++) { const q = Q[v], raw = typeof l.off === 'function' ? l.off(q) : l.off, dn = (b.p[3 * v] - T.pos[3 * v]) * b.n[3 * v] + (b.p[3 * v + 1] - T.pos[3 * v + 1]) * b.n[3 * v + 1] + (b.p[3 * v + 2] - T.pos[3 * v + 2]) * b.n[3 * v + 2], o = raw + Math.max(0, -dn); for (let k = 0; k < 3; k++) P[3 * v + k] = b.p[3 * v + k] + b.n[3 * v + k] * o; if (l.shape) l.shape(q, P, 3 * v);
-        let near = 1; for (const u of over) if (u.e[v] < 0) near = Math.min(near, 1 - 0.5 * Math.exp(u.e[v] / 0.016)); sh[4 * v] = q.u; sh[4 * v + 1] = q.v; sh[4 * v + 2] = shut[v] * near; sh[4 * v + 3] = l.pleat(q); }
+        let by = 1; for (const u of over) if (u.e[v] < 0) by = Math.min(by, 1 - 0.5 * Math.exp(u.e[v] / 0.016)); sh[4 * v] = q.u; sh[4 * v + 1] = q.v; sh[4 * v + 2] = shut[v] * by; sh[4 * v + 3] = l.pleat(q); }
       l.nor = normalsOf(T, P); const E = l.e, D = T.quads, hid = (v) => over.some((u) => u.e[v] > (u.hide ?? 0.016)); K.mat(l.mat);
       const g = geometryOf(T, P, l.nor, (f) => { let on = false, h = true; for (let c = 0; c < 4; c++) { const v = D[f + c]; if (E[v] > 0) on = true; if (!hid(v)) h = false; } return on && !h; }, { aCloth: [sh, 4], aEdge: [E, 1] }); l.mesh = B.skin(g, l.mat);
       if (l.trim) { const c = lines(l, 0, (v) => !over.some((u) => v.every((i) => u.e[i] > 0.002))); l.cord = cord(c, l.trim.mat || l.mat, { r: l.trim.r || 0.0028, flat: l.trim.flat ?? 0.8 }); }
@@ -65,6 +67,8 @@ export function tailor({ rig, K, B, shape, lite = false, scale = 1 }) {
   // how far the body goes out at a height, any way round (0 the front, a quarter turn its left): (y) => (th) => [x, z]
   const girth = (y, out = 0) => { const N = 48, r = new Float32Array(N), w = new Float32Array(N); for (const q of Q) { if (Math.abs(q.y - y) > 0.035 || q.arm > 0.3) continue; const th = Math.atan2(q.x, q.z), l = Math.hypot(q.x, q.z), c = (th / (2 * PI)) * N; for (let i = Math.floor(c) - 2; i <= c + 3; i++) { const g = Math.exp(-((i - c) ** 2) * 0.5 - ((q.y - y) / 0.014) ** 2), k = ((i % N) + N) % N; r[k] += g * l; w[k] += g; } } for (let i = 0; i < N; i++) r[i] = w[i] > 1e-5 ? r[i] / w[i] : 0.13; return (th, more = 0) => { const c = (((th / (2 * PI)) % 1) + 1) % 1 * N, i = Math.floor(c), f = c - i, l = r[i % N] * (1 - f) + r[(i + 1) % N] * f + out + more; return [Math.sin(th) * l, Math.cos(th) * l]; }; };
 
+  // how far forward the body comes at (x, y)
+  const ahead = (x, y) => { let z = 0.05; for (const q of Q) if (q.arm < 0.4 && Math.hypot(q.x - x, q.y - y) < 0.022) z = Math.max(z, q.z); return z; };
   // what hangs. { on: a joint of the rig, at: where that joint is on the resting body, top: points held (resting space), rows, len, dir, out, closed, mat, gather: how deep its folds, count: how many, stiff, free, pleat: pleats a metre }
   function hang({ on, at, top, rows, len, dir, out = null, closed = false, mat, gather = 0.012, count = 14, stiff = 0.14, free = false, pleat = 0, sx = 4, sy = 3, side = 0, cord: edge = null, seed = 1, gravity = 7, sides = true, tuck = 0 }) {
     if (lite) { sx = Math.max(1, Math.round(sx / 2)); sy = Math.max(1, Math.round(sy / 2)); }
@@ -98,5 +102,5 @@ export function tailor({ rig, K, B, shape, lite = false, scale = 1 }) {
       out.push({ p: [p.x + N[0] * h, p.y + N[1] * h, p.z + N[2] * h], n: N, w: [...w].sort((a, b) => b[1] - a[1]).slice(0, 4), s: 0 }); }
     return { pts: even(out, false, step), closed: false };
   }
-  return { K, T, Q, wear, sew, hang, girth, lines, cord, onto, cloths, draw, layers };
+  return { K, T, Q, wear, sew, hang, girth, ahead, lines, cord, onto, cloths, draw, layers };
 }
