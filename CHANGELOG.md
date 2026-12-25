@@ -5,7 +5,13 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **A home you can live in** (`src/game/things/home.js`, `room-light.js`; GAME.md "A home").
+- **2026-12-25** (latest) — **Babylon, as it may have stood in 974 BC** (`src/game/babylon/`, BABYLON.md). The third ancient city, on the real Earth where
+  it stood, on the Euphrates: plain mud brick inside double walls, eight gates, a tower of steps that can be climbed, some three thousand houses round their
+  courts, palms, canals, sheep, boats round as bowls. No blue gate, no bridge and no hanging gardens: those are centuries off. Three gods live in it, who are AI
+  and cannot be killed. Massartu is the night watch, a robe with tonight's true sky inside it, and draws the old star figures over the real stars. Libittu is the bricks: they stand
+  about as people, and all together lay themselves over the river for whoever waits at the water, or become a lion or a tower. Umamu is the animal nobody sees
+  come in; look away and it is another, somewhere else. They think with the visitor's own AI when spoken to. What is known and what is made up are told apart.
+- **2026-12-25** — **A home you can live in** (`src/game/things/home.js`, `room-light.js`; GAME.md "A home").
   Ask your AI for a home and its door opens and shuts by the board key, you can lie on the bed and sit on the chair, and what you carry is set down
   on a shelf. A room is as light as its windows and door let it be; lamps and the hearth light it at night. Your AI chooses a place of its own there
   and goes to it when you are home. On a slope, steps lead up to the door. The view from behind you no longer goes out through the wall of what you

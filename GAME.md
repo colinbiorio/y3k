@@ -2609,6 +2609,19 @@ spline, the banks, what stands there, the hours), `sky.js` the sky whose days pa
 `stage.js` all of it under way, `moored.js` the ship at Karnak, `came.js` the one thing kept (how far, and from where), on the device. It is a place of the
 game like the others (`road`), entered only by sailing; view.js's lines are marked `// ROAD`. What is known and what was guessed: `src/game/road/ROAD.md`.
 
+### Babylon, 974 BC (25 December 2026, `src/game/babylon/`, `src/game/earth/cities.mjs`)
+
+The third ancient city, on the game's own Earth as Tyre is: 32.54° N, 44.42° E, on the Euphrates. On the map it is *Babylon*. What is known, likely and
+made is in [`BABYLON.md`](src/game/babylon/BABYLON.md).
+
+- **The city** (`plan.js`, `town.js`): lists of boxes in metres, on its own grid turned 16 degrees, which the pictures, a body's feet, an arrow and the
+  suite all read. Houses are drawn whole near by and as plain shapes far off, by squares of 170 m (`build.js`, `stage.js`).
+- **Massartu** (`massartu.js`, `heaven.js`): the sky in the robe is worked out for tonight over the city. Ask what is up there, and the figures are drawn on the stars.
+- **Libittu** (`libittu.js`): 960 bricks, forty to a person. Each brick is with its person, falling, or on its way to a place in something larger. Stand still at
+  the edge of either landing and they lay themselves over the river (`world.raft`).
+- **Umamu** (`umamu.js`, `beasts.js`): one of five animals. It changes only when nobody could see it: out of the picture, or behind a wall.
+- **Measured** on the M2 MacBook Air at 1280 x 800: 17 to 23 ms a frame.
+
 ### Tyre, 974 BC (25 December 2026, `src/game/tyre/`, `src/game/earth/cities.mjs`)
 
 A second ancient city, and the first that stands on the game's own Earth: an island off the coast of Lebanon with two harbours, 950 houses, a
