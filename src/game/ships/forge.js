@@ -159,7 +159,7 @@ export function createForge({ lite = false, seed = 7, unit: U = 0.1 } = {}) {
         for (let j = 0; j < k; j++) {
           const a = 2 * Math.PI * (arc[0] + ((arc[1] - arc[0]) * j) / k), b = 2 * Math.PI * (arc[0] + ((arc[1] - arc[0]) * (j + 1)) / k);
           const na = [nr * Math.cos(a), nr * Math.sin(a), nz], nb = [nr * Math.cos(b), nr * Math.sin(b), nz];
-          quad([pt(r0, z0, a), pt(r0, z0, b), pt(r1, z1, b), pt(r1, z1, a)], s0 ?? stuff, [edge, edge, edge, edge], smooth ? [na, nb, nb, na] : null);
+          quad([pt(r0, z0, a), pt(r1, z1, a), pt(r1, z1, b), pt(r0, z0, b)], s0 ?? stuff, [edge, edge, edge, edge], smooth ? [na, na, nb, nb] : null);
         }
       }
     },
