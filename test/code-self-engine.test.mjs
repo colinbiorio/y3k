@@ -497,6 +497,27 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
     const b2 = await wait(() => lone.find((e) => e.type === 'session.started' && e.prior === back.sid), 'picked up without');
     assert.deepEqual(await toolsLone, ['orb', 'earlier', 'show']);
     await alone.handle({ cmd: 'session.stop', sid: b2.sid, owner: A });
+    await wait(() => !alone.hello().sessions.some((x) => x.sid === b2.sid), 'the one without it ended');
+
+    // (0.3.68) and that one, picked up without it, gets it back at the next restart: its own row names no memory,
+    // the one it continues did
+    assert.ok(!readIndex(createStore(dir)).find((x) => x.sid === b2.sid)?.selfV, 'its own row names none');
+    const on3 = await alone.handle({ cmd: 'keep.set', on: true, sid: b2.sid, owner: A });
+    assert.equal(on3.ok, true, on3.error);
+    alone.shutdown();
+    await new Promise((r) => setTimeout(r, 300));
+    const later = up(createEngine({ store: createStore(dir), consent: fixedConsent(true), env: envB, bins: { claude: FAKE }, openUrl: async () => ({ ok: true }), keep: clocks, selfWantMs: 4000 }));
+    const late = [];
+    let toolsLate = null;
+    later.subscribe((e) => {
+      late.push(e); allow(later)(e);
+      if (e.type === 'self.want' && !late.said) { late.said = true; later.handle({ cmd: 'self.give', ask: e.id, self: SELF('v4dddddd', 'Back, after a while without.'), owner: A }); }
+      if (e.type === 'session.started' && e.prior === b2.sid) { toolsLate = names(later, e.sid); later.handle({ cmd: 'keep.set', on: false, owner: A }); }
+    });
+    const b3 = await wait(() => late.find((e) => e.type === 'session.started' && e.prior === b2.sid), 'picked up, with it again');
+    assert.deepEqual(await toolsLate, WITH, 'the one that had lost it has its tools again');
+    assert.equal(readIndex(createStore(dir)).find((x) => x.sid === b3.sid)?.selfV, 'v4dddddd');
+    await later.handle({ cmd: 'session.stop', sid: b3.sid, owner: A });
     } finally { for (const en of made) { try { en.shutdown(); } catch { /* down already */ } } await new Promise((r) => setTimeout(r, 300)); }
   });
 
