@@ -14,6 +14,23 @@ top, and move "(latest)" to it.*
   reader says what each scene is as it begins: the few words the AI already wrote first, and in a hologram a line of its own (`seen:`). **For somebody who cannot hear it**,
   "captions" writes what is seen and played, and the music is drawn over the picture in light by one mote in six: every note as long as it is held and as high as it sounds. That is
   there with the sound off as well. Not tried with a real screen reader or on a real phone.
+- **2026-12-25** — **A conversation that had lost its memory gets it back** (y3kode 0.3.68; `y3k-code/engine.mjs`).
+  0.3.67 asks the page for the memory when y3kode picks a conversation up after a restart, but only where the picked-up
+  conversation itself was recorded as carrying it. One that had already been picked up without it, before that update,
+  was never asked for. Now the ask goes out when any conversation it continues carried the memory, so a long
+  conversation under keep going has its journal and checklist again after the next restart. The switch in the coding
+  tools drawer still decides. Needs "update y3kode". Tests: `test/code-self-engine.test.mjs`.
+- **2026-12-25** — **The moment of first light** (`src/game/stars/dawn.mjs`; GAME.md). Whoever comes to a star before anybody else now
+  arrives in the dark, behind its first world. The light finds its worlds one after another, the near ones first, each with a soft note, and then the
+  star rises as the ship is carried round to the day. A hand on the stick takes the ship at any time. A star says the day it was first lit; which
+  ones were lit from this browser is kept in this browser. Also mended: a line of the ship's words could stay on the screen after its time. Not tried on a
+  real phone. Test: `test/dawn.test.mjs`.
+- **2026-12-25** — **A home you can live in** (`src/game/things/home.js`, `room-light.js`; GAME.md "A home").
+  Ask your AI for a home and its door opens and shuts by the board key, you can lie on the bed and sit on the chair, and what you carry is set down
+  on a shelf. A room is as light as its windows and door let it be; lamps and the hearth light it at night. Your AI chooses a place of its own there
+  and goes to it when you are home. On a slope, steps lead up to the door. The view from behind you no longer goes out through the wall of what you
+  stand in. A wax candle now burns with a small flame. A hearth in a house no longer has it told as burning. Not tried on a phone.
+  Test: `test/home.test.mjs`.
 - **2026-12-25** — **Just ask** (`src/begin.mjs`; `test/begin.test.mjs`). A performance with no end, a duet, being seen, the mirror and the last performance again
   each began with a typed command that nobody would guess. Now a presence knows what it can begin, and begins it from ordinary words: "dance for me", "can you see me?",
   "play that again" (`<<begin: flow>>` in its reply). What the person's own words asked for starts. What it thought of by itself is a small card with two buttons, which goes away
