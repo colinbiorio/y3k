@@ -417,6 +417,18 @@ rmSync(base, { recursive: true, force: true });
     assert.deepEqual(t.files, [{ path: '/w/a.js', added: 2, removed: 1 }]);
     assert.equal(t.ms, 2500, 'the tool\'s own duration before the stamps');
     assert.equal(t.tokens, 1500);
+    assert.equal(t.reread, null, 'Codex\'s cached input is inside its input and only the last step\'s: no re-read said for it');
+    assert.equal(x.usage.reread, undefined, 'nor summed for the conversation');
+    // Claude Code's is the whole turn's and apart from the input: said, one turn's to one turn
+    const cl = feed(T, 'cl', [
+      { type: 'session.started', provider: 'claude', cwd: '/w', mode: 'ask' },
+      { type: 'turn.started', t: 1 }, { type: 'usage.turn', inputTokens: 8, outputTokens: 130, cacheRead: 2246131, cacheWrite: 951, costUsd: null, durationMs: 29952 },
+      { type: 'turn.ended', status: 'success', t: 30000 },
+      { type: 'turn.started', t: 31000 }, { type: 'usage.turn', inputTokens: 4, outputTokens: 16, cacheRead: 748285, cacheWrite: 182, costUsd: null, durationMs: 2838 },
+      { type: 'turn.ended', status: 'success', t: 34000 },
+    ]);
+    assert.deepEqual(cl.items.filter((i) => i.kind === 'turn-sum').map((i) => [i.tokens, i.reread, i.cwrite]), [[138, 2246131, 951], [20, 748285, 182]]);
+    assert.deepEqual(cl.usage.reread, { tokens: 2994416, turns: 2 }, 'and the conversation\'s whole, over its turns');
     assert.equal(t.cost, null, 'nothing said, nothing shown');
     // a turn the tool said nothing about leaves no line; a failed one has its own
     const y = feed(T, 'cy', [
@@ -878,6 +890,11 @@ await ok('the context panel: Claude\'s popover in y3k glass — the window by pa
   assert.deepEqual(opts.map((b) => [b.textContent, b.getAttribute('aria-pressed')]), [['150k', 'false'], ['200k', 'true'], ['300k', 'false'], ['500k', 'false'], ['whole window', 'false']]);
   assert.match(roomy.textContent, /Makes room at/);
   assert.match(roomy.textContent, /Long, busy work spends least at 300k\. It holds from the next time a conversation starts\./);
+  assert.equal(roomy.querySelector('.cx-reread'), null, 'nothing read again yet: nothing said');
+  const heavy = cp.contextPanel({ ctx, limits, room: { window: 200000, own: null, choices: [150000, 200000] }, reread: { tokens: 2994416, turns: 2 } });
+  assert.equal(heavy.querySelector('.cx-reread').textContent, 'So far this conversation has re-read 3M tokens over 2 turns.');
+  assert.equal(cp.contextPanel({ ctx, limits, room: { window: 0, own: null, choices: [150000] }, reread: { tokens: 41747, turns: 1 } }).querySelector('.cx-reread').textContent, 'So far this conversation has re-read 41.7k tokens over 1 turn.');
+  assert.equal(cp.contextPanel({ ctx, limits, reread: { tokens: 41747, turns: 1 } }).querySelector('.cx-reread'), null, 'no room to choose (another coder, an older engine): not said');
   opts[1].click();
   assert.equal(chose, null, 'the one already chosen asks nothing');
   opts[2].click();
@@ -945,6 +962,11 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
   assert.equal(renderItem({ uid: 9301, kind: 'turn-sum', ms: 2500, files: [], tokens: 1500, tin: 1200, tout: 300, cost: null }, noCtx).textContent, 'Worked 3s · 1.5k tokens');
   assert.equal(renderItem({ uid: 9302, kind: 'turn-sum', ms: null, files: [{ path: '/w/a', added: 1, removed: 0 }], tokens: null, cost: 0.004 }, { ...noCtx, billing: 'billed' }).textContent, '1 file +1 · <$0.01 billed');
   assert.equal(renderItem({ uid: 9303, kind: 'turn-sum', ms: 900, files: [], tokens: null, cost: 0.05 }, noCtx).textContent, 'Worked 0.9s · $0.05', 'who pays unknown: no claim either way');
+  // what it read again (2026-12-10): a real turn said 138 tokens and re-read 2,246,131
+  const rr = renderItem({ uid: 9304, kind: 'turn-sum', ms: 29952, files: [], tokens: 138, tin: 8, tout: 130, reread: 2246131, cwrite: 951, cost: 4.06 }, ctx);
+  assert.equal(rr.textContent, 'Worked 30s · 138 tokens · 2.2M re-read · $4.06 covered');
+  assert.match(rr.querySelector('.cv-reread').title, /^2,246,131 tokens of the conversation read again from the cache this turn, and 951 newly written to it/);
+  assert.equal(renderItem({ uid: 9305, kind: 'turn-sum', ms: 900, files: [], tokens: 10, tin: 5, tout: 5, reread: null, cost: null }, noCtx).textContent, 'Worked 0.9s · 10 tokens', 'none re-read, nothing said');
   const src = read('src/code/render/items.js');
   assert.ok(!/—/.test(src.slice(src.indexOf('const COST_SAYS'), src.indexOf('export function updateItem'))), 'its words have no dashes for breaks');
 });

@@ -13,7 +13,7 @@ import { afloatAt, hullOf, off, rigged, RUDDER } from './sail.js';
 import { voiceOf } from './voice.js';
 import { add, cross, dot, len, mul, mv, nearest, placed, qaxis, quatM as quatRow, ray, sub, tmv, touch } from './hull.js';
 
-export const PERSON = 75, SHOVE = 320, PADDLE = 260, PUMP = 70;            // kg; N, with the whole body; N, with a paddle, hard
+export const PERSON = 75, SHOVE = 320, PADDLE = 260, PUMP = 70, CRANK = 90, HAND = 1.5;            // kg; N, with the whole body; N, with a paddle, hard
 export const MOST = 40, GROW = 0.9, REACH = 60;                 // things in a place; s it takes to be put together; m it looks for water
 export const SEAT = 0.6;                                         // how much of its stuff's rub a person sliding on it feels
 export const LIFT = 32, HAULS = 420, ARM = 1.05;                // kg a person carries before them; N they pull with; m they reach
@@ -76,7 +76,7 @@ export function createThings({ trunks = null, wind = [0, 0, 0], site = 'void', f
       if (!up) return { did: 'full' };
     }
     // a stream is led to it only where there is higher ground for it to come from
-    if (d.streams) { const o = originOf(up[0]), at = list.map((x) => placed(x.hull, x.p, x.q)), ok = here?.burns !== false && d.streams.every((s) => { const w = add(o, mv(up[0].R, s.a)); return source(floor, w[0], w[2], w[1]); }); if (ok) d.streams = d.streams.map((s) => ({ ...s, on: holderOf(s, d.pieces, at) })); else { delete d.streams; t.noWater = true; } }
+    if (d.streams) { const o = originOf(up[0]), at = list.map((x) => placed(x.hull, x.p, x.q)), n = d.streams.length; d.streams = here?.burns === false ? [] : d.streams.filter((s) => { const w = add(o, mv(up[0].R, s.a)); return s.pump || source(floor, w[0], w[2], w[1]); }).map((s) => ({ ...s, on: holderOf(s, d.pieces, at) })); if (d.streams.length < n) t.noWater = true; if (!d.streams.length) delete d.streams; }
     P.dig(up); stand(t, up); P.hinges.push(...hinges); string(t, list); if (kite) { line = t.id; for (const b of up) b.v = [0, 3, 0]; }
     return { did: 'up', t };
   };
@@ -96,7 +96,7 @@ export function createThings({ trunks = null, wind = [0, 0, 0], site = 'void', f
     const before = new Map(old.flatMap((b) => b.parts.map((x) => [x.i, x]))); const made = groups(list, joints).map((g) => bodyOf(g.map((i) => ({ ...list[i], i })), inside(joints, g), [...o], q));
     if (made.some((b) => P.bodies.some((k) => k.thing !== t.id && len(sub(b.p, k.p)) < b.r + k.r && b.at.some((x, i) => c.from[b.parts[i].i] < 0 && k.at.some((y) => x.lo < y.hi && y.lo < x.hi && touch(x, y, 0)?.points.some((e) => e.s < -0.01)))))) return { did: 'full' };
     for (const b of made) { b.v = afloat ? [main.v[0], 0, main.v[2]] : [0, 0, 0]; b.thing = t.id; b.set = 0.5; for (const x of b.parts) { const k = before.get(c.from[x.i]); if (c.from[x.i] >= 0) { x.lit = !!k?.lit; x.heat = k?.heat || 0; x.soaked = k?.soaked || 0; x.tame = k?.tame; } } }
-    if (d.streams) { const at = list.map((x) => placed(x.hull, x.p, x.q)), ok = here?.burns !== false && d.streams.every((s) => { const w = add(o, turned(q, s.a)); return source(floor, w[0], w[2], w[1]); }); if (ok) d.streams = d.streams.map((s) => ({ ...s, on: holderOf(s, d.pieces, at) })); else delete d.streams; }
+    if (d.streams) { const at = list.map((x) => placed(x.hull, x.p, x.q)), left = here?.burns === false ? [] : d.streams.filter((s) => { const w = add(o, turned(q, s.a)); return s.pump || source(floor, w[0], w[2], w[1]); }).map((s) => ({ ...s, on: holderOf(s, d.pieces, at) })); if (left.length) d.streams = left; else delete d.streams; }
     const helm = paddle?.thing === t.id; P.remove(old); if (stood?.b.thing === t.id) stood = null; if (held?.b.thing === t.id) held = null;
     Object.assign(t, { design: d, bodies: made.length, kg: Math.round(list.reduce((n, x) => n + x.m, 0)), broke: 0, snaps: 0, off: [], q0: q, t: Math.max(t.t, GROW), last: next++ }); P.dig(made); P.bodies.push(...made); P.lap(made); P.hinges.push(...hinges); string(t, list, strung); if (helm) paddle = made.reduce((a, b) => (b.m > a.m ? b : a)); return { did: 'up', t };
   };
@@ -111,9 +111,11 @@ export function createThings({ trunks = null, wind = [0, 0, 0], site = 'void', f
         if (!old) k.l = t.design.on !== 'water' ? Math.max(0.3, Math.hypot(x[0] - k.g[0], x[1] - k.g[1], x[2] - k.g[2]) * 1.002) : Math.max(c.l, up * 1.05);
       } if (k.to === 'hand') { k.l = old ? old.l : Math.min(2.5, c.l); for (const q of b.parts) q.string = true; b.cloth = true; } P.cords.push(k); });
   }
-  let line = null, rider = null, seat = null, flung = null;
+  /** is the ground here watered by a stream or a pump that comes down near it */
+  T.waters = (x, z, r = 5) => T.list.some((t) => { const s = t.design.streams, bs = s && bodies(t).filter((b) => !P.hinges.some((h) => h.B === b)); if (!bs?.length) return false; const b = bs.reduce((a, c) => (c.m > a.m ? c : a)), o = originOf(b); return s.some((s) => { const m = add(o, mv(b.R, s.b)); return Math.hypot(m[0] - x, m[2] - z) < r; }); });
+  let line = null, rider = null, seat = null, flung = null, crank = null;
   /** the line of a kite, in the hand: the thing it flies, or null. `T.letLine()` lets go of it; `T.takeLine(t)` takes it up */
-  T.line = () => T.at(line) || null; T.letLine = () => { line = null; }; T.takeLine = (t) => { const k = t && P.cords.find((c) => c.thing === t.id && c.to === 'hand'); if (!k) return false; line = t.id; k.l = Math.min(3, k.long); for (const b of bodies(t)) { wake(b); b.v = [b.v[0], 7, b.v[2]]; } return true; };
+  T.cranking = () => !!crank; T.line = () => T.at(line) || null; T.letLine = () => { line = null; }; T.takeLine = (t) => { const k = t && P.cords.find((c) => c.thing === t.id && c.to === 'hand'); if (!k) return false; line = t.id; k.l = Math.min(3, k.long); for (const b of bodies(t)) { wake(b); b.v = [b.v[0], 7, b.v[2]]; } return true; };
   const handOf = (person) => [person.p[0] + Math.sin(person.yaw || 0) * 0.35, person.p[1] + 1.25, person.p[2] + Math.cos(person.yaw || 0) * 0.35];
   /** every cord as it hangs now, for the eye: { a, b, l, kind } */
   T.cords = () => P.cords.flatMap((k) => { const bs = P.bodies.find((b) => b.parts.some((x) => x.uid === k.ua)); if (!bs || (T.at(k.thing)?.t ?? 9) < GROW * 0.8) return []; const a = add(bs.p, mv(bs.R, sub(k.a, bs.came))), B = k.ub && P.bodies.find((b) => b.parts.some((x) => x.uid === k.ub)), b = k.to === 'hand' ? (k.thing === line && P.hand) || [a[0], floor(a[0], a[2]) + 0.02, a[2]] : k.to === 'ground' ? k.g : B && add(B.p, mv(B.R, sub(k.b, B.came))); return b ? [{ id: k.thing + ':' + k.no, a, b, l: k.to === 'hand' && k.thing !== line ? 0 : k.l, kind: k.to || 'cord', up: mv(bs.R, [0, 1, 0]), body: bs }] : []; });
@@ -125,7 +127,7 @@ export function createThings({ trunks = null, wind = [0, 0, 0], site = 'void', f
   T.solve = (s, floorHere) => {
     let top = floorHere, ceiling = Infinity, on = null; const was = (s.was || s.p)[1]; shoved = null; if (seat && P.bodies.includes(seat.b)) { stood = seat; return { floor: s.p[1], ceiling }; }
     for (const b of P.bodies) {
-      if ((held?.carry && b === held.b) || b.cloth) continue; const dx = s.p[0] - b.p[0], dz = s.p[2] - b.p[2]; if (dx * dx + dz * dz > (b.r + 0.6) ** 2 || s.p[1] > b.hi + 3 || s.p[1] + TALL < b.lo - 0.3 || (T.at(b.thing)?.t ?? 1) < GROW * 0.5) continue;
+      if ((held?.carry && b === held.b) || b.cloth || b === crank?.B) continue; const dx = s.p[0] - b.p[0], dz = s.p[2] - b.p[2]; if (dx * dx + dz * dz > (b.r + 0.6) ** 2 || s.p[1] > b.hi + 3 || s.p[1] + TALL < b.lo - 0.3 || (T.at(b.thing)?.t ?? 1) < GROW * 0.5) continue;
       for (let i = 0; i < b.at.length; i++) {
         const o = b.at[i], ex = s.p[0] - o.p[0], ez = s.p[2] - o.p[2]; if (ex * ex + ez * ez > (o.r + 0.5) ** 2) continue;
         const from = Math.max(was, s.p[1]) + STEP_UP;
@@ -158,7 +160,18 @@ export function createThings({ trunks = null, wind = [0, 0, 0], site = 'void', f
   // ---- the paddle: aboard what floats, the hands drive it
   T.afloat = () => (stood && stood.b.wetness > 0.02 ? stood.b : null);
   let lost = 0;
-  T.paddling = () => !!paddle;
+  T.paddling = () => !!paddle || !!crank;
+  /** a wheel or a turnstile that works a pump, within reach of a person standing at p: its bearing, or null */
+  T.wheelNear = (p) => { for (const t of T.list) if (t.t >= GROW && t.design.streams?.some((s) => s.pump)) for (const h of P.hinges) if (h.B?.thing === t.id && P.bodies.includes(h.B) && [0.3, 0.9, 1.3].some((y) => h.B.at.some((o) => nearest(o, [p[0], p[1] + y, p[2]]).d < ARM + 0.25))) return h; return null; };
+  /** take hold of it, to turn it with their own arms: ahead one way, back the other */
+  T.takeWheel = (p) => { const h = T.wheelNear(p); if (!h) return false; crank = { h, B: h.B }; return true; };
+  /** the nearest seat of a swing a person standing at p could sit down on, or null: something light hung by two cords or more, that one could sit on */
+  T.seatNear = (p, far = 1.6) => {
+    let best = null, d = far; for (const b of P.bodies) { const ks = P.cords.filter((k) => (k.A === b && k.B?.m > b.m) || (k.B === b && k.A?.m > b.m)); if (ks.length < 2 || b.m > 160) continue; const r = Math.hypot(b.p[0] - p[0], b.p[2] - p[2]), up = b.hi - p[1]; if (r < d && up > -0.6 && up < 1.5) { d = r; best = { b, i: 0, x: [b.p[0], b.hi, b.p[2]] }; } }
+    return best;
+  };
+  /** sit down on it from beside it */
+  T.sitDown = (p, yaw) => { const s = T.seatNear(p); if (!s) return false; stood = s; seat = null; return T.paddle(true, yaw); };
   // where one sits on it: midway between its cords, facing across them, whichever way is nearer to how they looked
   function sitOn(s, yaw) {
     const b = s.b, xs = P.cords.filter((k) => k.A === b || k.B === b).map((k) => (k.A === b ? sub(k.a, b.came) : sub(k.b, b.came))), y = tmv(b.R, sub(s.x, b.p))[1], far = xs.length > 1 ? xs.reduce((m, x) => (len(sub(x, xs[0])) > len(sub(m, xs[0])) ? x : m), xs[0]) : null, mid = far ? mul(add(xs[0], far), 0.5) : [0, 0, 0];
@@ -169,7 +182,7 @@ export function createThings({ trunks = null, wind = [0, 0, 0], site = 'void', f
   T.seated = () => { if (!seat) return undefined; if (!seat.face) return null; const w = mv(seat.b.R, seat.face); return Math.atan2(w[0], w[2]); };
   /** they stand on something that hangs by cords and is lighter than what it hangs from: a swing's seat */
   T.swing = () => seat ? seat.b : (stood && P.cords.some((k) => k.B && (k.A === stood.b ? k.B : k.B === stood.b ? k.A : stood.b).m > stood.b.m) ? stood.b : null);
-  T.paddle = (on, yaw = 0) => { if (seat && !on) flung = [...speedAt(seat.b, seat.b.p)]; seat = null; paddle = on ? T.afloat() || T.swing() : null; if (paddle && !T.afloat()) seat = sitOn(stood, yaw); P.helm = null; if (paddle && P.hinges.some((k) => k.A === paddle && k.sail)) { const d = mv(paddle.R, hullOf(paddle).ahead); P.helm = { b: paddle, sign: d[0] * Math.sin(yaw) + d[2] * Math.cos(yaw) < 0 ? -1 : 1, ease: false }; } return !!paddle; };
+  T.paddle = (on, yaw = 0) => { crank = null; if (seat && !on) flung = [...speedAt(seat.b, seat.b.p)]; seat = null; paddle = on ? T.afloat() || T.swing() : null; if (paddle && !T.afloat()) seat = sitOn(stood, yaw); P.helm = null; if (paddle && P.hinges.some((k) => k.A === paddle && k.sail)) { const d = mv(paddle.R, hullOf(paddle).ahead); P.helm = { b: paddle, sign: d[0] * Math.sin(yaw) + d[2] * Math.cos(yaw) < 0 ? -1 : 1, ease: false }; } return !!paddle; };
   T.hasSail = () => { const b = T.afloat(); return !!b && P.hinges.some((k) => k.A === b && k.sail); };
   /** at the helm of what has a sail: how fast it goes (m/s), how far round the wind is (0 behind, 180 ahead), whether it drives; or null */
   T.sailing = () => { const m = P.helm; if (!m || m.b !== paddle) return null; const k = P.hinges.find((q) => q.A === m.b && q.sail); return k ? { v: Math.hypot(m.b.v[0], m.b.v[2]), off: off(m.b, m.sign, P.wind), drive: k.drive || 0, wind: Math.hypot(P.wind[0], P.wind[2]), loose: m.ease } : null; };
@@ -199,6 +212,7 @@ export function createThings({ trunks = null, wind = [0, 0, 0], site = 'void', f
     for (const t of T.list) { const was = t.t; t.t += dt; if (was < GROW && t.t >= GROW) for (const b of bodies(t)) { wake(b); b.set = 0.5; } }      // set down gently: its joints are asked once it stands
     const g = P.here.g, on = person && ((seat && P.bodies.includes(seat.b) && seat) || stood), foot = on && (on === seat ? add(seat.b.p, mv(seat.b.R, seat.local)) : [person.p[0], on.x[1], person.p[2]]), before = on && { p: [...on.b.p], q: [...on.b.q], local: tmv(on.b.R, sub(foot, on.b.p)) };
     // (a hop as it lifts under them is not leaving it)
+    if (crank && (!person || !P.bodies.includes(crank.B) || !P.hinges.includes(crank.h) || Math.hypot(crank.B.p[0] - person.p[0], crank.B.p[2] - person.p[2]) > crank.B.r + ARM + 0.6)) crank = null;
     lost = paddle && (!on || on.b !== paddle) ? lost + dt : 0; if (lost > 0.4 || (on && paddle && on.b !== paddle) || !person || !P.bodies.includes(paddle)) paddle = null; if (P.helm && P.helm.b !== paddle) P.helm = null; if (P.helm) P.helm.ease = !!hands.paddle && hands.paddle[1] < -0.3;
     if (held && (!person || on?.b === held.b)) held = null;
     if (held && !P.bodies.includes(held.b)) { const n = P.bodies.find((b) => b.parts.some((x) => x.uid === held.uid)), i = n?.parts.findIndex((x) => x.uid === held.uid); held = n ? { ...held, b: n, i, x: [...n.parts[i].p] } : null; }
@@ -210,6 +224,12 @@ export function createThings({ trunks = null, wind = [0, 0, 0], site = 'void', f
     P.step(dt, (h) => {
       if (wet.length) S.step(h, wet);
       if (on && on.b !== rider && P.bodies.includes(on.b)) { const x = P.helm?.b === on.b ? leans(on.b, before.local) : add(on.b.p, mv(on.b.R, before.local)); push(on.b, on.i, x, [0, -PERSON * g * h, 0]); }
+      if (crank && hands.paddle?.[1]) {
+        // a wheel turned by hand: as hard as a person pushes, and no faster than a hand goes round with it
+        const { h: k, B } = crank, x = mv(k.A.R, k.way), at = add(B.p, mv(B.R, k.lb || [0, 0, 0])), to = Math.sign(hands.paddle[1]); wake(B); wake(k.A);
+        let c = null, i = 0; B.at.forEach((o, n) => { const q = nearest(o, [person.p[0], person.p[1] + 1.1, person.p[2]]), arm = sub(q.p, at), r = len(sub(arm, mul(x, dot(arm, x)))); if (r > 0.12 && (!c || q.d - r * 0.3 < c.s)) { c = { p: q.p, r, arm, s: q.d - r * 0.3 }; i = n; } });
+        if (c) { const way = mul(cross(x, c.arm), to / c.r), w = dot(B.w, x) * to, I = 1 / Math.max(1e-6, dot(x, mv(B.W, x))); P.press(B, i, c.p, mul(way, Math.min(CRANK * h, Math.max(0, HAND / Math.max(c.r, 0.3) - w) * I / c.r * 0.2))); }
+      }
       if (paddle && hands.paddle && T.swing()) {
         // on a swing: they lean with it, so that each way goes a little higher, until it is as high as is wise
         const f = [Math.sin(hands.yaw), 0, Math.cos(hands.yaw)], v = dot(paddle.v, f), k = P.cords.find((c) => c.B === paddle || c.A === paddle), up = k?.xb ? k.l - Math.abs(k.xa[1] - k.xb[1]) : 0, high = P.here.g * up + dot(paddle.v, paddle.v) / 2 > P.here.g * (k?.l || 1) * 0.22, go = Math.abs(hands.paddle[1]); if (go > 0.1) { wake(paddle); if (!high) paddle.v = add(paddle.v, f, (Math.abs(v) < 0.08 ? hands.paddle[1] : Math.sign(v)) * go * PUMP * h * paddle.im); }

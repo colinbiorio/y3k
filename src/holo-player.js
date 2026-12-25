@@ -36,7 +36,7 @@ export function canBegin({ seconds, scenes, took }) {
 
 /** stage: body.stage · fields(): the brain's own (keyFields) · said(): the turns just had · may(): can a film begin now
  *  take/give: the floor · speaker(onEnd): a fresh voice · room(): the room's id · enterRoom(id) · note(text): a small line */
-export function createHoloPlayer({ canvas = () => null, eachFrame = () => {}, stage, fields, said, may, take, give, speaker, room, enterRoom, around = () => {}, strike = () => {}, note, consent = async () => null, guestMay = may, plainSpeaker = speaker, refused = () => false, name = () => 'Your presence', who = () => null, doc = document }) {
+export function createHoloPlayer({ canvas = () => null, eachFrame = () => {}, stage, fields, said, may, take, give, speaker, room, enterRoom, around = () => {}, strike = () => {}, note, consent = async () => null, guestMay = may, plainSpeaker = speaker, refused = () => false, name = () => 'Your presence', who = () => null, quiet = () => {}, doc = document }) {
   let films = [], texts = [], moves = readMoves(FIRST_MOVES, colorOf), at = 0;
   let state = 'none', busy = false, job = null, ui = null, loaded = null, wanting = 0, mine = 0;
   let told = false;        // how to see one again, said once
@@ -104,11 +104,11 @@ export function createHoloPlayer({ canvas = () => null, eachFrame = () => {}, st
   }
   async function refresh() {
     const me = ++mine, w = who();
-    if (!w) { films = visit ? [visit] : []; learn([]); live(''); if (state === 'ready' && !visit) set('none'); return; }
+    if (!w) { films = visit ? [visit] : []; learn([]); live(''); quiet([]); if (state === 'ready' && !visit) set('none'); return; }
     let r = null;
     try { r = await fetch('/api/holograms').then((x) => (x.ok ? x.json() : null)); } catch { /* offline: what is here stands */ }
     if (me !== mine || w !== who() || !r) return;
-    films = [...(visit ? [visit] : []), ...(draft ? [draft] : []), ...(Array.isArray(r.films) ? r.films : [])]; at = 0; learn(r.moves); live(r.living);
+    films = [...(visit ? [visit] : []), ...(draft ? [draft] : []), ...(Array.isArray(r.films) ? r.films : [])]; at = 0; learn(r.moves); live(r.living); quiet(r.quiet);
   }
   // How it lives between words: what it last wrote, or what a body does until it has written any.
   let lives = '', facing = false;
@@ -117,10 +117,11 @@ export function createHoloPlayer({ canvas = () => null, eachFrame = () => {}, st
   // ---- composing ----------------------------------------------------------
   // An answer the site streams: begun, scene (how many are written), done, error.
   async function compose(ask) {
+    if (busy && ask.become) return;
     if (busy) { note(`${name()} is still composing the last one.`); return; }
     busy = true; job = new AbortController();
-    const quiet = !!ask.move, w = who();
-    if (!quiet) {
+    const small = !!(ask.move || ask.become), w = who();
+    if (!small) {
       draft = { id: 'draft', title: '', text: '', holo: null, since: 0, n: 0, can: false, left: false };
       films = [draft, ...films];
       if (state === 'playing') at += 1; else { at = 0; wanting += 1; free(); set('making'); }
@@ -151,11 +152,12 @@ export function createHoloPlayer({ canvas = () => null, eachFrame = () => {}, st
     if (w !== who()) { drop(mineWas); return; }      // another person's page by now
     if (!done) {
       if (mineWas) { mineWas.whole = true; if (show?.id === mineWas.id) grow(mineWas); drop(mineWas); }   // what is on goes to its end
-      if (why !== 'left') note(quiet ? `${name()} could not write that movement just now.` : why === 'unread' ? 'That one came out unreadable. Ask for it again.' : 'The hologram did not get made this time. Ask for it again.');
+      if (why !== 'left' && !ask.become) note(small ? `${name()} could not write that movement just now.` : why === 'unread' ? 'That one came out unreadable. Ask for it again.' : 'The hologram did not get made this time. Ask for it again.');
       return;
     }
     learn(done.moves);
-    if (quiet) { if (done.added?.length) note(`${name()} learned a movement: ${done.added[0]}`); return; }
+    if (ask.become) { quiet(done.quiet); return; }      // theirs to come upon, when its moment is there
+    if (small) { if (done.added?.length) note(`${name()} learned a movement: ${done.added[0]}`); return; }
     // the draft becomes the film it was: the same place in the row, and what is loaded of it stays loaded
     const f = done.film, i = films.indexOf(mineWas), told_ = mineWas.can;
     Object.assign(mineWas, f, { whole: true, holo: readHolo(f.text, { colorOf, roomOf, kept: moves }) });
@@ -389,7 +391,9 @@ export function createHoloPlayer({ canvas = () => null, eachFrame = () => {}, st
     /** What a reply asked for: { make } { play } { move } { living }. */
     ask(h) {
       if (h.living) live(h.living);
+      if (h.quiet) quiet(h.quiet);
       if (h.move) compose({ move: h.move });
+      else if (h.become && !h.make) compose({ become: h.become });
       if (h.make) compose({ wish: h.make });
       else if (h.play && state !== 'playing') {
         const t = h.play.toLowerCase().replace(/["“”]/g, '').trim(), kept = films.map((f) => (f === draft ? '' : f.title.toLowerCase())), i = kept.indexOf(t), j = i >= 0 ? i : kept.findIndex((f) => f && f.includes(t));

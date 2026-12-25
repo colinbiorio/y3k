@@ -673,6 +673,17 @@ own colour while it is on, and said as Claude Code reports it, never as the wish
   a line in the room with its reset and that page, said once, in place of Claude
   Code's raw words. y3k reads usage credits (`get_usage`) and never turns them on,
   caps or buys them.
+- **What a turn read again** is said under it, beside its tokens ("2.2M
+  re-read"). Every step of a turn reads the whole conversation again, from the
+  cache; Claude Code counts that apart from the turn's tokens, and in a long
+  conversation it is most of what a turn weighs against the plan (measured 9 Dec
+  2026: three quarters). It is said for Claude Code, whose count is the whole
+  turn's. Codex's and OpenCode's adapters put the cache inside the input, so
+  theirs is said only once their engine reports it apart (`cacheApart`).
+  `src/code/state.js` `turnSummary`, `src/code/render/items.js` `turnSum`.
+  The conversation's whole is said in the context panel, beside the room's
+  choice that keeps it down ("So far this conversation has re-read 3M tokens
+  over 2 turns."): `usage.reread`, `context-panel.js`.
 - **Effort** was already here (the toolbar's "thinking:" and `/thinking`). The
   other tools: Codex has its own fast and ultrafast tiers (app-server
   `serviceTier`), not wired yet because Codex could not be tested here. Gemini CLI

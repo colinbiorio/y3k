@@ -68,12 +68,15 @@ const READS = [...WRITES, 't', 's', 'i', 'r', 'q', 'w', 'part', 'x0', 'y0', 'z0'
 // What a body that is with someone can read besides (readLiving): its own voice and theirs, 0 to 1; whether it is
 // thinking; how long nobody has said anything; and a finger or a pointer of theirs, and where.
 // And, when they have turned the camera on for it (meet.mjs), a face in front of it: where, its smile, how close it has come.
-export const SENSES = ['voice', 'them', 'thinking', 'near', 'nx', 'ny', 'quiet', 'face', 'facex', 'facey', 'smile', 'close'];
+export const SENSES = ['voice', 'them', 'thinking', 'near', 'nx', 'ny', 'quiet', 'face', 'facex', 'facey', 'smile', 'close', 'mood', 'hour', 'back'];
+// One number for the whole body, 0 to 1, that is another every time (quiet-life.mjs): so what it does alone is never the same twice.
+const LATER = ['mood', 'hour', 'back'];      // words that came after people's own ways of living were kept: a name of theirs by one of them stays theirs
+const LUCK = ['luck', 'luck2', 'luck3'];
 const CONST = { pi: Math.PI, tau: Math.PI * 2, true: 1, false: 0 };
 const GL = { beat: 'gBeat', x: 'P.x', y: 'P.y', z: 'P.z', red: 'C.x', green: 'C.y', blue: 'C.z', hue: 'H.x', sat: 'H.y', glow: 'E.x', size: 'E.y', show: 'E.z',
   t: 't', s: 's', i: 'uI', r: 'uR.x', q: 'uR.y', w: 'uR.z', part: 'B.w', x0: 'B.x', y0: 'B.y', z0: 'B.z', seconds: 'dur',
   voice: 'uSense.x', them: 'uSense.y', thinking: 'uSense.z', near: 'uSense.w', nx: 'uWhere.x', ny: 'uWhere.y', quiet: 'uWhere.z', nz: 'uWhere.z',
-  loud: 'uMusic.x', low: 'uMusic.y', high: 'uMusic.z', hit: 'uMusic.w', face: 'uFace.x', smile: 'uFace.y', close: 'uFace.z', facex: 'uFaceAt.x', facey: 'uFaceAt.y' };
+  loud: 'uMusic.x', low: 'uMusic.y', high: 'uMusic.z', hit: 'uMusic.w', face: 'uFace.x', smile: 'uFace.y', close: 'uFace.z', facex: 'uFaceAt.x', facey: 'uFaceAt.y', mood: 'uSelf.x', hour: 'uSelf.y', back: 'uSelf.z' };
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
 class Odd extends Error {}
@@ -144,6 +147,7 @@ export function readExpr(src, vars = new Set(), cost = { nodes: 0, noise: 0 }) {
       if (cost.names?.[t.w]) return node({ k: 'num', v: cost.names[t.w].n });   // a part, by the name it was given
       if (cost.heard && HERE.includes(t.w)) return node({ k: 'var', v: t.w });
       if (own(CONST, t.w)) return node({ k: 'num', v: CONST[t.w] });
+      if (LUCK.includes(t.w)) return node({ k: 'num', v: cost.luck?.[LUCK.indexOf(t.w)] ?? 0.5 });
       throw new Odd(`nothing is called ${t.w}`);
     }
     throw new Odd(`"${t.o}" is out of place`);
@@ -224,7 +228,7 @@ function statement(line, ctx) {
   }
   if ((m = /^([a-z][a-z0-9_]{0,23})\s*([-+*/]?)=(?!=)\s*(.+)$/i.exec(src))) {
     const v = wordOf(m[1]);
-    if (own(FN, v) || own(CONST, v) || (cost.live && SENSES.includes(v)) || cost.names?.[v] || (READS.includes(v) && !WRITES.includes(v) && !vars.has(v))) throw new Odd(`${v} cannot be set`);
+    if (own(FN, v) || own(CONST, v) || (cost.live && SENSES.includes(v) && !LATER.includes(v)) || cost.names?.[v] || (READS.includes(v) && !WRITES.includes(v) && !vars.has(v))) throw new Odd(`${v} cannot be set`);
     let e = readExpr(m[3], vars, cost);
     if (v === 'hue' && !m[2] && e.k === 'num' && e.v > 1.5) e = { k: 'num', v: (e.v % 360) / 360 };      // written as an angle
     const fresh = !WRITES.includes(v) && !vars.has(v);
@@ -321,13 +325,13 @@ const tubesOf = (o, before) => { const w = {}; if (o.stand === 'same' && !o.make
  *  `after`: the `end` of what was read before, when this is only the next stretch of it (holo-flow.js): what stood, what it was called and what was round it go on.
  *  → { title, scenes, moves, odd, seconds, eased, end } or null when no scene stands. `eased`: some of it was left out,
  *  for it asked too much (HOLO_MAX_WORK). */
-export function readHolo(text, { colorOf, kept = {}, roomOf = () => null, pieces = null, after = null } = {}) {
+export function readHolo(text, { colorOf, kept = {}, roomOf = () => null, pieces = null, after = null, luck = null } = {}) {
   const odd = [], scenes = [], moves = {}, all = { ...kept }, ways = Object.create(null);      // ways said above the first scene are every scene's
   const sounds = [];                       // heard through the whole film; a scene's own are its `sounds`
   let title = '', at = null, total = 0, work = 0, eased = false, last = after?.last || Object.create(null), before = after?.before || null;
   const lines = String(text || '').slice(0, HOLO_MAX_TEXT).split(/\r?\n/);
   const note = (why, line) => { if (odd.length < 24) odd.push(`${why}: ${words(line, 80)}`); };
-  const open = (kind, seconds, say) => ({ kind, seconds, say, pieces: [], around: [], strikes: [], make: null, stand: null, room: null, arrive: null, lines: [], sounds: [], ctx: { colorOf, vars: new Set(), cost: { nodes: 0, noise: 0, names: Object.create(null), heard: kind === 'scene' }, scene: kind === 'scene', moves: all, dos: 0, same: Object.create(null), ways: kind === 'scene' ? { ...ways } : null }, made: 0 });
+  const open = (kind, seconds, say) => ({ kind, seconds, say, pieces: [], around: [], strikes: [], make: null, stand: null, room: null, arrive: null, lines: [], sounds: [], ctx: { colorOf, vars: new Set(), cost: { nodes: 0, noise: 0, luck, names: Object.create(null), heard: kind === 'scene' }, scene: kind === 'scene', moves: all, dos: 0, same: Object.create(null), ways: kind === 'scene' ? { ...ways } : null }, made: 0 });
   const shut = () => {
     if (!at) return;
     const { kind, ctx, pieces: said, old, ...o } = at; at = null; o.named = ctx.cost.names; if (kind === 'scene') { last = ctx.cost.names; if (o.stand === 'same' && !o.make && before) { o.ways = before.ways; } before = { make: o.make || (o.stand === 'same' ? before?.make : null), parts: o.make ? o.parts : o.stand === 'same' ? before?.parts : null, pieces: o.make ? said : o.stand === 'same' ? before?.pieces || [] : [], ways: tubesOf(o, before), made: o.made || before?.made || 0 }; }
@@ -509,8 +513,8 @@ export function readMoves(texts, colorOf) {
 export const LIVING_MAX = 1200;
 const LIVING_LINES = 24, LIVING_RULES = 6;
 /** → { lines, rules: [{ name, cond } | { name, every }], src, odd }, or null when none of it can be read. */
-export function readLiving(text, { colorOf } = {}) {
-  const ctx = { colorOf, vars: new Set(), cost: { nodes: 0, noise: 0, names: Object.create(null), live: true }, scene: false, moves: {}, dos: 0 };
+export function readLiving(text, { colorOf, luck = null } = {}) {
+  const ctx = { colorOf, vars: new Set(), cost: { nodes: 0, noise: 0, names: Object.create(null), live: true, luck }, scene: false, moves: {}, dos: 0 };
   const lines = [], rules = [], src = [], odd = [];
   for (const raw of String(text || '').slice(0, LIVING_MAX).split(/[\n;]/)) {
     const one = clean(raw); if (!one) continue;
@@ -540,11 +544,11 @@ export const isSo = (e, m) => value(e, m) > 0.5;
 export function talk(t) {
   const beat = 0.5 + 0.5 * Math.sin(t * 28), say = t % 24, on = (a, b) => (say >= a && say < b ? 1 : 0);
   return { voice: on(0, 9) * Math.min(1, t % 24 / 6 + 0.1) * (0.88 + 0.12 * beat), them: on(10, 17) * Math.min(1, (say - 10) / 5 + 0.1) * (0.88 + 0.12 * beat), thinking: on(17, 20), near: on(5, 14), nx: 4 * Math.sin(t), ny: 3 * Math.cos(t * 0.7), quiet: Math.max(0, say - 20),
-    face: on(2, 22), facex: 5 * Math.sin(t * 0.9), facey: 3 * Math.cos(t * 1.3), smile: on(4, 20) * (0.5 + 0.5 * Math.sin(t * 2.2)), close: on(6, 18) * (0.5 - 0.5 * Math.cos(t * 1.1)) };
+    face: on(2, 22), facex: 5 * Math.sin(t * 0.9), facey: 3 * Math.cos(t * 1.3), mood: 0.5 + 0.5 * Math.sin(t * 0.4), hour: t % 24, back: Math.max(0, 1 - say / 8), smile: on(4, 20) * (0.5 + 0.5 * Math.sin(t * 2.2)), close: on(6, 18) * (0.5 - 0.5 * Math.cos(t * 1.1)) };
 }
 export function livingGlsl(was, now) {
   const fn = (n, l) => `void ${n}(${ARGS}){\n  ${l ? body(l.lines) : ''}\n}`;
-  return [LIB, 'uniform vec4 uSense; uniform vec3 uWhere, uFace; uniform vec2 uFaceAt;', fn('lvWas', was), fn('lvNow', now)].join('\n');
+  return [LIB, 'uniform vec4 uSense; uniform vec3 uWhere, uFace, uSelf; uniform vec2 uFaceAt;', fn('lvWas', was), fn('lvNow', now)].join('\n');
 }
 
 // ---- the same arithmetic, here ---------------------------------------------

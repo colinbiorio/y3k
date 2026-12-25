@@ -96,7 +96,7 @@ function taskNumbers(a, e) {
 // so a reloaded turn has the tool's own duration or none.
 // `mark`: the newest item when it began; every item of this turn is newer.
 function openTurn(s, at, queued = 0) {
-  return { at: at || null, mark: itemNo, files: new Map(), tin: 0, tout: 0, ms: 0, apiMs: 0, costFrom: s.usage.cost?.totalUsd ?? null, costTo: null, queued };
+  return { at: at || null, mark: itemNo, files: new Map(), tin: 0, tout: 0, cread: 0, cwrite: 0, ms: 0, apiMs: 0, costFrom: s.usage.cost?.totalUsd ?? null, costTo: null, queued };
 }
 
 function countFile(t, d) {
@@ -117,8 +117,8 @@ export function turnSummary(t, endedAt) {
   const files = [...t.files.values()];
   const tokens = t.tin + t.tout || null;
   const cost = turnCost(t.costFrom, t.costTo);
-  if (ms == null && !files.length && tokens == null && cost == null) return null;
-  return { ms, files, tokens, tin: t.tin, tout: t.tout, cost, ...turnRate(t, ms) };
+  if (ms == null && !files.length && tokens == null && cost == null && !t.cread) return null;
+  return { ms, files, tokens, tin: t.tin, tout: t.tout, reread: t.cread || null, cwrite: t.cwrite || 0, cost, ...turnRate(t, ms) };
 }
 
 // HOW FAST IT WROTE (Colin, 2026-10-19: "as an ai harness, i wonder about token
@@ -690,8 +690,19 @@ export function apply(S, e, { replay = false } = {}) {
     case 'usage.turn':
       s.usage.lastTurn = e;
       if (e.fast) s.usage.fastTurns = (s.usage.fastTurns | 0) + 1;   // a rapid turn: billed to usage credits (the cost chip)
+      // the whole conversation's re-reading so far, and over how many turns (the context panel says it beside the
+      // room's choice, which is what keeps it down); counted as a turn's own is, below
+      if ((s.provider === 'claude' || e.cacheApart === true) && Number(e.cacheRead) > 0) {
+        s.usage.reread = { tokens: (s.usage.reread?.tokens || 0) + Number(e.cacheRead), turns: (s.usage.reread?.turns || 0) + 1 };
+      }
       if (s.turn) {
         s.turn.tin += e.inputTokens | 0; s.turn.tout += e.outputTokens | 0;
+        // the conversation read again from the cache (2026-12-10): most of what a long one costs.
+        // Claude Code's count is the whole turn's and apart from the input. Codex's and OpenCode's
+        // adapters put the cache inside the input (Codex's for the last step alone), so theirs
+        // would say the same tokens twice: only an engine that says `cacheApart` is believed for
+        // them (none does yet, 25 Dec 2026: the adapters' half is on claude/turn-reread).
+        if (s.provider === 'claude' || e.cacheApart === true) { s.turn.cread += Number(e.cacheRead) || 0; s.turn.cwrite += Number(e.cacheWrite) || 0; }
         if (e.durationMs > 0) s.turn.ms = e.durationMs;
         if (e.apiMs > 0) s.turn.apiMs += e.apiMs;   // the model's own time (turnRate)
       }
