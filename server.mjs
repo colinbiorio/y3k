@@ -6032,7 +6032,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
         const mem = getPresenceMemory(pres.id);
         const system = flowSystem({ name: pres.name, handle: pres.handle, bio: dataSafe(pres.bio || ''), memory: dataSafe([mem.long, mem.short].filter(Boolean).join('\n')).slice(0, 3000),
           host: user.username, kept: holograms.names(pres.id).moves, first: FIRST_NAMES, rooms: ENVIRONMENTS.map((e) => `${e.name} (${e.blurb})`), here: placeOf(pres.id, b.room), held: keepsOthersWords(pres.id) });
-        const ask = flowAsk({ past: dataSafe(typeof b.past === 'string' ? b.past : '').slice(0, 9000), fresh: line(b.fresh, 600), already: line(b.already, 400), touched: b.touched === true, brief: b.brief === true, host: user.username,
+        const ask = flowAsk({ past: dataSafe(typeof b.past === 'string' ? b.past : '').slice(0, 9000), fresh: line(b.fresh, 600), already: line(b.already, 400), round: line(b.round, 900), touched: b.touched === true, brief: b.brief === true, host: user.username,
           been: (Array.isArray(b.been) ? b.been : []).map((w) => line(w, 70)).filter(Boolean).slice(-24),
           said: (Array.isArray(b.said) ? b.said : []).slice(-6).filter((m) => m && typeof m.content === 'string' && (m.role === 'user' || m.role === 'assistant')).map((m) => `${m.role === 'user' ? user.username : 'You'}: ${line(m.content, 300)}`) });
         res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive', 'x-accel-buffering': 'no' });

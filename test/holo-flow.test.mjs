@@ -31,7 +31,7 @@ assert.ok(isBrief({ took: 30, seconds: 33 }) && !isBrief({ took: 8, seconds: 36 
 { const sys = flowSystem({ name: 'Orion', handle: 'orion', host: 'wren' });
   assert.match(sys, /LIVE/); assert.match(sys, new RegExp(`exactly ${FLOW_SCENES} scenes`)); assert.ok(!/undefined|\$\{/.test(sys));
   assert.match(flowAsk({ fresh: 'show me the sea', host: 'wren' }), /wren has just said: "show me the sea"/);
-  assert.match(flowAsk({ been: ['clock'] }), /not to be made again in any form: clock/); }
+  assert.match(flowAsk({ been: ['clock'] }), /nor in another size or number: clock/); }
 
 // ---- the whole of it, on a stage of cardboard
 const SCENES = 'scene 9s\n  x += sin(t)\nscene 10s\n  y += sin(t)\nscene 11s\n  z += sin(t)\n';
@@ -78,7 +78,8 @@ const realInterval = globalThis.setInterval, realClear = globalThis.clearInterva
   const seen = [], r = rig({ reply: (b) => (b.fresh ? 'scene 9s: the same tree, in rain\n  around rain .8\n  make same | moon: ball 5 6 0 1 white\n  y += t if part == tree\nscene 9s\n  x += 1\n' : 'scene 9s: a tree by the sea\n  around sea #0b1a24 -2.5 1 | stars .5\n  make tree: cone 0 -8 0 0 4 0 3 0 green\n  glow = 1\nscene 9s\n  x += 1\n') });
   await r.flow.start(); await r.settle(); r.stage.k = 1; r.flow.said('make it rain'); await r.settle();
   const s = r.stage.film.holo.scenes.find((v) => /in rain/.test(v.text)); assert.equal(s.make.length, 2); assert.equal(s.around.length, 4); assert.equal(s.lines.length, 1);
-  assert.ok(!('say' in s) || s.say === ''); r.flow.stop(); }
+  assert.match(r.asks.at(-1).round, /sea .*rain/); assert.ok(!('say' in s) || s.say === '');
+  const a = readHolo('scene 5s\n around stars .5 | light #ffd9a0 by .4'), b = readHolo('scene 5s\n x += 1', { after: a.end }); assert.deepEqual(b.scenes[0].around, ['stars 0.5'], 'a tint does not go on for ever'); r.flow.stop(); }
 { // nobody has stirred: it comes to rest by itself, and says so; a moving pointer keeps it
   const r = rig(); await r.flow.start(); await r.settle();
   await r.at(5); assert.ok(r.classes.has('flowing-still')); r.ears.pointermove(); assert.ok(!r.classes.has('flowing-still'));

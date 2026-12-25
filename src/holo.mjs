@@ -338,7 +338,7 @@ export function readHolo(text, { colorOf, kept = {}, roomOf = () => null, pieces
     if (fits < o.lines.length) { eased = true; note('too much for one film', `${o.lines.length - fits} lines of scene ${scenes.length + 1}`); o.lines.length = fits; }
     pieces?.push(said);
     // what is round it stays until a scene says otherwise, or goes somewhere else
-    const head = (l) => (/^(?:paint|light|lamp)\b/.test(l) ? l : l.split(' ')[0]), had = o.room ? [] : (scenes.at(-1) || after)?.around || [];
+    const head = (l) => (/^(?:paint|light|lamp)\b/.test(l) ? l : l.split(' ')[0]), had = o.room ? [] : scenes.at(-1)?.around || (after?.around || []).filter((l) => !/^(?:paint|light|lamp)\b/.test(l));      // a tint on everything is for the stretch that asked for it: they add up, and in a flow nothing would ever end one
     const round = [...had.filter((l) => !o.around.some((n) => head(n) === head(l))), ...o.around].slice(-AROUND_MAX * 2);
     scenes.push({ seconds: r2(seconds), say: o.say, make: o.make, parts: o.parts || null, stand: o.make ? 'make' : o.stand || 'orb', room: o.room,
       arrive: r2(clampN(o.arrive ?? 1.8, 0.4, Math.max(0.4, seconds - 0.2))), lines: o.lines, eye: o.eye || null, around: round, strikes: o.strikes.filter((v) => v < seconds - 0.3), sounds: o.sounds.map((s) => settled(s, seconds)) });

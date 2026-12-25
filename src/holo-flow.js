@@ -132,7 +132,7 @@ export function createHoloFlow({ stage, fields, said, note, consent, here, enter
     try {
       alive();
       const res = await fetch('/api/flow', { method: 'POST', headers: { 'content-type': 'application/json' }, signal: mine.job.signal,
-        body: JSON.stringify({ agreed: true, room: room(), past, fresh, already, touched, been: r.been.slice(-24), brief: !!r.pace && isBrief(r.pace), said: said(), ...fields() }) });
+        body: JSON.stringify({ agreed: true, room: room(), past, fresh, already, round: ((over ? endNow() : r.end)?.around || []).join(' | '), touched, been: r.been.slice(-24), brief: !!r.pace && isBrief(r.pace), said: said(), ...fields() }) });
       if (!(res.headers.get('content-type') || '').includes('event-stream')) { const j = await res.json().catch(() => ({})); if (refused(j)) { stop(); return; } why = j.why || 'none'; }
       else {
         const from = res.body.getReader(), dec = new TextDecoder(); let buf = '';

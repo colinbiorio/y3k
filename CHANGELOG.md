@@ -14,7 +14,8 @@ top, and move "(latest)" to it.*
     they say plainly names a weather or an hour ("make it snow", "bring the dawn"), that comes at once (`reflexOf`), and its mind is told so and may
     change it. And the line of its answer that changes the world is shown when that line is written, before the rest of the scene is.
   - **The world goes on from scene to scene.** Each scene was read alone, so a sea said once was gone in the next, and `make same` had nothing to add to. Now each is
-    read after the one before it (`readHolo` `after`), or after the one on the stage when it takes its place.
+    read after the one before it (`readHolo` `after`), or after the one on the stage when it takes its place. It is told all that is round it.
+    A tint laid on everything ends with its scene, for they add up.
   - **It says first what a scene is**, in a few words nobody hears, and those are what it is told not to be again. It was told only the names of parts.
   - **Its lesson is new**: many of one thing, the eye, the world round it, what bursts, and that dust is the failure. Two short examples.
   - It is told where it is, as the composer is, and in a place of its own it may leave (`room dark`) and come back (`room here`).
