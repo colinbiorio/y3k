@@ -3309,6 +3309,7 @@ button.hand-chip b { color: var(--muted); font-weight: 400; }
   z-index: 2; font-size: 0.86rem; }
 /* fullscreen: the panel chrome steps aside, the conversation stays */
 body.in-world .home-panel-head { display: none; }
+.not-here { visibility: visible; pointer-events: auto; position: relative; z-index: 46; } .not-here p { margin: 0 0 18px; } body.in-world .not-here { width: max-content; max-width: min(84%, 420px); box-sizing: border-box; margin: 12vh auto 0; padding: 26px 30px; border-radius: 26px; background: rgba(12, 14, 20, 0.78); color: #e8e9ee; }      /* a part that did not arrive (src/not-here.mjs): the world tab hides the page it stands on */
 .game-coming { position: fixed; inset: auto 0 calc(50% - 10px); margin: 0; text-align: center; visibility: visible; color: #fff; font-size: 15px; text-shadow: 0 1px 8px #000; z-index: 46; pointer-events: none; }
 body.panel-open.in-world #chat { opacity: 1; pointer-events: auto; z-index: 45; }
 body.panel-open.in-world #caption.show { opacity: 1; z-index: 45; }
@@ -5146,6 +5147,7 @@ body.in-code .home-panel-head { display: none; }
 .code-root .it.sys.cv-turnsum::after { display: none; }
 .cv-turnsum > i { flex: 1; min-width: 16px; height: 1px; background: linear-gradient(90deg, transparent, rgba(220, 225, 235, 0.16), transparent); }
 .cv-turnsumtext { flex: 0 1 auto; min-width: 0; text-align: center; }
+.cv-turnsumtext > span, .cv-turnsumtext > button { white-space: nowrap; }   /* a part breaks between parts, never inside ("41.7k re-read") */
 .cv-pane .cv-turnfiles { padding: 0; border: 0; background: none; cursor: pointer; text-decoration: underline dotted rgba(220, 225, 235, 0.35); text-underline-offset: 3px; }
 .cv-pane .cv-turnfiles:hover { color: #e7e9ee; }
 
@@ -7114,9 +7116,10 @@ body:has(#game-yard:not([hidden])) :is(.game-touch, .game-bar, .game-hint, .game
 .space-x { grid-row: 1 / 3; grid-column: 2; width: 36px; height: 36px; border: 0; border-radius: 50%; background: none; color: inherit; font-size: 1.2rem; cursor: pointer; }
 .space-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; width: 100%; min-height: 36px; padding: 6px 8px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; font-size: 0.8rem; text-align: left; cursor: pointer; }
 .space-row b { font-weight: 550; } .space-row small { font-size: 0.68rem; color: rgba(222, 230, 246, 0.66); text-align: right; } .space-row b i { display: block; font-style: normal; font-weight: 400; font-size: 0.68rem; color: rgba(222, 230, 246, 0.66); } .space-row small { flex: none; max-width: 55%; }
+.space-row.great { flex-wrap: wrap; row-gap: 1px; }
 .space-row.moon { padding-left: 24px; min-height: 30px; font-size: 0.74rem; }
 .space-row:is(:hover, :focus-visible) { background: rgba(170, 195, 255, 0.14); } .space-row.on { box-shadow: inset 0 0 0 1px rgba(190, 210, 255, 0.5); }
-.space-head.stars { margin-top: 10px; padding-top: 12px; border-top: 1px solid rgba(190, 210, 255, 0.16); } .space-stars-open { grid-column: 1; justify-self: start; min-height: 32px; margin-top: 6px; padding: 5px 12px; border: 0; border-radius: 10px; color: inherit; background: rgba(170, 195, 255, 0.14); font: inherit; font-size: 0.74rem; cursor: pointer; } .space-none { margin: 8px; font-size: 0.74rem; color: rgba(222, 230, 246, 0.7); }
+.space-head:is(.stars, .sights) { margin-top: 10px; padding-top: 12px; border-top: 1px solid rgba(190, 210, 255, 0.16); } .space-stars-open { grid-column: 1; justify-self: start; min-height: 32px; margin-top: 6px; padding: 5px 12px; border: 0; border-radius: 10px; color: inherit; background: rgba(170, 195, 255, 0.14); font: inherit; font-size: 0.74rem; cursor: pointer; } .space-none { margin: 8px; font-size: 0.74rem; color: rgba(222, 230, 246, 0.7); }
 .space-find { width: 100%; box-sizing: border-box; min-height: 38px; margin: 0 0 6px; padding: 6px 12px; border: 0; border-radius: 10px; color: #eef1ff; background: rgba(170, 195, 255, 0.1); font: inherit; font-size: 0.8rem; }
 @media (pointer: coarse) { .space-find { font-size: 16px; } }
 .space-row:focus-visible, .space-find:focus-visible, .space-x:focus-visible { outline: 2px solid #b0d4ff; outline-offset: -2px; }

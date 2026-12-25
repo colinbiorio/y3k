@@ -1385,8 +1385,8 @@ function door({ kept = {}, load } = {}) {
   let made = 0, deps = null, loads = 0;
   const loadVoid = load || (async () => { loads += 1; return { createGameView: (d) => { made += 1; deps = d; return view; } }; });
   const toasts = [];
-  const gate = createWorldGate({ societies, loadVoid, toast: (t) => toasts.push(t), storage: st });
-  return { gate, log, st, grid, toasts, made: () => made, loads: () => loads, deps: () => deps, names: () => log.map((l) => l[0]) };
+  const missed = [], gate = createWorldGate({ societies, loadVoid, toast: (t) => toasts.push(t), storage: st, sorry: (g, again, how) => missed.push({ again, ...how }) });
+  return { missed, gate, log, st, grid, toasts, made: () => made, loads: () => loads, deps: () => deps, names: () => log.map((l) => l[0]) };
 }
 
 await okAsync('slow to come, it says so; gone when it opens, and never said to somebody who left', async () => {
@@ -1424,10 +1424,11 @@ await okAsync('the door: where the void cannot be drawn it says so and opens the
   assert.equal(d.st.m.has(S.WHICH_KEY), false, 'not kept: the next visit tries the void again');
   fail = false; d.gate.go('void'); await tick();
   assert.equal(d.names().at(-1), 'void.open');
-  const gone = door({ load: async () => { throw new Error('offline'); } });
+  let net = false; const gone = door({ load: async () => { if (!net) throw new Error('offline'); return { createGameView: () => ({ open() { gone.log.push(['void.open']); }, close() {} }) }; } });
   console.warn = () => {};
   try { gone.gate.open(gone.grid); await tick(); } finally { console.warn = warn; }
-  assert.deepEqual(gone.names(), ['societies.open'], 'the code never arrived'); assert.equal(gone.toasts.length, 1);
+  assert.deepEqual(gone.names(), [], 'the code never arrived: that is no reason to send them to the other world'); assert.equal(gone.toasts.length, 0); assert.equal(gone.missed[0].times, 1);
+  net = true; gone.missed[0].again(); await tick(); assert.deepEqual(gone.names(), ['void.open'], 'and asked again, it opens');
 });
 
 await okAsync('the door: a void that arrives after they have left, or chosen the other world, does not open', async () => {
