@@ -622,6 +622,11 @@ ok('where no lock is to be had a drag looks, measured by where the pointer went'
   wire.off();
 });
 
+ok('a phone\'s first minutes: the fighting buttons come with a fight, the walking line goes once they have walked, and a spark says where the light is', () => {
+  const view = readFileSync(new URL('../src/game/view.js', import.meta.url), 'utf8'), css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
+  for (const l of ["root.classList.toggle('at-peace', !K.armed && !K.fightT)", 'K.armed = true; listWeapons(false)', "if (touch) return K.learned > THUMBED ? ''", 'class="game-way" data-to="0"', 'J.where(LAMPS[0])']) assert.ok(view.includes(l), 'view.js lacks ' + l);
+  for (const l of ['.game-root.at-peace .game-tfight { display: none; }', '.game-way[data-to="-1"]', '.game-way[data-to="1"]']) assert.ok(css.includes(l), 'styles.css lacks ' + l);
+});
 ok('a thumb on the left of the glass is the stick, a finger on the right looks', () => {
   const { win, doc, el } = fakePage(), inp = I.createInput();
   const wire = I.wireInput(inp, { el, win, doc });
@@ -1031,7 +1036,7 @@ ok('each kind has a body of its own, and every option is named in it: none does 
     const Name = kind.id[0].toUpperCase() + kind.id.slice(1), src = read(`src/game/bodies/${kind.id}.js`) + ({ human: ['person', 'wear', 'hair'], robot: ['automaton', 'wear'] }[kind.id] || []).map((f) => read(`src/game/figures/${f}.js`)).join('\n');   // (the human is put together in figures/)
     assert.ok(figure.includes(`import { create${Name} } from './bodies/${kind.id}.js';`), 'figure.js has the ' + kind.id);
     assert.ok(new RegExp(`\\b${kind.id}: create${Name}\\b`).test(figure), 'and makes it');
-    assert.ok(src.includes(`export function create${Name}(look, { lite = false${{ human: ', as = null', light: ', live = false, tints = null' }[kind.id] || ''} } = {})`), kind.id + ' is made from a look');   // (`as`: a person of the town, folk.js; `live`: the person's own AI, beside.js)
+    assert.ok(src.includes(`export function create${Name}(look, { lite = false${{ human: ', as = null, sealed = false', light: ', live = false, tints = null' }[kind.id] || ''} } = {})`), kind.id + ' is made from a look');   // (`as`: a person of the town, folk.js; `live`: the person's own AI, beside.js)
     for (const c of kind.choices) {
       assert.ok(new RegExp(`\\blook\\.${c.id}\\b`).test(src), `the ${kind.id} reads its ${c.id}`);
       if (c.swatch) continue;                          // a colour is looked up in its table (kinds.js), not named
@@ -1292,6 +1297,9 @@ ok('the body sheet is a sheet like the others, but does not cover what it is abo
   assert.ok(css.includes('#game-body .sheet { width: 100vw; max-height: 56vh; margin: 0; border-radius: 18px 18px 0 0; background: rgba(15, 17, 23, 0.97); }'));
   assert.ok(css.includes('.game-bar { gap: 4px 2px; padding-left: 6px; padding-right: 6px; }'));
   assert.ok(css.includes('body:has(#game-body:not([hidden])) .game-touch { display: none; }'));
+  // the thumb's buttons: at the right edge, jump lowest, the ring's four two by two over it, and none of them over whoever stands in the middle
+  assert.ok(css.includes('.game-touch { display: grid; grid-template-columns: auto auto; justify-items: end;') && css.includes('.game-touch > #game-t-jump { order: 3; grid-column: 2; }') && css.includes('display: grid; grid-template-columns: 46px 46px; gap: 8px; }'));
+  assert.ok(css.includes('@media (max-width: 520px) { body.panel-open .game-bar { padding: 4px 5px; } }'), 'no empty strip for an arrow that is not there');
 });
 
 ok('while the sheet is open the body poses: the hands are not read, it is made again as it is chosen, and the game goes on when it closes', () => {
@@ -1309,7 +1317,7 @@ ok('while the sheet is open the body poses: the hands are not read, it is made a
   assert.ok(view.includes('stand = null; pose = 0; camera.clearViewOffset();'), 'and the picture is put back');
   // a body that cannot be made is said, and the one that was stays
   assert.ok(view.includes("toast('that body could not be made'); return false;"));
-  assert.ok(view.includes('K.figure = made; K.worn = worn(st); K.size = null; standT = 0;'), 'a new body is measured again');
+  assert.ok(view.includes('K.figure = made; K.worn = worn(st, sealed); K.size = null; standT = 0;'), 'a new body is measured again');
   assert.match(view, /kind: st\.kind, look: \{ \.\.\.st\.looks\[st\.kind\] \}, posing: !!chooser\?\.isOpen\(\), facing: K\.body\.yaw, seen: seen\(\)/, 'what the smoke reads');
   const smoke = read('scripts/void-smoke.mjs');
   assert.ok(smoke.includes('<desk|pad|phone|bodies|fine>')); assert.ok(smoke.includes('every option put on once'));

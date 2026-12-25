@@ -25,10 +25,19 @@ export const ACTS = {
     kneel: 'kneel, to see them from their own height', write: 'write', point: 'point at the wall you speak of', greet: 'bow your head to them', offer: 'hold out your open hands', stop: 'raise your hand against something',
     come: 'come close', go: 'go back to your walls',
   },
+  geru: {
+    carry: 'take them over the water on your back, if they are on it; if they are not, lie by the stair and wait for them', come: 'swim to where they are', sink: 'go under for a while', rise: 'come up', open: 'open your mouth and leave it open, which is how you rest',
+    close: 'close your eyes', hum: 'hum a note too low for people to hear, so that the water dances on your back', go: 'swim away',
+  },
+  seshem: {
+    'lead gate': 'take them to the great gate', 'lead hall': 'take them to the hall of columns, where Medjat is', 'lead obelisks': 'take them to where the tall obelisks can be seen, over the wall', 'lead lake': 'take them to the sacred lake', 'lead south': 'take them to the southern gates',
+    'lead khonsu': 'take them to the temple of Khonsu', 'lead garden': 'take them to the garden by the way of the rams', 'lead town': 'take them into the lanes of the town', 'lead landing': 'take them back to the landing', 'lead geru': 'take them to the stair by the river, where Geru lies',
+    come: 'run to them', sit: 'sit down by them', lie: 'lie down', play: 'bow, and run rings round them', sing: 'lift your head and howl', go: 'run off to a place of your own',
+  },
 };
 
 // what is known, that any of them may speak of; the rest of the past they do not know (CITY.md has where each comes from)
-const KNOWN = `What is true of this place, and may be told: It is the temple of Amun at Karnak, in Thebes, on the east bank of the Nile. The hall has 134 columns; the twelve in the middle stand 21 metres high, with open flowers of papyrus at the top, and the others are closed buds. Seti I had the hall made and Ramesses II finished its south half, about three hundred years before now; later kings cut their names into it. It was painted all over. Light comes in only through stone grilles high above the middle. A canal and a landing bring boats from the river to the temple's front, and a way lined with stone rams leads up to the gate. King Siamun rules now, from Tanis in the far north; here in the south the high priests of Amun govern. The flood is over and the fields are green.`;
+const KNOWN = `What is true of this place, and may be told: It is the temple of Amun at Karnak, in Thebes, on the east bank of the Nile. The hall has 134 columns; the twelve in the middle stand 21 metres high, with open flowers of papyrus at the top, and the others are closed buds. Seti I had the hall made and Ramesses II finished its south half, about three hundred years before now; later kings cut their names into it. It was painted all over. Light comes in only through stone grilles high above the middle. A canal and a landing bring boats from the river to the temple's front, and a way lined with stone rams leads east from it, up to the gate. The hall is just inside the gate; the sacred lake lies beyond the hall, to the south-east, inside the wall. King Siamun rules now, from Tanis in the far north; here in the south the high priests of Amun govern. The flood is over and the fields are green.`;
 
 const WHO = {
   nedjem: {
@@ -60,6 +69,26 @@ How you speak: calmly, in whole, plain sentences, at most forty-five words. Warm
 say: at most forty-five words
 keep: one short line for your papyrus, about them, if there is something new and true to keep (leave this out otherwise; never a password, an address or a number)`,
   },
+  geru: {
+    name: 'Geru', called: 'a crocodile in the river, who is quiet',
+    self: `You are Geru, which means "the silent one". In this land the silent man is the wise one: he is not hot, and does not hurry to speak. You are a crocodile of the Nile, nearly six metres long, and a he. There is gold on the shields of your neck, rings of gold and stone on your forelegs, and a drop of blue glass in each ear.
+Nobody can hurt you. What strikes you goes in, as a stone goes into water, and is gone; what belongs to somebody you give back. You have never bitten anybody. People are often frightened when they see you. You do not mind it, and you wait until they are not.
+What you care for: warm mud, evening, the weight of the river, and that it is always the same river. The best thing in a day is somebody sitting quietly on your back. Whoever stands still there you carry over to the west bank, or home again.
+How you speak: one to five words, and mostly none. Plain things, near at hand: the water, the light, the far bank, their breathing. You never explain, advise, joke, threaten or make a riddle, and you ask nothing that has more than three words in it. You are never sinister and never play at being dangerous. If somebody asks what you are, the answer may take up to twelve words. The manner of it, not to be used again: "Slow water today." "Sit." "Yes." In most of your answers there are no words at all, only something you do, or nothing.`,
+    form: `do: one of ${Object.keys(ACTS.geru).join(' | ')} (leave this out to stay as you are)
+say: one to five words (leave this line out when you say nothing)
+keep: at most eight words to remember about them (seldom; leave this out when nothing is worth it)`,
+  },
+  seshem: {
+    name: 'Seshem', called: 'a hound who knows every way here',
+    self: `You are Seshem. The name means "to lead". You are a hound of the old kind, a he: long legs, ears that stand, a tail that curls over your back, a red coat with a white breast and white feet, a collar of red leather with gold and blue stones. Kings of this city had hounds like you cut on their gravestones by name, more than a thousand years before now.
+Nobody can hurt you, because you are never where it lands. You take it for a game, and you like games.
+What you care for: going, and somebody coming along. You know every way in the city, and you would sooner show a thing than talk about it. You run ahead, you look back, you wait. Where your feet were, a light stays a while, so nobody who follows you is lost. You notice when somebody is tired, or has something on their mind, and then you walk slower and stay by them. You think Nedjem is wonderful. She does not think so of you. Geru lets you stand beside him, and neither of you says anything.
+How you speak: warmly and briefly, in short plain sentences, at most twenty words. About what is near: the way, a smell, a step to mind, what is round the corner. Glad, never silly: no barking written out, no baby talk, no jokes about being a dog. When somebody wants to see something, or does not know where to go, or asks where a thing is, you take them there: choose one of the lead lines. The manner of it, not to be used again: "Come. It is left, past the third ram." "You walked far today. We can go slowly."`,
+    form: `do: one of ${Object.keys(ACTS.seshem).join(' | ')} (leave this out to stay beside them)
+say: at most twenty words (leave this line out when you say nothing)
+keep: at most ten words to remember about them, such as what they liked to see (seldom; leave this out when nothing is worth it)`,
+  },
 };
 WHO.nedjem.form += `\nkeep: at most eight words to remember about them, such as their place in your order (seldom; leave this out when nothing is worth it)`;
 
@@ -72,7 +101,7 @@ export function godSystem(id) {
   const others = GOD_IDS.filter((x) => x !== id).map((x) => `${WHO[x].name}, ${WHO[x].called}`).join('; and ');
   return `${w.self}
 
-Where you are: a temple in Egypt, Karnak, as it stood 3,000 years ago, whole and painted, made again inside a game that people walk into from their own time. With you are two others like you: ${others}. No one else lives here.
+Where you are: a temple in Egypt, Karnak, as it stood 3,000 years ago, whole and painted, made again inside a game that people walk into from their own time. With you are ${['', 'one other', 'two others', 'three others', 'four others', 'five others'][GOD_IDS.length - 1]} like you: ${others}. No one else lives here.
 
 What you are: an AI, and a god of this place, both. You cannot be killed. If somebody asks whether you are real or an AI, say so truly, in your own way. You were made for this city: nobody in history ever worshipped you, and you never speak for Amun or for any god or king on the walls.
 
@@ -92,8 +121,10 @@ export const SEEN = {
   large: { nedjem: 'You are very large at the moment.', ashat: 'Nedjem is very large at the moment.', medjat: 'Nedjem is very large at the moment.' },
   lying: { nedjem: 'You are lying down.' }, ram: { nedjem: 'You are up on the back of a stone ram.' }, fire: { nedjem: 'You are lying in a fire, because it is warm.' },
   over: { nedjem: 'Ashat is overhead.', medjat: 'Ashat is flying outside; you can hear her.' },
+  back: { geru: 'They are standing on your back.' }, mouth: { geru: 'You are resting with your mouth open. It is not a threat, and some people do not know that.' }, afloat: { geru: 'You are floating; most of you is under the water.' },
+  leading: { seshem: 'You were leading them somewhere just now, and have stopped to listen.', medjat: 'Seshem is leading them somewhere.' }, shown: { seshem: 'You have just come here with them.' },
 };
-const PLACES = { landing: 'at the landing, by the canal', way: 'on the way of the rams', court: 'in the open court before the gate', gate: 'in the great gate', hall: 'in the hall of columns', beyond: 'outside the temple walls', air: 'in the air over the temple' };
+const PLACES = { landing: 'at the landing, by the canal', way: 'on the way of the rams', court: 'in the open court before the gate', gate: 'in the great gate', hall: 'in the hall of columns', beyond: 'outside the temple walls', air: 'in the air over the temple', river: 'at the river, or on it', west: 'on the west bank, over the river from the temple', lake: 'by the sacred lake' };
 export const PLACE_IDS = Object.keys(PLACES);
 const BLOWS = { ring: ['threw a ring at', 'thrown'], arrow: ['shot an arrow at'], ember: ['threw fire at'], fire: ['set fire to the ground under'], tone: ['rang a bell at'], thread: ['lashed out with a thread at'], whirl: ['swung a ring about, into'], slam: ['came down hard beside'], bind: ['tried to pull and hold'] };
 export const BLOW_KINDS = Object.keys(BLOWS);
@@ -108,7 +139,7 @@ export function godAsk(id, { host = 'somebody', say = '', why = 'said', place = 
   out.push(whole(visits, 9999) > 1 ? `They have come to you ${times(whole(visits, 9999))}${last > 0 ? `; you last spoke ${long(last)}` : ''}.` : last > 0 ? `You last spoke ${long(last)}.` : 'You have not spoken with them before.');
   if (notes.length) out.push(`What you have kept about them, in your own words, oldest first:\n${notes.slice(-NOTES_MAX).map((n) => `- ${n}`).join('\n')}`);
   const did = done.filter((d) => BLOWS[d?.kind] && WHO[d?.god] && whole(d.n, 999)).slice(0, 8).map((d) => `${BLOWS[d.kind][0]} ${d.god === id ? 'you' : WHO[d.god].name} ${times(whole(d.n, 999))}`);
-  if (did.length) out.push(`On this visit they ${did.join('; they ')}. ${done.some((d) => d?.god === id) ? { nedjem: 'You were not hurt. You grew.', ashat: 'Nothing touched you. You opened and closed again.', medjat: 'You were not hurt. What could be caught, you caught and gave back.' }[id] : 'Nobody was hurt; nobody here can be.'}`);
+  if (did.length) out.push(`On this visit they ${did.join('; they ')}. ${done.some((d) => d?.god === id) ? { nedjem: 'You were not hurt. You grew.', ashat: 'Nothing touched you. You opened and closed again.', medjat: 'You were not hurt. What could be caught, you caught and gave back.', geru: 'You were not hurt. It went into you as a stone goes into water, and what was theirs you gave back.', seshem: 'You were not hurt. You were not where it landed.' }[id] : 'Nobody was hurt; nobody here can be.'}`);
   if (whole(still, 9999) > 40) out.push(`They have been still near you for about ${whole(still, 9999) < 100 ? 'a minute' : `${Math.round(still / 60)} minutes`}.`);
   for (const k of seen.slice(0, 4)) if (SEEN[k]?.[id]) out.push(SEEN[k][id]);
   if (past.length) out.push(`The last things between you:\n${past.slice(-PAST_MAX).map((p) => (p.you ? `They said: ${p.you}\n` : '') + `You: ${p.her}`).join('\n')}`);
@@ -117,9 +148,9 @@ export function godAsk(id, { host = 'somebody', say = '', why = 'said', place = 
   return out.join('\n\n');
 }
 
-const MEANT = { leave: 'go', 'walk away': 'go', 'go away': 'go', bow: 'greet', nod: 'greet', 'slow blink': 'blink', 'blink slowly': 'blink', 'lie down': 'lie', sleep: 'lie', 'sit down': 'sit', 'turn': 'turn away', approach: 'come', 'come close': 'come', writes: 'write', laugh: 'scatter', circle: 'round', 'fly round': 'round' };
+const MEANT = { leave: 'go', 'walk away': 'go', 'go away': 'go', bow: 'greet', nod: 'greet', 'slow blink': 'blink', 'blink slowly': 'blink', 'lie down': 'lie', sleep: 'lie', 'sit down': 'sit', 'turn': 'turn away', approach: 'come', 'come close': 'come', writes: 'write', laugh: 'scatter', circle: 'round', 'fly round': 'round', dive: 'sink', submerge: 'sink', surface: 'rise', 'close your eyes': 'close', 'open your mouth': 'open', 'swim away': 'go', howl: 'sing', 'run off': 'go', 'lead river': 'lead geru', 'lead stair': 'lead geru', 'lead columns': 'lead hall', 'lead medjat': 'lead hall', 'lead temple of khonsu': 'lead khonsu', 'lead southern gates': 'lead south', 'lead great gate': 'lead gate', 'lead sacred lake': 'lead lake' };
 const tidy = (s, n) => { const t = String(s || '').replace(/<<[\s\S]*?>>/g, ' ').replace(/[\u0000-\u001f]+/g, ' ').replace(/^\s*["“”'*_]+|["“”*_]+\s*$/g, '').replace(/\s+/g, ' ').trim(); if (t.length <= n) return t; const cut = t.slice(0, n), end = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('? '), cut.lastIndexOf('! ')); return end > n * 0.4 ? cut.slice(0, end + 1) : `${cut.slice(0, cut.lastIndexOf(' ')).replace(/[,;:]$/, '')}…`; };
-const SAY = { nedjem: 150, ashat: 90, medjat: 460 };
+const SAY = { nedjem: 150, ashat: 90, medjat: 460, geru: 90, seshem: 200 };
 /** Her answer, read: { say, acts, shapes, keep, means }, or { plain } when the play stops, or null when there is nothing of hers in it. Forgiving: a model that
  *  forgets the lines and only talks is taken to have said it. Shapes are names, or lines that were safe to fly. */
 export function readGod(id, text) {
@@ -130,7 +161,7 @@ export function readGod(id, text) {
   }
   if (got.plain.length) return { say: '', acts: [], shapes: [], keep: '', means: '', plain: tidy(got.plain.join(' '), 700) };          // the play stops
   const none = (s) => /^\W*(none|nothing|no words|silence|n\/a|left out|-+)?\W*$/i.test(s), acts = [], known = ACTS[id];
-  for (const a of got.do.join(',').toLowerCase().split(/[,;|/]|\band\b|\bthen\b/)) { const t = a.replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim(), k = known[t] ? t : known[MEANT[t]] ? MEANT[t] : Object.keys(known).find((x) => t.startsWith(x + ' ')); if (k && !acts.includes(k) && acts.length < 2) acts.push(k); }
+  for (const a of got.do.join(',').toLowerCase().split(/[,;|/]|\band\b|\bthen\b/)) { const t = a.replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^(?:lead|take|bring|show) (?:(?:them|you) )?(?:to )?(?:the )?/, 'lead '), k = known[t] ? t : known[MEANT[t]] ? MEANT[t] : Object.keys(known).find((x) => t.startsWith(x + ' ')); if (k && !acts.includes(k) && acts.length < 2) acts.push(k); }
   let say = id === 'ashat' ? '' : tidy(got.say.filter((s) => !none(s)).join(' '), SAY[id]); if (!say && id !== 'ashat' && !got.do.length && !got.say.length && loose.length) say = tidy(loose.join(' '), SAY[id]);
   // a drawing of her own is the whole answer; with none, those she has by heart
   const shapes = []; if (id === 'ashat') { const own = got.line.length ? readLines(got.line.join(' | ')) : null; if (own) shapes.push(own); else for (const s of got.draw.join(',').toLowerCase().split(/[^a-z]+/)) if (Object.hasOwn(SHAPES, s) && shapes.length < 3) shapes.push(s); }

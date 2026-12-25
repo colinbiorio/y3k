@@ -8,8 +8,10 @@ import { ISLAND_LIGHTS } from '../island/island.js';
 import { loadArrays, MEAN } from '../island/terrain.js';
 import { RE, RINGS, countryAt, forestAt, warmth } from './lay.mjs';
 import { createTrees } from './trees.js';
+import { CLOUDS, cloudUniforms, createVeil, hazed, tintClouds } from '../weather-art.js';
+import { under } from '../weather.js';
 
-export const FAR_EARTH = 260000;
+export const FAR_EARTH = 260000, RIM = new THREE.Color(0.075, 0.038, 0.016);          // (RIM: past the edge of an eclipse's shadow it is day still: a sunset all the way round)
 const BEND = (1 / (2 * RE)) * 0.86;                    // the Earth's curve, less what the air bends the light round it
 const TILE = 240;                                      // m: every surface's side goes a whole number of times into it
 const PICTURE = '../space/maps/earth.jpg', pictures = new Map();
@@ -23,14 +25,16 @@ export async function tintFor(lat, lon, url = PICTURE, half = 3.4) {
 }
 
 export const SKY_VERT = 'varying vec3 vDir; void main() { vDir = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; }';
-const SKY_FRAG = `varying vec3 vDir; uniform vec3 uZenith, uHorizon, uSun, uSunCol; uniform float uStars, uThin, uDip;
+const SKY_FRAG = `varying vec3 vDir; uniform vec3 uZenith, uHorizon, uSun, uSunCol; uniform float uStars, uThin, uDip; uniform vec3 uPaint;
+${CLOUDS}
 float h1(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 void main() {
   vec3 d = normalize(vDir); float up = d.y + uDip, u = max(up, 0.0);
   vec3 c = mix(uHorizon, uZenith, pow(u, mix(0.3, 0.55, uThin))); c *= mix(exp(-u * 9.0), 1.0, uThin);
   float s = max(dot(d, uSun), 0.0);
-  c += uSunCol * (smoothstep(0.99996, 0.99999, s) * 30.0 + pow(s, 900.0) * 2.0 + (pow(s, 12.0) * 0.25 + pow(s, 3.0) * 0.08) * uThin) * step(0.0, uSun.y + 0.05);
-  vec3 q = floor(d * 420.0); float st = h1(q); c += max(uStars, 0.7 * (1.0 - uThin)) * vec3(0.9, 0.92, 1.0) * smoothstep(0.9965, 1.0, st) * smoothstep(0.0, 0.15, up) * (0.6 + 0.4 * h1(q + 3.0));
+  c += uSunCol * ((smoothstep(0.99996, 0.99999, s) * 30.0 + pow(s, 900.0) * 2.0) * uPaint.x + (pow(s, 12.0) * 0.25 + pow(s, 3.0) * 0.08) * uThin * uPaint.y) * step(0.0, uSun.y + 0.05);
+  vec3 q = floor(d * 420.0); float st = h1(q); c += uPaint.z * max(uStars, 0.7 * (1.0 - uThin)) * vec3(0.9, 0.92, 1.0) * smoothstep(0.9965, 1.0, st) * smoothstep(0.0, 0.15, up) * (0.6 + 0.4 * h1(q + 3.0));
+  if (uVeil < 0.5) c = clouded(c, vec3(d.x, up, d.z)); else c += uCloudLit * uFlash * 0.5;
   gl_FragColor = vec4(c, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -72,11 +76,12 @@ export function seaMaterial(uniforms, bend) { const m = new THREE.ShaderMaterial
 
 export function createLand({ renderer, lite = false, light = 'pale', ground, tint, place = 'earth' }) {
   const scene = new THREE.Scene(), geos = [], mats = [], time = { value: 0 }, drops = createDrops(DROPS), phone = !!globalThis.matchMedia?.('(pointer: coarse)')?.matches && Math.min(globalThis.screen?.width || 1e4, globalThis.screen?.height || 1e4) < 900; lite ||= phone;
-  const U = { uTime: time, uZenith: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() }, uSun: { value: new THREE.Vector3() }, uSunCol: { value: new THREE.Color() }, uStars: { value: 0 }, uThin: { value: 1 }, uDip: { value: 0 }, uDay: { value: 1 }, uEye: { value: new THREE.Vector3() },
+  const U = { uTime: time, uZenith: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() }, uSun: { value: new THREE.Vector3() }, uSunCol: { value: new THREE.Color() }, ...cloudUniforms(), uStars: { value: 0 }, uThin: { value: 1 }, uDip: { value: 0 }, uPaint: { value: new THREE.Vector3(1, 1, 1) }, uDay: { value: 1 }, uEye: { value: new THREE.Vector3() },
     uCol: { value: null }, uSurf: { value: null }, uMaps: { value: 0 }, uWarm: { value: ground.warm(0, 0) + 0.0062 * Math.max(0, ground.height(0, 0) - ground.lift) }, uLift: { value: ground.lift } };
   U.uSunDir = U.uSun;
   const skyGeo = new THREE.IcosahedronGeometry(1, 5), skyMat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: SKY_VERT, fragmentShader: SKY_FRAG, side: THREE.BackSide, depthWrite: false, fog: false }); geos.push(skyGeo); mats.push(skyMat);
   const dome = new THREE.Mesh(skyGeo, skyMat); dome.frustumCulled = false; dome.renderOrder = -10; dome.scale.setScalar(1000); scene.add(dome);
+  const veil = createVeil(skyGeo, U, { vert: SKY_VERT, toned: true, dip: 'uDip' }); mats.push(veil.material); dome.add(veil);          // (the clouds go before the stars and the Moon)
   const key = new THREE.DirectionalLight(0xffffff, 2), fill = new THREE.HemisphereLight(0xffffff, 0x444444, 1); scene.add(key, key.target, fill); scene.fog = new THREE.FogExp2(0xffffff, 2e-5);
   // one shadow map round the body, for what stands on the ground
   const SH = lite ? 45 : 90; key.castShadow = true; key.shadow.mapSize.setScalar(lite ? 1024 : 2048); Object.assign(key.shadow.camera, { left: -SH, right: SH, top: SH, bottom: -SH, near: 10, far: 900 }); key.shadow.bias = -0.0006; key.shadow.normalBias = 0.12;
@@ -160,19 +165,36 @@ export function createLand({ renderer, lite = false, light = 'pale', ground, tin
   const trees = createTrees(scene, { ground, tint, lite, sun: U.uSun, time });
 
   // ---- the lights, by name (the island's own)
-  const pmrem = new THREE.PMREMGenerator(renderer); let envRT = null, lightName = 'pale', indoor = 1, L = ISLAND_LIGHTS.pale, thin = 1;
-  function dim() { U.uZenith.value.setRGB(...L.zenith).multiplyScalar(0.03 + 0.97 * thin); U.uHorizon.value.setRGB(...L.horizon); U.uThin.value = thin; key.intensity = L.sunAmt * indoor * (1 + 0.25 * (1 - thin)); fill.intensity = L.hemi * indoor * (0.35 + 0.65 * thin); }
+  const pmrem = new THREE.PMREMGenerator(renderer); let envRT = null, lightName = '', indoor = 1, L = ISLAND_LIGHTS.pale, thin = 1, left = 1, heavens = null, cover = 0, rains = 0, wrapped = '';
+  // (left: what an eclipse leaves of the day's light, 1 on any other day)
+  function dim() {
+    U.uZenith.value.setRGB(...L.zenith).multiplyScalar((0.03 + 0.97 * thin) * left); U.uHorizon.value.setRGB(...L.horizon).multiplyScalar(left); if (heavens?.told.full) U.uHorizon.value.add(RIM); U.uThin.value = thin; U.uSunCol.value.setRGB(...L.sunCol).multiplyScalar(left); tintClouds(U, L, cover, left); U.uCloud.value = cover; hazed(U, scene.fog.color.setRGB(...L.horizon).multiplyScalar(left), cover); scene.environmentIntensity = left;
+    key.intensity = L.sunAmt * indoor * (1 + 0.25 * (1 - thin)) * left; fill.intensity = L.hemi * indoor * (0.35 + 0.65 * thin) * left; U.uDay.value = (L.sunAmt * Math.max(0.1, L.sun[1] / Math.hypot(...L.sun)) + L.hemi) / Math.PI * 0.95 * left;
+  }
+  // ---- what truly stands in that sky (../space/heavens.js): it comes when the ground is there, and nothing waits for it
+  const behind = new THREE.Color();
+  import('../space/heavens.js').then((m) => { if (!dead) heavens = m.createHeavens({ scene, lat: ground.frame.lat, lon: ground.frame.lon, light: lightName }); }).catch((e) => console.error('[earth] the sky could not be hung', e));
+  function hang(dt, camera, height) {
+    if (!heavens) return; const s = U.uSun.value; behind.copy(U.uHorizon.value).lerp(U.uZenith.value, Math.pow(Math.max(0, s.y), 0.55)); for (const k of 'rgb') behind[k] += U.uSunCol.value[k] * 0.33 * thin;
+    if (!heavens.step({ camera, dt, thin, at: ground.frame.from(bodyAt[0], bodyAt[2]), sun: s, behind, height, px: renderer.getPixelRatio() })) return;
+    const h = heavens.told, night = lightName === 'night'; if (h.left !== left) { left = h.left; dim(); }
+    // by night the light comes from where the Moon is, when it is up; the painted one is taken down
+    if (night && h.moon && h.moon[1] > 0.1) s.set(h.moon[0], Math.max(0.2, h.moon[1]), h.moon[2]).normalize(); else s.set(...L.sun).normalize();
+    U.uPaint.value.set(night || h.hid > 0.001 ? 0 : 1, night ? (h.moon && h.moon[1] > 0 ? 0.45 * h.phase * (1 - 0.95 * h.dark) : 0) : 1, 0);
+  }
   function setLight(name) {
-    L = ISLAND_LIGHTS[name] || ISLAND_LIGHTS.pale; lightName = ISLAND_LIGHTS[name] ? name : 'pale'; U.uSun.value.set(...L.sun).normalize(); U.uSunCol.value.setRGB(...L.sunCol); U.uStars.value = L.stars; key.color.setRGB(...L.sunCol); fill.color.setRGB(...L.sky); fill.groundColor.setRGB(...L.ground); scene.fog.color.setRGB(...L.horizon); dim();
-    U.uDay.value = (L.sunAmt * Math.max(0.1, U.uSun.value.y) + L.hemi) / Math.PI * 0.95;
-    const s = new THREE.Scene(), d = new THREE.Mesh(skyGeo, skyMat); d.frustumCulled = false; d.scale.setScalar(10); s.add(d); const dip = U.uDip.value; U.uDip.value = 0; const next = pmrem.fromScene(s, 0, 0.1, 100); U.uDip.value = dip; envRT?.dispose(); envRT = next; scene.environment = envRT.texture; return lightName;
+    const old = lightName; lightName = ISLAND_LIGHTS[name] ? name : 'pale'; L = under(ISLAND_LIGHTS[lightName], cover, rains); U.uStars.value = L.stars; key.color.setRGB(...L.sunCol); fill.color.setRGB(...L.sky); fill.groundColor.setRGB(...L.ground);
+    if (old !== lightName) { U.uSun.value.set(...L.sun).normalize(); left = 1; heavens?.setLight(lightName); } const w = `${lightName}${Math.round(cover * 8)}`; if (w === wrapped) { dim(); return lightName; } wrapped = w; const l = left; left = 1; dim(); U.uVeil.value = 0;
+    const s = new THREE.Scene(), d = new THREE.Mesh(skyGeo, skyMat); d.frustumCulled = false; d.scale.setScalar(10); s.add(d); const dip = U.uDip.value; U.uDip.value = 0; const next = pmrem.fromScene(s, 0, 0.1, 100); U.uDip.value = dip; envRT?.dispose(); envRT = next; scene.environment = envRT.texture; U.uVeil.value = 1; left = l; dim(); return lightName;
   }
   setLight(light);
   let bodyAt = [0, 0, 0], shaded = new WeakSet(), adoptN = 0;
-  const adopt = () => scene.traverse((o) => { if (o.isMesh && !shaded.has(o)) { shaded.add(o); if (o !== dome && !o.userData.earth && !rings.some((r) => r.land === o || r.sea === o) && [].concat(o.material).every((m) => m && !m.transparent && m.type !== 'ShaderMaterial')) { o.castShadow = true; o.receiveShadow = true; } } });
+  const adopt = () => scene.traverse((o) => { if (o.isMesh && !shaded.has(o)) { shaded.add(o); if (o !== dome && o !== veil && !o.userData.earth && !rings.some((r) => r.land === o || r.sea === o) && [].concat(o.material).every((m) => m && !m.transparent && m.type !== 'ShaderMaterial')) { o.castShadow = true; o.receiveShadow = true; } } });
   return {
     scene, drops, place, ground, trees, setLight, get light() { return lightName; }, get key() { return key; }, air: null,
     setIndoor(k) { if (Math.abs(k - indoor) > 1e-3) { indoor = k; dim(); } },
+    /** the weather over it (weather.js); over the clouds there is none to see */
+    setWeather(w, dt) { const k = Math.max(0, Math.min(1, (thin - 0.72) / 0.13)), c = w.cloud * k, r = w.rain * k; U.uCloudT.value += dt * (0.4 + w.speed * 0.12); U.uFlash.value = w.flash * k; if (Math.abs(c - cover) > 0.012 || Math.abs(r - rains) > 1.5 || (!r && rains)) { cover = c; rains = r; setLight(lightName); } if (w.flash > 0) { dim(); fill.intensity *= 1 + 2 * w.flash * k; } },
     drop() {}, rebase() {}, resize() {}, renderMirror() {}, setScale() {},
     /** what the country is where one stands: { is, up } (there.mjs COUNTRY) */
     country(p) { const h = ground.height(p[0], p[2]), up = h - ground.lift, [lat, lon] = ground.frame.from(p[0], p[2]), warm = warmth(lat, up), c = countryAt(tint, lat, lon, up, [0, 0, 0]), sea = !ground.dry && up < 0; return { up, warm, is: sea ? (up > -4 ? 'shore' : 'sea') : !ground.dry && up < 3 ? 'shore' : warm < -5 ? 'snow' : forestAt(p[0], p[2], c.wood, warm, Math.max(5, up), Math.hypot(...ground.slope(p[0], p[2], 2))) > 0.4 ? 'wood' : c.green > 0.3 ? 'grass' : 'bare' }; },
@@ -180,16 +202,17 @@ export function createLand({ renderer, lite = false, light = 'pale', ground, tin
     look(p, high) { worker?.postMessage({ x: p.x, z: p.z, high }); }, has: (k) => rings.some((r) => r.on && r.k <= k),
     read: () => ({ rings: rings.filter((r) => r.on).map((r) => r.k), waiting, squares: ground.squares(), failed: ground.failed, thin, trees: trees.read(), tris: rings.reduce((a, r) => a + (r.on ? ((r.g.index?.count || 0) + (r.sg.index?.count || 0)) / 3 : 0), 0) }),
     update(t, camera) {
-      time.value = t; const p = camera.position, high = Math.max(1, p.y - (ground.dry ? ground.height(p.x, p.z) : Math.max(0, ground.height(p.x, p.z)))), over = Math.max(0, p.y - ground.lift), now = performance.now();
+      const dt = Math.min(0.1, Math.max(0, t - time.value)); time.value = t; const p = camera.position, high = Math.max(1, p.y - (ground.dry ? ground.height(p.x, p.z) : Math.max(0, ground.height(p.x, p.z)))), over = Math.max(0, p.y - ground.lift), now = performance.now();
       if (worker && now - sent > 120) { sent = now; worker.postMessage({ x: p.x, z: p.z, high }); }
       const k = Math.exp(-over / 8200); if (Math.abs(k - thin) > 0.01) { thin = k; dim(); } scene.fog.density = L.fog * 0.62 * (0.12 + 0.88 * Math.exp(-over / 5200)); U.uDip.value = Math.sqrt(2 * over / RE);
       // what is near is never cut, and what is far does not fight: the nearest the eye draws goes out with its height
       const near = high < 30 ? 0.1 : Math.min(2, 0.1 + (high - 30) * 0.004); if (Math.abs(near - camera.near) > 0.02) { camera.near = near; camera.updateProjectionMatrix(); }
-      U.uEye.value.copy(p); for (const r of rings) r.own.uEyeW.value.copy(p); dome.position.copy(p);
+      U.uEye.value.copy(p); for (const r of rings) r.own.uEyeW.value.copy(p); dome.position.copy(p); hang(dt, camera, renderer.domElement.height);
       const b = bodyAt, tx = key.shadow.camera.right * 2 / key.shadow.mapSize.x, X = Math.round(b[0] / tx) * tx, Z = Math.round(b[2] / tx) * tx; key.target.position.set(X, b[1], Z); key.position.copy(U.uSun.value).multiplyScalar(450).add(key.target.position); key.castShadow = high < 260;
       trees.frame(camera, t); if (adoptN++ % 20 === 0) adopt();
     },
     live(dt, t, body, world) { bodyAt = body.p; trees.live(body.p, Math.max(0, body.p[1] - ground.height(body.p[0], body.p[2])), world?.ships); },
-    dispose() { dead = true; worker?.terminate(); trees.dispose(); envRT?.dispose(); pmrem.dispose(); key.shadow.map?.dispose(); key.dispose(); for (const r of rings) { r.g.dispose(); r.sg.dispose(); } for (const g of geos) g.dispose(); for (const m of mats) m.dispose(); [renderer.shadowMap.enabled, renderer.shadowMap.type] = wasShadow; },
+    get heavens() { return heavens; },
+    dispose() { dead = true; heavens?.dispose(); worker?.terminate(); trees.dispose(); envRT?.dispose(); pmrem.dispose(); key.shadow.map?.dispose(); key.dispose(); for (const r of rings) { r.g.dispose(); r.sg.dispose(); } for (const g of geos) g.dispose(); for (const m of mats) m.dispose(); [renderer.shadowMap.enabled, renderer.shadowMap.type] = wasShadow; },
   };
 }

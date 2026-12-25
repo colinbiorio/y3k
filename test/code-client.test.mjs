@@ -478,7 +478,7 @@ console.log('\nrendering: smooth, flicker-free, keeps your typing:');
 const { installDom, serialize } = await import('./fakes/mini-dom.mjs');
 installDom();
 const { markdown, mdStream, scanBlocks } = await import('../src/code/render/markdown.js');
-const { renderItem, updateItem, childrenOf, agentLine, isShowCall, shownPicture } = await import('../src/code/render/items.js');
+const { renderItem, updateItem, childrenOf, agentLine, isShowCall, shownPicture, picPlace } = await import('../src/code/render/items.js');
 const meters = await import('../src/code/render/meters.js');
 const kidsOf = (el) => el.childNodes.map(serialize).join('');
 
@@ -6015,6 +6015,91 @@ await ok('the coder showing a picture: drawn where it was shown, fetched by the 
   assert.ok(!other.classList.contains('picture') && !other.classList.contains('showcall'));
   assert.ok(isShowCall(shown) && !isShowCall({ kind: 'tool', name: 'mcp__y3k__show', input: {} }));
   assert.deepEqual(asked, [ID]);
+});
+
+await ok('the person\'s own pictures (y3kode 0.3.65): drawn in their own words by the engine\'s names for them, a press opens one large; those past what is kept are counted, and one no longer kept is said in words', async () => {
+  const A = '0123456789abcdef', B = 'fedcba9876543210', URL1 = 'data:image/png;base64,iVBORw0KGgo=', URL2 = 'data:image/jpeg;base64,/9j/4AAQ';
+  // the state takes only names of the engine's own kind, eight at most, and whole numbers for their measure
+  const S = createState(), sid = 'pics1';
+  apply(S, { type: 'session.started', sid, title: 't' });
+  apply(S, { type: 'message.user', sid, text: 'look', images: 3, pics: [{ id: A, w: 1280, h: 800 }, { id: '../../etc/passwd', w: 2, h: 2 }, { id: B, w: -4, h: 'x' }, null, 7, { id: A.toUpperCase() }] });
+  apply(S, { type: 'message.user', sid, text: 'many', images: 12, pics: Array.from({ length: 12 }, (_, i) => ({ id: i.toString(16).padStart(16, '0'), w: 10, h: 10.5 })) });
+  apply(S, { type: 'message.user', sid, text: 'an older y3kode', images: 2 });
+  apply(S, { type: 'message.user', sid, text: 'not a list', images: 1, pics: 'abc' });
+  const [it, many, old, odd] = S.sessions.get(sid).items.filter((i) => i.kind === 'user');
+  assert.deepEqual(it.pics, [{ id: A, w: 1280, h: 800 }, { id: B, w: 0, h: 0 }]);
+  assert.equal(many.pics.length, 8); assert.deepEqual(many.pics[0], { id: '0'.repeat(16), w: 10, h: 0 });
+  assert.ok(!('pics' in old) && !('pics' in odd));
+  // drawn: one place for each, asked by its name, nothing to open before it is there
+  const asked = [], opened = [], give = {};
+  const ctx = { ...noCtx, picture: (id) => { asked.push(id); return new Promise((r) => { give[id] = r; }); }, openPicture: (p) => opened.push(p) };
+  const el = renderItem(it, ctx);
+  assert.ok(el.classList.contains('us'));
+  assert.equal(el.querySelector('.us-text').textContent, 'look');
+  const frames = [...el.querySelectorAll('button.us-pic')];
+  assert.equal(frames.length, 2); assert.deepEqual(asked, [A, B]);
+  assert.ok(frames.every((f) => f.disabled && f.classList.contains('pic-frame') && f.parentNode === el.querySelector('.us-pics')));
+  assert.deepEqual([frames[0].style.width, frames[0].style.aspectRatio], ['150px', '1.6'], 'its place is there before the picture, in its own shape');
+  assert.deepEqual([frames[1].style.width, frames[1].style.aspectRatio], ['96px', '1'], 'a square, where its measure was not said');
+  assert.equal(frames[0].querySelector('img.pic-img').getAttribute('alt'), 'Picture 1 of 2 in this message');
+  frames[0].click(); assert.deepEqual(opened, []);
+  const lines = () => [...el.querySelectorAll('.us-img')].filter((n) => !n.hidden).map((n) => n.textContent);
+  assert.deepEqual(lines(), ['and 1 more image'], 'three were sent and two are kept: the third is counted');
+  give[A]({ url: URL1 }); await Promise.resolve(); await Promise.resolve();
+  assert.equal(frames[0].querySelector('img').src, URL1); assert.equal(frames[0].disabled, false);
+  frames[0].click(); assert.deepEqual(opened, [{ url: URL1, caption: '' }], 'a press opens it large');
+  // one that is no longer kept goes, and is said in words where the rest are counted
+  give[B]({ why: 'this picture is no longer kept on this computer', code: 'gone' }); await Promise.resolve(); await Promise.resolve();
+  assert.equal(el.querySelectorAll('button.us-pic').length, 1);
+  assert.deepEqual(lines(), ['and 1 more image', '1 picture no longer kept on this computer']);
+  // all of them gone: no empty row is left, and the words say how many and why
+  const gone = renderItem({ ...many, uid: 9302 }, { ...noCtx, picture: () => ({ why: 'x', code: 'gone' }) });
+  assert.equal(gone.querySelector('.us-pics'), null); assert.equal(gone.querySelector('button.us-pic'), null);
+  assert.deepEqual([...gone.querySelectorAll('.us-img')].filter((n) => !n.hidden).map((n) => n.textContent), ['and 4 more images', '8 pictures no longer kept on this computer']);
+  const mixed = renderItem({ ...it, uid: 9303 }, { ...noCtx, picture: (id) => (id === A ? Promise.reject(new Error('x')) : { why: 'x', code: 'other-account' }) });
+  await Promise.resolve(); await Promise.resolve();
+  assert.match(mixed.querySelector('.us-lost').textContent, /^1 picture kept for another account on this site · 1 picture could not be fetched$/);
+  // one alone is drawn larger; one this page already holds is drawn at once, and not asked for again
+  const held = [];
+  const one = renderItem({ ...it, uid: 9304, images: 1, pics: [{ id: A, w: 1280, h: 800 }] }, { ...noCtx, pictureHeld: (id) => (id === A ? { url: URL2 } : null), picture: (id) => { held.push(id); return { url: URL1 }; } });
+  const f1 = one.querySelector('button.us-pic');
+  assert.deepEqual([f1.style.width, f1.style.aspectRatio, f1.querySelector('img').src, f1.disabled, held.length], ['320px', '1.6', URL2, false, 0]);
+  assert.equal(f1.querySelector('img').getAttribute('alt'), 'The picture in this message');
+  assert.deepEqual([...one.querySelectorAll('.us-img')].filter((n) => !n.hidden).length, 0, 'and nothing is counted when all of them are drawn');
+  // asked when its place comes near, where the view can tell (its own item is the place watched)
+  const near = [];
+  const lazy = renderItem({ ...it, uid: 9305 }, { ...noCtx, whenNear: (place, ask) => near.push({ place, ask }), picture: (id) => { held.push(id); return { url: URL1 }; } });
+  assert.equal(held.length, 0, 'nothing is fetched when it is drawn');
+  assert.ok(near.length === 2 && near.every((n) => n.place === lazy));
+  near[0].ask(); assert.deepEqual(held, [A]);
+  assert.equal(lazy.querySelector('button.us-pic img').src, URL1);
+  // the place of each: never larger than it is nor too small to press, and a very long or tall one shows its middle
+  assert.deepEqual(picPlace({ w: 1280, h: 800 }, true), { width: '320px', aspectRatio: '1.6' });
+  assert.deepEqual(picPlace({ w: 1170, h: 2532 }, true), { width: '110px', aspectRatio: '0.5' });
+  assert.deepEqual(picPlace({ w: 4000, h: 200 }, false), { width: '150px', aspectRatio: '3' });
+  assert.deepEqual(picPlace({ w: 16, h: 16 }, false), { width: '48px', aspectRatio: '1' });
+  assert.deepEqual(picPlace({ w: 200, h: 100 }, true), { width: '200px', aspectRatio: '2' });
+  assert.deepEqual(picPlace({}, true), { width: '160px', aspectRatio: '1' });
+  // with none named (an older y3kode, a line the switch sent), the count as it always was
+  const plain = renderItem({ ...old, uid: 9306 }, ctx);
+  assert.equal(plain.querySelector('.us-pics'), null);
+  assert.deepEqual([...plain.querySelectorAll('.us-img')].map((n) => n.textContent), ['2 images']);
+  assert.equal(renderItem({ ...old, uid: 9307, images: 0 }, ctx).querySelector('.us-img'), null);
+  // the coder's shown picture is asked for the same way
+  const shown = { uid: 9308, kind: 'tool', tkind: 'mcp', name: 'mcp__y3k__show', title: 'y3k · show', input: { path: 'a.png' }, status: 'ok', output: { text: `Shown in the conversation. [picture ${A} 10x10]` } };
+  const near2 = [];
+  const fig = renderItem(shown, { ...noCtx, whenNear: (place, ask) => near2.push({ place, ask }), picture: () => ({ url: URL1 }) });
+  assert.ok(near2.length === 1 && near2[0].place === fig && !fig.querySelector('img').src);
+  near2[0].ask(); assert.equal(fig.querySelector('img').src, URL1);
+  // the view: one that could not be had says which kind of not, a held one is handed over without asking, and the watching ends with the room
+  const view = read('src/code/code-view.js');
+  assert.match(view, /pictureHeld: \(id\) => \{ const v = pictures\.get\(id\); return v && typeof v\.then !== 'function' \? v : null; \},/);
+  assert.match(view, /new IntersectionObserver\(nearSeen, \{ root: ui\.scroll, rootMargin: '700px 0px' \}\), new IntersectionObserver\(nearSeen\)/);
+  assert.match(view, /if \(typeof IntersectionObserver !== 'function' \|\| !ui\?\.scroll\) \{ ask\(\); return; \}/, 'a browser with no such watcher asks at once');
+  assert.match(view, /closePicture\(\);[^\n]*\n\s+forgetNear\(\);/);
+  const css = read('styles.css');
+  assert.match(css, /\.code-root \.us-pic \.pic-img \{ position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; object-fit: cover; \}/);
+  assert.match(css, /\.code-root \.us-pic \.pic-img:not\(\[src\]\) \{ visibility: hidden; \}/, 'no words flash in an empty place');
 });
 
 await ok('entering or leaving Code: the orb column hides in the same task that moves it, and comes back when the orb has drawn', () => {

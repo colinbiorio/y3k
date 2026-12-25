@@ -37,11 +37,13 @@ function moleOf(gas) {
   let sum = 0, n = 0; for (const m of String(gas || '').matchAll(/([A-Z][A-Za-z0-9]*)\s*<?\s*([\d.]+)\s*%/g)) if (own(GAS, m[1])) { sum += GAS[m[1]] * +m[2]; n += +m[2]; }
   return n > 40 ? sum / n : 29;
 }
+// Titan's lakes are of methane and ethane, lighter than water (kg/m3); and the wind on the ground (m/s) where there is air: slow, where it is thick
+const SEAS = { titan: 560 }, DOWN_WIND = { titan: [0.4, 0, 0.8], venus: [0.5, 0, 0.8], triton: [0, 0, 0], pluto: [0, 0, 0] };
 /** what it is like there: g (m/s2); air, how heavy it is (kg/m3); brine, how heavy its sea is, or 0 where there is none */
 export function siteOf(s) {
   if (s === VOID) return { g: 9.81, air: 1.225, brine: 1000, water: true, name: 'the void' };
   const p = readSite(s); if (!p) return null;
   if (p.star !== 'sol') { const B = worldAt(`${p.star}/${p.body}`); return B ? { g: Math.round(B.g * 1000) / 1000, air: B.rho || 0, brine: B.sea ? 1025 : 0, water: !!B.sea, wind: BLOWS[B.kind] || [0, 0, 0], name: B.name } : null; }          // a made world, once its star's page is at hand
   const b = BODIES[p.body], a = b.atmosphere, earth = p.body === 'earth';
-  return { g: Math.round(pullOf(b) * 1000) / 1000, air: earth ? 1.225 : a ? (a.pressure * moleOf(a.gas) / 1000) / (R * a.temperature) : 0, brine: earth ? 1025 : 0, water: earth, name: b.name };
+  return { g: Math.round(pullOf(b) * 1000) / 1000, air: earth ? 1.225 : a ? (a.pressure * moleOf(a.gas) / 1000) / (R * (a.temperature || 40)) : 0, brine: earth ? 1025 : SEAS[p.body] || 0, water: earth || !!SEAS[p.body], ...(DOWN_WIND[p.body] ? { wind: DOWN_WIND[p.body] } : {}), name: b.name };
 }

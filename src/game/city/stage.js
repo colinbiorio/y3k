@@ -15,6 +15,7 @@ import { createUnderfoot, FIELD_GLSL, SEASON } from './underfoot.js';
 import { adopt, createShades, createFill, rest, SHARED, LAYER, STEPS } from './light.js';
 import { at as fileAt, loadSheets, blankSheets, loadLight } from './maps.js';
 import { createLine } from './arrive.js';
+import { createWater } from './water.js';
 import { createGods } from './gods.js';
 
 // the hour (UTC) each named light begins at; time runs on from there
@@ -140,16 +141,6 @@ function hillMaterial(lite) {
       { float gp = max( length( dFdx( vHill ) ), length( dFdy( vHill ) ) ), hh = 0.16 * cF( vHill.xz * 0.7 ) * ( 1.0 - smoothstep( 0.3, 1.2, gp ) ) + 0.030 * cN( vHill.xz * 6.0 ) * ( 1.0 - smoothstep( 0.05, 0.16, gp ) ) + 0.008 * cN( vHill.xz * 27.0 ) * ( 1.0 - smoothstep( 0.012, 0.04, gp ) ); if ( gp < 1.2 ) normal = cityBump( - vViewPosition, normal, hh ); }`);
   }; m.customProgramCacheKey = () => 'city-hill'; adopt(m); return m;
 }
-function riverMaterial(time) {
-  const m = new THREE.MeshStandardMaterial({ color: 0x1a241a, roughness: 0.09, metalness: 0, envMapIntensity: 1 });
-  m.onBeforeCompile = (s) => {
-    far3(s); s.uniforms.uTime = time; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCityAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCityAt = position;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCityAt; uniform float uTime;\n' + NOISE_GLSL + 'float cWave( vec2 p ) { float t = uTime; return cN( p * 0.35 + vec2( 0.05, 0.22 ) * t ) * 0.075 + cN( p * vec2( 1.3, 0.9 ) + vec2( 0.2, 0.5 ) * t ) * 0.024 + cN( p * 3.7 + vec2( -0.4, 0.9 ) * t ) * 0.007; }')
-      .replace('#include <normal_fragment_maps>', `
-      { vec2 p = vCityAt.xz; float e = 0.08, far = 1.0 / ( 1.0 + dot( vViewPosition, vViewPosition ) * 2.0e-5 ), h0 = cWave( p ), hx = cWave( p + vec2( e, 0.0 ) ) - h0, hz = cWave( p + vec2( 0.0, e ) ) - h0;
-        vec3 wn = normalize( vec3( - hx / e * far, 1.0, - hz / e * far ) ); vec3 ww = vec3( wn.x * ${Math.cos(AXIS).toFixed(6)} - wn.z * ${Math.sin(AXIS).toFixed(6)}, wn.y, wn.x * ${Math.sin(AXIS).toFixed(6)} + wn.z * ${Math.cos(AXIS).toFixed(6)} ); normal = normalize( ( viewMatrix * vec4( ww, 0.0 ) ).xyz ); }`);
-  }; m.customProgramCacheKey = () => 'city-river'; return m;
-}
 function clothMaterial(time) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   m.onBeforeCompile = (s) => { s.uniforms.uTime = time; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aHang; uniform float uTime;').replace('#include <beginnormal_vertex>', `
@@ -202,7 +193,7 @@ export async function createCity({ renderer, lite = false, light = 'pale', own =
   town(lite).forEach((K, i) => { parts['town' + i] = mesh(K.geometry(), paint); }); parts.stores = mesh(storehouses().geometry(), paint);
   for (const lod of [0, 1, 2]) { const at = (p) => [p.a, p.lod > 1 ? landAt(p.a, p.c) - 0.05 : 0, p.c, p.yaw, p.k], P = palms.filter((p) => p.lod === lod), F = figs.filter((p) => p.lod === lod); parts['palms' + lod] = many(palmKit(lite ? Math.max(1, lod) : lod).geometry(), P, paint, at); if (F.length) parts['figs' + lod] = many(figKit(lite || lod > 1).geometry(), F, paint, at); }
   parts.boats = many(boatKit().geometry(), [0, 1, 2], paint, (i) => [[-197, -203, -199][i], RIVER.level - 0.25, [-21, 24, 52][i], [1.62, 1.5, 1.7][i], [1, 1.25, 0.85][i]]);
-  const gm = groundMaterial(time, lite), hm = hillMaterial(lite), rm = riverMaterial(time); mats.push(gm, hm, rm); parts.ground = mesh(ground(), gm); parts.hills = mesh(hills(), hm, false); parts.hills.rotation.y = AXIS;
+  const gm = groundMaterial(time, lite), hm = hillMaterial(lite), W = createWater(time, far3), rm = W.material(); mats.push(gm, hm, rm); parts.ground = mesh(ground(), gm); parts.hills = mesh(hills(), hm, false); parts.hills.rotation.y = AXIS;
   parts.river = mesh(river(), rm, false); parts.river.userData.water = true;
   { const L = LAKE, g = new THREE.PlaneGeometry(L.a1 - L.a0, L.c1 - L.c0, 1, 1); g.rotateX(-Math.PI / 2); g.translate((L.a0 + L.a1) / 2, L.level, (L.c0 + L.c1) / 2); parts.lake = mesh(g, rm, false); parts.lake.userData.water = true; }
   const feet = createUnderfoot({ root, lite, time });
@@ -222,7 +213,7 @@ export async function createCity({ renderer, lite = false, light = 'pale', own =
   loadSheets({ renderer, line, lite, put(kind, t) { const u = kind === 'colour' ? U.uSheets : U.uRelief, i = kind === 'colour' ? 0 : 1; sheets[i].dispose(); u.value = sheets[i] = t; if (i) { carved = true; gods?.M.sheets(sheets); } } }).then(() => line.rest(() => { if (line.quick()) skies(); })).catch(lost('the painted walls'));
   loadLight(line, (box) => { light3.add(box); mixed = ''; mixAt = -1; }).catch(lost('the light reckoned for it'));
   // ---- its gods (gods.js), once their bodies have come; and, on a page, how they are spoken to (speak.js) and heard (sounds.js)
-  createGods({ root, lite, line, warm, lamp: light3 }).then(async (g) => { if (gone) { g.dispose(); return; } gods = g; if (carved) g.M.sheets(sheets); if (!page) return; const [T, H] = await Promise.all([import('./speak.js'), import('./sounds.js')]); if (gone) return; talk = T.createTalk({ ...page, gods: g, light: () => name }); heard = H.createVoices(page.play); }).catch(lost('its gods'));
+  createGods({ root, lite, line, warm, lamp: light3, water: W }).then(async (g) => { if (gone) { g.dispose(); return; } gods = g; if (carved) g.M.sheets(sheets); if (!page) return; const [T, H] = await Promise.all([import('./speak.js'), import('./sounds.js')]); if (gone) return; talk = T.createTalk({ ...page, gods: g, light: () => name }); heard = H.createVoices(page.play); }).catch(lost('its gods'));
   const lum = (v) => 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
   // at night the eye goes by the fires it is turned to, each by how large its lit wall stands in the view: or a gate with fires before it would be white from the river
   const way = new THREE.Vector3(), seen = (camera, a, c, under) => { camera.getWorldDirection(way); const [da, dc] = toCity(way.x, way.z); let sum = 0; for (const [fa, fy, fc] of fires) { if ((fa > 14 && Math.abs(fc) < 52) !== under > 0.5) continue; const x = fa - a, y = fy - camera.position.y, z = fc - c, d = Math.hypot(x, y, z) || 1, on = (x * da + y * way.y + z * dc) / d; if (on > 0.8) sum += Math.min(1, (14 / d) ** 2) * Math.min(1, (on - 0.8) / 0.1); } return sum * (FIRE / 25) * 0.12; };
@@ -232,7 +223,7 @@ export async function createCity({ renderer, lite = false, light = 'pale', own =
     scene, drops, place: 'city', root, parts, U,
     get light() { return name; }, get key() { return key; }, get air() { return air; }, get lamp() { return light3; }, get gods() { return gods; },
     setLight(n) { const next = HOURS[n] ? n : 'pale'; if (next !== name || own) { name = next; setClock(); } return name; },
-    setIndoor(k) { indoor = k; }, drop() {}, rebase() {}, resize() {}, setScale() {}, renderMirror() {},
+    setIndoor(k) { indoor = k; }, drop(x, z, hard) { const [a, c] = toCity(x, z); W.drop(a, c, hard); }, rebase() {}, resize() {}, setScale() {}, renderMirror() {},
     /** True while its first programs are being made: whoever draws leaves the picture that is there (view.js), and the page goes on. */
     get held() { return held; },
     // how bright the picture is asked to be, for the probes
@@ -261,7 +252,7 @@ export async function createCity({ renderer, lite = false, light = 'pale', own =
     /** Somebody asks to speak to whoever is near: true when there is one, and the field is open. */
     speak: () => !!talk?.open(), talking: () => !!talk?.on(), get talk() { return talk; },
     /** For the one who walks beside them (view.js there): which part of the city p is in, and where each god near is on the ground. */
-    tell(p) { const [a, c] = toCity(p[0], p[2]), G = gods; return { at: partOf(a, p[1], c), gods: G ? [['nedjem', G.N.S.p], ['medjat', G.M.S.p], ['ashat', G.A.centre]].filter(([, q]) => Math.hypot(q.x - a, q.z - c) < 70).map(([id, q]) => ({ id, at: toWorld(q.x, q.z) })) : [] }; },
+    tell(p) { const [a, c] = toCity(p[0], p[2]), G = gods; return { at: partOf(a, p[1], c), gods: G ? [['nedjem', G.N.S.p], ['medjat', G.M.S.p], ['ashat', G.A.centre], ['geru', G.C.S.p], ['seshem', G.H.S.p]].filter(([, q]) => Math.hypot(q.x - a, q.z - c) < 70).map(([id, q]) => ({ id, at: toWorld(q.x, q.z) })) : [] }; },
     // what the fight did this frame, before it is drawn: what comes at a god, and what she makes of it (view.js)
     fought(c, evs, body, aim) { if (talk && evs.some((e) => HANDS.has(e.type))) talk.hands(); gods?.fought(c, evs, body, aim); },
     dispose() { gone = true; line.close(); clock.back(); rest(renderer); shades.dispose(); light3.dispose(); statues.dispose(); feet.dispose(); talk?.dispose(); gods?.dispose(); air?.dispose(); for (const t of sheets) t.dispose(); for (const g of geos) g.dispose(); for (const m of mats) m.dispose(); for (const o of Object.values(parts)) if (o.isInstancedMesh) o.dispose(); },

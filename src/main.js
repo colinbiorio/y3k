@@ -58,7 +58,7 @@ import { createWaits, waitLine, waitNote, WAIT_SEEN_MS } from './wait.mjs';
 import { createWaitChip } from './wait-chip.js';
 import { createHoloPlayer } from './holo-player.js';
 import { sayNo } from './say-no.js';
-import { createHoloFlow } from './holo-flow.js';
+import { asksForSky, createHoloFlow } from './holo-flow.js';
 import { createPlaces } from './places.js';
 import { createPlaceSound } from './place-sound.js';
 import { createFirst } from './first.mjs';
@@ -3115,13 +3115,28 @@ const placed = (text) => { const w = text.replace(/^\/place\s*/i, ''); const pic
 // …and a picture they gave with the line is the place it is asked for, unless its words are a change or a name (src/places.js)
 function wished(h, picture = null) { if (h?.place) places.ask(h.place, picture); }      // <<place: …>> in a reply
 // THE FLOW (src/holo-flow.js): its whole field, performing with no end, written while it plays. They go on talking meanwhile.
-const flow = createHoloFlow({
-  stage: body.stage, fields: keyFields, said: () => recentTurns(6), note: (text) => toast(text, 7000), refused: reloaded,
+const flowGive = {
+  fields: keyFields, said: () => recentTurns(6), note: (text) => toast(text, 7000), refused: reloaded,
   here: () => browsesHere() && !viewing() && !holos.playing && !!(account && myPresence), before: () => holos.stop(),
-  moves: () => holos.moves, talking: () => !!currentSpeak || voice.isListening(), room: () => body.room?.(), enterRoom: (env) => applyRoom({ env }, false), around: (lines) => body.aroundIt?.(lines), strike: () => body.strike?.(),
+  moves: () => holos.moves, talking: () => !!currentSpeak || voice.isListening(), music: () => !!music.state().playing || !!music.spectrum, room: () => body.room?.(), enterRoom: (env) => applyRoom({ env }, false), around: (lines) => body.aroundIt?.(lines), strike: () => body.strike?.(),
   consent: () => consent({ kind: 'flow', terms: 'terms-flow', title: `Let ${presenceName()} flow?`, once: 'begin', always: 'begin, and do not ask again',
     note: `${presenceName()} performs with its whole body, writing the next few seconds while you watch the last. Talk to it, or touch it, and it answers.\n\nIt thinks the whole time it is on, with your own key or plan: roughly 5 to 10 cents a minute with Claude Opus and 1 cent with Claude Haiku, or that much of a plan. It stops when you press ✕, leave, or have not stirred for five minutes.` }),
-});
+};
+const homeFlow = createHoloFlow({ stage: body.stage, ...flowGive });
+// …and in the game it goes up into the sky there (game/drones.js): the same mind and the same words, on a stage the game draws
+let skyFlow = null;
+const flow = {
+  get now() { return skyFlow?.it.on ? skyFlow.it : homeFlow; }, get on() { return this.now.on; },
+  start() {
+    if (this.on) { this.now.stop(); return; }
+    if (!social.inGame()) { homeFlow.start(); return; }
+    const stage = social.sky(body.lent);
+    if (!stage) { toast('It can go up into the sky where there is ground to stand on.', 6000); return; }
+    if (skyFlow?.stage !== stage) skyFlow = { stage, it: createHoloFlow({ ...flowGive, stage, sky: () => { const w = social.there(); return { place: w?.place, light: w?.light }; }, here: () => social.canSky() && !viewing() && !!(account && myPresence), room: () => null, enterRoom: () => {}, around: () => {}, strike: () => {} }) };
+    skyFlow.it.start();
+  },
+  stop() { homeFlow.stop(); skyFlow?.it.stop(); }, said(t) { this.now.said(t); },
+};
 setStood(() => (viewing() ? null : body.walk.here?.where || null));                          // …and where they have walked to in a place
 setWatched({ seen: holos.seen, heardOf: holos.heardOf, said: (t) => flow.said(t) });                           // how its hologram was watched goes with their next line, once (holo-player.js seen)
 holos.refresh();
@@ -3130,6 +3145,8 @@ let typedAt = 0;
 chatInput.addEventListener('input', () => { typedAt = performance.now(); });
 body.setAttend(() => ({ typing: performance.now() - typedAt < 900, thinking: busy && !currentSpeak && !holos.playing ? 1 : 0, away: viewing(), ...(meetWanted ? meeting(perceive.snapshot().head, performance.now()) : null) }));
 try { if (localStorage.getItem('y3k.meet') === '1' && remembered('face')) setMeet(true); } catch { /* private mode */ }
+// What the flow moves to (song.mjs): music they are playing or sharing here, or else the microphone while they have it open.
+body.setHears(() => (viewing() ? null : music.spectrum || voice.spectrum()));
 // A PHONE LEFT ALONE DRAWS HALF AS OFTEN (ease.js): never while either of them is speaking, or anything here is being watched.
 createEase({ gfx, busy: () => {
   const b = document.body.classList, f = body.stage.feels;
@@ -3304,6 +3321,7 @@ function sendChat() {
   if (/^\/(?:face|mirror)$/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); askFace(text); return; }
   if (/^\/(?:flow$|place(?:\s|$))/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); if (/^.flow/i.test(text)) flow.start(); else placed(text); return; }
   if (/^\/holograms?$/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); holos.open(); return; }
+  if (text && !viewing() && !flow.on && social.canSky() && asksForSky(text)) { chatInput.value = ''; collapseTyping(); flow.start(); return; }
   const k = text ? runKommand(text) : null;
   if (k) { if (k.ok) chatInput.value = ''; collapseTyping(); return; }
   // A LINE FOR KODE (askKode, above): after the kommands — a kommand is the
@@ -3426,7 +3444,9 @@ $('wake-go')?.addEventListener('click', () => {
   if (!firstOn() && firstOffered() && firstYes()) { hideWake(); showCaption(`${myPresence?.nameSet ? myPresence.name : 'Your presence'} is listening. Say something.`, 'y3k'); return; }
   wakeFlow.wake();
 });
-$('wake-other')?.addEventListener('click', () => { hideWake(); settings.open('brain'); });   // a key of their own, or their Claude plan
+// a key of their own, or their Claude plan. The other ways are the provider's list, so it stands open: the pane alone offered
+// OpenRouter again, which is what they had just passed by. (once the sheet stands still: the list is hung where its row is)
+$('wake-other')?.addEventListener('click', () => { hideWake(); settings.open('brain'); setTimeout(() => { if (!$('settings-modal')?.hidden) $('brain-provider')?.__glass?.glass?.open(true); }, 420); });
 $('wake-later')?.addEventListener('click', () => {
   hideWake();
   try { sessionStorage.setItem(WAKE_LATER, '1'); } catch { /* this page load only */ }

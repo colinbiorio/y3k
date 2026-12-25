@@ -8,6 +8,7 @@
 export const AXIS = (27 * Math.PI) / 180;                                  // south of east
 const UA = Math.cos(AXIS), UC = Math.sin(AXIS), S = -186, W = -640, BED = -9;
 export const RIVER = { shore: S, far: W, level: -4.2, bed: BED };
+export const SLIDE = 75;          // where, along the near bank, Geru comes up out of the river to lie: the reeds are pressed down there
 export const LAKE = { a0: 146, a1: 270, c0: 74, c1: 154, level: -1.5, bed: -4.2, steps: 6 };
 
 // ---- the river's bends: how far it has gone over from its line before the temple, at each `c` (none within 900 m of the axis). A table,

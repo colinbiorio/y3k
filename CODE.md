@@ -492,6 +492,29 @@ puts it away and stops nothing.
 With no y3k window open the picture is kept all the same, and the coder is told
 its person will see it when they next open the conversation.
 
+## the person's own pictures
+
+A picture the person put in a message was a count in the conversation ("2
+images"), and not even that once the conversation was opened again. Since
+y3kode 0.3.65 the engine keeps the first eight pictures of a message as it
+keeps one the coder shows: the same folder and bounds, the same kind of name,
+the same rule for who is given one. The message's own event names them
+(`pics`), and the page draws them small in the person's own words
+(`src/code/render/items.js` `userItem`). A press opens one large.
+
+- **Those past the eighth are counted** under the rest ("and 3 more images").
+  Pictures saved as files past a message's budget (below) are named in the
+  message's words, as before.
+- **One that is no longer kept is said in words.** The oldest go first, the
+  coder's and the person's alike, and the conversation says so where it stood.
+- **Never for a line the room or the switch sent**, nor for the presence's
+  hands.
+- **Asked for when it comes near.** A conversation is drawn whole when it is
+  opened and may hold many pictures, megabytes each: the page asks the engine
+  for one when its place comes near what is seen, the coder's shown ones too.
+- **Nothing leaves the computer.** The audit keeps how many were kept, never
+  which. An older y3kode names none, and the count is drawn as before.
+
 ## signing a tool in
 
 Each tool is signed in by its own command, typed in the person's terminal

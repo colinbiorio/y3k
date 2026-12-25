@@ -155,6 +155,23 @@ await ok('refused, with why: one too big, a path with nothing to stand on, none 
 
 console.log('\nasking for it:');
 
+await ok('a picture already in hand (one the person put in a message) is kept the same way: told by its first bytes, named by the engine, for its account', () => {
+  const n = readdirSync(kept).length;
+  const r = show.keepBytes(WALL, HA);
+  assert.deepEqual([r.ok, r.kind, r.bytes, r.w, r.h], [true, 'png', WALL.length, 30, 20]);
+  assert.match(r.id, /^[a-f0-9]{16}$/);
+  assert.equal(readdirSync(kept).length, n + 1);
+  assert.ok(Buffer.from(show.get(r.id, HA).data, 'base64').equals(WALL));
+  assert.equal(show.get(r.id, HB).code, 'other-account');
+  // what is no picture, what is no bytes at all, one too large for a picture here: nothing is kept
+  for (const no of [Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>1</script></svg>'), Buffer.from('words, and nothing else'), Buffer.alloc(0), 'words', null, undefined, { length: 20 }]) {
+    assert.equal(show.keepBytes(no, HA).ok, false);
+  }
+  assert.equal(createShow({ dir: kept, home, picBytes: 40 }).keepBytes(DOOR, HA).ok, false);
+  assert.equal(readdirSync(kept).length, n + 1);
+  rmSync(join(kept, readdirSync(kept).find((f) => f.startsWith(r.id))));
+});
+
 await ok('its own account\'s page gets it; another account\'s, and a page of nobody\'s, do not', () => {
   assert.equal(show.get(doorId, HA).ok, true);
   for (const who of [HB, null, undefined, '', 'x']) {
@@ -364,6 +381,61 @@ try {
       assert.match(no.output.text, /^Not shown: there is no png, jpg, gif or webp picture at that path/);
       await engine.handle({ cmd: 'session.stop', sid: r.sid, owner: A });
     } finally { un(); }
+  });
+
+  await ok('the person\'s own pictures (0.3.65): the first eight of a message are kept and named in its own event, for their account alone; one that is no picture is counted and not kept; the record holds the names, the audit only how many', async () => {
+    const seen = [];
+    const un = engine.subscribe((e) => { if (e.type === 'message.user') seen.push(e); });
+    const img = (buf) => ({ type: 'image', data: buf.toString('base64'), mediaType: 'image/png' });
+    try {
+      const r = await engine.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask', owner: A });
+      assert.equal(r.ok, true, r.error);
+      const before = readdirSync(join(base, 'config', 'pictures')).length;
+      const sent = await engine.handle({ cmd: 'session.send', sid: r.sid, text: 'look at these', attachments: [img(DOOR), img(Buffer.from('words that are no picture at all')), img(WALL)], owner: A });
+      assert.equal(sent.ok, true, sent.error);
+      const e = await until(() => seen.find((x) => x.sid === r.sid), 'the message');
+      assert.equal(e.images, 3, 'every one is counted');
+      assert.deepEqual(e.pics.map((p) => [p.w, p.h]), [[64, 40], [30, 20]], 'and the two that are pictures are named, in order, with their measure');
+      assert.ok(e.pics.every((p) => /^[a-f0-9]{16}$/.test(p.id) && Object.keys(p).sort().join() === 'h,id,w'), 'by the engine\'s own names and nothing else');
+      assert.equal(readdirSync(join(base, 'config', 'pictures')).length, before + 2);
+      const mine = await engine.handle({ cmd: 'picture.get', pic: e.pics[0].id, owner: A });
+      assert.deepEqual([mine.ok, mine.type], [true, 'image/png']);
+      assert.ok(Buffer.from(mine.data, 'base64').equals(DOOR));
+      assert.ok(Buffer.from((await engine.handle({ cmd: 'picture.get', pic: e.pics[1].id, owner: A })).data, 'base64').equals(WALL));
+      for (const owner of [B, undefined]) {
+        const other = await engine.handle({ cmd: 'picture.get', pic: e.pics[0].id, ...(owner ? { owner } : {}) });
+        assert.deepEqual([other.ok, other.code, other.data], [false, 'other-account', undefined]);
+      }
+      // the conversation's own record holds the names, so it is drawn again when it is opened again
+      const record = readdirSync(store.dir, { recursive: true }).map(String).filter((f) => f.includes(r.sid));
+      const lines = record.flatMap((f) => { try { return readFileSync(join(store.dir, f), 'utf8').split('\n'); } catch { return []; } }).filter((l) => l.includes('"message.user"') && l.includes('look at these'));
+      assert.equal(lines.length, 1, 'written down once');
+      assert.deepEqual(JSON.parse(lines[0]).pics, e.pics);
+      assert.doesNotMatch(lines[0], new RegExp(DOOR.toString('base64').slice(0, 40).replace(/[+/]/g, '.')), 'the names, never the pictures themselves');
+      // the audit: how many, never which
+      const audit = readdirSync(store.auditDir).map((f) => readFileSync(join(store.auditDir, f), 'utf8')).join('\n');
+      const line = audit.split('\n').filter((l) => l.includes('"session.send"') && l.includes(r.sid)).pop();
+      assert.match(line, /"images":3,"kept":2/);
+      for (const p of e.pics) assert.ok(!audit.includes(p.id), 'no name of one in the audit');
+      // more than eight: eight are kept and named, all are counted
+      await until(() => !engine.sessions?.get?.(r.sid)?.busy, 'the turn over');
+      seen.length = 0;
+      const many = await engine.handle({ cmd: 'session.send', sid: r.sid, text: 'and these', attachments: Array.from({ length: 11 }, () => img(WALL)), owner: A });
+      assert.equal(many.ok, true, many.error);
+      const e2 = await until(() => seen.find((x) => x.sid === r.sid), 'the second message');
+      assert.deepEqual([e2.images, e2.pics.length], [11, 8]);
+      assert.equal(new Set(e2.pics.map((p) => p.id)).size, 8, 'each its own copy');
+      // none in it: the event is as it always was
+      await until(() => !engine.sessions?.get?.(r.sid)?.busy, 'the turn over');
+      seen.length = 0;
+      await engine.handle({ cmd: 'session.send', sid: r.sid, text: 'words alone', owner: A });
+      const e3 = await until(() => seen.find((x) => x.sid === r.sid), 'the third message');
+      assert.deepEqual([e3.images, 'pics' in e3], [0, false]);
+      await engine.handle({ cmd: 'session.stop', sid: r.sid, owner: A });
+    } finally { un(); }
+    // never for a line the room or the switch sent, nor for the presence's hands (each its own conversation's rule)
+    assert.match(read('y3k-code/engine.mjs'), /if \(imgs && !room && !auto && !s\.hands\) \{\n\s+for \(const a of attachments\.slice\(0, PICS_SAID\)\)/);
+    assert.match(read('y3k-code/engine.mjs'), /const PICS_SAID = 8;/);
   });
 
   await ok('Claude Code is not asked about it, for the coder alone; the page as written', () => {

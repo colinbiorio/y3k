@@ -117,6 +117,7 @@
 // 1/60 s, and what flies is tested along the whole of each step (a swept test),
 // so nothing fast passes through what it should meet.
 import { WATER } from './body.js';
+const seaAt = (world, p) => world?.water?.(p[0], p[2]) ?? WATER;          // CITY: its river lies lower than every other water here
 
 export const RING = {
   r: 0.3,                                   // the ring's radius (its reach to what it meets, beside the bot's own)
@@ -339,7 +340,7 @@ function castAim(c, hand, aim, reach) {
   }
   if (best) return { dir: unit(sub(best.p, hand)), target: best };
   let T = len(sub(hand, aim.from)) + reach;
-  if (aim.dir[1] < -1e-3) T = Math.min(T, (aim.from[1] - WATER) / -aim.dir[1]);
+  if (aim.dir[1] < -1e-3) T = Math.min(T, (aim.from[1] - (aim.sea ?? WATER)) / -aim.dir[1]);
   const P = [aim.from[0] + aim.dir[0] * T, aim.from[1] + aim.dir[1] * T, aim.from[2] + aim.dir[2] * T];
   return { dir: unit(sub(P, hand)), target: null };
 }
@@ -412,7 +413,7 @@ function arrowAim(c, hand, aim, speed, fall) {
   if (best) { const t = len(sub(best.p, hand)) / speed; P = [best.p[0] + best.v[0] * t, best.p[1] + best.v[1] * t, best.p[2] + best.v[2] * t]; }   // where it will be
   else {
     let T = 60;
-    if (aim.dir[1] < -1e-3) T = Math.min(T, (aim.from[1] - WATER) / -aim.dir[1]);
+    if (aim.dir[1] < -1e-3) T = Math.min(T, (aim.from[1] - (aim.sea ?? WATER)) / -aim.dir[1]);
     P = [aim.from[0] + aim.dir[0] * T, aim.from[1] + aim.dir[1] * T, aim.from[2] + aim.dir[2] * T];
   }
   const to = sub(P, hand), d = len(to), u = unit(to), t = d / speed;
@@ -591,6 +592,7 @@ function cast(c, hand, aim, power) {
 // guard, guardPressed, sweep } (input.js), creative, world: { solid(p) } or null, friend: someone walks beside (WARD) }. Answers c; what happened is in c.events.
 export function stepCombat(c, dt, ctx) {
   const { body, aim, creative = false, world = null, friend = false } = ctx;
+  if (aim && world?.water && aim.dir[1] < -1e-3) { const t = (aim.from[1] - WATER) / -aim.dir[1]; aim.sea = world.water(aim.from[0] + aim.dir[0] * t, aim.from[2] + aim.dir[2] * t); }          // CITY
   let hands = ctx.hands || {};
   const P = c.player, R = c.ring;
   dt = Math.min(dt, 0.1);
@@ -781,7 +783,7 @@ function step(c, h, body, aim, aimYaw, world, creative, friend) {
       }
       const d = R.speed * h;
       R.p = [R.p[0] + R.dir[0] * d, R.p[1] + R.dir[1] * d, R.p[2] + R.dir[2] * d]; R.went += d;
-      if (R.p[1] < WATER + 0.06) { R.p[1] = WATER + 0.06; R.mode = 'back'; c.events.push({ type: 'splash', at: [R.p[0], WATER, R.p[2]], size: 0.35 }); }
+      const sea = seaAt(world, R.p); if (R.p[1] < sea + 0.06) { R.p[1] = sea + 0.06; R.mode = 'back'; c.events.push({ type: 'splash', at: [R.p[0], sea, R.p[2]], size: 0.35 }); }
       else if (world?.solid?.(R.p)) { R.p = was; R.mode = 'back'; c.events.push({ type: 'spark', at: [...was] }); }
       else if (R.went >= R.reach) R.mode = 'back';
     } else {
@@ -1104,7 +1106,7 @@ function step(c, h, body, aim, aimYaw, world, creative, friend) {
         }
       }
     }
-    if (!gone && x.p[1] < WATER) { gone = true; c.events.push({ type: 'splash', at: [x.p[0], WATER, x.p[2]], size: 0.12 }); }
+    const sea = seaAt(world, x.p); if (!gone && x.p[1] < sea) { gone = true; c.events.push({ type: 'splash', at: [x.p[0], sea, x.p[2]], size: 0.12 }); }
     if (!gone && world?.solid?.(x.p)) { gone = true; c.events.push({ type: 'spark', at: [...was] }); }
     if (!gone && x.life > 0) keep.push(x);
   }

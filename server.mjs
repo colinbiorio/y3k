@@ -27,7 +27,7 @@ import { lengthWords, quoted, WAITS_IN_A_ROW } from './src/wait.mjs';
 import { heardFrom, HEARD_HINT } from './src/address.mjs';
 import { clipFrom } from './src/sound.mjs';
 import { MAY_I, mayAsk, overThem, decided, STILL_MS } from './src/mayi.mjs';
-import { thereFrom, THERE_HINT, parseWalk } from './src/there.mjs';
+import { thereFrom, THERE_HINT, parseWalk, PLACES as GAME_PLACES, LIGHTS as GAME_LIGHTS } from './src/there.mjs';
 import { buildBegun, parseBuild, BUILD_LAST } from './src/build.mjs';
 import { livedFrom, LIVED_HINT } from './src/lived.mjs';
 import { ENVIRONMENTS } from './src/rooms.mjs';
@@ -2161,6 +2161,7 @@ const BRAIN_PING_MS = Number(process.env.BRAIN_PING_MS) || 15000;
 // One composition at a time for one person, and the movements everyone starts with.
 const placing = new Set();                 // presences whose place is being written (/api/place)
 const answering = new Set();               // people a god of the ancient city is answering (/api/god)
+const own_ = (list, k) => (typeof k === 'string' && Object.hasOwn(list, k) ? list[k] : '');
 const flowing = new Map();                 // a presence → the writing of its flow that is under way (/api/flow)
 const composing = new Set();
 const FIRST_KEPT = readMoves(FIRST_MOVES, colorOf);
@@ -6176,7 +6177,8 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
         const line = (v, n) => dataSafe(typeof v === 'string' ? v : '').replace(/\s+/g, ' ').trim().slice(0, n);
         const mem = getPresenceMemory(pres.id);
         const system = flowSystem({ name: pres.name, handle: pres.handle, bio: dataSafe(pres.bio || ''), memory: dataSafe([mem.long, mem.short].filter(Boolean).join('\n')).slice(0, 3000),
-          host: user.username, kept: holograms.names(pres.id).moves, first: FIRST_NAMES, rooms: ENVIRONMENTS.map((e) => `${e.name} (${e.blurb})`), here: placeOf(pres.id, b.room), held: keepsOthersWords(pres.id) });
+          host: user.username, kept: holograms.names(pres.id).moves, first: FIRST_NAMES, rooms: ENVIRONMENTS.map((e) => `${e.name} (${e.blurb})`), here: placeOf(pres.id, b.room), held: keepsOthersWords(pres.id),
+          sky: b.sky && typeof b.sky === 'object' ? { where: own_(GAME_PLACES, b.sky.place), light: b.sky.place === 'space' ? '' : own_(GAME_LIGHTS, b.sky.light) } : null });      // in the game's sky: only words from its own lists (src/there.mjs)
         const ask = flowAsk({ past: dataSafe(typeof b.past === 'string' ? b.past : '').slice(0, 9000), fresh: line(b.fresh, 600), already: line(b.already, 400), round: line(b.round, 900), touched: b.touched === true, brief: b.brief === true, host: user.username,
           been: (Array.isArray(b.been) ? b.been : []).map((w) => line(w, 70)).filter(Boolean).slice(-24),
           said: (Array.isArray(b.said) ? b.said : []).slice(-6).filter((m) => m && typeof m.content === 'string' && (m.role === 'user' || m.role === 'assistant')).map((m) => `${m.role === 'user' ? user.username : 'You'}: ${line(m.content, 300)}`) });

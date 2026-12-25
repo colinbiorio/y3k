@@ -8,6 +8,7 @@ import { ARRIVE, AVENUE, CITY, DOORS, GREAT, HALL, KHONSU, LAKE, PYLON, QUAY, RI
 import { bend, hillAt, hillTable, seasonOf, westOf } from '../src/game/city/land.js';
 import { GARDENS, figs, lots, palms, stores } from '../src/game/city/town.js';
 import { createCityWorld } from '../src/game/city/world.js';
+import { createBeside } from '../src/game/beside.js';
 import { CITY_AT, CODE, FIRST, LEAVE, cityEdge } from '../src/game/city/door.js';
 import { OWN, ownAt } from '../src/game/earth/door.js';
 import { CITY_PARTS, THERE_HINT, thereOf } from '../src/there.mjs';
@@ -17,6 +18,10 @@ import { SHAPES, SHAPE_NAMES, flown, readLines } from '../src/shapes.mjs';
 import { LINES, PLACE, packFigures, packLight, unpackFigures, unpackLight } from '../src/game/city/pack.js';
 import { AGAIN, FAST, LANES, createLine, sizes, turnOf } from '../src/game/city/arrive.js';
 import { COMPRESSIBLE } from '../delivery.mjs';
+import { BERTHS, createGeruLife } from '../src/game/city/geru-life.js';
+import { HAUNTS, LEADS, LEAD_IDS, SWIFT, createSeshemLife } from '../src/game/city/seshem-life.js';
+import { findWay, footing, roomAt, straight } from '../src/game/city/paths.js';
+import { advance, createBody } from '../src/game/body.js';
 import { BODY } from '../src/game/world.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..'), read = (p) => readFileSync(join(ROOT, p), 'utf8');
@@ -104,6 +109,41 @@ ok('Ashat is turned out of the stone before she is in it', () => {
   for (let a = SKY.a0; a < PYLON.a1; a += 2) for (let c = -SKY.c; c <= SKY.c; c += 4) for (let y = SKY.y0; y < SKY.y1; y += 3) if (inRock(a, y, c)) assert.ok(skyWall(a, y, c), `nothing keeps her out of ${a}, ${y}, ${c}`); assert.equal(skyWall(-100, 14, 0), null);
 });
 
+// Geru's life with a body that only keeps what it is told (his own needs a page): the visitor's is the game's, in the city's world
+const V3 = (x = 0, y = 0, z = 0) => ({ x, y, z, set(a, b, c) { Object.assign(this, { x: a, y: b, z: c }); return this; } });
+function geru({ at = [-160, 0, 0], see = false } = {}) {
+  const S = { p: V3(), yaw: 0, size: 1, v: 0, water: 1, sunk: 0, up: 0, open: 0, slope: 0, look: V3(), blink: 0, hum: 0 }, who = { here: true, p: V3(...at), head: V3(...at), speed: 0, still: 0, yaw: 0 }, said = [], rings = []; let roll = 3;
+  const L = createGeruLife({ D: { S, update() {} }, who, seen: () => see, tell: (e) => said.push(e.of), rand: (a = 1, b) => { roll = (roll * 16807) % 2147483647; const u = roll / 2147483647; return b === undefined ? u * a : a + (b - a) * u; }, water: { drop: (...a) => rings.push(a), him() {} } });
+  const world = createCityWorld(), body = createBody(); world.raft = L.raft; body.world = world; const put = (a, y, c) => { const [x, z] = toWorld(a, c); body.p = [x, y, z]; body.was = [x, y, z]; body.v = [0, 0, 0]; body.grounded = true; }; put(...at); let t = 0;
+  const run = (secs, each = () => {}, inp = {}) => { for (const end = t + secs; t < end; t += 1 / 60) { advance(body, { move: [0, 0], yaw: 0, pitch: 0, ...inp }, 1 / 60); const [a, c] = toCity(body.p[0], body.p[2]); who.p.set(a, body.p[1], c); who.head.set(a, body.p[1] + 1.6, c); who.speed = Math.hypot(...body.v); if (each(t, a, c) === false) return t; L.update(1 / 60, t, body, null, 0); } return t; };
+  return { L, S, who, said, rings, body, put, run, world };
+}
+ok('Geru swims his ways clear of the landing, the boats and the banks', () => {
+  const boats = [[-197, -21, 8.5], [-203, 24, 10.6], [-199, 52, 7.2]], bad = [];
+  for (const [from, to] of [['stair', 'mid'], ['mid', 'stair'], ['stair', 'bank'], ['bank', 'stair'], ['bank', 'mid'], ['stair', 'far'], ['far', 'stair'], ['far', 'south'], ['south', 'far'], ['south', 'mid'], ['mid', 'south'], ['mid', 'bank'], ['lake', 'lake']]) {
+    const { L, S, run } = geru({ at: [60, 0, 0] }); L.lay(from); L.g.t = 1e9; L.to(to, from === 'lake' ? 3.9 : 5.4); const secs = run(260, () => { L.g.t = 1e9; if (L.g.mode === 'lie') return false;
+      for (const z of [2.4, 1, 0, -1.4, -2.8]) { const a = S.p.x + Math.sin(S.yaw) * z, c = S.p.z + Math.cos(S.yaw) * z; for (const [p, q, long] of boats) if (Math.abs(a - p) < 3.2 && Math.abs(c - q) < long) bad.push(`${from} to ${to}: in a boat at ${a.toFixed(1)}, ${c.toFixed(1)}`); const k = near(a, c).boxes.find((b) => a > b.x0 && a < b.x1 && c > b.z0 && c < b.z1 && S.p.y + 0.2 < b.y1 && !(from === 'lake' && b.k === 'lake')); if (k) bad.push(`${from} to ${to}: in ${k.k} at ${a.toFixed(1)}, ${c.toFixed(1)}`); }
+      if (S.water > 0.5 && landAt(S.p.x, S.p.z) > S.p.y) bad.push(`${from} to ${to}: aground`); });
+    assert.equal(L.g.mode, 'lie', `${from} to ${to} in ${Math.round(secs)} s`); assert.ok(Math.hypot(S.p.x - BERTHS[to].at[0], S.p.z - BERTHS[to].at[1]) < 0.2);
+  } assert.deepEqual([...new Set(bad)].slice(0, 6), []);
+});
+ok('whoever stands still on his back is carried over the Nile and home, and steps off on dry land', () => {
+  const G = geru({ at: [-192.75, -3.9, 10.3] }), { L, S, body, run } = G; run(1); assert.ok(L.g.on, 'stood on'); assert.ok(body.p[1] > -4.1 && body.p[1] < -3.7, `his back is out of the water: ${body.p[1]}`); assert.equal(body.swim, false);
+  let off = 0, fast = 0; let secs = run(150, () => { if (!L.g.on) off++; fast = Math.max(fast, S.v); if (S.p.x < -600 && L.g.mode === 'lie') return false; }); assert.ok(off < 3, `off his back for ${off} frames`); assert.ok(secs > 60 && secs < 130, `${secs} s over the river`); assert.ok(fast > 5); assert.deepEqual(G.said.filter((x) => x === 'carry' || x === 'west'), ['carry', 'west']);
+  // off, toward the west: through the shallows and up the bank
+  const [wx, wz] = toWorld(-1, 0), way = Math.atan2(-wx, -wz); run(9, undefined, { move: [0, 1], yaw: way }); const [a] = toCity(body.p[0], body.p[2]); assert.ok(a < -640 && body.p[1] > 0.2 && !body.swim, `on the west bank: ${a}, ${body.p[1]}`);
+  G.put(S.p.x, -3.9, S.p.z); secs = run(170, () => (S.p.x > -194 && L.g.mode === 'lie' ? false : undefined)); assert.ok(L.g.on); assert.equal(L.g.berth, 'stair'); assert.ok(G.said.includes('home')); run(9, undefined, { move: [0, 1], yaw: way + Math.PI }); assert.ok(toCity(body.p[0], body.p[2])[0] > -186 && body.p[1] > -0.4, 'up the stair');
+});
+ok('nobody is carried who has not stood still there, and nobody is taken under', () => {
+  const A = geru({ at: [-192.75, -3.9, 10.3] }); A.run(1.5); A.L.g.still = 0; for (let i = 0; i < 9; i++) { A.L.g.still = 0; A.run(1); } assert.equal(A.L.g.mode, 'lie');
+  for (let i = 0; i < 9; i++) A.L.struck({ kind: 'thread', at: [-192.7, -4, 10], dir: [0, -1, 0], power: 1, thing: {} }, A.body, { ring: {} }); A.L.does.sink(); A.run(1); assert.ok(A.S.sunk === 0 && A.L.g.on, 'with somebody on him he stays up');
+});
+ok('what strikes Geru goes into him: a ring comes back, he goes under and comes up behind', () => {
+  const G = geru({ at: [-187, -0.9, 10.5] }), R = { mode: 'out', p: [0, 0, 0] }, c = { ring: R }, hit = (kind, thing = {}) => G.L.struck({ kind, at: [-192.7, -4, 10], dir: [-1, 0, 0], power: 0.7, thing }, G.body, c); hit('ring', R); assert.equal(R.mode, 'back'); G.run(2); assert.ok(R.p[1] < -5, 'it is in the water'); G.run(2); assert.ok(R.p[1] > -4.3 && !G.L.g.ring, 'and given back'); assert.ok(G.said.includes('gave')); assert.ok(G.rings.length > 1);
+  const a = { life: 3 }; hit('arrow', a); assert.equal(a.life, 0); G.who.yaw = -Math.PI / 2; for (let i = 0; i < 4; i++) hit('whirl'); assert.equal(G.L.g.mode, 'under'); assert.equal(G.L.mark({}), null); G.run(16); assert.equal(G.L.g.mode, 'lie'); assert.equal(G.S.sunk, 0); assert.ok(G.L.mark({}).r > 0);
+  const H = geru({ at: [-181, 0.9, 7] }); H.L.struck({ kind: 'bind', at: [-192.7, -4, 10], dir: [-1, 0, 0], power: 1, thing: {} }, H.body, c); H.run(1.4); assert.ok(H.L.g.on, 'who pulls at him is pulled, on to his back');
+});
+
 console.log('\nwhat reaches them:');
 const world = (a, y, c) => { const [x, z] = toWorld(a, c); return [x, y, z]; }, her = { id: 'medjat', a: [10, 0.4, 0], b: [10, 3.1, 0], r: 0.42 }, body = { p: world(0, 0, 0), v: [0, 0, 0], yaw: 0, grip: null };
 const fresh = () => ({ ring: { mode: 'held', p: world(0, 1, 0), dir: world(1, 0, 0), struck: new Set(), power: 0.5 }, bolts: [], tones: [], thread: { mode: 'held', struck: new Set(), turns: new Set() }, torch: { mode: 'held' }, fires: [] });
@@ -116,8 +156,41 @@ ok('each thing somebody can do in the game reaches her once, and one that goes b
   { const C = fresh(); C.torch = { mode: 'flame', from: world(6, 1.3, 0), dir: world(1, 0, 0), reach: 6 }; const k = struck(C, () => {}, 60); assert.ok(k.length >= 1 && k.length < 6 && k.every((x) => x === 'fire')); }
   assert.deepEqual(struck(fresh(), () => {}, 3, [{ type: 'slam', at: world(8, 0, 0), radius: 5 }]), ['slam']); assert.deepEqual(struck(fresh(), () => {}, 3, [{ type: 'bind-miss', at: world(0, 1.3, 0), dir: world(1, 0.05, 0) }]), ['bind']); assert.deepEqual(struck(fresh(), () => {}, 3, [{ type: 'bind-miss', at: world(0, 1.3, 0), dir: world(-1, 0, 0) }]), []);
 });
+// Seshem's life the same way, and somebody who goes after him, along the way he went, at a walk or a run
+function seshem({ at = [-160, 0, 0], pace = 4.6 } = {}) {
+  const S = { p: V3(), yaw: 0, size: 1, v: 0, look: V3() }, who = { here: true, p: V3(...at), head: V3(at[0], at[1] + 1.6, at[2]), speed: 0, still: 0, yaw: 0, inHall: false }, said = [], eye = { p: V3(at[0] - 4, 2, at[2]) }; let roll = 5, t = 10, trail = [];
+  const L = createSeshemLife({ D: { S }, who, eye, seen: () => true, tell: (e) => { if (e.type === 'line') said.push(e.place ? `${e.of} ${e.place}` : e.of); }, rand: (a = 1, b) => { roll = (roll * 16807) % 2147483647; const u = roll / 2147483647; return b === undefined ? u * a : a + (b - a) * u; } });
+  const step = (follow) => { const dt = 1 / 30; t += dt; const p = trail[0]; who.speed = 0; if (follow && p && Math.hypot(S.p.x - who.p.x, S.p.z - who.p.z) > 3) { const d = Math.hypot(p[0] - who.p.x, p[1] - who.p.z), s = Math.min(d, pace * dt); if (d > 0.01) { who.p.x += ((p[0] - who.p.x) / d) * s; who.p.z += ((p[1] - who.p.z) / d) * s; who.speed = pace; } if (d < 0.3) trail.shift(); } who.p.y = footing(who.p.x, who.p.z, who.p.y); who.head.set(who.p.x, who.p.y + 1.6, who.p.z); { const h = Math.atan2(S.p.x - who.p.x, S.p.z - who.p.z) + 0.05; eye.p.set(who.p.x - Math.sin(h) * 4, 2, who.p.z - Math.cos(h) * 4); } L.update(dt, t, null, 0); trail.push([S.p.x, S.p.z]); };
+  return { L, S, who, said, run: (secs, { follow = true, each = () => {} } = {}) => { for (let i = 0; i < secs * 30; i++) { step(follow); if (each(i / 30) === false) return i / 30; } return secs; }, clear() { trail = [[S.p.x, S.p.z]]; } };
+}
+ok('there is a way on foot from each of the places Seshem knows to every other, clear of walls and water', () => {
+  const all = [[-160, 0], ...LEAD_IDS.map((k) => LEADS[k].at), ...HAUNTS.map((h) => h.at)]; for (const p of all) assert.ok(roomAt(...p), `no room to stand at ${p}`);
+  for (const p of all) for (const q of [all[0], all[2], all[7]]) { if (p === q) continue; const w = findWay(p, q); assert.ok(w, `no way from ${p} to ${q}`); let was = p; for (const x of w) { assert.ok(straight(was, x), `${was} to ${x} is not clear`); was = x; } assert.ok(Math.hypot(was[0] - q[0], was[1] - q[1]) < 1); }
+  assert.equal(findWay([-160, 0], [-900, 0]) === null || Math.abs(findWay([-160, 0], [-900, 0]).at(-1)[0]) < 200, true, 'none goes over the river');
+});
+ok('he leads somebody to every place he knows: ahead of them, in sight, never through a wall', () => {
+  for (const id of LEAD_IDS) {
+    const G = seshem({ at: [-138, 0, 2] }); G.L.g.met = true; G.run(0.1); G.clear(); assert.ok(G.L.lead(id), id); let far = 0, fast = 0, bad = null, was = [G.S.p.x, G.S.p.z], stood = 0;
+    const secs = G.run(260, { each: () => { const S = G.S; if (!roomAt(S.p.x, S.p.z)) bad = [S.p.x, S.p.z]; fast = Math.max(fast, Math.hypot(S.p.x - was[0], S.p.z - was[1]) * 30); was = [S.p.x, S.p.z]; stood = S.v < 0.1 ? stood + 1 : 0; far = Math.max(far, G.who.speed ? Math.hypot(S.p.x - G.who.p.x, S.p.z - G.who.p.z) : 0); return !G.said.includes(`there ${id}`); } });
+    assert.ok(secs < 250, `${id}: they never arrived; ${JSON.stringify([G.S.p, G.who.p, G.L.g.mode])}`); assert.equal(bad, null, `${id}: in a wall at ${bad}`); assert.ok(fast < SWIFT + 1.5, `${id}: ${fast} m/s`); assert.ok(far < 26, `${id}: out of sight, ${far} m`); assert.ok(Math.hypot(G.who.p.x - LEADS[id].at[0], G.who.p.z - LEADS[id].at[1]) < 14, id);
+  }
+});
+ok('who does not follow is waited for, looked for once, and let be', () => {
+  const G = seshem(); G.L.g.met = true; G.run(0.1); G.L.lead('lake'); G.run(8, { follow: false }); assert.equal(G.L.g.mode, 'lead'); const d = Math.hypot(G.S.p.x - G.who.p.x, G.S.p.z - G.who.p.z); assert.ok(d > 6 && d < 25, `he waits in sight, ${d} m off`); assert.equal(G.S.v, 0);
+  let near = 99; G.run(20, { follow: false, each: () => { near = Math.min(near, Math.hypot(G.S.p.x - G.who.p.x, G.S.p.z - G.who.p.z)); } }); assert.ok(near < 4.5, `he comes back for them: ${near}`); G.run(40, { follow: false }); assert.notEqual(G.L.g.mode, 'lead');
+});
+ok('he comes to meet somebody once, and shows whoever stays by him the next thing', () => {
+  const G = seshem(); G.run(30, { follow: false }); assert.ok(G.said.includes('meet')); assert.equal(G.said.filter((s) => s === 'meet').length, 1); assert.ok(G.said.includes('lead gate'), G.said.join());
+});
+ok('nothing thrown at Seshem lands on him, and he is back to play', () => {
+  for (const kind of ['ring', 'arrow', 'fire', 'thread', 'whirl', 'slam', 'tone', 'bind']) {
+    const G = seshem({ at: [-128, 0, 0] }); G.L.g.met = true; G.run(1, { follow: false }); const p = { ...G.S.p }, thing = { target: {} }; G.L.struck({ kind, at: [p.x, 0.5, p.z], dir: [-1, 0, 0], power: 1, thing }, null, null, []); if (kind === 'ring') assert.equal(thing.target, null);
+    G.run(0.6, { follow: false }); if (!['tone', 'bind'].includes(kind)) assert.ok(Math.hypot(G.S.p.x - p.x, G.S.p.z - p.z) > 0.9, `${kind}: he is still there`); let bad = 0; G.run(14, { follow: false, each: () => { if (!roomAt(G.S.p.x, G.S.p.z)) bad++; } }); assert.equal(bad, 0, kind); assert.equal(G.L.g.act, null, `${kind}: he stops`);
+  }
+  const G = seshem({ at: [-137, 0, 0] }); G.L.g.met = true; G.run(1, { follow: false }); for (let i = 0; i < 4; i++) { G.L.struck({ kind: 'arrow', at: [0, 0, 0], dir: [0, 0, 1], power: 1, thing: {} }, null, null, []); G.run(0.5, { follow: false }); } assert.ok(G.said.includes('rings'));
+});
 ok('nothing in the city can take a life from them: none of them has one to take', () => {
-  const src = ['gods', 'nedjem', 'ashat', 'medjat', 'blows', 'stage'].map((n) => read(`src/game/city/${n}.js`)).join('\n').replace(/\/\/.*$/gm, ''); assert.equal(/\.hp\b|\b(health|hurt|die|dead|killed?)\b\s*[=(:.]/i.exec(src)?.[0], undefined); assert.match(read('src/game/city/gods.js'), /export const BIG = 9\.4/);
+  const src = ['gods', 'nedjem', 'ashat', 'medjat', 'geru', 'geru-life', 'seshem', 'seshem-life', 'paths', 'blows', 'stage'].map((n) => read(`src/game/city/${n}.js`)).join('\n').replace(/\/\/.*$/gm, ''); assert.equal(/\.hp\b|\b(health|hurt|die|dead|killed?)\b\s*[=(:.]/i.exec(src)?.[0], undefined); assert.match(read('src/game/city/gods.js'), /export const BIG = 9\.4/);
 });
 
 console.log('\nwhat is drawn in the sky:');
@@ -127,7 +200,7 @@ ok('every drawing is lines within reach, and is flown evenly by as many as there
 });
 
 console.log('\nwhat it is made of:');
-const ART = join(ROOT, 'src/game/city/art'), art = (f) => readFileSync(join(ART, f)), LIGHTS = ['in', 'out'].flatMap((b) => ['sky', 'pale', 'dusk', 'fire'].map((n) => `light-${b}-${n}.pack`)), FIGURES = ['ram', 'king', 'nedjem', 'medjat'].map((n) => n + '.pack'), SHEETS = ['colour', 'relief', 'colour-lite', 'relief-lite'].map((n) => n + '.ktx2');
+const ART = join(ROOT, 'src/game/city/art'), art = (f) => readFileSync(join(ART, f)), LIGHTS = ['in', 'out'].flatMap((b) => ['sky', 'pale', 'dusk', 'fire'].map((n) => `light-${b}-${n}.pack`)), FIGURES = ['ram', 'king', 'nedjem', 'medjat', 'geru', 'seshem'].map((n) => n + '.pack'), SHEETS = ['colour', 'relief', 'colour-lite', 'relief-lite'].map((n) => n + '.ktx2');
 ok('everything it fetches is here and nothing else, and is no heavier than it was made', () => {
   const size = Object.fromEntries(readdirSync(ART).filter((n) => !n.startsWith('.')).map((n) => [n, statSync(join(ART, n)).size])); assert.deepEqual(Object.keys(size).sort(), ['first.webp', ...LIGHTS, ...FIGURES, ...SHEETS].sort()); for (const [n, k] of Object.entries(size)) assert.ok(k > 5e4, `${n} is missing`);
   assert.ok(Object.values(size).reduce((a, b) => a + b, 0) < 17e6, 'the city has grown past 17 MB'); assert.ok(COMPRESSIBLE.has('.pack'), 'a pack is laid out to be squeezed on its way');
@@ -169,6 +242,13 @@ ok('what the eye is on comes first: by the hour, and by where one stands', () =>
 }
 ok('the walls come as fine as the line and the screen can take', () => {
   const S = (o) => sizes({ quick: false, lite: false, hand: false, save: false, ...o }).map(([k, t]) => k + t).join(' '), plain = 'colour-lite relief-lite'; assert.equal(S({ quick: true }), 'colour relief'); assert.equal(S({}), plain + ' colour relief'); assert.equal(S({ hand: true }), plain); assert.equal(S({ hand: true, quick: true }), 'colour relief-lite'); assert.equal(S({ lite: true, quick: true }), plain); assert.equal(S({ save: true, quick: true }), plain);
+});
+ok('its own AI stands by the river\'s water, not in the air over it: the Nile lies lower than every other water here', () => {
+  const m = read('src/game/view.js').match(/B\.step\(dt, K\.body, \{ floor: (.*?), speaking: h\.speaking/), world = createCityWorld(), floor = new Function('K', `return ${m[1]};`)({ world });
+  const [x, z] = toWorld(-300, 0), low = floor(x, z), b = createBeside(); assert.ok(low < -3, `the river lies at ${low}`);
+  for (let i = 0; i < 120; i++) b.step(1 / 60, { p: [x, low, z], v: [0, 0, 0], yaw: 0, grounded: true, flying: false }, { floor });
+  assert.ok(Math.abs(b.p[1] - low) < 0.1, `it is at ${b.p[1]}, they are at ${low}`); assert.equal(b.floorY, floor(b.p[0], b.p[2]), 'and its robe is told so');
+  const sea = new Function('K', `return ${m[1]};`)({ world: { ground: { floor: () => -9 } } }); assert.equal(sea(0, 0), 0, 'and by every other water, on top of it');
 });
 ok('all its code is asked for together, and nothing that is not its code', () => {
   const graph = (f, seen = new Set()) => { f = resolve(f); if (seen.has(f)) return seen; seen.add(f); for (const m of readFileSync(f, 'utf8').matchAll(/^\s*(?:import|export)\s[^'"]*?from\s*['"](\.[^'"]+)['"]|^\s*import\s*['"](\.[^'"]+)['"]/gm)) graph(resolve(dirname(f), m[1] || m[2]), seen); return seen; };
