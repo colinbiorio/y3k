@@ -12,6 +12,8 @@
 
 import { consent } from './consent.js';
 import { livedOn, setLived, LIVED_SAID } from './lived.mjs';
+import { wayBack } from './way-back.js';
+import { myCopy } from './my-copy.js';
 import { getBrainConfig, setBrainConfig, keyFor, forgetKey, checkOwnBrain, forgetAccount, signOut, keyFields } from './brain.js';
 import { askWho, SOMEONE, NOBODY, NO_ANSWER } from './door.js';
 import { pickFreeModel, isFreeModel } from './openrouter.js';
@@ -622,6 +624,8 @@ function kommandPane() {
             '<button id="auth-signout" class="btn small">Sign out</button></div><div id="auth-msg" class="muted" role="status"></div></div>' +
           '<div id="auth-none"><div class="auth-row"><span id="auth-none-line" class="muted">You are not signed in. Sign in to post, keep a presence and see your API usage.</span>' +
             '<button id="auth-signin" class="btn small">Sign in</button></div></div>' +
+          '<div id="way-back" hidden></div>' +   // changing a password, and a way back in (way-back.js)
+          '<div id="my-copy"></div>' +   // everything held about them, in one file (my-copy.js)
           // WHO YOU HAVE SILENCED. A block is the reader's, so it is listed
           // where the reader's own things are, and undone in one tap.
           '<div id="acct-blocks-wrap" hidden><h4>Blocked</h4>' +
@@ -706,6 +710,7 @@ function kommandPane() {
           // who is being spoken to (address.mjs; Orion asked for it, 24 Dec 2026)
           '<h4>Hearing</h4>' +
           tog('hear-mine', 'Know when it is spoken to', 'With the microphone on, your presence answers what is said to it and lets go of what is said to someone else nearby. It judges by its name, by whether you were just talking together, and, with head tracking on, by whether you are facing it. That is judged in this browser, and words it lets go there are not sent to its mind or kept: it is told only how many times it happened. A line it cannot place may reach its mind, which can say it was not for it; then it asks you. Turning sound into words is your browser\'s own work, and some browsers send the sound to their maker\'s servers for it. When off, it answers everything the microphone hears.') +
+          tog('hear-through', 'Let me cut in', 'While your presence thinks and speaks, the microphone stays on, so you can talk over it. It stops to hear you out, then answers, goes on, or comes back to what it was saying. It leaves its own voice out by knowing its own words. On a computer, in Chrome or Edge.') +
           // the sound kept on this device (voice.js), offered only where the browser can
           (canHearHere() || hearsHere() ? tog('hear-here', 'Keep the sound on this device', 'Your browser turns what the microphone hears into words here, instead of on its maker\'s servers. Turning this on may download a speech pack from your browser\'s maker, about 60 MB, once. If it cannot be done here, the microphone stays off and says so.') +
             '<div class="muted" id="hear-here-line" role="status"></div>' : '') +
@@ -1055,6 +1060,7 @@ function kommandPane() {
       // only a signed-in person has one to close, and the founder's is never
       // closed from here (the server refuses it)
       $('acct-close-wrap').hidden = !!u.founder;
+      wayBack($('way-back'), u); myCopy($('my-copy'), u);
       // an account opened through Google or Apple has no password here: it
       // confirms with its username (auth.mjs confirmIdentity)
       if (u.hasPassword === false) {
@@ -1891,6 +1897,11 @@ function kommandPane() {
       mineEl.addEventListener('change', () => {
         try { if (mineEl.checked) localStorage.removeItem('y3k.hearing'); else localStorage.setItem('y3k.hearing', 'all'); } catch { /* private mode */ }
       });
+    }
+    const throughEl = $('hear-through');
+    if (throughEl) {
+      try { throughEl.checked = localStorage.getItem('y3k.hearing.through') !== 'off'; } catch { throughEl.checked = true; }
+      throughEl.addEventListener('change', () => { try { if (throughEl.checked) localStorage.removeItem('y3k.hearing.through'); else localStorage.setItem('y3k.hearing.through', 'off'); } catch { /* private mode */ } });
     }
     const hereEl = $('hear-here'), hereLine = $('hear-here-line');
     if (hereEl) {

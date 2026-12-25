@@ -879,6 +879,52 @@ console.log('\nthe mic waits for a longer pause:');
   } finally { globalThis.window = was; }
 }
 
+// --- cutting in: a reply that can be held, gone on with, or ended, and a microphone under it (24 Dec 2026, cutin.mjs) ---
+console.log('\ncutting in, the voice\'s half:');
+{
+  const recs = [], log = [];
+  class FakeRec { constructor() { recs.push(this); } start() { this.on = true; } abort() { this.on = false; this.onend?.(); } stop() { this.abort(); } }
+  const synth = { getVoices: () => [], speak: (u) => { log.push(u); }, pause: () => log.push('pause'), resume: () => log.push('resume'), cancel: () => log.push('cancel') };
+  const was = globalThis.window, U = globalThis.SpeechSynthesisUtterance;
+  class Ctx { constructor() { this.currentTime = 0; this.state = 'running'; } }
+  globalThis.window = { ...(was || {}), SpeechRecognition: FakeRec, AudioContext: Ctx, speechSynthesis: synth }; globalThis.SpeechSynthesisUtterance = class { constructor(t) { this.text = t; } };
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const res = (index, parts) => ({ resultIndex: index, results: parts.map(([t, fin]) => Object.assign([{ transcript: t }], { isFinal: fin })) });
+  try {
+    const V = await import('../src/voice.js?cutin');
+    await ok('held, nothing more is said and nothing is lost; gone on with, it says the rest; it knows what was heard, to the word', () => {
+      let ends = 0; const sp = V.createVoice({ onTranscript() {} }).speaker({ onEnd: () => { ends += 1; } });
+      sp.push('The moon is far away.'); const u = log.pop(); u.onstart(); u.onboundary({ charIndex: 4, charLength: 4 });
+      assert.deepEqual([sp.heard(), sp.left()], ['The moon', 'is far away.']);
+      sp.hold(); sp.hold(); assert.deepEqual(log.splice(0), ['pause']);
+      sp.push('Light crosses it.'); sp.end(); assert.deepEqual(log.splice(0), []);
+      assert.equal(sp.left(), 'is far away. Light crosses it.');
+      u.onend(); assert.equal(ends, 0, 'it ended with words still held');
+      sp.carry(); const l = log.splice(0); assert.equal(l[0], 'resume'); assert.equal(l[1].text, 'Light crosses it.');
+      l[1].onstart(); l[1].onend(); assert.deepEqual([ends, sp.heard(), sp.left()], [1, 'The moon is far away. Light crosses it.', '']);
+    });
+    await ok('ended while it was held, the voice is left able to speak again', () => {
+      let ends = 0; const sp = V.createVoice({ onTranscript() {} }).speaker({ onEnd: () => { ends += 1; } });
+      sp.push('One.'); log.splice(0); sp.hold(); sp.push('Two.'); sp.stop(); sp.carry();
+      assert.deepEqual(log.splice(0), ['pause', 'cancel', 'resume']); assert.equal(ends, 1);
+    });
+    await ok('the microphone under a reply: its own words are let go as they settle, a line ends after a silence, it opens itself again, and stops for good', async () => {
+      const voice = V.createVoice({ onTranscript() {} }), parts = [], lines = []; const n = recs.length;
+      const ear = voice.overhear({ silence: 30, onPart: (t) => { parts.push(t); return /sun/.test(t); }, onLine: (t) => lines.push(t) });
+      await sleep(140); const r = recs.at(-1); assert.equal(recs.length, n + 1); assert.equal(voice.isListening(), false);
+      r.onresult(res(0, [['the moon is far', true]])); r.onresult(res(1, [['the moon is far', true], ['what about the sun', false]]));
+      assert.deepEqual(parts, ['the moon is far', 'what about the sun']);
+      await sleep(50); assert.deepEqual(lines, ['what about the sun']);
+      r.onend(); await sleep(280); assert.equal(recs.length, n + 2, 'deaf after the browser ended it');
+      ear.stop(); await sleep(280); assert.equal(recs.length, n + 2); assert.equal(recs.at(-1).on, false);
+    });
+    await ok('a microphone that is refused is not asked for again and again', async () => {
+      const n = recs.length, ear = V.createVoice({ onTranscript() {} }).overhear({ onPart() {}, onLine() {} }); await sleep(140);
+      recs.at(-1).onerror({ error: 'not-allowed' }); recs.at(-1).onend(); await sleep(280); assert.equal(recs.length, n + 1); ear.stop();
+    });
+  } finally { globalThis.window = was; globalThis.SpeechSynthesisUtterance = U; }
+}
+
 // --- a microphone that cannot listen says so, and one that died is opened again (2026-11-27) ---
 // The recogniser's error was taken for silence whatever it carried, and the room listens again
 // after a silence: a microphone the browser had blocked was started three times a second for
@@ -987,7 +1033,8 @@ console.log('\na microphone that cannot listen, and one that went away:');
         const log = [];
         const d = { dictation: null, busy, voiceMode, lastInterim: '', heardThisListen: false, showCaption() {}, computerLine: (t) => /^do: /.test(t), hearing: { part() {} }, passedBy: () => false, onListenEnded() {},   // (who is spoken to: address.test.mjs)
           voice: { stopListening: () => log.push('let go') }, queueMessage: (t) => log.push('queued'), handle: (t) => log.push('turn'), armListen: () => log.push('listens'), setTimeout: (fn, ms) => { assert.equal(ms, 300); fn(); } };
-        new Function('d', `with (d) { return ({ ${main.slice(from, to)}\n} }).onTranscript; }`)(d)({ text, final: true });
+        const at = main.indexOf('\nfunction spokenLine('), line = main.slice(at, main.indexOf('\n}\n', at) + 3);   // what a whole line goes to
+        new Function('d', `with (d) { ${line}\n return ({ ${main.slice(from, to)}\n} }).onTranscript; }`)(d)({ text, final: true });
         return log;
       };
       assert.deepEqual(await heard('do: open the notes'), ['let go', 'listens'], 'the room is deaf after a line of komputer\'s');

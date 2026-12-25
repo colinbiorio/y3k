@@ -633,9 +633,11 @@ const seedOldAccount = (data) => writeFileSync(join(data, '.accounts.json'), JSO
     const host = await signup(s, 'hostess');
     assert.equal((await s.post('/api/live/hostess/publish', { kind: 'start' }, { cookie: host })).status, 200);
     assert.equal((await s.post('/api/live/hostess/publish', { kind: 'read', page: { url: 'shelf', title: 'shelf', text: '', total: 0 } }, { cookie: host })).status, 200);
+    assert.equal((await s.post('/api/presences/hostess/budget', { set: 5 }, { cookie: host })).status, 200);
 
-    await check('a viewer\'s copy is sandboxed and can send no form, however it is opened', async () => {
-      const r = await s.get('/api/fetch/render?live=hostess&url=shelf');
+    await check('a viewer has no copy of its shelf; its own person\'s is sandboxed and can send no form, however it is opened', async () => {
+      assert.equal((await s.get('/api/fetch/render?live=hostess&url=shelf')).status, 403);
+      const r = await s.get('/api/fetch/render?presence=hostess&url=shelf', { cookie: host });
       assert.equal(r.status, 200);
       const csp = r.headers.get('content-security-policy');
       assert.match(csp, /(^|; )sandbox(;|$)/, csp);
