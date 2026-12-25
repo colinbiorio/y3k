@@ -1,6 +1,6 @@
 // The ground of the Earth: the frame everyone shares, the squares made and kept, what is asked of the country, and its doors.
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { deflateSync, inflateRawSync } from 'node:zlib';
@@ -38,6 +38,14 @@ try {
     const [a, b] = await Promise.all([E.square(10, 5, 6), E.square(10, 5, 6)]); assert.equal(asked, 1); assert.ok(Buffer.from(a).equals(Buffer.from(b))); await E.square(10, 5, 6); assert.equal(asked, 1, 'kept'); assert.ok(Buffer.from(await createEarthLight({ dir, get: () => { throw new Error('asked again'); } }).square(10, 5, 6)).equals(Buffer.from(a)), 'and after a restart');
     for (const bad of [[15, 0, 0], [10, 1024, 0], [10, 0, -1], [1.5, 0, 0], [NaN, 0, 0]]) assert.ok(!(await E.square(...bad)), String(bad)); assert.equal(asked, 1);
     const f = E.arrive(46.02, 7.75), g = E.arrive(46.05, 7.8); assert.equal(f.first, true); assert.equal(g.first, false); assert.equal(f.site, g.site); assert.ok(!E.arrive(100, 0)); assert.ok(!E.arrive('x', null)); await E.save(); const kept = readFileSync(join(dir, 'first-light/lit.json'), 'utf8'); assert.match(kept, /^\{"[-\d.,a-z/]+":\s*"?[\d-]+"?\}$/, 'a place and a day: ' + kept);
+  });
+  await ok('the disk is people\'s first: nothing is kept of its last part, its own is given back, and what is made again is the same to the byte', async () => {
+    const at = join(dir, 'full'); let asked = 0, left = 1e9; const get = async (u) => { asked++; const s = Number(u.match(/(\d+)\.png$/)[1]), b = png((i, j) => 300 + s * 10 + 90 * Math.sin(i / 9 + s) * Math.cos(j / 11)); return { ok: true, status: 200, arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.length) }; };
+    mkdirSync(at); const free = async () => left, E = createEarthLight({ dir: at, get, free }), first = Buffer.from(await E.square(10, 1, 1)), file = join(at, 'first-light/earth/10/1/1.y3e'); assert.ok(existsSync(file)); E.arrive(46, 7); await E.save();
+    left = 299e6; const F = createEarthLight({ dir: at, get, free }), b = Buffer.from(await F.square(10, 1, 2)); assert.ok(b.length > 1000, 'drawn all the same'); assert.ok(!existsSync(join(at, 'first-light/earth/10/1/2.y3e')), 'and not kept'); await new Promise((r) => setTimeout(r, 150)); assert.ok(!existsSync(file), 'its own given back'); assert.ok(existsSync(join(at, 'first-light/lit.json')), 'that it was lit is remembered');
+    const n = asked; await F.square(10, 1, 2); assert.equal(asked, n, 'the last few are at hand'); left = 1e9; assert.ok(Buffer.from(await createEarthLight({ dir: at, get, free }).square(10, 1, 1)).equals(first), 'the same again');
+    const none = createEarthLight({ dir: at, get, free: async () => { throw new Error('no answer'); } }); assert.ok((await none.square(10, 1, 3)).length > 1000); assert.ok(!existsSync(join(at, 'first-light/earth/10/1/3.y3e')), 'a disk that does not say is taken as full');
+    const small = createEarthLight({ dir: at, get, free, room: 60000 }); for (let y = 20; y < 40; y++) await small.square(10, 1, y); await new Promise((r) => setTimeout(r, 200)); assert.ok(small.size <= 60000 + first.length, String(small.size));
   });
   await ok('the ground: the same height for the foot and the eye, smooth, lifted where the land lies under the sea', async () => {
     const get = async (key) => { const [z, x, y] = key.split('/').map(Number), k = 256 * 2 ** z, b = await makeSquare(png((i, j) => 500 + 200 * Math.sin((x * 256 + i) / k * 9000) + 100 * Math.cos((y * 256 + j) / k * 7000)), z, y); return { ok: true, status: 200, arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.length) }; }, open = (b) => new Uint8Array(inflateRawSync(b));

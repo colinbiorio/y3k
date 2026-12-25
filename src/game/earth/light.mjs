@@ -5,7 +5,7 @@
 //
 // Kept of a person: nothing. A country remembers only the day it was first lit.
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, readdir, rename, stat, unlink, utimes, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rename, stat, statfs, unlink, utimes, writeFile } from 'node:fs/promises';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { deflateRaw, inflateSync } from 'node:zlib';
@@ -13,7 +13,9 @@ import { promisify } from 'node:util';
 import { HEAD, SIDE, anchorOf, cleanSquare, packRaw, stepAt } from './lay.mjs';
 
 const press = promisify(deflateRaw), FROM = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/';
-const ROOM = 400e6, AT_ONCE = 16, WAITING = 400;
+// the site's disk is small and people's accounts and memories live on it: the ground takes 150 MB at most, and nothing at all of the
+// last 300 MB; it gives its own back if others fill the disk. What it cannot keep it still draws, and makes again, the same.
+const ROOM = 150e6, SPARE = 300e6, AT_HAND = 48, AT_ONCE = 16, WAITING = 400;
 
 /** a PNG of 8-bit RGB, 256 x 256, as its bytes: only what these squares are */
 export function readPng(b) {
@@ -59,7 +61,8 @@ export async function makeSquare(png, z, y) {
   return Buffer.concat([head, await press(packRaw(h, lake, step), { level: 7 })]);
 }
 
-export function createEarthLight({ dir, get = fetch, room = ROOM } = {}) {
+const freeOf = async (d) => { const s = await statfs(d); return s.bavail * s.bsize; };
+export function createEarthLight({ dir, get = fetch, room = ROOM, spare = SPARE, free = () => freeOf(dir) } = {}) {
   const home = join(dir, 'first-light'), at = (key) => join(home, 'earth', ...key.split('/')) + '.y3e', making = new Map(), queue = []; let busy = 0, size = -1, clearing = null;
   const LIT = join(home, 'lit.json'); let lit = null, litT = null;
   const readLit = () => { if (!lit) { try { const k = JSON.parse(readFileSync(LIT, 'utf8')); lit = new Map(Object.entries(k && typeof k === 'object' && !Array.isArray(k) ? k : {})); } catch (e) { if (e.code !== 'ENOENT') console.error('[first light] what was lit could not be read:', e.message); lit = new Map(); } } return lit; };
@@ -68,16 +71,28 @@ export function createEarthLight({ dir, get = fetch, room = ROOM } = {}) {
   async function files() { const all = [], walk = async (d) => { for (const e of await readdir(d, { withFileTypes: true }).catch(() => [])) { const p = join(d, e.name); if (e.isDirectory()) await walk(p); else { const s = await stat(p).catch(() => null); if (s) all.push({ p, n: s.size, t: s.mtimeMs }); } } }; await walk(join(home, 'earth')); return all; }
   // the longest unvisited are let go of first, to four fifths of the room
   async function clear() { const all = await files(); size = all.reduce((a, f) => a + f.n, 0); if (size > room) { all.sort((a, b) => a.t - b.t); for (const f of all) { if (size <= room * 0.8) break; await unlink(f.p).catch(() => {}); size -= f.n; } } }
+  // is there room on the disk for n more bytes; where there is not, the oldest squares are let go of until there is, or none is left
+  let leftT = 0, left = 0, giving = null;
+  async function roomFor(n) {
+    if (Date.now() - leftT > 5000) { left = await free().catch(() => 0); leftT = Date.now(); }
+    if (left - n >= spare) { left -= n; return true; }
+    giving ||= (async () => { let want = spare - left; for (const f of (await files()).sort((a, b) => a.t - b.t)) { if (want <= 0) break; await unlink(f.p).catch(() => {}); want -= f.n; if (size >= 0) size = Math.max(0, size - f.n); } leftT = 0; })().catch(() => {}).finally(() => { giving = null; });
+    return false;
+  }
+  // the last few made that could not be kept, so that one is not asked of the survey for every person who comes
+  const hand = new Map(), hold = (key, b) => { hand.delete(key); hand.set(key, b); if (hand.size > AT_HAND) hand.delete(hand.keys().next().value); };
   async function square(z, x, y) {
     const key = cleanSquare(z, x, y); if (!key) return null; const file = at(key);
     try { const b = await readFile(file); if (b.length > HEAD) { const now = new Date(); utimes(file, now, now).catch(() => {}); return b; } } catch { /* unlit */ }
+    if (hand.has(key)) return hand.get(key);
     if (making.has(key)) return making.get(key);
     const job = (async () => {
       await turn();
       try {
         const r = await get(FROM + key + '.png', { signal: AbortSignal.timeout(15000), redirect: 'error' }); if (!r.ok) throw new Error(`the heights answered ${r.status}`);
         const raw = Buffer.from(await r.arrayBuffer()); if (raw.length > 400000) throw new Error('too large to be a square'); const b = await makeSquare(raw, z, y);
-        try { await mkdir(join(file, '..'), { recursive: true }); const tmp = `${file}.${process.pid}.tmp`; await writeFile(tmp, b); await rename(tmp, file); if (size < 0) clearing ||= clear().finally(() => { clearing = null; }); else if ((size += b.length) > room) clearing ||= clear().finally(() => { clearing = null; }); } catch (e) { console.error('[first light] a square could not be kept:', e.message); }
+        if (!(await roomFor(b.length))) { hold(key, b); return b; }
+        try { await mkdir(join(file, '..'), { recursive: true }); const tmp = `${file}.${process.pid}.tmp`; await writeFile(tmp, b); await rename(tmp, file); if (size < 0) clearing ||= clear().finally(() => { clearing = null; }); else if ((size += b.length) > room) clearing ||= clear().finally(() => { clearing = null; }); } catch (e) { hold(key, b); console.error('[first light] a square could not be kept:', e.message); }
         return b;
       } finally { done(); }
     })().finally(() => making.delete(key));

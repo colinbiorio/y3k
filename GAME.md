@@ -2223,7 +2223,7 @@ true land and heights, no city, road or field of today, in the same year as the 
 
 - **Lit once, for everyone**: a country does not exist until somebody comes. Then the server makes its squares from the open
   Terrain Tiles (NOTICE.md), keeps them, and they are the same for all who come after. It remembers the day, never who.
-  400 MB are kept; past that the longest unvisited are let go of, and come out the same when made again.
+  150 MB are kept, and never into the disk's last 300 MB, which are people's; past that the longest unvisited are let go of, and come out the same when made again.
 - **The same numbers for everyone** (`lay.mjs`): the Earth is cut into anchors half a degree apart (`sol/earth/46,7.92`), each
   laid flat about its middle, x east and z south in metres. What is built there is kept under that name. Past 44 km from
   one, the next is made ready while the ship flies, and it goes over with its way and its speed.

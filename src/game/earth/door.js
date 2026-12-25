@@ -19,8 +19,8 @@ export async function lightEarth({ lat, lon, high = 0 }, { renderer, lite, light
     const cam = { position: { x, y: 0, z }, near: 0.1, updateProjectionMatrix() {} }; cam.position.copy = () => {}; let known = false; under.then((ok) => { known = ok; });
     for (;;) {
       if (!alive()) { land.dispose(); return null; }
-      cam.position.y = (known ? ground.height(x, z) : ground.lift) + Math.max(2, high); land.look(cam.position, Math.max(2, high)); const since = performance.now() - t0; if (since > 18000 && !known && ground.corner(x, z, 4, depthOf(0, a.lat))[2] >= depthOf(5, a.lat)) known = true;          // a slow line: it is stood on as soon as its shape is known, and sharpens underfoot
-      const need = Math.max(high > 400 ? 5 : 2, since > 18000 ? 6 : since > 9000 ? 4 : 0);
+      cam.position.y = (known ? ground.height(x, z) : ground.lift) + Math.max(2, high); land.look(cam.position, Math.max(2, high)); const since = performance.now() - t0; if (since > 18000 && !known && ground.corner(x, z, 4, depthOf(0, a.lat))[2] >= (since > 30000 ? 6 : depthOf(5, a.lat))) known = true;          // a slow line: it is stood on as soon as its shape is known, and sharpens underfoot
+      const need = Math.max(high > 400 ? 5 : 2, since > 30000 ? 9 : since > 18000 ? 6 : since > 9000 ? 4 : 0);
       if (known && high < 400) land.trees.live([x, ground.height(x, z), z], 0);
       if (known && land.has(need) && (high >= 400 || since > 9000 || !land.trees.read().waiting)) break; if (since > 75000) throw new Error('the ground did not come');
       await new Promise((r) => setTimeout(r, 90));
