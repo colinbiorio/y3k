@@ -127,8 +127,9 @@ of its own, hosted by their account. The rails around the room are its places.
   water, and a body that walks, runs, jumps (a tap 1.5 m; held, 3.0 m), dashes
   any way and, in creative, flies. Keys and mouse, a controller or a thumb,
   and a controls sheet to change them. The body is one of five kinds (human,
-  robot, mantis, octopus, light), each with five choices of five options,
-  chosen in the body sheet. It builds (a shelter, a house) and fights: the
+  robot, mantis, octopus, light), each with its own choices (the human's are
+  a face, eyes, hair, skin, build, clothes and the light in their thread),
+  made in the body sheet. It builds (a shelter, a house) and fights: the
   ring, a plasma weapon with five ways to use it, against bots at five
   levels. The planet above is one button away.
 - **The mine** (`src/mine.js`, `phraszle.mjs`) — Phraszle: proof-of-work with a

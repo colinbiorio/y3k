@@ -14,30 +14,31 @@ import { createBones, geometryOf } from './bones.js';
 
 const S = 0.92;                                    // so much smaller than it was measured: as high as the others stand
 export const AT = { shoulder: [0.171, 0.46, 0.014], head: [0, 0.624, 0.022], eye: 0.697 };       // over its hips
-const VERT = `attribute vec3 aRest; varying vec3 vN; varying vec3 vW; varying vec3 vR;
+const VERT = `attribute vec4 aRest; varying vec3 vN; varying vec3 vW; varying vec4 vQ;
 #include <common>
 #include <skinning_pars_vertex>
 void main() {
-  vec3 objectNormal = normal; vec3 transformed = position; vR = aRest;
+  vec3 objectNormal = normal; vec3 transformed = position; vQ = aRest;
   #include <skinbase_vertex>
   #include <skinnormal_vertex>
   #include <skinning_vertex>
   vec4 w = modelMatrix * vec4(transformed, 1.0); vW = w.xyz; vN = mat3(modelMatrix) * objectNormal; gl_Position = projectionMatrix * viewMatrix * w;
 }`;
-// how much of it is there at a height of the resting body (metres)
-const THERE = 'float there(float y) { return smoothstep(0.84, 1.10, y); }';
+// how much of it is there at a height of the resting body (metres); its arms are all there (vQ.w)
+const THERE = 'float there(float y) { return smoothstep(0.96, 1.12, y); }';
 const FRAG = `uniform vec3 inner; uniform vec3 rim; uniform float gain; uniform float sweep; uniform float foot; uniform float uT; uniform float uBeat; uniform vec3 uHeart; uniform float uGhost;
-varying vec3 vN; varying vec3 vW; varying vec3 vR;
+varying vec3 vN; varying vec3 vW; varying vec4 vQ;
 ${THERE}
 void main() {
+  vec3 vR = vQ.xyz;
   vec3 n = normalize(vN), v = normalize(cameraPosition - vW); float f = pow(1.0 - max(0.0, dot(n, v)), 1.7), on = there(vR.y);
-  float head = smoothstep(1.56, 1.66, vR.y), hand = smoothstep(1.02, 0.92, vR.y) * smoothstep(0.15, 0.165, abs(vR.x)) * step(0.7, vR.y); on = max(on, hand);
+  float head = smoothstep(1.56, 1.66, vR.y), hand = smoothstep(0.2, 0.9, vQ.w) * smoothstep(1.02, 0.92, vR.y); on = max(on, vQ.w);
   // it is lit from inside, and a little more from above: what turns down or away is the deeper colour
   float up = 0.5 + 0.5 * dot(n, normalize(vec3(0.0, 0.85, 0.0) + 0.5 * v));
   vec3 c = mix(rim, inner, smoothstep(0.25, 0.95, up) * (1.0 - 0.55 * f)); c += 0.10 * f * cos(6.2832 * (1.3 * f + 0.9 * vW.y + vec3(0.0, 0.33, 0.67)));
   // the threads it is made of, and the light that goes up them
   float k = vR.x * 74.0 + vR.z * 5.0 + 0.9 * sin(vR.y * 8.0 + vR.z * 18.0) + 1.4 * sin(vR.y * 3.1 + 1.0), id = floor(k), w = fwidth(k), l = 1.0 - smoothstep(0.02, 0.07 + 1.3 * w, abs(fract(k) - 0.5)); l *= 1.0 - smoothstep(0.35, 0.8, w);
-  float h = fract(sin(id * 91.7) * 4375.5), run = pow(0.5 + 0.5 * sin(vR.y * 5.0 - uT * (1.1 + 0.8 * h) + 6.2832 * h), 4.0), th = l * (0.28 + 0.95 * run) * (1.0 - head) * (1.0 - 0.6 * hand) * max(hand, smoothstep(0.62, 1.0, vR.y + 0.2 * h));
+  float h = fract(sin(id * 91.7) * 4375.5), run = pow(0.5 + 0.5 * sin(vR.y * 5.0 - uT * (1.1 + 0.8 * h) + 6.2832 * h), 4.0), th = l * (0.28 + 0.95 * run) * (1.0 - head) * (1.0 - 0.6 * hand) * max(hand, smoothstep(0.96, 1.12, vR.y + 0.05 * h));
   float heart = exp(-dot(vR - uHeart, vR - uHeart) / 0.012) * (0.75 + 0.25 * uBeat);
   float body = mix(0.36, 0.7, max(head, 0.8 * hand)), a = (body + (0.96 - body) * f) * on * gain;
   float band = sweep < 0.0 ? 0.0 : exp(-pow((vW.y - foot - 2.0 * sweep) / 0.09, 2.0));
@@ -46,7 +47,7 @@ void main() {
   gl_FragColor = vec4(c, clamp(a, 0.0, 1.0) * uGhost);
   #include <colorspace_fragment>
 }`;
-const HIDE = `varying vec3 vN; varying vec3 vW; varying vec3 vR; ${THERE} void main() { if (there(vR.y) < 0.02 + 0.96 * fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584)))) && !(vR.y > 0.7 && abs(vR.x) > 0.15)) discard; gl_FragColor = vec4(1.0); }`;
+const HIDE = `varying vec3 vN; varying vec3 vW; varying vec4 vQ; ${THERE} void main() { if (max(vQ.w, there(vQ.y)) < 0.02 + 0.96 * fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584))))) discard; gl_FragColor = vec4(1.0); }`;
 // an eye of it: pale, with a ring in it, and light where another eye is dark
 const EYE = `uniform vec3 inner; uniform vec3 rim; uniform vec2 uGaze; varying vec3 vP; varying vec3 vN; varying vec3 vW;
 void main() {
@@ -64,12 +65,17 @@ let shape = null;                                  // one person, whoever wears 
 function cut() {
   if (shape) return shape;
   // neither a man nor a woman, and of every people a little; a calm face, long and open
-  const s = shapeOf({ man: 0.35, south: 0.3, east: 0.35, limb: 0.92, wide: 0.97, deep: 0.94, cheek: 1.0, jaw: -0.7, eyes: 1.6, nose: 0.2, brow: -0.9, smile: 2.7, lips: -0.6 }), b = s.body;
+  const s = shapeOf({ man: 0.8, south: 0.3, east: 0.35, limb: 0.92, wide: 0.97, deep: 0.94, cheek: 1.0, jaw: -0.7, eyes: 1.6, nose: 0.2, brow: -0.9, smile: 2.7, lips: -0.6 }), b = s.body;
   // the trunk of it is one long smooth thing, as a robe or a river stone is
   const trunk = new Float32Array(b.n); for (let v = 0; v < b.n; v++) for (let j = 0; j < 4; j++) if (/^(pelvis|spine|chest|thigh|clav)/.test(BONES[b.bi[4 * v + j]][0])) trunk[v] += b.bw[4 * v + j];
-  b.pos = smoothed(b, 90, (v) => 1 - ss(0.5, 0.95, trunk[v]) * ss(1.5, 1.4, b.pos[3 * v + 1]));
-  s.rest = Float32Array.from(b.pos);
+  // (and it is even in front: no more than an oval's depth at any height)
+  const oval = (times) => { for (let v = 0; v < b.n; v++) { const o = 3 * v, x = b.pos[o], y = b.pos[o + 1], k = trunk[v] * ss(0.95, 1.05, y) * ss(1.5, 1.42, y); if (k <= 0 || b.pos[o + 2] < 0) continue; const z = (0.088 + 0.012 * Math.sin(Math.PI * ss(1.05, 1.45, y))) * Math.sqrt(Math.max(0.05, 1 - (x / 0.185) ** 2)); b.pos[o + 2] += k * (Math.min(b.pos[o + 2], z) - b.pos[o + 2]); } b.pos = smoothed(b, times, (v) => 1 - ss(0.5, 0.95, trunk[v]) * ss(1.5, 1.4, b.pos[3 * v + 1])); };
+  oval(30); oval(30); oval(20);
+  b.pos = smoothed(b, 20, (v) => 1 - ss(0.5, 0.95, trunk[v]) * ss(1.5, 1.4, b.pos[3 * v + 1]));
+  s.rest = new Float32Array(4 * b.n); for (let v = 0; v < b.n; v++) { for (let c = 0; c < 3; c++) s.rest[4 * v + c] = b.pos[3 * v + c]; for (let j = 0; j < 4; j++) if (/^(arm|fore|turn|hand|f\d)/.test(BONES[b.bi[4 * v + j]][0]) && !/^foot/.test(BONES[b.bi[4 * v + j]][0])) s.rest[4 * v + 3] += b.bw[4 * v + j]; }
   for (const P of [b.pos, ...s.J, ...s.eyes]) for (let i = 0; i < P.length; i++) P[i] *= S;
+  // the inside of its mouth is no part of it: a self it leaves behind is seen through
+  s.seen = Array.from({ length: b.quads.length / 4 }, (_, f) => { let n = 0; for (let c = 0; c < 4; c++) { const v = b.quads[4 * f + c]; if (b.shut[v] < 0.12 && s.rest[4 * v + 1] > 1.55) n++; } return n < 4; });
   s.nor = normalsOf(b); return (shape = s);
 }
 
@@ -81,12 +87,12 @@ export function createPresence(form, K, { inner, rim, seed = 1 }) {
   const arms = ['L', 'R'].map((q, i) => { const sh = node(torso, sub(at('arm' + q), sp)), el = node(sh, sub(at('fore' + q), at('arm' + q))); return { sd: i ? -1 : 1, sh, el, hd: node(el, sub(at('hand' + q), at('fore' + q))) }; });
   const legs = ['L', 'R'].map((q, i) => { const f = at('foot' + q), an = [f[0], f[1], 0], hip = node(hips, sub(at('thigh' + q), [0, 0.96, 0])), knee = node(hip, sub(at('shin' + q), at('thigh' + q))); return { sd: i ? -1 : 1, hip, knee, ankle: node(knee, sub(an, at('shin' + q))) }; });
   const rig = { rig: rest, hips, torso, head, arms: arms.map((a) => ({ shoulder: a.sh, elbow: a.el, hand: a.hd })), legs };
-  const B = createBones(rig, s), n = B.node, g = geometryOf(s.body, s.body.pos, s.nor, () => true, { aRest: [s.rest, 3] });
+  const B = createBones(rig, s), n = B.node, g = geometryOf(s.body, s.body.pos, s.nor, (f) => s.seen[f / 4], { aRest: [s.rest, 4] });
   const U = { inner: { value: new THREE.Color(inner) }, rim: { value: new THREE.Color(rim) }, gain: { value: 1 }, sweep: { value: -1 }, foot: { value: 0 }, uT: { value: 0 }, uBeat: { value: 0 }, uHeart: { value: new THREE.Vector3(0, 1.34, 0.06) }, uGhost: { value: 1 }, uGaze: { value: new THREE.Vector2() } };
   const mat = (over) => K.mat(new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, extensions: { derivatives: true }, ...over }));
   const far = B.skin(g, mat({ fragmentShader: HIDE, depthWrite: true, colorWrite: false })), body = B.skin(g, mat({}));
   far.renderOrder = 2; body.renderOrder = 3; far.userData.depth = true;
-  const em = mat({ vertexShader: EVERT, fragmentShader: EYE }), eg = new THREE.SphereGeometry(1, 20, 14), h = at('head');
+  const em = mat({ vertexShader: EVERT, fragmentShader: EYE, depthWrite: true }), eg = new THREE.SphereGeometry(1, 20, 14), h = at('head');
   for (const e of s.eyes) { const o = K.own(head, eg, em); o.position.set(...sub(e, h)); o.scale.setScalar(e[3] * 0.965); o.renderOrder = 3; o.userData.eye = true; }
   const m = { t: 10 * hash(seed), blink: 2, shut: 0, fist: 0, on: false, gx: 0, gy: 0, tx: 0, ty: 0, next: 1 };
   return {

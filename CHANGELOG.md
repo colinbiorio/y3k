@@ -5,7 +5,14 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **It offers to build only where things are built** (`src/game/view.js` canBuild). In the ancient city, the
+- **2026-12-25** (latest) — **A figure of your own, and the other four bodies made again** (`src/game/kinds.js`,
+  `chooser.js`, `figures/`, `bodies/`; GAME.md "A figure of one's own"). The body sheet gives the human a face, eyes, a
+  colour of hair, the linen under the cloth and the light in the thread, with more hair, skins and dyes; six whole people to
+  begin from; and the rows a few at a time, the eye coming up close for the face and the hair. A look kept from before is the
+  same person. The robot, the mantis and the octopus are as fine as the people now, in the same choices. The body of light,
+  and so the person's own AI where it walks beside them, has a face, hands, hair and a robe of light. Faces at rest are
+  calmer. Tests: `test/game.test.mjs`; `void-smoke.mjs bodies` puts on every option.
+- **2026-12-25** — **It offers to build only where things are built** (`src/game/view.js` canBuild). In the ancient city, the
   town and space the message box no longer says "build a swing…".
 - **2026-12-25** — **Water that turns a wheel, and things that sound when they are struck** (`src/game/things/stream.js`,
   `voice.js`; GAME.md "Water that runs, and things that sound"). A design may have a stream, led from higher ground, that falls and pushes

@@ -728,7 +728,8 @@ console.log('the void: the body\'s carriage');
 // the builds two of the bodies stand on, as their own files give them: a number changed there is tried here
 const litOf = (file, re) => { const m = read(file).match(re); assert.ok(m, `${file} has ${re}`); return JSON.parse(m[1].replace(/(\w+):/g, '"$1":')); };
 const MANTIS_LEGS = litOf('src/game/bodies/mantis.js', /const LEGS = (\{[^}]*\});/);
-const ROBOT_BUILD = litOf('src/game/bodies/robot.js', /createBiped\(\{ scale: s, build: (\{[^}]*\}),/);
+// (the robot stands on a person's own bones, figures/automaton.js; measured as figures/bones.js measures them)
+const ROBOT_BUILD = (() => { const at = shapeOf({}).at; assert.ok(read('src/game/figures/automaton.js').includes('build: { ...M.build, arms: 0.7, bob: 0.6 }')); return { thigh: 0.96 - at('shinL')[1], shin: at('shinL')[1] - 0.08, hip: at('thighL')[0], ball: at('toeL')[2] * 0.94, arms: 0.7, bob: 0.6 }; })();
 
 ok('the leg\'s two bones put the ankle where the stride says, with a knee that bends forward or back', () => {
   for (const bend of [1, -1]) for (const [z, y] of [[0, -0.86], [0.3, -0.7], [-0.25, -0.75], [0.1, -0.5], [0.4, -0.4]]) {
@@ -937,21 +938,23 @@ ok('the origin moved under it: the tips go with it, and none of them steps for t
 
 console.log('the void: the five kinds of body');
 
-ok('five kinds: the four he named and one of light; five choices each, five options a choice', () => {
+ok('five kinds: the four he named and one of light; five choices each and more for the human, five options a choice or more, and what was there still first', () => {
   assert.deepEqual(K.KIND_IDS, ['human', 'robot', 'mantis', 'octopus', 'light']);
   for (const kind of K.KINDS) {
-    assert.equal(kind.choices.length, 5, kind.id + ' has five kinds of choice');
-    assert.equal(new Set(kind.choices.map((c) => c.id)).size, 5);
+    assert.equal(kind.choices.length, { human: 10, mantis: 6, octopus: 6 }[kind.id] || 5, kind.id + ' has its kinds of choice');
+    assert.equal(new Set(kind.choices.map((c) => c.id)).size, kind.choices.length);
     for (const c of kind.choices) {
-      assert.equal(c.options.length, 5, `${kind.id}'s ${c.id} has five`);
-      assert.equal(new Set(c.options).size, 5, 'each its own');
+      assert.ok(c.options.length >= 5 && c.options.length <= 10, `${kind.id}'s ${c.id} has five, or a few more`);
+      assert.equal(new Set(c.options).size, c.options.length, 'each its own');
       for (const o of c.options) assert.match(o, /^[a-z]+$/);
     }
     assert.ok(kind.line.length > 8 && kind.line.length < 40);
   }
-  assert.equal(K.COUNT, 5 * 5 ** 5, '15,625 bodies');
+  assert.ok(K.COUNT > 5 * 5 ** 5, 'more than the 15,625 bodies there were');
   // his example: "for the human -- 5 hair types, 5 body types, 5 clothing types, and two others with 5 options"
-  assert.deepEqual(K.kindOf('human').choices.map((c) => c.id), ['hair', 'build', 'clothing', 'skin', 'dye']);
+  assert.deepEqual(K.kindOf('human').choices.map((c) => c.id), ['hair', 'build', 'clothing', 'skin', 'dye', 'face', 'eyes', 'tint', 'linen', 'thread']);
+  // 25 Dec 2026: what a look kept from before says still means what it meant
+  for (const [id, was] of Object.entries({ hair: 'crop tail braid curls shaved', build: 'even slight lean broad heavy', clothing: 'coat cloak wrap suit jacket', skin: 'sand ochre sienna umber pearl', dye: 'rust indigo moss bone charcoal' })) assert.deepEqual(K.kindOf('human').choices.find((c) => c.id === id).options.slice(0, 5), was.split(' '));
   assert.equal(K.FIRST_KIND, 'human');
 });
 
@@ -963,7 +966,7 @@ ok('a look is one option of each choice; what is not one is the first; chance pi
     assert.deepEqual(K.cleanLook(id, null), fresh); assert.deepEqual(K.cleanLook(id, 'x'), fresh); assert.deepEqual(K.cleanLook(id, { __proto__: { hair: 'tail' }, hair: 7 }), fresh);
     const last = K.randomLook(id, () => 0.999999), first = K.randomLook(id, () => 0), edge = K.randomLook(id, () => 1);
     assert.deepEqual(first, fresh); assert.deepEqual(last, edge);
-    assert.deepEqual(Object.values(last), K.kindOf(id).choices.map((c) => c.options[4]));
+    assert.deepEqual(Object.values(last), K.kindOf(id).choices.map((c) => c.options.at(-1)));
     assert.deepEqual(K.cleanLook(id, last), last, 'a whole look is kept whole');
   }
   assert.deepEqual(K.cleanLook('human', { hair: 'tail', build: 'giant', extra: 'x' }), { ...K.freshLook('human'), hair: 'tail' });
@@ -974,21 +977,47 @@ ok('a look is one option of each choice; what is not one is the first; chance pi
 
 ok('a choice of colour shows its colours, a choice of shape none', () => {
   const hex = /^#[0-9a-f]{6}$/;
-  let coloured = 0;
+  let coloured = 0, all = 0;
   for (const kind of K.KINDS) for (const c of kind.choices) for (const o of c.options) {
+    if (c.swatch) all += 1;
     const sw = K.swatchOf(kind.id, c.id, o);
     if (c.swatch) { coloured += 1; assert.ok(Array.isArray(sw) && sw.length >= 1 && sw.length <= 2 && sw.every((x) => hex.test(x)), `${kind.id} ${c.id} ${o}`); }
     else assert.equal(sw, null);
   }
-  assert.equal(coloured, 7 * 5, 'seven of the twenty-five choices are colours');
+  assert.ok(coloured === all && all > 60);
+  // `own` is the colour it comes to: a dark skin's own eyes are not a pale one's
+  assert.notDeepEqual(K.swatchOf('human', 'eyes', 'own', { skin: 'ebony' }), K.swatchOf('human', 'eyes', 'own', { skin: 'pearl' }));
+  for (const s of K.kindOf('human').choices.find((c) => c.id === 'skin').options) for (const t of ['eyes', 'tint']) assert.match(K.OWN[t][s], hex, `${s}'s own ${t}`);
+  for (const d of K.kindOf('human').choices.find((c) => c.id === 'dye').options) assert.match(K.OWN.thread[d], hex, d);
   assert.equal(K.swatchOf('human', 'skin', 'nope'), null); assert.equal(K.swatchOf('human', 'nope', 'sand'), null);
   assert.deepEqual(K.swatchOf('light', 'colour', 'aurora'), K.AURA.aurora);
+});
+
+ok('the human\'s choices are shown a few at a time: every one is in a group, and six whole people to begin from', () => {
+  const H = K.kindOf('human'), ids = H.choices.map((c) => c.id);
+  assert.deepEqual([...new Set(H.groups.flatMap((g) => g.rows))].sort(), [...ids].sort(), 'none is left out, and none is not a choice');
+  assert.deepEqual(H.groups.filter((g) => g.near).map((g) => g.id), ['face', 'hair'], 'for these the eye comes close');
+  assert.equal(Object.keys(H.starts).length, 6);
+  for (const [n, s] of Object.entries(H.starts)) { assert.deepEqual(K.cleanLook('human', s), s, n + ' is a whole look'); assert.equal(Ch.startOf('human', s), n); }
+  assert.deepEqual(H.starts.navigator, K.freshLook('human')); assert.equal(Ch.startOf('human', { ...H.starts.pilot, hair: 'long' }), ''); assert.equal(Ch.startOf('robot', K.freshLook('robot')), '');
+  assert.deepEqual([5, 6, 7, 8, 9, 10].map(Ch.across), [5, 3, 4, 4, 5, 5]);
+  const view = read('src/game/view.js'); assert.ok(view.includes('chooser.near()') && view.includes('least: 0.7'));
+  // a look kept before there was a face to choose is the same person
+  assert.deepEqual(K.cleanLook('human', { hair: 'tail', build: 'lean', clothing: 'suit', skin: 'umber', dye: 'moss' }), { ...K.freshLook('human'), hair: 'tail', build: 'lean', clothing: 'suit', skin: 'umber', dye: 'moss' });
+});
+
+ok('the body of light is the same person the others are, and is seen from its near side', () => {
+  const p = read('src/game/figures/presence.js'), l = read('src/game/bodies/light.js');
+  assert.ok(l.includes("import { createPresence, AT } from '../figures/presence.js';") && p.includes("from './flesh-read.js'"));
+  assert.ok(p.includes('depthWrite: true, colorWrite: false') && p.includes('far.renderOrder = 2; body.renderOrder = 3;'), 'how far off first, then its light');
+  assert.match(p, /const HIDE = [^\n]*discard/, 'where it is not there it hides nothing');
+  assert.match(l, /its robe: from the waist/, 'it is always clothed');
 });
 
 ok('each kind has a body of its own, and every option is named in it: none does nothing', () => {
   const figure = read('src/game/figure.js');
   for (const kind of K.KINDS) {
-    const Name = kind.id[0].toUpperCase() + kind.id.slice(1), src = read(`src/game/bodies/${kind.id}.js`) + (kind.id === 'human' ? ['person', 'wear', 'hair'].map((f) => read(`src/game/figures/${f}.js`)).join('\n') : '');   // (the human is put together in figures/)
+    const Name = kind.id[0].toUpperCase() + kind.id.slice(1), src = read(`src/game/bodies/${kind.id}.js`) + ({ human: ['person', 'wear', 'hair'], robot: ['automaton', 'wear'] }[kind.id] || []).map((f) => read(`src/game/figures/${f}.js`)).join('\n');   // (the human is put together in figures/)
     assert.ok(figure.includes(`import { create${Name} } from './bodies/${kind.id}.js';`), 'figure.js has the ' + kind.id);
     assert.ok(new RegExp(`\\b${kind.id}: create${Name}\\b`).test(figure), 'and makes it');
     assert.ok(src.includes(`export function create${Name}(look, { lite = false${{ human: ', as = null', light: ', live = false, tints = null' }[kind.id] || ''} } = {})`), kind.id + ' is made from a look');   // (`as`: a person of the town, folk.js; `live`: the person's own AI, beside.js)
@@ -1138,19 +1167,19 @@ ok('along a row the arrows go round, choosing as they go; Home and End go to its
   for (const key of ['Enter', ' ', 'Tab', 'Escape', 'a']) assert.equal(Ch.stepTo(row, 'b', key), null, key + ' is not the row\'s');
   assert.equal(Ch.stepTo(row, 'nope', 'ArrowRight'), 'b', 'from what is not in the row: from its first');
   for (const kind of K.KINDS) for (const c of kind.choices) {
-    let at = c.options[0]; for (let i = 0; i < 5; i++) at = Ch.stepTo(c.options, at, 'ArrowRight');
-    assert.equal(at, c.options[0], 'five steps go round five');
+    let at = c.options[0]; for (let i = 0; i < c.options.length; i++) at = Ch.stepTo(c.options, at, 'ArrowRight');
+    assert.equal(at, c.options[0], 'as many steps as there are go round');
   }
 });
 
-ok('the sheet shows a kind as it looks: five rows of five, one on in each, the colours on those that are colours', () => {
+ok('the sheet shows a kind as it looks: a row for each choice, one on in each, the colours on those that are colours', () => {
   for (const kind of K.KINDS) {
     const look = K.randomLook(kind.id, () => 0.5), rows = Ch.rowsOf(kind.id, look);
     assert.deepEqual(rows.map((r) => r.id), kind.choices.map((c) => c.id));
     rows.forEach((r, i) => {
       assert.deepEqual(r.options.map((o) => o.id), kind.choices[i].options);
       assert.deepEqual(r.options.filter((o) => o.on).map((o) => o.id), [look[r.id]], 'the one it wears');
-      for (const o of r.options) assert.deepEqual(o.swatch, K.swatchOf(kind.id, r.id, o.id));
+      for (const o of r.options) assert.deepEqual(o.swatch, K.swatchOf(kind.id, r.id, o.id, look));
       assert.equal(r.options.every((o) => Array.isArray(o.swatch)), !!kind.choices[i].swatch);
     });
     assert.ok(Ch.rowsOf(kind.id, null).every((r) => r.options.every((o) => !o.on)), 'a look that is not there: none on, and no fall');
@@ -3710,7 +3739,7 @@ ok('a weapon is held in the hand, not beside it (Colin, 19 Nov 2026: "it\'d be n
   assert.match(read('src/game/bodies/octopus.js'), /at: tip,/); assert.match(read('src/game/bodies/octopus.js'), /if \(held\) \{[\s\S]*?c\.pin\(last, ta\.x, ta\.y, ta\.z\);/, 'its arm reaches up to hold it');
   assert.match(read('src/game/shape.js'), /pin\(i, x, y, z\) \{ P\[i \* 3\] = Q\[i \* 3\] = x;/, 'a pinned point carries no speed');
   assert.match(read('src/game/figures/person.js'), /fist: \(on\) => L\.fist\(on\),/);
-  assert.match(read('src/game/bodies/robot.js'), /fist: \(on\) => \{ open\.visible = !on; fist\.visible = on; \}/);
+  assert.match(read('src/game/figures/automaton.js'), /fist: \(on\) => L\.fist\(on\),/); assert.match(read('src/game/bodies/light.js'), /fist: P\.fist,/);
   // the view: the arm as the weapon asks, eased; the fist read back from the bones and given to the fight and the numbers
   const view = read('src/game/view.js');
   for (const piece of ['if (!paused && figure.hold) figure.hold(holding(dt));', 'figure.grip.getWorldPosition(GRIP.p); figure.grip.getWorldQuaternion(GRIP.q);', 'body.grip = [GRIP.p.x, GRIP.p.y, GRIP.p.z];',

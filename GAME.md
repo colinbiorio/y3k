@@ -1572,6 +1572,16 @@ are machines, never a presence's people.
   (breath, weight, eyes, fingers, toes), which never moves a foot; `person.js` puts one together; `bot.js` the bots.
   The look is one: pleated linen the colour of bone, dyed wool, a collar like a horizon, and a thread of gold light from the
   corner of the eye to the hem. Everybody is always clothed. `lite` draws the same person at about half the weight.
+- **A figure of one's own, and the other bodies made again** (25 December 2026). The human has ten choices: hair, build,
+  clothing, skin, dye, and now **face** (calm, open, strong, soft, fine, long, elder), **eyes**, **tint** (of the hair),
+  **linen** and **thread** (the light in it). What was there comes first in each and means what it meant. `own` is the colour
+  that goes with the rest: eyes and hair by the skin, the thread by the dye (`kinds.js` OWN). The sheet shows them under five
+  words, face, hair, body, clothes, light (`groups`), over six whole people to begin from (`starts`); for the face and the hair
+  the eye comes up close (`near`, view.js K.near). The mantis and the octopus may choose their thread too.
+  `figures/automaton.js` is the robot: glaze over ribbed cable on the person's own bones, light where a body would bend.
+  `figures/forms.js` holds the surfaces the mantis (`bodies/mantis.js`) and the octopus (`bodies/octopus.js`) are written in.
+  `figures/presence.js` is the body of light: the same person, drawn first as how far off it is and then as light, so its near
+  side is what is seen; it goes over into a robe at the waist and out before the ground. The AI beside the person wears it.
 - **The bots**: dark glazed plates over a light, in two rings of bronze, one eye bulging from the
   front in their level's colour, seams of that colour, as many lights on the
   ring's crown as their level, three bronze fins behind. They come up out of
@@ -2147,8 +2157,8 @@ buttons for jump, dash and (flying) sink.
 ### Stage 2: the five bodies
 
 "5 different types of customizable characters -- 5 is our magic number for
-now." Five kinds, five choices each, five options a choice: 5 × 5⁵ = 15,625
-bodies (`kinds.js`). None is a model file. Each is drawn by arithmetic
+now." Five kinds, five choices each, five options a choice (`kinds.js`; since
+25 December 2026 some have more: "A figure of one's own", below). None is a model file. Each is drawn by arithmetic
 (`shape.js`, `bodies/`), as sharp as the screen.
 
 | kind | its five choices, and the five options of each |
@@ -2227,7 +2237,7 @@ builds them, headless:
   game does wherever the pointer cannot be held.
 
 14 November 2026, the same Mac and browser, `void-smoke.mjs bodies gpu`: the
-five kinds worn in turn and each of the 125 options put on once, by the
+five kinds worn in turn and every option put on once, by the
 mouse and the arrow keys at 1280 × 800 and by touch at 390 × 844; each kind
 walked, run and jumped. No errors. With each of the five kinds running at
 1280 × 800, a frame takes 16.7 ms (the median of the page's own frames), and
@@ -2273,7 +2283,7 @@ octopus's arms end in points, turned toward their own side
 ("the octopus is pretty close besides the cut off tentacle arms").
 
 17 November 2026, later: the human with MakeHuman's face, hands and hair
-(`void-smoke.mjs bodies gpu`: the five kinds worn, the 125 options put on,
+(`void-smoke.mjs bodies gpu`: the five kinds worn, every option put on,
 each kind walked; 46 checks, no errors). Looked at by eye in each hair style,
 from the front, the three-quarter and the side.
 
@@ -2498,7 +2508,7 @@ Fixed in the code, so nobody has to find them again:
   takes it down, measuring frames inside and out. It walks the
   body through all of it, takes pictures, measures frames, and fails on any
   console error. `bodies` (run with `gpu`) opens the sheet, wears the five
-  kinds in turn, puts each of the 125 options on once, scrolls each kind's
+  kinds in turn, puts every option on once, scrolls each kind's
   rows to their end and asks whether the way out is still under the finger,
   then walks, runs and jumps each kind; `small` does it at a phone's size, by
   touch. **Look at the pictures**: no check sees a white coin in the sky, or
