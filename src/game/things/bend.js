@@ -12,7 +12,9 @@ export function slimOf(x) {
   let a = 1, w; if (d.form === 'pole') { const l = Math.hypot(d.n[3] - d.n[0], d.n[4] - d.n[1], d.n[5] - d.n[2]); w = [2 * d.n[6], l, 2 * d.n[6]]; } else w = d.form === 'beam' ? [d.n[6], Math.hypot(d.n[3] - d.n[0], d.n[4] - d.n[1], d.n[5] - d.n[2]), d.n[7]] : d.n.slice(3, 6);
   if (d.form === 'box') a = w.indexOf(Math.max(...w)); const [p, q] = [0, 1, 2].filter((k) => k !== a), L = w[a]; if (L < SLIM * Math.min(w[p], w[q])) return null;
   const R = quatM(x.q), col = (k) => [R[k], R[3 + k], R[6 + k]], off = a === 1 ? x.hull.off?.[1] || 0 : 0;
-  return { a, L, lo: -L / 2 - off, u: col(a), p: col(p), q: col(q), wp: w[p], wq: w[q], F: nil(), M: nil(), used: false, w: nil(), v: nil(), want: nil(), most: 0, over: 0, big: 0, on: [] };
+  // its weight lies along it as it is thick there: a horn's point weighs next to nothing
+  const wide = Array.from({ length: AT }, (_, k) => (d.form === 'pole' ? (d.n[6] + (d.n[7] - d.n[6]) * k / N) ** 2 : 1) * (k && k < N ? 1 : 0.5)), all = wide.reduce((n, v) => n + v, 0), share = wide.map((v) => v / all);
+  return { share, a, L, lo: -L / 2 - off, u: col(a), p: col(p), q: col(q), wp: w[p], wq: w[q], F: nil(), M: nil(), used: false, w: nil(), v: nil(), want: nil(), most: 0, over: 0, big: 0, on: [] };
 }
 const place = (S, s) => Math.max(0, Math.min(N, (s - S.lo) / S.L * N));
 function put(S, to, s, F) { const k = place(S, s), i = Math.min(N - 1, Math.floor(k)), f = k - i; for (let c = 0; c < 3; c++) { to[i][c] += F[c] * (1 - f); to[i + 1][c] += F[c] * f; } }
@@ -24,7 +26,7 @@ export const along = (S, r) => dot(r, S.u);
 // how thick it is at a place along it: { [bending toward p], [toward q] }: second moments of area, and how far its skin is
 function cut(x, S, t) {
   const k = 1 - x.burnt, h = x.d.hollow || 0;
-  if (x.d.form === 'pole') { const r = Math.max(1e-3, (x.d.n[6] + (x.d.n[7] - x.d.n[6]) * t) * k), i = h ? Math.max(0, r - h) : 0, I = Math.PI / 4 * (r ** 4 - i ** 4); return [I, r, I, r]; }
+  if (x.d.form === 'pole') { const r = Math.max(1e-3, Math.max(x.d.n[6] + (x.d.n[7] - x.d.n[6]) * t, 0.3 * Math.max(x.d.n[6], x.d.n[7])) * k), i = h ? Math.max(0, r - h) : 0, I = Math.PI / 4 * (r ** 4 - i ** 4); return [I, r, I, r]; }
   const p = S.wp * k, q = S.wq * k, a = h ? Math.max(0, p - 2 * h) : 0, b = h ? Math.max(0, q - 2 * h) : 0; return [(q * p ** 3 - b * a ** 3) / 12, p / 2, (p * q ** 3 - a * b ** 3) / 12, q / 2];
 }
 /** how it is bent by what is laid on it (forces and turnings at its places, in its body): fills `want`, and answers { ask, at }: the most that is asked of its stuff, and where */

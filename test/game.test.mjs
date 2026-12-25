@@ -27,7 +27,7 @@ import * as K from '../src/game/kinds.js';
 import * as Ch from '../src/game/chooser.js';
 import { leave } from '../src/game/drape.js';
 import * as F from '../src/game/fine.js';
-import * as Kin from '../src/game/bodies/kin.js';
+import { shapeOf, normalsOf, ID } from '../src/game/figures/flesh-read.js';
 import { LIGHTS, LIGHT_NAMES } from '../src/game/lights.js';
 import { createWorldGate } from '../src/game/gate.js';
 import { MODE_LINES, cellText, runOf } from '../src/game/menu.js';
@@ -988,7 +988,7 @@ ok('a choice of colour shows its colours, a choice of shape none', () => {
 ok('each kind has a body of its own, and every option is named in it: none does nothing', () => {
   const figure = read('src/game/figure.js');
   for (const kind of K.KINDS) {
-    const Name = kind.id[0].toUpperCase() + kind.id.slice(1), src = read(`src/game/bodies/${kind.id}.js`);
+    const Name = kind.id[0].toUpperCase() + kind.id.slice(1), src = read(`src/game/bodies/${kind.id}.js`) + (kind.id === 'human' ? ['person', 'wear', 'hair'].map((f) => read(`src/game/figures/${f}.js`)).join('\n') : '');   // (the human is put together in figures/)
     assert.ok(figure.includes(`import { create${Name} } from './bodies/${kind.id}.js';`), 'figure.js has the ' + kind.id);
     assert.ok(new RegExp(`\\b${kind.id}: create${Name}\\b`).test(figure), 'and makes it');
     assert.ok(src.includes(`export function create${Name}(look, { lite = false${{ human: ', as = null', light: ', live = false, tints = null' }[kind.id] || ''} } = {})`), kind.id + ' is made from a look');   // (`as`: a person of the town, folk.js; `live`: the person's own AI, beside.js)
@@ -1112,19 +1112,20 @@ ok('each point is put out by its own column\'s way, and no other point is touche
   assert.ok(P[5] > 0 && P[8] < 0, 'the front\'s goes forward, the back\'s goes back'); near(P[5], -P[8], 1e-15); near(P[3], P[6], 1e-15);
 });
 
+// how thick a leg is, half way down the thigh and at the calf, sideways from the bone (figures/flesh.js)
+const legs = () => { const S = shapeOf({}), m = S.body, out = (n, y0, y1) => { const J = S.at(n), id = ID[n]; let r = 0, c = 0; for (let v = 0; v < m.n; v++) { const y = m.pos[3 * v + 1]; if (y < y0 || y > y1 || m.bi[4 * v] !== id) continue; r += Math.hypot(m.pos[3 * v] - J[0], m.pos[3 * v + 2] - J[2]); c++; } return r / c; }; return { thigh: out('thighL', 0.7, 0.8), shin: out('shinL', 0.34, 0.42) }; };
 ok('the cloth asks it of every point and every limb; the skirt and the cape say which way is out; what they lie on is fatter than what is drawn', () => {
-  const shape = read('src/game/shape.js'), drape = read('src/game/drape.js'), human = read('src/game/bodies/human.js');
+  const shape = read('src/game/shape.js'), drape = read('src/game/drape.js'), human = read('src/game/figures/wear.js');
   assert.ok(!/^\s*import\b/m.test(drape), 'drape.js has no page and no three in it: it is run here');
   assert.ok(shape.includes("import { leave } from './drape.js';"));
   assert.ok(shape.includes('for (const sh of shapes) leave(P, o, sh, OW, (i % cols) * 3);'), 'each point, each limb, its column\'s way out');
   assert.ok(shape.includes('scale = 1, out = null })'), 'a cloth that says nothing leaves by the nearest way, as before');
   assert.ok(shape.includes('const O = out ? new Float32Array(cols * 3) : null, OW = out ? new Float32Array(cols * 3) : null;'), 'said in the bone\'s numbers, turned into the world\'s as the bone moves');
-  assert.equal((human.match(/\bout: \(\w\) => \[Math\.cos\(ring\(\w\)\), [\d.]+, Math\.sin\(ring\(\w\)\)\],/g) || []).length, 2, 'the skirt (open or all the way round) and the cape');
+  assert.ok(human.includes('out: (i) => [Math.sin(ring(i)), 0, Math.cos(ring(i))],') && human.includes('out: (i) => [Math.sin(ringAt(i)), 0.5, Math.cos(ringAt(i))],'), 'the skirt (open or all the way round) and the cape');
   // a cloth is flat between its points and cuts corners: the shin showed between them (14 Nov 2026)
-  const fattest = (name) => Math.max(...JSON.parse(human.match(new RegExp(`const ${name} = (\\[\\[.*\\]\\]);`))[1]).flatMap(([, w, d]) => [w, d]));
-  const felt = (re) => +human.match(re)[1];
-  assert.ok(felt(/rig\.capsule\(l\.hip, \[0, 0, 0\], l\.knee, \[0, 0, 0\], ([\d.]+) \* kl\)/) > fattest('THIGH'), 'the thigh');
-  assert.ok(felt(/rig\.capsule\(l\.knee, \[0, 0, 0\], l\.ankle, \[0, 0, 0\], ([\d.]+) \* kl\)/) > fattest('SHIN'), 'the shin');
+  const felt = (re) => +human.match(re)[1], thick = legs();
+  assert.ok(felt(/rig\.capsule\(l\.hip, \[0, 0, 0\], l\.knee, \[0, 0, 0\], ([\d.]+) \* k\)/) > thick.thigh, 'the thigh ' + thick.thigh);
+  assert.ok(felt(/rig\.capsule\(l\.knee, \[0, 0, 0\], l\.ankle, \[0, 0, 0\], ([\d.]+) \* k\)/) > thick.shin, 'the shin ' + thick.shin);
 });
 
 console.log('the void: the body sheet');
@@ -1602,7 +1603,7 @@ ok('a waiting picture is not drawn again, and the standing hint is put away once
   assert.match(view, /if \(!paused\) still = 0; else if \(\+\+still > 4\) return;/);
   assert.match(view, /function lightTo\(name\) \{[^\n]*still = 0;/, 'a light chosen in the sheet is drawn');
   assert.match(view, /still = 0;\s+\/\/ a canvas that changed size/);
-  assert.match(view, /if \(touch \|\| K\.learned > LEARNED\) return '';/);
+  assert.match(view, /if \(K\.learned > LEARNED\) return '';/);
 });
 
 // ── how fine it is drawn (fine.js). Colin, 15 Nov 2026: "is the pixelation necessary?" It was not: the void had
@@ -1731,48 +1732,39 @@ ok('a watch that was away drops what it was in the middle of, a try under way ta
   const v = F.createWatch(); v.level = 4; F.watch(v, VS, F.ratios(1, 1280, 800)); assert.equal(v.level, 2);
 });
 
-// ── the human's face and hands (17 Nov 2026). Colin, 15 Nov: "the human isn't realistic whatsoever". They are MakeHuman's
-// CC0 mesh now, in the game's own bone frames (./bodies/kin.js), decoded by ./bodies/human.js.
-const dec = (b64, T) => { const b = Buffer.from(b64, 'base64'); return new T(b.buffer, b.byteOffset, b.byteLength / T.BYTES_PER_ELEMENT); };
-const partOf = (part) => ({ pos: Float32Array.from(dec(part.pos, Int16Array), (x) => x * 1e-5), nrm: dec(part.nrm, Int8Array), idx: dec(part.idx, Uint16Array), uv: part.uv ? dec(part.uv, Uint16Array) : null, col: part.col ? dec(part.col, Uint8Array) : null });
+// ── the human's body (25 Dec 2026). Colin: "can we make the characters much higher quality too?". It is MakeHuman's CC0 mesh
+// whole, stood on the stride's bones, with a woman's, a man's and three peoples' shapes in it (figures/flesh.js, made by
+// scripts/figures/flesh.mjs; read by figures/flesh-read.js, which has no page and no three: it is run here).
 const within = (x, lo, hi, what) => assert.ok(x >= lo && x <= hi, `${what}: ${x} is not in [${lo}, ${hi}]`);
-const box = (pos) => { const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity]; for (let i = 0; i < pos.length; i += 3) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], pos[i + k]); hi[k] = Math.max(hi[k], pos[i + k]); } return [lo, hi]; };
+const box = (pos, on = () => true) => { const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity]; for (let i = 0; i < pos.length; i += 3) if (on(i / 3)) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], pos[i + k]); hi[k] = Math.max(hi[k], pos[i + k]); } return [lo, hi]; };
 
-ok('the human\'s face, hands and hair are MakeHuman\'s CC0 mesh, whole and in its bones\' frames', () => {
-  const src = read('src/game/bodies/kin.js');
-  assert.match(src, /released as CC0 1\.0/); assert.match(src, /makehumancommunity\/makehuman/);
-  assert.ok(statSync(join(ROOT, 'src/game/bodies/kin.js')).size < 400000, 'a few hundred kilobytes of numbers, no more');
-  for (const [name, part] of Object.entries({ HEAD: Kin.HEAD, HAND: Kin.HAND, CROP: Kin.CROP, SHAVED: Kin.SHAVED })) {
-    const d = partOf(part);
-    assert.equal(d.pos.length, part.n * 3, name); assert.equal(d.nrm.length, part.n * 3, name);
-    assert.ok(d.idx.length % 3 === 0 && d.idx.length > 3000 && d.idx.every((i) => i < part.n), name + ': its triangles are its own');
-    for (let i = 0; i < d.nrm.length; i += 3) assert.ok(Math.hypot(d.nrm[i], d.nrm[i + 1], d.nrm[i + 2]) > 100, name + ': a normal of no length');
-    if (d.uv) assert.equal(d.uv.length, part.n * 2, name);
-    if (d.col) assert.equal(d.col.length, part.n * 3, name);
+ok('the human\'s body is one skin, whole, on its bones: whoever it is, it stands on the floor, its weights are one, its faces its own', () => {
+  const src = read('src/game/figures/flesh.js'), maker = read('scripts/figures/flesh.mjs');
+  assert.match(src + maker, /CC0/); assert.match(src + maker, /[Mm]ake[Hh]uman/); assert.ok(src.length < 1000000, 'under a megabyte of numbers: ' + src.length);
+  assert.ok(!/^\s*import .*three/m.test(read('src/game/figures/flesh-read.js')));
+  for (const who of [{}, { man: 1, south: 1, wide: 1.08, limb: 1.08 }, { man: -1, east: 1 }, { man: 0.6, deep: 1.18, limb: 1.14, belly: 1, age: 1 }]) {
+    const S = shapeOf(who), at = JSON.stringify(who);
+    for (const m of [S.body, S.lashes, S.tights()]) {
+      assert.equal(m.pos.length, 3 * m.n); assert.ok(m.pos.every(Number.isFinite) && m.quads.every((v) => v < m.n), at + ': its faces are its own');
+      for (let v = 0; v < m.n; v++) near(m.bw[4 * v] + m.bw[4 * v + 1] + m.bw[4 * v + 2] + m.bw[4 * v + 3], 1, 1e-5, at + ': every corner is wholly carried');
+      const N = normalsOf(m); for (let v = 0; v < m.n; v += 7) near(Math.hypot(N[3 * v], N[3 * v + 1], N[3 * v + 2]), 1, 1e-4);
+    }
+    const [lo, hi] = box(S.body.pos); within(lo[1], -0.012, 0.012, at + ': its soles are on the floor'); within(hi[1], 1.7, 1.95, at + ': as high as a person'); assert.ok(hi[2] > 0.1 && lo[2] < -0.05, 'it faces ahead');
+    const [l, r] = S.eyes; near(l[0], -r[0], 1e-3, 'an eye either side'); within(l[3], 0.011, 0.021, 'an eye\'s radius'); assert.ok(l[2] > 0.08 && l[1] > S.at('head')[1], 'in front, above the neck');
+    // a left hand: the fingers toward the floor, the thumb ahead, the palm toward the body
+    const h = S.at('handL'); assert.ok(S.at('f3aL')[1] < h[1] - 0.06 && S.at('f1aL')[2] > h[2] && S.at('f3bL')[0] < S.at('f3aL')[0], 'the hand hangs as a hand does');
   }
-  // the head: upright in the head bone's frame (y up from the top of the neck, the face toward +z), its size a head's
-  const [lo, hi] = box(partOf(Kin.HEAD).pos);
-  near(lo[1], -0.02, 1e-4, 'cut level at the neck'); within(hi[1] - lo[1], 0.24, 0.29, 'chin-to-crown with the neck');
-  within(hi[0] - lo[0], 0.15, 0.19, 'ear to ear'); assert.ok(hi[2] > 0.14 && lo[2] > -0.08, 'the nose forward, the back of the head behind');
-  // two eyes, level, either side, in front, an eye's size
-  const [l, r] = Kin.EYES;
-  near(l[0], -r[0], 1e-9, 'either side'); near(l[1], r[1], 1e-9, 'level'); within(l[0], 0.026, 0.036, 'apart'); within(l[3], 0.011, 0.018, 'an eye\'s radius');
-  assert.ok(l[2] > 0.09 && l[1] > 0.11 && l[1] < 0.15, 'in front, at the eyes\' height');
-  // a left hand in the hand bone's frame: the fingers toward -y, the thumb toward +z, the palm toward -x (the body's middle)
-  const hand = partOf(Kin.HAND).pos, [hl, hh] = box(hand);
-  within(-hl[1], 0.12, 0.2, 'wrist to fingertip'); assert.ok(hh[1] < 0.02, 'nothing above the wrist but its crease');
-  let thumb = -Infinity, palm = 0; for (let i = 0; i < hand.length; i += 3) { thumb = Math.max(thumb, hand[i + 2]); palm += hand[i]; }
-  assert.ok(thumb > 0.04, 'the thumb forward'); assert.ok(palm / (hand.length / 3) < -0.005, 'curled toward the palm, which faces in');
-  // hair over the scalp, not the face: its hairline above the eyes in front; the tail and the braid behind the head
-  const crop = partOf(Kin.CROP).pos;
-  for (let i = 0; i < crop.length; i += 3) if (crop[i + 2] > 0.09 && Math.abs(crop[i]) < 0.03) assert.ok(crop[i + 1] > l[1] + 0.03, 'no hair on the face');
-  for (const k of ['tail', 'braid']) { const [x, y, z] = Kin.HAIR_AT[k]; assert.ok(x === 0 && z < -0.05 && y > 0.05, k + ' behind the head'); }
-  assert.ok(Kin.CURLS.length >= 30 && Kin.CURLS.every(([x, y, z, nx, ny, nz]) => Math.abs(Math.hypot(nx, ny, nz) - 1) < 1e-3 && y > 0.04), 'curls over the crown and the back');
-  // …and the human wears them: the face with its tints, the hands mirrored for the right, the hair on the scalp
-  const human = read('src/game/bodies/human.js');
-  for (const line of ['K.own(head, kin(FACE), skinMat(true));', 'K.own(a.hand, sided(a.side, kin(HAND)), M.skin);', 'const cap = () => K.own(head, kin(CROPPED), M.hair);', 'm.vertexColors = tinted;'])
-    assert.ok(human.includes(line), 'human.js lacks: ' + line);
-  assert.match(human, /if \(d\.uv\) g\.setAttribute\('uv'/, 'hair has no UVs, and is still made');
+  assert.notDeepEqual(shapeOf({ man: 1 }).body.pos.slice(0, 60), shapeOf({ man: -1 }).body.pos.slice(0, 60), 'who it is changes it');
+  // nobody is drawn without clothes: every way of dressing covers them, and what is under cloth is not drawn
+  const wear = read('src/game/figures/wear.js'), person = read('src/game/figures/person.js');
+  for (const k of ['coat', 'cloak', 'wrap', 'suit', 'jacket', 'town']) assert.ok(wear.includes(`kind === '${k}'`), k);
+  assert.ok(person.includes('seen = T.sew();') && person.includes('geometryOf(body, body.pos, nor, seen,'));
+});
+
+ok('what a body does by itself moves no foot, and a townsperson\'s face is their own, the same each time', () => {
+  const life = read('src/game/figures/life.js'), town = read('src/game/folk.js');
+  assert.ok(!/\.(hip|knee|ankle)\b/.test(life), 'the stride alone puts the feet down'); assert.ok(!/Math\.random/.test(life + read('src/game/figures/person.js')));
+  assert.match(town, /woman, child, old, beard: .*seed: 1 \+ \(h % 9973\),/);
 });
 
 ok('an octopus arm ends in a point and its roll is turned to its own side: it does not look cut off', () => {
@@ -3708,11 +3700,8 @@ ok('a weapon is held in the hand, not beside it (Colin, 19 Nov 2026: "it\'d be n
     for (const v of [x, y, z]) near(Math.hypot(...v), 1, 1e-12, m[1]);
   }
   for (const [w, sel] of [['ring', 'put(ring, IN_HAND.ring)'], ['bell', 'put(bell, IN_HAND.bell)'], ['bow', 'put(bow, {'], ['thread', 'put(spindle, IN_HAND.spindle)'], ['torch', 'put(torch, how)']]) assert.ok(fight.includes(sel), w + ' drawn in the fist');
-  // the human's right hand closes: the same hand, its fingers curled further by its own bones (./bodies/kin.js HAND_GRIP)
-  assert.equal(Kin.HAND_GRIP.n, Kin.HAND.n); assert.equal(Kin.HAND_GRIP.idx, Kin.HAND.idx, 'the same mesh, posed'); assert.equal(Kin.HAND_GRIP.uv, Kin.HAND.uv);
-  assert.match(read('src/game/bodies/kin.js'), /export const HAND_GRIP = \{ n: \d+, pos: '[^']+', nrm: '[^']+', uv: HAND\.uv, idx: HAND\.idx \};/, 'its map and triangles the open one\'s, not again');
-  const ys = (part) => { const b = Buffer.from(part.pos, 'base64'), a = new Int16Array(b.buffer, b.byteOffset, b.length / 2); let lo = Infinity; for (let i = 1; i < a.length; i += 3) lo = Math.min(lo, a[i] * 1e-5); return lo; };
-  assert.ok(ys(Kin.HAND_GRIP) > ys(Kin.HAND) + 0.03, 'its fingertips curled up into the palm: ' + ys(Kin.HAND_GRIP).toFixed(3) + ' over ' + ys(Kin.HAND).toFixed(3));
+  // the human's right hand closes by its own finger bones (figures/life.js)
+  assert.match(read('src/game/figures/life.js'), /if \(q === 1\) m\.fist = ease\(m\.fist, closed \? 1 : 0, 18, dt\);/);
   // every body holds: the four on bones by the right hand, the octopus in the tip of its right arm; the human and the robot close their fingers
   const common = read('src/game/bodies/common.js');
   assert.match(common, /at \|\|= hand \? node\(hand, grip\) : node\(rig\.group\);/); assert.match(common, /hold\(h\) \{ rig\.hold = h;/);
@@ -3720,7 +3709,7 @@ ok('a weapon is held in the hand, not beside it (Colin, 19 Nov 2026: "it\'d be n
   assert.match(read('src/game/bodies/light.js'), /holdArm\(arms\[1\]\.sh, arms\[1\]\.el, -1, self\.hold, tq\)/);
   assert.match(read('src/game/bodies/octopus.js'), /at: tip,/); assert.match(read('src/game/bodies/octopus.js'), /if \(held\) \{[\s\S]*?c\.pin\(last, ta\.x, ta\.y, ta\.z\);/, 'its arm reaches up to hold it');
   assert.match(read('src/game/shape.js'), /pin\(i, x, y, z\) \{ P\[i \* 3\] = Q\[i \* 3\] = x;/, 'a pinned point carries no speed');
-  assert.match(read('src/game/bodies/human.js'), /fist: \(on\) => \{ bare\.visible = !on; fist\.visible = on; \}/);
+  assert.match(read('src/game/figures/person.js'), /fist: \(on\) => L\.fist\(on\),/);
   assert.match(read('src/game/bodies/robot.js'), /fist: \(on\) => \{ open\.visible = !on; fist\.visible = on; \}/);
   // the view: the arm as the weapon asks, eased; the fist read back from the bones and given to the fight and the numbers
   const view = read('src/game/view.js');

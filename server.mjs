@@ -63,6 +63,7 @@ import * as worn from './worn.mjs';
 import { left, forgetLeft } from './left.mjs';
 import { hours, forgetHours, allowed as hoursDoor, TOKEN as HOURS_TOKEN } from './hours.mjs';
 import { createEarthLight } from './src/game/earth/light.mjs';
+import { createUniverse } from './src/universe.mjs';                    // the stars somebody has reached
 import { createFirstReplies, trimmed, FIRST_HINT, FIRST_MODEL, OUT_MAX } from './first-replies.mjs';
 import * as holograms from './holograms.mjs';
 import { composerSystem, HOLO_HINT } from './holograms.mjs';
@@ -71,6 +72,7 @@ import * as places from './places.mjs';
 import { mendAsk, PLACE_HINT, placeAsk, placeSystem, standsIn } from './places.mjs';
 import { PLACE_MAX_TEXT, placeWhole, readPlace } from './src/place.mjs';
 import { FIRST_PLACES } from './src/first-places.mjs';
+import { GOD_IDS, GOD_SAY_MAX, godAsk, godSystem, NOTES_MAX, PAST_MAX, readGod } from './src/gods.mjs';
 import { HOLO_MAX_TEXT, holoWhole, publicHolo, moveName, readLiving, readHolo, readMoves } from './src/holo.mjs';
 import { FIRST_MOVES } from './src/holo-moves.mjs';
 import { cleanMade } from './src/make.mjs';
@@ -355,6 +357,7 @@ const LIFE_PUB_PATHS = new Set(['/api/life/publish', '/api/life/view', '/api/lif
 // (Settings → Brain's "Update needed", y3k-code/update.mjs).
 const ENGINE_VERSION = (() => { try { return JSON.parse(readFileSync(join(CODE_DIR, 'package.json'), 'utf8')).version || null; } catch { return null; } })();
 // FIRST LIGHT (2026-12-25; src/game/earth/light.mjs): the ground of the Earth, made when somebody first comes to it, and kept
+const universe = createUniverse({ dir: process.env.DATA_DIR || ROOT });
 const earthLight = createEarthLight({ dir: process.env.DATA_DIR || ROOT });
 const codeTokens = createDownloadTokens({ dataDir: process.env.DATA_DIR || ROOT });
 const APP_URL = (() => {
@@ -486,11 +489,14 @@ const downloadHits = new Map();
 const doorHits = new Map();
 // the squares of the ground a ship flies over (src/game/earth/): some fifty where it comes down, a few a second on the way, twice each
 const groundHits = new Map(), GROUND_MAX = 1500;
+// setting out for a star (src/universe.mjs): a system is made for it
+const starHits = new Map(), STAR_MAX = 40;
 function rateLimited(req, cls) {
   const now = Date.now();
   const source = rateBucket(req);
   if (cls === 'download') return overCeiling(downloadHits, RATE_MAX, source, now);
   if (cls === 'ground') return overCeiling(groundHits, GROUND_MAX, source, now);
+  if (cls === 'star') return overCeiling(starHits, STAR_MAX, source, now);
   if (cls === 'door') return overCeiling(doorHits, RATE_CHEAP_MAX, source, now);
   const c = RATE_CLASSES[cls] || RATE_CLASSES.paid;
   // signed in: the account's own ceiling first, and the address's flood
@@ -2100,6 +2106,7 @@ const BRAIN_PING_MS = Number(process.env.BRAIN_PING_MS) || 15000;
 // accident — chosen silence (a bare tag) stays possible, involuntary silence not.
 // One composition at a time for one person, and the movements everyone starts with.
 const placing = new Set();                 // presences whose place is being written (/api/place)
+const answering = new Set();               // people a god of the ancient city is answering (/api/god)
 const flowing = new Map();                 // a presence → the writing of its flow that is under way (/api/flow)
 const composing = new Set();
 const FIRST_KEPT = readMoves(FIRST_MOVES, colorOf);
@@ -2283,9 +2290,10 @@ const server = http.createServer(async (req, res) => {
         : /^\/api\/remote\/eye\//.test(reqPath) ? 'eye'
         : /^\/api\/world\/walk/.test(reqPath) ? 'walk'
         : /^\/api\/earth\/\d/.test(reqPath) ? 'ground'
+        : /^\/api\/universe\/./.test(reqPath) ? 'star'
         : reqPath === '/api/code/engine.tgz' ? 'download'
         : readingReplies || reqPath === '/api/brain/catalog' ? 'cheap'
-        : /^\/api\/(brain|hologram|flow|place|voice|tts|eleven|posts|phraszle\/(chat|guess)|code\/handoff|computer\/step|twenty)/.test(reqPath) ? 'paid' : 'cheap';
+        : /^\/api\/(brain|hologram|flow|place|god|voice|tts|eleven|posts|phraszle\/(chat|guess)|code\/handoff|computer\/step|twenty)/.test(reqPath) ? 'paid' : 'cheap';
       if (rateLimited(req, cls)) {
         return send(res, 429, JSON.stringify({ error: 'rate limited' }), { 'content-type': MIME['.json'] });
       }
@@ -2399,8 +2407,18 @@ const server = http.createServer(async (req, res) => {
           return send(res, 200, b, { 'content-type': 'application/octet-stream', 'Cache-Control': 'public, max-age=2592000, immutable' });
         } catch (e) { if (!e.busy) console.error('[first light]', e.message); return json(503, { error: 'that ground could not be lit just now' }); }
       }
-      if (req.method === 'POST' && reqPath === '/api/earth/light') { const b = await readJsonBody(req, 256); const r = earthLight.arrive(Number(b?.lat), Number(b?.lon), b?.body); return r ? json(200, r) : json(400, { error: 'no such place' }); }
+      if (req.method === 'POST' && reqPath === '/api/earth/light') { const b = await readJsonBody(req, 256); const R = await universe.groundOf(b?.body).catch(() => 0), r = earthLight.arrive(Number(b?.lat), Number(b?.lon), b?.body, Date.now(), R); return r ? json(200, r) : json(400, { error: 'no such place' }); }
       return json(404, { error: 'not found' });
+    }
+    // THE STARS (src/universe.mjs): which have been reached; setting out for one, coming to it, turning back. Open like the ground is,
+    // and it keeps nothing of who asks. A page says which star, never what is there.
+    if (reqPath === '/api/universe' && req.method === 'GET') return json(200, universe.list());
+    if (reqPath.startsWith('/api/universe/') && req.method === 'POST') {
+      const what = reqPath.slice(14), b = await readJsonBody(req, 512), id = String(b?.star || ''), ticket = String(b?.ticket || '').slice(0, 40);
+      try {
+        const r = what === 'cross' ? await universe.cross(id, ticket, rateBucket(req)) : what === 'arrive' ? await universe.arrive(id, ticket, rateBucket(req)) : what === 'turn' ? universe.turn(id, String(b?.from || ''), ticket) : null;
+        return r ? json(200, r) : json(404, { error: 'no such star' });
+      } catch (e) { console.error('[universe]', e.message); return json(503, { error: 'the way there could not be found just now' }); }
     }
     if (req.method === 'GET' && req.url === '/api/health') {
       // No `brain` here any more: the site has none of its own to report
@@ -5958,6 +5976,36 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
         sse('done', { place: places.keep(pres.id, { title: made.title || wish.slice(0, 40), text }) });
         return res.end();
       } finally { placing.delete(pres.id); if (heartbeat) clearInterval(heartbeat); }
+    }
+    // THE GODS OF THE ANCIENT CITY, WHEN THEY THINK (src/gods.mjs, src/game/city/speak.js; 25 Dec 2026). Somebody speaks to
+    // one of them in the game, and she answers with that person's own AI, for that person alone: nobody else hears it, no
+    // key of the site's is spent, and nothing is kept here. What she remembers of them is on their own device and comes
+    // with the ask. The one with nothing to say may still do something, or nothing.
+    if (req.method === 'POST' && reqPath === '/api/god') {
+      const user = sessionUser(req);
+      if (!user) return json(401, { available: false, why: 'none', error: 'sign in' });
+      const b = await readJsonBody(req, 24 * 1024);
+      if (forAnother(req, b?.as)) return json(409, RELOAD);
+      if (!GOD_IDS.includes(b?.god)) return json(400, { error: 'there is no such god here' });
+      const line = (v, n) => dataSafe(typeof v === 'string' ? v : '').replace(/\s+/g, ' ').trim().slice(0, n), rows = (v, n) => (Array.isArray(v) ? v.slice(-n) : []);
+      const why = b.why === 'back' || b.why === 'struck' ? b.why : 'said', say = line(b.say, GOD_SAY_MAX);
+      if (why === 'said' && !say) return json(400, { error: 'nothing was said' });
+      const own = lifeBrain(user, b);
+      if (!own) return json(200, { available: false, why: 'none' });
+      if (own.error) return json(200, { available: false, why: 'key' });
+      if (answering.has(user.id)) return json(200, { available: false, why: 'busy' });
+      answering.add(user.id);
+      try {
+        const ask = godAsk(b.god, { host: user.username, say, why, place: line(b.place, 12), year: /^\d{1,4} (BC|AD)$/.test(b.year) ? b.year : '', light: line(b.light, 40), done: rows(b.done, 24), seen: rows(b.seen, 6),
+          past: rows(b.past, PAST_MAX).map((p) => ({ you: line(p?.you, GOD_SAY_MAX), her: line(p?.her, 460) })).filter((p) => p.her), notes: rows(b.notes, NOTES_MAX).map((n) => line(n, 160)).filter(Boolean),
+          visits: b.visits, last: Number(b.last) || 0, still: b.still, companion: b.beside === true ? line(presences.presenceOfOwner(user.id)?.name, 40) : '' });
+        const out = await own.p.chat(own.key, own.model, [{ role: 'user', content: ask }], null, false,
+          { system: godSystem(b.god), raw: true, effort: 'low', source: sourceOf(req), holds: bodyHeld(req) }).catch(thrownOut);
+        if (out?.usage) apiUsage.record(user.id, { provider: own.pid, model: own.model, inTok: out.usage.in, outTok: out.usage.out, cost: ledgerCost(own.pid, own.model, out.usage) });
+        if (!out?.ok) { console.error(`[god] ${own.pid} ${out?.status} ${hideKeys(out?.detail || '').slice(0, 200)}`); return json(200, { available: false, ...upstreamRefused(own.pid, out || {}) }); }
+        const answer = readGod(b.god, out.text);
+        return json(200, answer ? { available: true, answer } : { available: false, why: 'silent' });
+      } finally { answering.delete(user.id); }
     }
     // The next few scenes of a performance with no end (flow.mjs, src/holo-flow.js). Each is sent as soon as it is whole
     // and nothing is kept: when the page goes, the writing stops. One at a time; a newer ask takes the place of the last.

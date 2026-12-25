@@ -1027,14 +1027,14 @@ body.in-home #caption { opacity: 0; pointer-events: none; } /* the ring IS the c
 /* …except at the chessboard: the one conversation stays present, riding above
    the panel (z 35: over #home at 30, under the nav at 40). */
 body.panel-open.in-chess #chat { opacity: 1; pointer-events: auto; z-index: 35; }
-body.panel-open.in-chess #caption { opacity: 1; z-index: 35; }
+body.panel-open.in-chess #caption.show { opacity: 1; z-index: 35; }
 body.in-chess .chess-root { padding-bottom: 150px; } /* room for the floating pill */
 /* …and at twenty questions, the caption its lines are said in (2026-10-19)
    and the chat bar, which is how you play it (Colin, 2026-10-25: "keep the
    chat bar as the way to interact with the brain throughout the entire
    site"; the game's own box for questions is gone). */
 body.panel-open.in-twenty #chat { opacity: 1; pointer-events: auto; z-index: 35; }
-body.panel-open.in-twenty #caption { opacity: 1; z-index: 35; }
+body.panel-open.in-twenty #caption.show { opacity: 1; z-index: 35; }
 body.in-twenty .twenty-root { padding-bottom: 150px; } /* room for the chat bar and the caption */
 /* …and ground of its own: on a phone a long game's log still runs under it,
    and two lines of text on top of each other read as neither (seen in reel
@@ -3305,7 +3305,9 @@ button.hand-chip b { color: var(--muted); font-weight: 400; }
 /* fullscreen: the panel chrome steps aside, the conversation stays */
 body.in-world .home-panel-head { display: none; }
 body.panel-open.in-world #chat { opacity: 1; pointer-events: auto; z-index: 45; }
-body.panel-open.in-world #caption { opacity: 1; z-index: 45; }
+body.panel-open.in-world #caption.show { opacity: 1; z-index: 45; }
+/* the void is white, and so are the words: they have ground of their own there, as at twenty questions */
+body.panel-open.in-void #caption.show { padding: 10px 18px 12px; border-radius: 18px; background: rgba(12, 14, 19, 0.72); box-shadow: 0 0 0 1px rgba(190, 198, 208, 0.18); }
 
 /* ===== Chess: the presence's seat at the board ===========================
    Same dark-metal room as everything else; the board is two close metal
@@ -6999,7 +7001,7 @@ body:has(#game-yard:not([hidden])) :is(.game-touch, .game-bar, .game-hint, .game
 .space-veil[data-over=mars] { background: radial-gradient(circle at 50% 45%, #d9b48c, #b98f68 70%, #94704f); }
 .space-veil[data-over=moon] { background: #050506; }
 .space-open { background: rgba(8, 11, 24, 0.5); box-shadow: 0 0 0 1px rgba(180, 200, 255, 0.25); position: absolute; left: calc(var(--hole-l, 0px) + 18px); top: calc(var(--hole-t, 0px) + 60px); z-index: 3; padding: 6px 14px; border-radius: 14px; font-size: 0.74rem; color: #eef1ff; }
-.space-list { position: absolute; left: calc(var(--hole-l, 0px) + 18px); top: calc(var(--hole-t, 0px) + 60px); bottom: calc(var(--hole-b, 90px) + 24px); z-index: 4; width: min(300px, 82vw); overflow: auto; overscroll-behavior: contain;
+.space-list { position: absolute; left: calc(var(--hole-l, 0px) + 18px); top: calc(var(--hole-t, 0px) + 60px); bottom: calc(var(--hole-b, 90px) + 24px); z-index: 4; width: min(300px, 100% - var(--hole-l, 0px) - var(--hole-r, 0px) - 36px); box-sizing: border-box; overflow: auto; overscroll-behavior: contain;
   padding: 12px; border-radius: 18px; color: #eef1ff; background: rgba(8, 11, 24, 0.72); backdrop-filter: blur(16px) saturate(1.2); box-shadow: 0 0 0 1px rgba(180, 200, 255, 0.2), 0 18px 50px rgba(0, 0, 0, 0.5); }
 .space-list[hidden] { display: none; }
 .space-listing .space-open { visibility: hidden; }
@@ -7025,7 +7027,10 @@ body:has(#game-yard:not([hidden])) :is(.game-touch, .game-bar, .game-hint, .game
 .space-row b { font-weight: 550; } .space-row small { font-size: 0.68rem; color: rgba(222, 230, 246, 0.66); text-align: right; }
 .space-row.moon { padding-left: 24px; min-height: 30px; font-size: 0.74rem; }
 .space-row:is(:hover, :focus-visible) { background: rgba(170, 195, 255, 0.14); } .space-row.on { box-shadow: inset 0 0 0 1px rgba(190, 210, 255, 0.5); }
-.space-row:focus-visible, .space-x:focus-visible { outline: 2px solid #b0d4ff; outline-offset: -2px; }
+.space-head.stars { margin-top: 10px; padding-top: 12px; border-top: 1px solid rgba(190, 210, 255, 0.16); } .space-stars-open { grid-column: 1; justify-self: start; min-height: 32px; margin-top: 6px; padding: 5px 12px; border: 0; border-radius: 10px; color: inherit; background: rgba(170, 195, 255, 0.14); font: inherit; font-size: 0.74rem; cursor: pointer; } .space-none { margin: 8px; font-size: 0.74rem; color: rgba(222, 230, 246, 0.7); }
+.space-find { width: 100%; box-sizing: border-box; min-height: 38px; margin: 0 0 6px; padding: 6px 12px; border: 0; border-radius: 10px; color: #eef1ff; background: rgba(170, 195, 255, 0.1); font: inherit; font-size: 0.8rem; }
+@media (pointer: coarse) { .space-find { font-size: 16px; } }
+.space-row:focus-visible, .space-find:focus-visible, .space-x:focus-visible { outline: 2px solid #b0d4ff; outline-offset: -2px; }
 
 /* the blueprint's panel: its rim in the blueprint's own colour (the plasma's blue, amber, red) */
 .game-plan { --wg-rim: linear-gradient(150deg, rgba(200, 238, 255, 0.95), rgba(140, 215, 255, 0.46) 24%, rgba(140, 215, 255, 0.16) 52%, rgba(140, 215, 255, 0.34) 78%, rgba(205, 240, 255, 0.8));
