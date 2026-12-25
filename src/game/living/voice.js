@@ -12,19 +12,19 @@ export function throatOf(L) {
   let h = 2166136261; for (const c of JSON.stringify(d.parts)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); const R = () => { h = Math.imul(h ^ h >>> 15, 2246822507); h ^= h >>> 13; return (h >>> 0) / 4294967296; };
   const slow = clamp(kg ** 0.16, 0.4, 3.2), of = { whistle: [2, 5, 0.09, 0.05], hoot: [1, 4, 0.28, 0.14], honk: [1, 2, 0.3, 0.12], rasp: [3, 6, 0.04, 0.035], hiss: [1, 1, 0.9, 0], growl: [1, 2, 0.55, 0.1], bark: [1, 3, 0.11, 0.1], low: [1, 1, 0.6, 0], song: [2, 4, 0.55, 0.12] }[way], n = of[0] + Math.floor(R() * (of[1] - of[0] + 1)), tune = []; let t = 0;
   for (let i = 0; i < n; i++) { const s = clamp(of[2] * slow * (0.7 + 0.7 * R()), 0.03, 1.8), a = way === 'rasp' ? 1 : 0.8 + 0.5 * R(), b = a * (way === 'low' || way === 'bark' || way === 'growl' ? 0.72 + 0.12 * R() : way === 'hoot' ? 0.92 : 0.65 + 0.8 * R()); tune.push([a, b, s, t]); t += s + of[3] * slow * (0.6 + R()); if (t > 3) break; }
-  return { way, hz, throat: clamp(neck, 0.01, 3), tune, loud: clamp(0.16 * kg ** 0.12, 0.07, 0.34) };
+  return { way, hz, throat: clamp(neck, 0.01, 3), tune, loud: clamp(0.16 * kg ** 0.12, 0.07, 0.34) * (way === 'low' && kg < 9 ? 0.45 : 1) };
 }
 /** one call, as ../sound.js plays them: `why` 'call' | 'alarm'; `young` 1 (newborn) .. 0. Never more than ten parts */
 export function callOf(V, { why = 'call', young = 0, lilt = 0 } = {}) {
   const up = (1 + 0.9 * young) * (why === 'alarm' ? 1.35 : 1) * (1 + lilt * 0.05), quick = why === 'alarm' ? 0.6 : 1, out = [], tune = why === 'alarm' ? [V.tune[0], [V.tune[0][0], V.tune[0][1], V.tune[0][2], V.tune[0][2] + 0.09]] : V.tune, f1 = clamp(343 / (4 * V.throat), 220, 3800);
-  for (const [a, b, s0, at0] of tune.slice(0, V.way === 'whistle' || V.way === 'rasp' ? 6 : 3)) {
+  for (const [a, b, s0, at0] of tune.slice(0, V.way === 'rasp' ? 6 : V.way === 'whistle' ? 5 : 3)) {
     const from = V.hz * a * up, to = V.hz * b * up, s = Math.max(0.03, s0 * quick * (1 - 0.4 * young)), at = at0 * quick, v = V.loud;
-    if (V.way === 'whistle') out.push(['sine', from, to, s, v * 0.8, at]);
-    else if (V.way === 'rasp') out.push(['hiss', from * 1.6, from * 1.5, s, v * 1.1, at, 7]);
-    else if (V.way === 'hiss') out.push(['hiss', from, to, s, v * 1.2, at, 0.8]);
-    else if (V.way === 'hoot' || V.way === 'song') out.push(['sine', from, to, s, v * 1.1, at], ['sine', from * 2, to * 2, s * 0.7, v * 0.12, at]);
+    if (V.way === 'whistle') out.push(['sine', from, to, s, v * 0.7, at, 1, true], ['sine', from * 2, to * 2, s, v * 0.08, at, 1, true]);
+    else if (V.way === 'rasp') out.push(['hiss', from * 1.6, from * 1.5, s, v * 3.4, at, 5, true]);
+    else if (V.way === 'hiss') out.push(['hiss', from, to, s, v * 0.8, at, 0.8, true]);
+    else if (V.way === 'hoot' || V.way === 'song') out.push(['sine', from, to, s, v * 0.9, at, 1, true], ['sine', from * 2, to * 2, s, v * (from < 120 ? 0.6 : 0.12), at, 1, true]);
     // a voice with a grain: the note, one above it, and breath through a throat of its length
-    else out.push([V.way === 'low' ? 'triangle' : 'sawtooth', from, to, s, v * (V.way === 'low' ? 0.9 : 0.3), at], ['sine', from * 2, to * 2, s * 0.8, v * 0.3, at], ['hiss', f1 * 1.1, f1 * 0.8, s * 0.9, v * (V.way === 'growl' ? 0.9 : 0.45), at, 1.6]);
+    else out.push([V.way === 'low' ? 'triangle' : 'sawtooth', from, to, s, v * (V.way === 'low' ? 0.6 : 0.42), at, 1, true], ['sine', from * (from < 100 ? 3 : 2), to * (from < 100 ? 3 : 2), s, v * (from < 100 ? 0.6 : 0.35), at, 1, true], ['hiss', f1 * 1.1, f1 * 0.8, s, v * (V.way === 'growl' ? 0.7 : 0.45), at, 1.6, true]);
   }
   return out.slice(0, 10);
 }

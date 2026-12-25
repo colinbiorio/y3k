@@ -99,7 +99,7 @@ function next(q, L, T, person, near, hour, R) {
   if (q.shares > 0) { q.shares = 0; q.mode = 'eat'; q.catch = true; q.left = 9 + R() * 4; return; }
   const S = q.sees || {}; if (S.prey && (N.laws.stands || N.flies || (N.swims && !N.legs))) { q.prey = S.prey; q.mode = 'stalk'; q.at0 = 0; q.left = 5; return; }
   // one calls now and then; one of its kind that hears it may answer
-  if (R() < (hour?.night ? 0.03 : 0.16)) { call(q, L, T, 'call'); const m = S.mates?.[0]; if (m && m.m < 30) m.q.answer = 0.7 + R() * 0.9; }
+  if (R() < (hour?.night ? 0.02 : 0.08)) { call(q, L, T, 'call'); const m = S.mates?.[0]; if (m && m.m < 30) m.q.answer = 0.7 + R() * 0.9; }
   if (N.swims && !N.legs) return go(spotBy(q, T, N, R, 12), 6 + R() * 6);
   if (N.legs && !N.laws.stands && !N.flies) { q.mode = R() < 0.5 ? 'look' : 'lie'; q.left = 5; return; }
   if (hour?.night && R() < 0.8) { q.mode = 'sleep'; q.left = 20 + R() * 20; return; }

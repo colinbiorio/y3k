@@ -5,7 +5,12 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **A great tree is in full leaf** (`src/game/living/plant-shape.js`). A real Claude asked for an old
+- **2026-12-25** (latest) — **What lives in your world lives together** (`src/game/living/together.js`, `voice.js`; GAME.md "What
+  it grows"). Animals keep to their kind, graze over fresh ground, start up when one does, and hunt or run: a hunt is short, most
+  fail, and what is caught lies down as if asleep. Numbers find their own balance. Each has a voice that comes from its size and
+  shape. Birds come down to land instead of dropping, and a herd that is kept remembers which are its young. Tests:
+  `test/living.test.mjs`.
+- **2026-12-25** — **A great tree is in full leaf** (`src/game/living/plant-shape.js`). A real Claude asked for an old
   oak wrote "900 leaves", and nine hundred leaves of 11 cm on a tree of 14 m cannot be seen: it stood bare. Hundreds on a
   tree now mean at least as many as its wood would carry; a few are still a few.
 - **2026-12-25** — **Ask your AI for something alive** (`src/live.mjs`, `src/game/living/`; GAME.md "What it grows").
