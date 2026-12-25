@@ -5,10 +5,39 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **The other stars** (`src/game/stars/`, `src/universe.mjs`; GAME.md "The other stars"; NOTICE.md). Any of
+- **2026-12-25** (latest) — **The ground of other stars' worlds** (`src/game/stars/ground.mjs`, `down.js`; GAME.md "The other
+  stars"). A ship can come down on any made world that has ground, and walk, build, swim and climb out again. The ground is made
+  from the same numbers as the face seen from space, so the coast one saw is the coast one lands on, and it is the same for
+  everyone. Seas, sand, snow, lava in its cracks, orange haze; each with its own pull, air and light, and its planets and moons
+  hung in the sky where they are, rings and all. Nothing burns there. The server keeps only the day a country was first lit. Its
+  AI is told where they stand. Tests: `test/star-ground.test.mjs`.
+- **2026-12-25** — **The people in the game made again, and the sparring bots** (`src/game/figures/`; GAME.md "The
+  people and the bots, made again"). The human is a whole person now: one skin on finer bones, a face, hair in locks, and
+  clothes that are cut, sewn and swing, in the same five choices as before. It breathes, blinks, looks about, shifts its
+  weight, and shuts its hand on what it holds. The people of the town are made the same way from the same few words, each
+  with a face of their own. The bots are plates of dark glaze over the light of their level, hung in bronze rings; the eye
+  shuts to a point just before one shoots. `bodies/kin.js` and `scripts/kin/` are gone: `figures/flesh.js` and
+  `scripts/figures/flesh.mjs` do their work. Tests: `test/game.test.mjs`.
+- **2026-12-25** — **The other stars** (`src/game/stars/`, `src/universe.mjs`; GAME.md "The other stars"; NOTICE.md). Any of
   9,976 real stars can be flown to. Its worlds form while the ship is on its way, and once somebody has come they are the same for
   everyone; turning back leaves what had formed to the nearest star nobody has reached. Known planets are there as measured, the
   sky is seen from where one is, `where to` finds a star by name. `/api/universe`. Tests: `test/stars.test.mjs`.
+- **2026-12-25** — **Anything a newcomer asks for, and building on the Moon and Mars** (`src/build.mjs`,
+  `src/game/things/`; GAME.md "Fifty things asked for", "Building on the Moon and Mars"). Fifty different things were asked of
+  real Claudes, from a chair to a dragon, and what came out wrong was mended: every foot bears its own weight, stone drawn
+  into stone is one block, ropes hang freely, a rung drawn a hand off meets its ladder, and a joint a little too weak is braced
+  as the thing goes up, and said. Slides are slid down, a stretched cloth bounces whoever jumps on it, and a tower may be 40 m
+  high. On the Moon and Mars a thing weighs what it would there, nothing burns, sails stand still, and on the Moon nothing is
+  heard. Its AI is told so. Tests: `test/build-else.test.mjs`.
+- **2026-12-25** — **The game's own walk knows the new map** (`scripts/void-smoke.mjs`). The island walk still
+  expected two places on the map, and there are three since space opened. The ship walk now waits for the landing gear to
+  fold, which a busy machine draws slowly, before it looks. Nothing on the site changes.
+
+- **2026-12-25** — **It is a light in the dark when it says so.** A real
+  Claude brought the night down on a place, said it would glow enough for both of them,
+  and wrote `count 5 glow 5`: one point in twenty, and it all but vanished. The words
+  for its body now say that a sparse one gives little light, whatever its glow
+  (`server.mjs`).
 - **2026-12-25** — **A place can be walked in.** A place was seen from one
   spot. Now a drag off the body looks about, and a scroll, two fingers, the arrow keys
   or a double tap on the ground go there (`src/walk.mjs`, `src/place-stage.js` roam):

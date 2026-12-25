@@ -17,7 +17,7 @@ import { HEAD, SIDE, anchorOf, cleanSquare, packRaw, stepAt } from './lay.mjs';
 const press = promisify(deflateRaw), FROM = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/';
 // the site's disk is small and people's accounts and memories live on it: the ground takes 150 MB at most, and nothing at all of the
 // last 300 MB; it gives its own back if others fill the disk. What it cannot keep it still draws, and makes again, the same.
-const ROOM = 150e6, SPARE = 300e6, AT_HAND = 48, AT_ONCE = 16, MANY = 200000, WAITING = 400;
+const ROOM = 150e6, SPARE = 300e6, AT_HAND = 48, AT_ONCE = 16, MANY = 40000, WAITING = 400;
 
 /** a PNG of 8-bit RGB, 256 x 256, as its bytes: only what these squares are */
 export function readPng(b) {

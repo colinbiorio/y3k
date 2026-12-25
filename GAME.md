@@ -68,8 +68,8 @@ Said to Colin before starting, and standing until he says otherwise.
 - **Alone and on the web first.** Sharing the world, and a download, later.
 - **Nothing has pixels that can be a function.** The sky, the water, its rings
   and the five bodies are arithmetic: as sharp as the screen. (Since 17 Nov the
-  human's face, hands and the hair on its head are a mesh: MakeHuman's base,
-  released CC0, kept as numbers in `src/game/bodies/kin.js`; still no picture.) The only files
+  human has been partly a mesh, and since 25 Dec wholly: MakeHuman's base,
+  released CC0, kept as numbers in `src/game/figures/flesh.js`; still no picture.) The only files
   fetched are six small grey tiles that give a surface its weave or its
   grain, and five cards in the body sheet. ("prioritize high quality, smooth
   graphics with the least pixelation".)
@@ -305,6 +305,31 @@ own ai. but i want them to be realistic though -- like it should have to follow 
   about 50 degrees a house does not hold.
 - **How to look:** `test/build-more.test.mjs`. Twenty times a real Claude was asked for a thing while it was made (carts, fires,
   mills, a catapult, a seesaw); a wheelbarrow of thick steel on pine handles broke, as it would.
+
+#### Fifty things asked for (25 December 2026)
+
+Fifty asks, in a newcomer's words, were put to real Claudes ("make me a chair", "a pirate ship", "something weird"),
+and what they drew was stood up and looked at. What that mended:
+
+- **Who bears what** (`physics.js` `bears`): before a joint is said to be too weak, the weight on each foot is worked out
+  again with the ground and the joints giving together, since each foot was set down bearing its own. A bridge between two stone
+  ramps, and Stonehenge, stand without a joint opening.
+- **Stone drawn into the same stone** is one carved block, and holds as the stone does. **Rope and cloth** pull and do not bend
+  what holds them.
+- **Braced as it goes up:** a joint less than 3.5 times too weak for the thing's own weight, in its first seconds, is made as
+  strong as it needs, and the line under the picture says so. Later loads get no such help.
+- **Drawn a hand off** (`straighten`): a piece hanging in the air within 0.35 m of the rest is moved up to it. Loose pieces are not.
+- **Slides and trampolines:** what is smooth (metal, glass, ice, plastic) and steep is slid down; a sheet of cloth, leather or
+  rubber 0.9 m across or more, with nothing close under it, throws back 0.88 of the speed one lands with.
+- A wheel on the same line as a part that turns belongs to it. A pole may be as short as 2 cm, a thing as high as 40 m.
+
+#### Building on the Moon and Mars (25 December 2026)
+
+What is built is under that world's own pull and air (`space/site.mjs` `siteOf`), so the same beam spans further, and what is
+thrown down falls slowly. Nothing burns on either: the Moon has no air and Mars's is carbon dioxide, so "lit" does nothing, the
+torch sets nothing alight, the build list has no "light", and the line under the picture says why. No wind turns a sail on
+the Moon; Mars's (7 m/s in air a hundredth as thick) is too weak to. There is no water to float on, and nothing built is heard on the
+Moon. The line that names a new thing says what it weighs there, as on the Earth. `test/build-else.test.mjs`.
 
 ### The island's rocks, and what the sea leaves on its beaches (28 November 2026)
 
@@ -1522,7 +1547,16 @@ are machines, never a presence's people.
     from the front is turned aside; one met within a quarter second of
     raising it (a parry) goes back at whoever sent it, three times as hard.
     With the ring out, the guard calls it home.
-- **The bots**: dark glazed spheres in a bronze ring, one eye bulging from the
+- **The people and the bots, made again** (25 December 2026; Colin: "can we make the characters much higher quality too?").
+  `src/game/figures/`: `flesh.js` one body as numbers (made by `scripts/figures/flesh.mjs`), a woman's, a man's and three
+  peoples' shapes in it; `flesh-read.js` who somebody is; `bones.js` 49 finer bones hung on the stride's own; `garb.js` a
+  tailor (a garment is cut from a second skin and ends where a distance says, so its edges are curves; what hangs is a coarse
+  cloth that swings, drawn through a finer one with folds); `wear.js` the five outfits and the town's everyday clothes;
+  `hair.js` lock by lock; `stuffs.js` skin, eyes, cloth, glaze and the thread of light; `life.js` what a body does by itself
+  (breath, weight, eyes, fingers, toes), which never moves a foot; `person.js` puts one together; `bot.js` the bots.
+  The look is one: pleated linen the colour of bone, dyed wool, a collar like a horizon, and a thread of gold light from the
+  corner of the eye to the hem. Everybody is always clothed. `lite` draws the same person at about half the weight.
+- **The bots**: dark glazed plates over a light, in two rings of bronze, one eye bulging from the
   front in their level's colour, seams of that colour, as many lights on the
   ring's crown as their level, three bronze fins behind. They come up out of
   the water ahead (twelve at most), keep their distance, circle, keep apart
@@ -2296,7 +2330,13 @@ a known planet. `where to` lists the nearest and finds the rest by name, and a s
 - **Turning back wastes nothing.** What had formed goes to the nearest star nobody has reached, so near ones are the likelier to be ready.
 - Planets that astronomers have found are there as measured. The others are made up, and are shown as what they are: worlds of this universe.
 - From there the constellations have shifted, and the Sun is one star among the rest.
-- **Not yet**: nobody can come down on these worlds, and nobody can name them (a name is words a stranger reads).
+- **One can come down on them** (`stars/ground.mjs`, `down.js`), on all but the giants. The ground is asked of the same numbers as
+  the face seen from space, so the coast one saw is the coast one lands on, and made finer by the recipe of the Moon and Mars. Each
+  has its own pull, air and light: blue air and a sea to swim in, sand, snow, a bright cloud the star is never seen through, orange
+  haze, lava in the cracks of black rock. Its planets and moons hang in the sky where they are, a giant's rings too. What is built
+  there weighs what it would, and nothing burns. The server keeps only the day a country was first lit.
+- **Not yet**: nobody can name these worlds (a name is words a stranger reads). No life, weather, rivers or clouds are on them; the
+  lava does not burn, and one breathes everywhere without a suit.
 
 ## What is next
 
