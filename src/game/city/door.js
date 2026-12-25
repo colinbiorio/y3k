@@ -13,4 +13,4 @@ export const cityWorld = async () => { const m = await (world ||= import('./worl
 export const cityArrival = async () => { const { ARRIVE, toWorld, yawOf } = await import('./plan.js'), [x, z] = toWorld(ARRIVE.a, ARRIVE.c), [ox, oz] = toWorld(-2400, 0); return { p: [x, 0, z], yaw: yawOf(1, 0), over: [ox, 420, oz] }; };
 // where a ship called here waits, since there is no room among the rams: on the river, its side to the landing. `half`: half its width
 export const cityMooring = async (half) => { const { RIVER, toWorld, yawOf } = await import('./plan.js'), [x, z] = toWorld(RIVER.shore - 1.2 - half, 0); return { x, z, yaw: yawOf(0, 1) }; };
-export const cityLine = () => `Karnak, in Thebes, ${yearWords(when())} · the temple is ahead · walk in between the rams`;
+export const cityLine = (aboard) => `Karnak, in Thebes, ${yearWords(when())} · the temple is ahead · ${aboard ? 'set down on the river, by its landing' : 'walk in between the rams'}`;

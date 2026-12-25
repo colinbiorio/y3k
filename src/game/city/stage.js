@@ -80,9 +80,18 @@ function paintMaterial(U) {
   adopt(m, 'nonPerturbedNormal', true);
   return m;
 }
+// far off, the valley is lost in the dust its own air carries: the air over the island (sky.js) is an ocean's, and through it
+// the fields came to a hard edge thirty kilometres away. What is far goes over to the sky just above it, by a square of the way
+const DUSTY = 15500;          // m: at this distance a little under two thirds of a thing is gone
+let sky3 = null;          // { u, glsl }: the sky's own numbers, where the true sky is drawn
+const far3 = (s) => {
+  if (!sky3) return; Object.assign(s.uniforms, sky3.u); const from = s.fragmentShader.includes('#include <opaque_fragment>'); if (!from) return;
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + sky3.glsl).replace('#include <opaque_fragment>', `{ vec3 fw = transpose( mat3( viewMatrix ) ) * - vViewPosition; float fd = length( fw ); fd = 1.0 - exp( - fd * fd * ${(1 / DUSTY / DUSTY).toExponential(4)} ); if ( fd > 0.004 ) { vec2 fh = normalize( fw.xz ); outgoingLight = mix( outgoingLight, skyOver( normalize( vec3( fh.x, 0.006, fh.y ) ), uSkySun ), fd ); } }\n#include <opaque_fragment>`);
+};
 function groundMaterial() {
   const m = new THREE.MeshLambertMaterial({ color: 0xffffff });
   m.onBeforeCompile = (s) => {
+    far3(s);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCityAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCityAt = position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCityAt;\n' + NOISE_GLSL + `#define CITY_GARDENS ${GARDENS.length}\nconst vec4 cityGardens[ CITY_GARDENS ] = vec4[ CITY_GARDENS ]( ${GARDENS.map((g) => `vec4( ${g.map((v) => v.toFixed(2)).join(', ')} )`).join(', ')} );\n`).replace('#include <color_fragment>', `
       vec2 g = vCityAt.xz; float px = max( length( dFdx( g ) ), length( dFdy( g ) ) ), n0 = cF( g * 0.05 ), n1 = cF( g * 0.9 ), n2 = mix( 0.5, cN( g * 9.0 ), 1.0 - smoothstep( 0.05, 0.16, px ) ), n3 = mix( 0.5, cN( g * 61.0 ), 1.0 - smoothstep( 0.005, 0.02, px ) );
@@ -115,6 +124,7 @@ function groundMaterial() {
 // where a dot of the picture is broader than it (their bright cliffs glittered, before)
 function hillMaterial() {
   const m = new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true }); m.onBeforeCompile = (s) => {
+    far3(s);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vHill;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHill = position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vHill;\n' + NOISE_GLSL).replace('#include <color_fragment>', '#include <color_fragment>\nfloat hp = max( length( dFdx( vHill ) ), length( dFdy( vHill ) ) ), hb = cN( vec2( vHill.y * 0.16 + 1.5 * cN( vHill.xz * 0.006 ), 3.0 ) ), hg = cN( vHill.xz * 0.045 + vHill.y * 0.03 ), hs = cN( vec2( dot( vHill.xz, vec2( 0.09, 0.07 ) ), vHill.y * 0.012 ) ); diffuseColor.rgb *= 1.0 + 0.22 * ( hb - 0.5 ) * ( 1.0 - smoothstep( 2.0, 7.0, hp ) ) + 0.26 * ( hg - 0.5 ) * ( 1.0 - smoothstep( 8.0, 24.0, hp ) ) + 0.22 * ( hs - 0.5 ) * ( 1.0 - smoothstep( 4.0, 12.0, hp ) );');
   }; m.customProgramCacheKey = () => 'city-hill'; adopt(m); return m;
@@ -122,7 +132,7 @@ function hillMaterial() {
 function riverMaterial(time) {
   const m = new THREE.MeshStandardMaterial({ color: 0x1a241a, roughness: 0.09, metalness: 0, envMapIntensity: 1 });
   m.onBeforeCompile = (s) => {
-    s.uniforms.uTime = time; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCityAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCityAt = position;');
+    far3(s); s.uniforms.uTime = time; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCityAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCityAt = position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCityAt; uniform float uTime;\n' + NOISE_GLSL + 'float cWave( vec2 p ) { float t = uTime; return cN( p * 0.35 + vec2( 0.05, 0.22 ) * t ) * 0.075 + cN( p * vec2( 1.3, 0.9 ) + vec2( 0.2, 0.5 ) * t ) * 0.024 + cN( p * 3.7 + vec2( -0.4, 0.9 ) * t ) * 0.007; }')
       .replace('#include <normal_fragment_maps>', `
       { vec2 p = vCityAt.xz; float e = 0.08, far = 1.0 / ( 1.0 + dot( vViewPosition, vViewPosition ) * 2.0e-5 ), h0 = cWave( p ), hx = cWave( p + vec2( e, 0.0 ) ) - h0, hz = cWave( p + vec2( 0.0, e ) ) - h0;
@@ -163,6 +173,7 @@ export async function createCity({ renderer, lite = false, light = 'pale', own =
   setClock();
   const air = sky && sky.canDrawTrueSky(renderer) ? sky.createTrueSky({ renderer, lite, lat: CITY.lat, lon: CITY.lon, ground: { height: () => -5, hides: (p, s) => { const [a, c] = toCity(p.x, p.z), [da, dc] = toCity(s[0], s[2]); return lineTo([a, p.y, c], [da, s[1], dc], 260) < 260; } } }) : null;
   const key = new THREE.DirectionalLight(0xffffff, 2), fill = new THREE.HemisphereLight(0xffffff, 0x6b5a40, 1); scene.add(key, key.target, fill); key.castShadow = false;
+  sky3 = air?.seaSky && sky.SKY_OVER_GLSL ? { u: air.seaSky, glsl: sky.SKY_OVER_GLSL } : null;
   scene.fog = air ? air.fog : new THREE.FogExp2(0xe8d8bc, 5e-5); if (air) scene.add(air.dome); else scene.background = new THREE.Color(0x9dbcd6);
   const sun = { uSun: { value: new THREE.Vector3(0.4, 0.5, 0.3) }, uSeaE: { value: new THREE.Vector3() }, uSeaLight: { value: new THREE.Vector4() } };
   // ---- the stone
@@ -177,7 +188,7 @@ export async function createCity({ renderer, lite = false, light = 'pale', own =
   for (const lod of [0, 1, 2]) { const at = (p) => [p.a, p.a < -600 ? 0.4 : 0, p.c, p.yaw, p.k], P = palms.filter((p) => p.lod === lod), F = figs.filter((p) => p.lod === lod); parts['palms' + lod] = many(palmKit(lite ? Math.max(1, lod) : lod).geometry(), P, paint, at); if (F.length) parts['figs' + lod] = many(figKit(lite || lod > 1).geometry(), F, paint, at); }
   parts.boats = many(boatKit().geometry(), [0, 1, 2], paint, (i) => [[-197, -203, -199][i], RIVER.level - 0.25, [-21, 24, 52][i], [1.62, 1.5, 1.7][i], [1, 1.25, 0.85][i]]);
   const gm = groundMaterial(), hm = hillMaterial(), rm = riverMaterial(time); mats.push(gm, hm, rm); parts.ground = mesh(ground(), gm); parts.hills = mesh(hills(), hm, false); parts.hills.rotation.y = AXIS;
-  { const g = new THREE.PlaneGeometry(470, 9000, 1, 1); g.rotateX(-Math.PI / 2); g.translate(RIVER.shore + 4 - 235, RIVER.level, 0); parts.river = mesh(g, rm, false); parts.river.userData.water = true; }
+  { const g = new THREE.PlaneGeometry(470, 60000, 1, 1); g.rotateX(-Math.PI / 2); g.translate(RIVER.shore + 4 - 235, RIVER.level, 0); parts.river = mesh(g, rm, false); parts.river.userData.water = true; }
   { const L = LAKE, g = new THREE.PlaneGeometry(L.a1 - L.a0, L.c1 - L.c0, 1, 1); g.rotateX(-Math.PI / 2); g.translate((L.a0 + L.a1) / 2, L.level, (L.c0 + L.c1) / 2); parts.lake = mesh(g, rm, false); parts.lake.userData.water = true; }
   const glow = { value: 0 }; parts.flames = flames(time, glow); geos.push(parts.flames.geometry); mats.push(parts.flames.material); root.add(parts.flames);
   for (const o of root.children) { o.updateMatrixWorld(true); o.matrixAutoUpdate = false; }

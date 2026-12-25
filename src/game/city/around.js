@@ -107,7 +107,7 @@ export function hills() {
 }
 // the ground, both banks and their slopes to the water, with the lake's place left open, in the city's frame
 export function ground() {
-  const g = new THREE.BufferGeometry(), p = [], S = RIVER.shore, F = S - 9, W = -640, far = 30000, y = -0.03, strips = [[far, y], [6000, y], [900, y], [LAKE.a1, y], [LAKE.a0, y], [-60, y], [S - 0.2, y], [F, RIVER.bed], [W + 14, RIVER.bed], [W, 0.4], [W - 300, 0.6], [-4200, 1], [-12000, 1]], C = [-30000, -6000, -1500, -300, -60, LAKE.c0, LAKE.c1, 300, 1500, 6000, 30000], idx = [];
+  const g = new THREE.BufferGeometry(), p = [], S = RIVER.shore, F = S - 9, W = -640, far = 30000, y = -0.03, strips = [[far, y], [6000, y], [900, y], [LAKE.a1, y], [LAKE.a0, y], [-60, y], [S - 0.2, y], [F, RIVER.bed], [W + 14, RIVER.bed], [W, 0.4], [W - 300, 0.6], [-4200, 1], [-30000, 1]], C = [-30000, -6000, -1500, -300, -60, LAKE.c0, LAKE.c1, 300, 1500, 6000, 30000], idx = [];
   for (const [a, h] of strips) for (const c of C) p.push(a, h, c);
   for (let i = 0; i < strips.length - 1; i++) for (let j = 0; j < C.length - 1; j++) { if (strips[i][0] === LAKE.a1 && C[j] === LAKE.c0) continue; const a = i * C.length + j, b = a + 1, c = a + C.length, d = c + 1; idx.push(a, c, b, b, c, d); }
   g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(idx); g.computeVertexNormals(); g.computeBoundingSphere(); return g;
