@@ -44,6 +44,7 @@ import { initMercuryGL } from './mercury-gl.js';
 import { pourModelMark, thinkModelMark, liquid } from './mercury-mount.js';
 import { createIntro } from './intro.js';
 import { createPortal } from './portal.js';
+import { mindEnding } from './minds-end.mjs';
 import { scrubTags, beatSplitter, parseKommand, colorAnchors } from './tags.mjs';
 import { CHAT_IMAGE_MAX, MB } from './media-rules.mjs';
 import { shrinkPicture } from './picture.js';
@@ -411,6 +412,14 @@ function enterApp() {
   return enterApp.now();
 }
 
+// A model OpenAI is closing (minds-end.mjs): said before its day, and on it their key moves to the one after it, said too
+function mindClosing() {
+  try {
+    const was = getBrainConfig(), seen = localStorage.getItem('y3k.brain.ending'), e = mindEnding(was, seen); if (!e) return;
+    if (e.config) setBrainConfig(e.config); else localStorage.setItem('y3k.brain.ending', e.seen);
+    setTimeout(() => { const say = mindEnding(was, seen, presenceName())?.say || e.say; toast(say, Math.max(12000, say.length * 60)); }, 9000);   // (by then the page knows its name)
+  } catch { /* a private window */ }
+}
 enterApp.now = function enterAppNow() {
   if (!loginEl || loginEl.classList.contains('gone')) return;
   enterApp.asGuest = !account;   // whose room this page is made for (enterApp, above)
@@ -418,6 +427,7 @@ enterApp.now = function enterAppNow() {
   // in this browser by someone else (a session that ran out, a guest) are
   // forgotten, before the hours, the brain or Settings can read them.
   claimBrowser(account);
+  mindClosing();
   // a one-click key OpenRouter left for whoever is here now while a page of
   // theirs was away (src/openrouter.js take): now that they have claimed the
   // browser. And only from here on does this page hear a key land: a page
@@ -1139,7 +1149,7 @@ let howVisit = null;    // "for this visit", or a sheet closed without an answer
 const hearsHow = () => { const on = howOn(); return on === null ? howVisit === true : on; };
 async function howAgreed() {
   if (howOn() !== null || howVisit !== null || room?.mode !== 'host' || !globalThis.AudioWorkletNode) return;   // (only its own person's lines are told of: handle)
-  const a = await consent({ kind: 'sound-how', terms: 'terms-sound', title: `Let ${presenceName()} hear how you say it?`, note: HOW_SAID, always: 'yes, always', once: 'for this visit', cancel: 'no' });
+  const a = await consent({ kind: 'sound-how2', terms: 'terms-sound', title: `Let ${presenceName()} hear how you say it?`, note: HOW_SAID, always: 'yes, always', once: 'for this visit', cancel: 'no' });
   if (a === 'always') setHow(true); else if (a === false) setHow(false); else howVisit = a === 'once';
 }
 // THE SOUND ITSELF, only where they switched that on and the mind in use takes sound: the server knows which of OpenRouter's do
@@ -2384,7 +2394,11 @@ async function runReply(call, onSettled, { wake = false, unasked = false, asked 
     captionText += t; if (!holding) showCaption(scrubTags(captionText), 'y3k');
     pending += t; flush(false);
   };
-  const pushSpeak = (s) => { const t = scrubTags(s); if (t) speaker.push(t); };
+  // HOW IT SAYS IT (tone.mjs): a mark of its voice ends the piece before it, and what follows is said its way
+  let tone = null, gap = 0;
+  const turnTo = (p) => { if (/[\p{L}\p{N}]/u.test(pending)) flush(true); if (p.gap) gap = Math.min(3, gap + p.gap); else tone = p.tone === 'plainly' ? null : p.tone; };
+  const hear = (r) => { for (const p of r.parts || [r]) if (p.text !== undefined) feed(p.text); else turnTo(p); };
+  const pushSpeak = (s) => { const t = scrubTags(s); if (t) { speaker.push(t, { tone, gap }); gap = 0; } };
   const flush = (final) => {
     if (final) { if (pending.trim()) pushSpeak(pending); pending = ''; return; }
     // Flush everything up to the LAST sentence boundary as one chunk — keeps
@@ -2436,7 +2450,7 @@ async function runReply(call, onSettled, { wake = false, unasked = false, asked 
         speedReadout.text(t);
         const r = beats.push(t);
         for (const b of r.beats) body.beat(b.beat, b.n);
-        feed(r.text);
+        hear(r);
       },
     });
   } catch { result = null; } // a failed turn still settles the UI below
@@ -2489,7 +2503,7 @@ async function runReply(call, onSettled, { wake = false, unasked = false, asked 
 
   // Release whatever the splitter was holding behind a possible mark — a
   // dangling '~fla' at the end of a reply was never a beat, so it is speech.
-  if (gotStream) { const r = beats.end(); for (const b of r.beats) body.beat(b.beat, b.n); feed(r.text); }
+  if (gotStream) { const r = beats.end(); for (const b of r.beats) body.beat(b.beat, b.n); hear(r); }
   if (gotStream) flush(true);              // speak the trailing partial sentence
   else if (speech && !byCard) pushSpeak(speech);   // non-stream / local-brain fallback: speak the whole reply
   allIn = true;

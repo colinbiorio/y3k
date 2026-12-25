@@ -67,6 +67,8 @@ export const NOBODYS = {
   '.accounts.json': 'the account, named field by field in copyOf',
   '.hull.json': 'what went wrong with a file, and when',
   '.desk-market.json': 'market prices',
+  '.gone.json': 'the ids of accounts closed in the last month, so that no copy brings them back',
+  '.bring-back.json': 'a moment to go back to, read once',
 };
 
 // Every id left in it: a presence is its handle, any other account is taken out, as a value and as a name.

@@ -921,6 +921,13 @@ await ok('the cost says who pays: a Claude plan covers it, an API key is billed,
   assert.equal(meters.billingOf({ authSource: 'none' }).plan, null, 'a plan it did not name is "your Claude plan"');
 });
 
+await ok('a step\'s card says when on its whole head too, where the time gives its room to the title (24 Dec 2026)', () => {
+  const it = { kind: 'tool', id: 'when1', status: 'ok', name: 'Bash', tkind: 'bash', title: 'Run it', input: { command: 'x' }, at: new Date(2026, 11, 24, 15, 57).getTime() };
+  const tipOf = (x) => /span\.tl-head title="([^"]*)"/.exec(serialize(renderItem(x, noCtx)));
+  assert.match((tipOf(it) || []).slice(1).join(''), /2026.*57/);
+  assert.equal(tipOf({ ...it, id: 'when2', at: undefined }), null, 'a card with no time said one');
+});
+
 await ok('a turn\'s summary, on its hairline: each part only where it was reported, and its files open the changes (2026-10-08)', async () => {
   const { workedFor } = await import('../src/code/render/items.js');
   assert.deepEqual([400, 4378, 59400, 102000, 3600000, 3780000].map(workedFor), ['0.4s', '4s', '59s', '1m 42s', '1h', '1h 3m']);
@@ -1227,16 +1234,30 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
 
   // THE CODING HISTORY (Colin, 18 Nov): a turn as one short entry for the presence's memory, asked once in kode
   await ok('the coding history: a turn is one short entry, the folder and files by name, the coder\'s first words back, plain; none without a turn', () => {
-    const s = { cwd: '/Users/someone/code/y3k', changedThisTurn: true, files: ['/Users/someone/code/y3k/src/game/combat.js', 'src/game/fight.js', 'src/game/combat.js'], items: [
+    const s = { cwd: '/Users/someone/code/y3k', turnFiles: new Set(['/Users/someone/code/y3k/src/game/combat.js', 'src/game/fight.js', 'src/game/combat.js']), items: [
       { kind: 'user', text: 'ok, now **add the bell** weapon' },
       { kind: 'assistant', blocks: [{ kind: 'text', text: 'The **bell** is live: a tap strikes it, and held it tolls further and stuns. I also fixed the `wall` check.\n\n```js\nconst x = 1;\n```\nThe tests pass.' }] },
     ] };
     const t = turnToRemember(s, 'success');
     assert.deepEqual({ ...t, did: undefined }, { project: 'y3k', ask: 'ok, now add the bell weapon', did: undefined, files: ['combat.js', 'fight.js'], outcome: 'done' });
     assert.match(t.did, /^The bell is live: a tap strikes it, and held it tolls further and stuns\./); assert.ok(t.did.length <= 280 && !/\*|`/.test(t.did), t.did);
-    assert.equal(turnToRemember({ ...s, changedThisTurn: false }).files.length, 0, 'no files when the turn changed none');
+    assert.equal(turnToRemember({ ...s, turnFiles: new Set() }).files.length, 0, 'no files when the turn changed none');
     assert.equal(turnToRemember(s, 'interrupted').outcome, 'stopped'); assert.equal(turnToRemember(s, 'error').outcome, 'failed');
     assert.equal(turnToRemember({ items: [] }), null); assert.equal(turnToRemember(null), null);
+  });
+
+  await ok('a turn names the files it changed, not the conversation\'s: none for a turn that only answered, an older y3kode\'s repeated list included', () => {
+    const X = createState(), sid = 'tf', go = (e) => apply(X, { sid, ...e }), x = () => X.sessions.get(sid);
+    const edit = (callId, path) => { go({ type: 'tool.call', callId, name: 'Edit', kind: 'edit', input: {} }); go({ type: 'tool.result', callId, status: 'ok', diff: [{ path, hunks: [], added: 1, removed: 0 }] }); };
+    const named = () => turnToRemember(x(), 'success')?.files;
+    go({ type: 'session.started', provider: 'claude', cwd: '/w', mode: 'ask' });
+    go({ type: 'message.user', text: 'one' }); go({ type: 'turn.started' }); edit('c1', '/w/a.js'); go({ type: 'files.changed', paths: ['/w/a.js'] });
+    assert.deepEqual(named(), ['a.js']); go({ type: 'turn.ended', status: 'success' });
+    go({ type: 'message.user', text: 'why?' }); go({ type: 'turn.started' }); go({ type: 'files.changed', paths: ['/w/a.js'] });
+    assert.deepEqual(named(), [], 'it only answered'); go({ type: 'turn.ended', status: 'success' });
+    go({ type: 'message.user', text: 'two' }); go({ type: 'turn.started' }); go({ type: 'files.changed', paths: ['/w/a.js', '/w/b.js'] });
+    assert.deepEqual(named(), ['b.js'], 'only what is new'); edit('c2', '/w/a.js');
+    assert.deepEqual(named().sort(), ['a.js', 'b.js'], 'edited again, by its own diff');
   });
 
   await ok('the view: after a turn kode asks once whether the presence may remember what is done here; yes sends the turn\'s line and shows it, with a way to forget it; then each turn without asking; no sends nothing', async () => {
@@ -1419,6 +1440,45 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
       assert.ok(!calls.some((c) => c[0] === 'note'));
     } finally {
       if (hadStore) globalThis.localStorage = realStore; else delete globalThis.localStorage;
+      delete window.y3kCode;
+    }
+  });
+
+  await ok('a page loaded over a running conversation finds it (0.3.56): the first hello is asked again with whose page it is, and Continue shows the one that is running', async () => {
+    const sent = [];
+    const TAG = 'R'.repeat(32), sid = 'reload1', cwd = '/tmp/reloaded';
+    let listed = true;
+    const tool = { id: 'claude', label: 'Claude Code', vendor: 'Anthropic', ready: true, installed: true, auth: 'ok', method: 'subscription', loginCommand: 'claude', modes: ['ask', 'auto'] };
+    const events = [{ seq: 1, t: 1, sid, type: 'session.started', provider: 'claude', cwd, mode: 'auto' }, { seq: 2, t: 2, sid, type: 'message.user', text: 'the line said before the reload' }];
+    // an engine with one running conversation of this account's: unlisted for a hello that does not say whose it is
+    window.y3kCode = { cmd: async (o) => {
+      sent.push(o);
+      if (o.cmd === 'engine.hello') return { ok: true, version: '0.3.56', providers: [tool], recent: [{ path: cwd, name: 'reloaded', provider: 'claude', mode: 'auto' }], sessions: o.owner === TAG && listed ? [{ sid, provider: 'claude', cwd, mode: 'auto', title: null, state: 'idle', started: 1 }] : [] };
+      if (o.cmd === 'session.list') return { ok: true, sessions: [{ sid, provider: 'claude', cwd, providerSessionId: 'p1', live: true, started: 1 }] };
+      if (o.cmd === 'session.load') return { ok: true, sid, meta: {}, live: true, events };
+      if (o.cmd === 'workspace.open') return { ok: true, path: cwd, name: 'reloaded', mode: 'auto', findings: [] };
+      return { ok: true };
+    }, onEvent: () => () => {}, since: async () => [] };
+    const link = { companion: () => ({ name: 'Nova', handle: 'reloaded' }), talk: () => {}, self: async (o) => (o.bindOnly ? { bind: TAG } : null) };
+    try {
+      const cv = await viewWith('reloaded', { link });
+      cv.open();
+      await settle(60); tick();
+      const hellos = sent.filter((o) => o.cmd === 'engine.hello');
+      assert.equal(hellos[0].owner, undefined, 'the first cannot say: an older engine refuses the field');
+      assert.equal(hellos[1]?.owner, TAG, 'asked again, saying whose');
+      assert.match($('.code-root')?.textContent || document.body.textContent, /the line said before the reload/, 'the running conversation is on screen');
+      assert.ok(!sent.some((o) => o.cmd === 'session.start' || o.cmd === 'session.resume'), 'and nothing was begun beside it');
+      // missed by the hello all the same: the folders, and their one button brings the running one, not a new one
+      listed = false; sent.length = 0;
+      const cv2 = await viewWith('reloaded2', { link });
+      cv2.open();
+      await settle(60); tick();
+      $('button.ob-continue').click();
+      await settle(60); tick();
+      assert.match($('.code-root')?.textContent || document.body.textContent, /the line said before the reload/, 'Continue shows the running one');
+      assert.ok(!sent.some((o) => o.cmd === 'session.start' || o.cmd === 'session.resume'), 'and begins nothing');
+    } finally {
       delete window.y3kCode;
     }
   });
@@ -2763,6 +2823,53 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
       Date.now = realNow;
       delete window.y3kCode;
     }
+  });
+
+  await ok('the view: a reply with nothing in it is not drawn; the model nobody chose is said before the first line (0.3.56)', async () => {
+    bridge();
+    const cv = await viewWith('quiet', {});
+    const sid = 'qt1';
+    cv._feed({ sid, type: 'session.started', provider: 'claude', cwd: '/tmp/qt1', mode: 'ask' });
+    cv.open();
+    await settle();
+    cv._feed({ sid, type: 'model.is', model: 'claude-fable-5-2' });
+    tick();
+    assert.match($('.cv-who .cv-whoname').textContent, /Fable 5\.2/);
+    cv._feed({ sid, type: 'model.changed', model: 'claude-opus-5-5' });
+    cv._feed({ sid, type: 'model.is', model: 'claude-fable-5-2' });
+    tick();
+    assert.match($('.cv-who .cv-whoname').textContent, /Opus 5\.5/, 'one chosen stands');
+    const t = Date.now();
+    cv._feed({ sid, type: 'message.start', id: 'm1', role: 'assistant', model: 'claude-fable-5-2', t });
+    cv._feed({ sid, type: 'message.block', id: 'm1', i: 0, kind: 'thinking', text: '', t });
+    tick();
+    const el = $('div.cv-list div.it.as');
+    assert.ok(el, 'the reply is there'); assert.equal(el.hidden, true, 'an empty bubble with a time in it');
+    cv._feed({ sid, type: 'message.block', id: 'm1', i: 1, kind: 'text', text: 'Here it is.', t });
+    tick();
+    assert.equal($('div.cv-list div.it.as').hidden, false); assert.match($('div.cv-list div.it.as').textContent, /Here it is\./);
+    assert.match(read('styles.css'), /\.it\.as\[hidden\] \{ display: none; \}/);
+    cv.close();
+  });
+
+  await ok('the view: a command the turn itself waits on is said on its card and in the working line, and not a third time beside them (0.3.56)', async () => {
+    bridge();
+    const cv = await viewWith('beside', {});
+    const sid = 'bs1', T = Date.now();
+    cv._feed({ sid, type: 'session.started', provider: 'claude', cwd: '/tmp/bs1', mode: 'ask' });
+    cv.open();
+    await settle();
+    cv._feed({ sid, type: 'turn.started', turnId: 1 });
+    cv._feed({ sid, type: 'session.state', state: 'running' });
+    cv._feed({ sid, type: 'tool.call', callId: 'tf', name: 'Bash', kind: 'bash', title: 'npm test', input: { command: 'npm test' }, t: T });
+    cv._feed({ sid, type: 'subagent.started', taskId: 'tf', callId: 'tf', description: 'npm test', kind: 'shell', background: false, t: T });
+    await settle(); tick();
+    assert.equal($('div.cv-agents'), null, 'a command in the turn was listed beside it');
+    // sent to the background, it is: the turn goes on without it
+    cv._feed({ sid, type: 'tool.result', callId: 'tf', status: 'running', background: true, output: null, t: T });
+    tick();
+    assert.equal($('div.cv-agents .ag-count').textContent, '1 shell running');
+    cv.close();
   });
 
   // Colin, 2026-10-21: "make sure that there is a way to display to the user
@@ -5149,6 +5256,68 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
     assert.match(sent[0].text, /^\/compact Keep what matters to continuing this one conversation/);
     cv.close();
     delete window.y3kCode;
+  });
+
+  // (24 Dec 2026, an hour of using kode: a hundred folders side by side)
+  await ok('the view: the folder list is typed into: the rest hide, a redraw keeps it, and Enter opens the one left (24 Dec)', async () => {
+    delete window.y3kCode;   // a browser, paired: only there is the list the page's own
+    const had = 'localStorage' in globalThis, realStore = globalThis.localStorage, realFetch = globalThis.fetch;
+    const kept = new Map([['y3k-code:pair',JSON.stringify({ port: 47821, token: 'tok' })]]);
+    globalThis.localStorage = { getItem: (k) => (kept.has(k) ? kept.get(k) : null), setItem: (k, v) => kept.set(k, String(v)), removeItem: (k) => kept.delete(k) };
+    const asked = [];
+    const dirs = { '/h': ['y3k', 'y3k-wt-door', 'y3k-wt-worn', 'Lean'], '/h/y3k-wt-worn': ['src', 'test'], '/h/y3k': [] };
+    globalThis.fetch = async (url, o = {}) => {
+      if (String(url).includes('/v1/events')) return { ok: true, status: 200, body: new ReadableStream({}) };
+      const c = o.body ? JSON.parse(o.body) : {};
+      if (c.cmd !== 'workspace.browse') return { ok: true, status: 200, json: async () => ({ ok: true }) };
+      asked.push(c.path || null);
+      const path = c.path || '/h';
+      return { ok: true, status: 200, json: async () => ({ ok: true, home: '/h', path, parent: path === '/h' ? null : '/h', entries: dirs[path].map((name) => ({ name, path: `${path}/${name}` })) }) };
+    };
+    const cv = await viewWith('findfolder', { toast: () => {} });
+    try {
+      cv.open();
+      await settle();
+      tick();
+      $('button.cv-pick').click();
+      await settle();
+      tick();
+      const find = () => $('div.cv-keyrow > input.cv-keyin');
+      const shown = () => $$('button.cv-folderrow').filter((b) => !b.hidden).map((b) => b.querySelector('span.cv-fname').textContent);
+      const type = (v) => { find().value = v; find().dispatch('input'); };
+      const enter = async () => { find().dispatch('keydown', { key: 'Enter' }); await settle(); tick(); };
+      assert.deepEqual(shown(), ['y3k', 'y3k-wt-door', 'y3k-wt-worn', 'Lean']);
+      await enter();
+      type('wt');
+      assert.deepEqual(shown(), ['y3k-wt-door', 'y3k-wt-worn']);
+      await enter();
+      type('nothing like it');
+      assert.deepEqual(shown(), []);
+      await enter();
+      assert.deepEqual(asked, [null], 'Enter opens nothing with none typed, two left, or none left');
+      type('WORN');
+      cv._feed({ type: 'workspace.recent', folders: [{ path: '/h/x', name: 'x' }] });   // the screen is drawn again
+      tick();
+      assert.equal(find().value, 'WORN', 'what was typed is still there');
+      assert.deepEqual(shown(), ['y3k-wt-worn'], 'whatever the case');
+      await enter();
+      assert.deepEqual(asked, [null, '/h/y3k-wt-worn']);
+      assert.equal(find().value, '', 'the folder stepped into begins empty');
+      type('test');
+      assert.deepEqual(shown(), ['..', 'test'], 'the way up stays');
+      $('button.cv-folderrow').click();
+      await settle();
+      tick();
+      type('y3k');
+      await enter();
+      assert.equal(asked.at(-1), '/h/y3k', 'a whole name opens its folder though longer names hold it too');
+      assert.equal(find(), null, 'no folders inside: nothing to find');
+      assert.ok(read('styles.css').includes('.cv-folderrow[hidden] { display: none; }'), 'a hidden grid row is really gone');
+    } finally {
+      cv.close();
+      globalThis.fetch = realFetch;
+      if (had) globalThis.localStorage = realStore; else delete globalThis.localStorage;
+    }
   });
 
   await ok('the view: when y3kode runs as many sessions as it can, the folder screen lists them, each with a Stop (2026-10-08)', async () => {
