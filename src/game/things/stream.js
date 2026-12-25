@@ -39,7 +39,7 @@ function pumps(P, S, h, things) {
   for (const [t, bodies] of things) t.design.streams.forEach((s, k) => {
     if (!s.pump) return; const id = t.id + ':' + k, w = S.pumps.get(id) || { k: 0.25, q: 0, lift: 0 }; S.pumps.set(id, w); let D = null, d = Infinity; for (const g of P.hinges) if (g.B?.thing === t.id && bodies.includes(g.B)) { const e = len(sub(g.at, s.a)); if (e < d) { d = e; D = g; } }
     if (!D) { w.q = 0; w.spin = 0; return; } const spin = Math.abs(spinOf(D)); if (S.tick % 20 === 0 || !w.lift) { const o = originOf(D.A), m = add(o, mv(D.A.R, s.a)); w.lift = Math.max(0.5, m[1] - table(P.floor, P.sea, m[0], m[2])); }
-    w.k = Math.max(0.02, Math.min(1, w.k * (1 + h * (spin < SLOW ? -0.7 : spin > EASY ? 0.25 : 0)))); w.spin = spin; w.q += (s.q * w.k * spin / 6.2832 - w.q) * Math.min(1, h * 2); D.load = RHO / 1000 * P.here.g * w.lift * s.q * w.k / 6.2832 / LOSS;
+    if (!S.byHand) w.mean = (w.mean || 0) + (w.q - (w.mean || 0)) * Math.min(1, h / 60); w.k = Math.max(0.02, Math.min(1, w.k * (1 + h * (spin < SLOW ? -0.7 : spin > EASY ? 0.25 : 0)))); w.spin = spin; w.q += (s.q * w.k * spin / 6.2832 - w.q) * Math.min(1, h * 2); D.load = RHO / 1000 * P.here.g * w.lift * s.q * w.k / 6.2832 / LOSS;
   });
 }
 
@@ -47,7 +47,8 @@ function pumps(P, S, h, things) {
 export function createStreams(P) {
   const S = { list: [], pumps: new Map(), tick: 0 }; let tick = 0;
   S.step = (h, things) => {
-    S.tick = tick; pumps(P, S, h, things);
+    S.tick = tick; if (tick % 600 === 0) for (const id of S.pumps.keys()) if (!things.some(([t]) => t.id === parseInt(id, 10))) S.pumps.delete(id);
+    pumps(P, S, h, things);
     if (tick++ % TICKS === 0) { S.list = []; for (const [t, bodies] of things) t.design.streams.forEach((s, k) => { const q = s.pump ? S.pumps.get(t.id + ':' + k)?.q || 0 : s.q; if (q < LEAST) return; const w = wayOfWater(s, bodies, P.bodies, { g: P.here.g, floor: P.floor, sea: P.sea }); if (w) S.list.push({ ...w, q, id: t.id + ':' + k }); }); }
     for (const s of S.list) for (const c of s.hits) {
       if (!P.bodies.includes(c.b)) continue; const x = c.b.parts[c.i]; if (!x) continue;

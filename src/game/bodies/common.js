@@ -67,6 +67,8 @@ export function bodyOf(rig, K, { eye, cloths = [], frame = null, grip = [0.03, -
     setEnv(k) { K.each((m) => { if ('envMapIntensity' in m) m.envMapIntensity = k; }); },
     // one frame. Answers where a foot came down, in the world ([x, z]). `at` is where the body is drawn (body.js, shown)
     update(body, dt, at = body.p) {
+      // aboard what carries it (../tyre/oni.js) its cloths go with it: all but a little, which is the wind of the way
+      if (body.carried) { const [x, z] = body.carried; for (const w of rig.world) w.shift(x * 0.93, 0, z * 0.93); body.carried = null; }
       const p = rig.step(body, dt, at);
       if (cloths.length) { const shapes = rig.shapes(), floor = Math.min(WATER, body.floorY ?? WATER) + 0.012;          // (the river of the ancient city lies lower than the void's water: a skirt stood up over its wearer's head there)
         for (const c of cloths) c.cloth.step(dt, c.free ? [] : shapes, floor, c.stiff); }
