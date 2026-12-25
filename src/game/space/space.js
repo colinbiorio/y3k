@@ -176,7 +176,7 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
       const b = x.world; X = null; x.gather?.dispose(); F.cross = false; F.at = null; F.near = b.id; F.rel = [...x.end]; F.v = [0, 0, 0]; F.thr = 0; F.idle = 0; armed = true; target = null; light = Math.min(light, 0.3);
       say(x.id === 'sol' ? 'the Earth' : `${b.name}${b.look ? ` · ${KIND_WORDS[b.look.t]}` : ''}${x.first ? ' · you are the first here, and these worlds are now the same for everyone' : ''}`, 9); keep(); if (x.id !== 'sol' && x.k.ready && x.sys.list.length > 1) paint(x, true, 12); return null;
     }
-    return { way: part === 'in' && c.in > c.R * 0.5 ? unit(sub(x.world.at, F.at)) : c.way, v: C * c.v, begun: true, gone: c.age < 3 || part === 'in' ? 0 : Infinity, along: c.way };
+    return { world: part === 'in', way: part === 'in' && c.in > c.R * 0.45 ? unit(sub(x.world.at, F.at)) : c.way, v: C * c.v, begun: true, gone: c.age < 3 || part === 'in' ? 0 : Infinity, along: c.way };
   }
   // left here last time: its worlds are asked for again, and it goes on
   async function again0() {
@@ -282,7 +282,7 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
     // ---- the way
     let a = null;
     if (!wait && queue.length && queue[0][0] !== (X || sys).id && queue[0][0] !== sys.id) queue.shift(); else if (queue.length && queue[0][0] === sys.id) { const q = queue.shift(); sky.face(q[1], q[2]); }
-    if (X) { a = crossing(dt); if (a) { const want = looking(a.way, turned(F.eye, [0, 1, 0])); F.q = slerp(F.q, shipFor(want), ease(2.4, dt)); if (a.gone < C) F.eye = slerp(F.eye, want, ease(2.6, dt)); F.push += (1.2 - F.push) * ease(3, dt); F.bank *= 1 - ease(3, dt); a.way = a.along; } }
+    if (X) { a = crossing(dt); if (a) { const want = looking(a.way, turned(F.eye, [0, 1, 0])); F.q = slerp(F.q, shipFor(want), ease(2.4, dt)); if (a.gone < C) F.eye = slerp(F.eye, want, ease(a.world ? 5 : 2.6, dt)); F.push += (1.2 - F.push) * ease(3, dt); F.bank *= 1 - ease(3, dt); a.way = a.along; } }
     if (F.journey) {
       a = along(F.journey, ms); F.at = a.at;
       if (a.done) { const b = sys.by[F.journey.to]; arrive(F); F.eye = looking(sub(b.at, at()), [0, 1, 0]); F.q = shipFor(F.eye); target = null; a = null; armed = true; say(`${the(b.name)}`, 5); keep(); }
