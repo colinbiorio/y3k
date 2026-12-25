@@ -102,5 +102,5 @@ export function tailor({ rig, K, B, shape, lite = false, scale = 1 }) {
       out.push({ p: [p.x + N[0] * h, p.y + N[1] * h, p.z + N[2] * h], n: N, w: [...w].sort((a, b) => b[1] - a[1]).slice(0, 4), s: 0 }); }
     return { pts: even(out, false, step), closed: false };
   }
-  return { lite, K, T, Q, wear, sew, hang, girth, ahead, lines, cord, onto, cloths, draw, layers };
+  return { lite, shape, K, T, Q, wear, sew, hang, girth, ahead, lines, cord, onto, cloths, draw, layers };
 }
