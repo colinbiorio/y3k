@@ -31,6 +31,12 @@ top, and move "(latest)" to it.*
   The same ten wishes were written again and watched beside the first. 60 frames a second on the M2 Air, in a storm at the
   lighthouse too. A real phone has not been tried.
 
+- **2026-12-25** — **What the first to come fixes for everyone is kept.**
+  Which ground was lit, which stars were reached, the seeds of those somebody is
+  on the way to and each star's worlds are in the hourly copies now
+  (`safekeep.mjs` LISTS, PAGES), and mended at the next start like any store.
+  The ground is not: it comes out the same again. A star whose page is there
+  counts as reached though the list went back to an older copy (`universe.mjs`).
 - **2026-12-25** — **The game says it is coming** (`src/game/gate.js`). Over a slow connection its code takes eight
   seconds and the ancient city half a minute, and the tap looked unheard. Now a line says that the world, or the city, is
   coming. Tests: `test/game.test.mjs`.
