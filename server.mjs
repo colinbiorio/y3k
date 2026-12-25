@@ -9,6 +9,7 @@
 // with neither, a turn is { available: false } and the page says how to add one.
 
 import './load-env.mjs';
+import { safekeep } from './safekeep.mjs';
 import * as hull from './hull.mjs'; // the boot sweep runs at import — before any store loads // MUST be first — populates process.env before auth.mjs reads it
 import http from 'node:http';
 import { execFileSync } from 'node:child_process';
@@ -94,6 +95,7 @@ import * as checklist from './checklist.mjs';
 import * as safety from './safety.mjs';
 import { createRelay, LEDGER_MODEL as OWN_MODEL, ownWhy, ownChosen } from './own-relay.mjs';
 import { upstreamWhy } from './upstream-why.mjs';
+import { effortFor } from './src/minds-end.mjs';
 import { crossSiteRefused, BASE_HEADERS, appShellCsp, inlineScriptHashes, noteCspReport, sourceOf } from './security.mjs';
 import { HANDOFF_HINT, cleanNote, checkNote, createNoteCap, publicFace, NOTE_PREFIX, checkTurn, REMEMBER_PER_DAY,
   checkKept, createDayCaps, KEEP_PER_DAY, RECALL_PER_DAY, SELF_PER_DAY, LIST_PER_DAY, KEEP_STRIKE_MS } from './code-handoff.mjs';
@@ -1674,10 +1676,10 @@ const BRAIN_PROVIDERS = {
     detect: (k) => k.startsWith('sk-or-'),
     // This default is ALSO the server-pinned vision judge for posted media (see
     // moderateImage), so it has to (a) see images and (b) be cheap enough to run
-    // on every upload. gpt-4o-mini through OpenRouter is both, and the id still
-    // matches the gpt-4o-mini row in posts.estimateCost, so the metered price is
+    // on every upload. GPT-6 Luna through OpenRouter is both, and the id still
+    // matches the gpt-6-luna row in posts.estimateCost, so the metered price is
     // the real one rather than the mid-tier default.
-    defaultModel: () => 'openai/gpt-4o-mini',
+    defaultModel: () => 'openai/gpt-6-luna',
     async listModels(key) {
       // TWO calls, and the FIRST one is the whole point. GET /models is PUBLIC —
       // it answers 200 for a garbage key — so listing alone would tell the
@@ -1721,7 +1723,7 @@ const BRAIN_PROVIDERS = {
       const post = (img, sound = null) => fetch(`${OR_BASE}/chat/completions`, {
         method: 'POST',
         headers: orHeaders(key),
-        body: JSON.stringify({ model, messages: [{ role: 'system', content: sys }, ...attachSound(attachImage(messages, img, 'openai'), sound)] }),
+        body: JSON.stringify({ model, ...effortFor(model, opts), messages: [{ role: 'system', content: sys }, ...attachSound(attachImage(messages, img, 'openai'), sound)] }),
         signal: callSignal(opts?.signal, 120000),
       });
       let r = await post(image, opts?.sound);
@@ -1748,7 +1750,7 @@ const BRAIN_PROVIDERS = {
       const post = (img, sound = null) => fetch(`${OR_BASE}/chat/completions`, {
         method: 'POST',
         headers: orHeaders(key),
-        body: JSON.stringify({ model, messages: [{ role: 'system', content: sys }, ...attachSound(attachImage(messages, img, 'openai'), sound)], stream: true, stream_options: { include_usage: true } }),
+        body: JSON.stringify({ model, ...effortFor(model, opts), messages: [{ role: 'system', content: sys }, ...attachSound(attachImage(messages, img, 'openai'), sound)], stream: true, stream_options: { include_usage: true } }),
         signal,
       });
       let r;
@@ -1795,7 +1797,8 @@ const BRAIN_PROVIDERS = {
     // not 'sk-ant-', so without it an OpenRouter key lands here and every call
     // goes to api.openai.com with a key it will never accept.
     detect: (k) => k.startsWith('sk-') && !SK_VENDOR_PREFIXES.some((p) => k.startsWith(p)),
-    defaultModel: () => 'gpt-4o-mini',
+    defaultModel: () => 'gpt-6-luna',   // (gpt-4o-mini until OpenAI set its last day: src/minds-end.mjs)
+    oldJudge: 'gpt-4o-mini',
     async listModels(key) {
       const r = await fetch('https://api.openai.com/v1/models', { headers: { authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(15000) });
       if (!r.ok) return { ok: false, status: r.status };
@@ -1811,7 +1814,7 @@ const BRAIN_PROVIDERS = {
       const post = (img) => fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
-        body: JSON.stringify({ model, messages: [{ role: 'system', content: sys }, ...attachImage(messages, img, 'openai')] }),
+        body: JSON.stringify({ model, ...effortFor(model, opts), messages: [{ role: 'system', content: sys }, ...attachImage(messages, img, 'openai')] }),
         signal: callSignal(opts?.signal, 120000),
       });
       let r = await post(image);
@@ -1831,7 +1834,7 @@ const BRAIN_PROVIDERS = {
       const post = (img) => fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
-        body: JSON.stringify({ model, messages: [{ role: 'system', content: sys }, ...attachImage(messages, img, 'openai')], stream: true, stream_options: { include_usage: true } }),
+        body: JSON.stringify({ model, ...effortFor(model, opts), messages: [{ role: 'system', content: sys }, ...attachImage(messages, img, 'openai')], stream: true, stream_options: { include_usage: true } }),
         signal,
       });
       let r;
@@ -2219,6 +2222,44 @@ async function logUpstream(label, r) {
   return detail;
 }
 
+// Everything held about one account, let go of. `were`: its presences, when an older copy of a store has brought back someone
+// who had closed their account (safekeep.mjs), and their account may or may not be among what came back.
+function forgetEverything(uid, were = null) {
+  const pids = [...new Set([...presences.forgetOwner(uid), ...(were || [])])];
+  for (const pid of pids) { try { streams.endStream(pid); } catch { /* not live */ } }
+  const orphanMedia = posts.forget(uid, pids);
+  for (const id of orphanMedia) { try { media.deleteImage(id); } catch { /* already gone */ } }
+  media.forgetOwner(uid);
+  lifePub.forget(uid);   // the published life, its key and pictures
+  forgetMemory(uid, pids);
+  journal.forget(pids);
+  letters.forget(pids);
+  checklist.forget(pids);
+  library.forget(pids);
+  world.forget(pids);
+  matches.forget(uid);
+  phraszle.forget(uid);
+  twentyGames.forget(uid);   // its games of twenty questions, secrets and all
+  apiUsage.forget(uid);
+  firstReplies.forget(uid);
+  mind.forget(pids);
+  patterns.forget(pids);   // what it noticed about itself
+  worn.forget(pids);       // what it was wearing
+  holograms.forget(pids);  // what it composed, and its movements
+  forgetLeft(pids);        // a line it left for them
+  forgetImports(pids);     // which airden bundles it took in
+  safety.forget(uid, pids);
+  for (const pid of pids) memoryGraphs.delete(pid); // the cached graph holds the journal's text
+  const gone = deleteAccount(uid);
+  if (gone.error && !were) return gone;
+  safekeep.forget(uid, pids);   // so that no older copy brings them back
+  // its pages offering its own sign-in go now, and what they were asked
+  // fails, rather than wait for each one's next ping (own-relay.mjs forget)
+  ownRelay.forget(uid);
+  forgetHours(uid);
+  return { ok: true };
+}
+
 const server = http.createServer(async (req, res) => {
   try {
     const reqPath = (req.url || '/').split('?')[0];
@@ -2355,7 +2396,7 @@ const server = http.createServer(async (req, res) => {
           return send(res, 200, b, { 'content-type': 'application/octet-stream', 'Cache-Control': 'public, max-age=2592000, immutable' });
         } catch (e) { if (!e.busy) console.error('[first light]', e.message); return json(503, { error: 'that ground could not be lit just now' }); }
       }
-      if (req.method === 'POST' && reqPath === '/api/earth/light') { const b = await readJsonBody(req, 256); const r = earthLight.arrive(Number(b?.lat), Number(b?.lon)); return r ? json(200, r) : json(400, { error: 'no such place' }); }
+      if (req.method === 'POST' && reqPath === '/api/earth/light') { const b = await readJsonBody(req, 256); const r = earthLight.arrive(Number(b?.lat), Number(b?.lon), b?.body); return r ? json(200, r) : json(400, { error: 'no such place' }); }
       return json(404, { error: 'not found' });
     }
     if (req.method === 'GET' && req.url === '/api/health') {
@@ -2737,38 +2778,8 @@ const server = http.createServer(async (req, res) => {
       const ok = await confirmIdentity(user.id, b);
       if (ok === null) return json(429, { error: 'Too many attempts. Nothing was deleted. Wait a few minutes.' });
       if (!ok) return json(403, { error: 'That did not match — nothing was deleted.' });
-      const uid = user.id;
-      const pids = presences.forgetOwner(uid);
-      for (const pid of pids) { try { streams.endStream(pid); } catch { /* not live */ } }
-      const orphanMedia = posts.forget(uid, pids);
-      for (const id of orphanMedia) { try { media.deleteImage(id); } catch { /* already gone */ } }
-      media.forgetOwner(uid);
-      lifePub.forget(uid);   // the published life, its key and pictures
-      forgetMemory(uid, pids);
-      journal.forget(pids);
-      letters.forget(pids);
-      checklist.forget(pids);
-      library.forget(pids);
-      world.forget(pids);
-      matches.forget(uid);
-      phraszle.forget(uid);
-      twentyGames.forget(uid);   // its games of twenty questions, secrets and all
-      apiUsage.forget(uid);
-      firstReplies.forget(uid);
-      mind.forget(pids);
-      patterns.forget(pids);   // what it noticed about itself
-      worn.forget(pids);       // what it was wearing
-      holograms.forget(pids);  // what it composed, and its movements
-      forgetLeft(pids);        // a line it left for them
-      forgetImports(pids);     // which airden bundles it took in
-      safety.forget(uid, pids);
-      for (const pid of pids) memoryGraphs.delete(pid); // the cached graph holds the journal's text
-      const gone = deleteAccount(uid);
+      const gone = forgetEverything(user.id);
       if (gone.error) return json(400, gone);
-      // its pages offering its own sign-in go now, and what they were asked
-      // fails, rather than wait for each one's next ping (own-relay.mjs forget)
-      ownRelay.forget(uid);
-      forgetHours(uid);
       const secureNow = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https';
       res.setHeader('Set-Cookie', clearSessionCookie(secureNow));
       return json(200, { ok: true });
@@ -2892,6 +2903,7 @@ const server = http.createServer(async (req, res) => {
           // poster's choice. A day's free requests spent is said as that.
           const screen = async (img) => {
             let v = await moderateImage(judge, b.key, judge.defaultModel(), img);
+            if (!v.safe && v.status === 404 && judge.oldJudge) v = await moderateImage(judge, b.key, judge.oldJudge, img);   // a key that cannot use the new one yet: the one before it, while it lasts
             if (!v.safe && pid === 'openrouter' && upstreamWhy({ ok: false, status: v.status, detail: v.detail }) === 'credit') {
               const free = await freeJudgeModel();
               if (free) v = await moderateImage(judge, b.key, free, img);
@@ -3248,7 +3260,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && reqPath === '/api/hull') {
       const user = sessionUser(req);
       if (!user?.founder) return json(403, { error: 'the log is the keeper\'s' });
-      return json(200, { incidents: hull.incidents() });
+      return json(200, { incidents: hull.incidents(), copies: safekeep.state() });
     }
 
     // ===== TWENTY QUESTIONS, with a sealed answer (twenty.mjs) ==============
@@ -5695,19 +5707,19 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
     }
 
     if (req.method === 'POST' && req.url === '/api/voice/tts') {
-      const { text, voiceId, settings, provider: askedProvider, model: askedModel } = await readJsonBody(req);
+      const { text, voiceId, settings, provider: askedProvider, model: askedModel, tone } = await readJsonBody(req);
       const provider = providerOf(askedProvider || 'elevenlabs');
       if (!voiceKey) return json(400, { error: 'voice not configured' });
       if (typeof text !== 'string' || !text || typeof voiceId !== 'string' || !voiceId) return json(400, { error: 'text and voiceId required' });
       if (text.length > 2000) return json(400, { error: 'text too long' }); // replies are 1-3 sentences; a page that sends more is not one
       const model = modelOf(provider, askedModel);
-      const { url, init } = speechRequest({ provider, key: voiceKey, text, voiceId, model, settings: settings && typeof settings === 'object' ? settings : {} });
+      const { url, init } = speechRequest({ provider, key: voiceKey, text, voiceId, model, settings: settings && typeof settings === 'object' ? settings : {}, tone });
       let r;
       try { r = await fetch(url, { ...init, signal: AbortSignal.timeout(20000) }); } catch { r = null; }
       if (!r?.ok) {
         let said = '';
         if (r) said = await logUpstream(`voice/tts ${provider} ${model}`, r); else console.error(`[upstream] voice/tts ${provider} unreachable`);
-        // Why, in one of five words and a fixed sentence (voice-providers.mjs
+        // Why, in one of six words and a fixed sentence (voice-providers.mjs
         // refusalOf), so the page can say it; the service's own words stay in
         // the log above. `upstream` is its status code (0: no answer in time).
         const upstream = r?.status || 0;
@@ -6190,6 +6202,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   // host lost patience and killed it (every deploy, every Ctrl+C). Registered
   // last, this runs after every flush, and then the process goes.
   for (const sig of ['SIGINT', 'SIGTERM']) process.once(sig, () => setImmediate(() => process.exit(0)));
+  // a store that was put back as it was may hold someone who has closed their account since
+  if (safekeep.back.length) for (const [uid, g] of Object.entries(safekeep.gone())) { try { forgetEverything(uid, g.pids || []); } catch (e) { hull.note('store-put-back', 'someone who left could not be forgotten again: ' + e.message); } }
+  safekeep.begin();
   // not before the founder's account exists (auth.mjs, founderReady)
   founderReady.then(() => server.listen(PORT, () => {
     // Walk index.html's module graph now (about 0.1s, once), so the first

@@ -12,18 +12,17 @@ import { createTrees } from './trees.js';
 export const FAR_EARTH = 260000;
 const BEND = (1 / (2 * RE)) * 0.86;                    // the Earth's curve, less what the air bends the light round it
 const TILE = 240;                                      // m: every surface's side goes a whole number of times into it
-const PICTURE = '../space/maps/earth.jpg';
-let picture = null;
+const PICTURE = '../space/maps/earth.jpg', pictures = new Map();
 /** the picture of the Earth round a place, as numbers (lay.mjs tintAt) */
-export async function tintFor(lat, lon) {
-  picture ||= new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { picture = null; no(new Error('the picture of the Earth did not arrive')); }; i.src = new URL(PICTURE, import.meta.url).href; });
-  const img = await picture, per = img.naturalWidth / 360, half = 3.4, wide = Math.min(180, half / Math.max(0.03, Math.cos(lat * Math.PI / 180))), x0 = Math.floor((lon + 180 - wide) * per), w = Math.min(img.naturalWidth, Math.ceil(wide * 2 * per) + 2), y0 = Math.max(0, Math.floor((90 - lat - half) * per)), h = Math.min(img.naturalHeight - y0, Math.ceil(half * 2 * per) + 2);
+export async function tintFor(lat, lon, url = PICTURE, half = 3.4) {
+  let p = pictures.get(url); if (!p) pictures.set(url, p = new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { pictures.delete(url); no(new Error('the picture of the world did not arrive')); }; i.src = new URL(url, import.meta.url).href; }));
+  const img = await p, per = img.naturalWidth / 360, wide = Math.min(180, half / Math.max(0.03, Math.cos(lat * Math.PI / 180))), x0 = Math.floor((lon + 180 - wide) * per), w = Math.min(img.naturalWidth, Math.ceil(wide * 2 * per) + 2), y0 = Math.max(0, Math.floor((90 - lat - half) * per)), h = Math.min(img.naturalHeight - y0, Math.ceil(half * 2 * per) + 2);
   const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true });
   for (const o of [0, img.naturalWidth, -img.naturalWidth]) g.drawImage(img, -x0 + o, -y0);
   return { data: g.getImageData(0, 0, w, h).data, w, h, west: x0 / per - 180, north: 90 - y0 / per, perLon: per, perLat: per };
 }
 
-const SKY_VERT = 'varying vec3 vDir; void main() { vDir = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; }';
+export const SKY_VERT = 'varying vec3 vDir; void main() { vDir = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; }';
 const SKY_FRAG = `varying vec3 vDir; uniform vec3 uZenith, uHorizon, uSun, uSunCol; uniform float uStars, uThin, uDip;
 float h1(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 void main() {
@@ -36,7 +35,7 @@ void main() {
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
-const NOISE = `float eh(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+export const NOISE = `float eh(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float en(vec2 p) { vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f); return mix(mix(eh(i), eh(i + vec2(1, 0)), u.x), mix(eh(i + vec2(0, 1)), eh(i + vec2(1, 1)), u.x), u.y); }`;
 // the water's own waves, as a slope: a few trains of them crossing, the finer let go of as they pass under a pixel
 const WATER = `uniform float uTime; uniform vec3 uZenith, uHorizon, uSunCol, uSunDir; uniform float uDay;
