@@ -42,14 +42,14 @@ void main() {
 export const NOISE = `float eh(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float en(vec2 p) { vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f); return mix(mix(eh(i), eh(i + vec2(1, 0)), u.x), mix(eh(i + vec2(0, 1)), eh(i + vec2(1, 1)), u.x), u.y); }`;
 // the water's own waves, as a slope: a few trains of them crossing, the finer let go of as they pass under a pixel
-const WATER = `uniform float uTime; uniform vec3 uZenith, uHorizon, uSunCol, uSunDir; uniform float uDay;
+const WATER = `uniform float uTime; uniform vec3 uZenith, uHorizon, uSunCol, uSunDir; uniform float uDay, uSilt;          // BABYLON: uSilt, a river full of earth
 vec2 waves(vec2 p, float px) { vec2 s = vec2(0.0); float a = 0.55, w = 23.0; vec2 d = vec2(0.8, 0.6);
   for (int i = 0; i < 7; i++) { float k = 6.2832 / w, f = clamp(1.6 - px * 5.0 / w, 0.0, 1.0); float n = en(p / (w * 2.3) + float(i) * 7.7); if (f > 0.0) s += d * cos(dot(p, d) * k + n * 6.0 - uTime * sqrt(9.81 * k)) * 0.075 * f * (0.55 + 0.45 * n); w *= 0.57; d = mat2(-0.31, 0.951, -0.951, -0.31) * d; }
   return s; }
 vec3 waterCol(vec3 view, vec2 p, float px, float deep, vec3 floorCol, float calm) {
-  vec2 s = waves(p, px) * calm; vec3 n = normalize(vec3(-s.x, 1.0, -s.y)); float c = max(dot(n, view), 0.02), rough = clamp(px / 14.0, 0.0, 1.0), F = 0.02 + 0.98 * pow(1.0 - c, 5.0) * mix(1.0, 0.62, rough);
+  vec2 s = waves(p, px) * calm * (1.0 - 0.72 * uSilt); vec3 n = normalize(vec3(-s.x, 1.0, -s.y)); float c = max(dot(n, view), 0.02), rough = clamp(px / 14.0, 0.0, 1.0), F = 0.02 + 0.98 * pow(1.0 - c, 5.0) * mix(1.0, 0.62, rough) * (1.0 - 0.5 * uSilt);
   vec3 r = reflect(-view, n); r.y = abs(r.y); vec3 sky = mix(uHorizon, uZenith, pow(clamp(r.y + rough * 0.18, 0.0, 1.0), 0.55));
-  float path = deep * (1.0 + 0.6 / max(view.y, 0.25)); vec3 thro = exp(-path * vec3(0.32, 0.07, 0.045)), body = vec3(0.004, 0.030, 0.052);
+  float path = deep * (1.0 + 0.6 / max(view.y, 0.25)); vec3 thro = exp(-path * mix(vec3(0.32, 0.07, 0.045), vec3(1.5, 1.7, 2.3), uSilt)), body = mix(vec3(0.004, 0.030, 0.052), vec3(0.235, 0.195, 0.108) * (0.82 + 0.36 * en(p * vec2(0.021, 0.007))) * (0.12 + 0.88 * smoothstep(0.05, 0.7, uDay)), uSilt);
   vec3 col = (mix(body, floorCol, thro)) * uDay; float g = max(dot(r, uSunDir), 0.0);
   return mix(col, sky, F) + uSunCol * F * (pow(g, mix(900.0, 60.0, rough)) * mix(26.0, 1.6, rough)) * step(0.0, uSunDir.y);
 }`;
@@ -66,8 +66,8 @@ export function seaMaterial(uniforms, bend) { const m = new THREE.ShaderMaterial
       #include <fog_pars_fragment>
       ${NOISE} ${WATER}
       void main() { if (vDeep < (uCut > 0.5 ? 0.0 : -0.4)) discard; vec3 view = normalize(uEye - vW); float px = length(fwidth(vQ)), swell = 0.12 * sin(uTime * 0.7 + en(vQ / 40.0) * 9.0), deep = max(vDeep + swell, 0.0);
-        vec3 col = waterCol(view, vQ, px, deep + (uCut > 0.5 ? 3.0 : 0.0), vec3(0.30, 0.27, 0.20), 1.0); float path = deep * (1.0 + 0.6 / max(view.y, 0.25)), a = uCut > 0.5 ? 1.0 : clamp(1.0 - exp(-path * 0.55) + 0.02 + pow(1.0 - max(view.y, 0.0), 5.0), 0.0, 1.0) * smoothstep(-0.02, 0.05, vDeep + swell);
-        float f = smoothstep(0.5, 0.0, abs(deep - 0.16)) * smoothstep(0.42, 0.7, en(vQ * 1.7 + uTime * 0.25) * 0.6 + en(vQ * 6.0) * 0.4) * (1.0 - smoothstep(0.3, 2.0, px)); col = mix(col, vec3(0.85) * uDay, f * 0.8); a = max(a, f * 0.8);
+        vec3 col = waterCol(view, vQ, px, deep + (uCut > 0.5 ? 3.0 : 0.0), vec3(0.30, 0.27, 0.20), 1.0); float path = deep * (1.0 + 0.6 / max(view.y, 0.25)), a = uCut > 0.5 ? 1.0 : clamp(1.0 - exp(-path * (0.55 + 2.2 * uSilt)) + 0.02 + pow(1.0 - max(view.y, 0.0), 5.0), 0.0, 1.0) * smoothstep(-0.02, 0.05, vDeep + swell);
+        float f = smoothstep(0.5, 0.0, abs(deep - 0.16)) * (1.0 - uSilt) * smoothstep(0.42, 0.7, en(vQ * 1.7 + uTime * 0.25) * 0.6 + en(vQ * 6.0) * 0.4) * (1.0 - smoothstep(0.3, 2.0, px)); col = mix(col, vec3(0.85) * uDay, f * 0.8); a = max(a, f * 0.8);
         gl_FragColor = vec4(col, a);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -77,7 +77,7 @@ export function seaMaterial(uniforms, bend) { const m = new THREE.ShaderMaterial
 export function createLand({ renderer, lite = false, light = 'pale', ground, tint, place = 'earth' }) {
   const scene = new THREE.Scene(), geos = [], mats = [], time = { value: 0 }, drops = createDrops(DROPS), phone = !!globalThis.matchMedia?.('(pointer: coarse)')?.matches && Math.min(globalThis.screen?.width || 1e4, globalThis.screen?.height || 1e4) < 900; lite ||= phone;
   const U = { uTime: time, uZenith: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() }, uSun: { value: new THREE.Vector3() }, uSunCol: { value: new THREE.Color() }, ...cloudUniforms(), uStars: { value: 0 }, uThin: { value: 1 }, uDip: { value: 0 }, uPaint: { value: new THREE.Vector3(1, 1, 1) }, uDay: { value: 1 }, uEye: { value: new THREE.Vector3() },
-    uCol: { value: null }, uSurf: { value: null }, uMaps: { value: 0 }, uWarm: { value: ground.warm(0, 0) + 0.0062 * Math.max(0, ground.height(0, 0) - ground.lift) }, uLift: { value: ground.lift } };
+    uCol: { value: null }, uSurf: { value: null }, uMaps: { value: 0 }, uWarm: { value: ground.warm(0, 0) + 0.0062 * Math.max(0, ground.height(0, 0) - ground.lift) }, uLift: { value: ground.lift }, uSilt: { value: ground.town?.lift ? 1 : 0 } };
   U.uSunDir = U.uSun;
   const skyGeo = new THREE.IcosahedronGeometry(1, 5), skyMat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: SKY_VERT, fragmentShader: SKY_FRAG, side: THREE.BackSide, depthWrite: false, fog: false }); geos.push(skyGeo); mats.push(skyMat);
   const dome = new THREE.Mesh(skyGeo, skyMat); dome.frustumCulled = false; dome.renderOrder = -10; dome.scale.setScalar(1000); scene.add(dome);

@@ -5,7 +5,13 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **The front door asks for fewer files** (`src/main.js`, `test/delivery.test.mjs`). Each script the front page imports is one more
+- **2026-12-25** (latest) — **Babylon, as it may have stood in 974 BC** (`src/game/babylon/`, BABYLON.md). The third ancient city, on the real Earth where
+  it stood, on the Euphrates: plain mud brick inside double walls, eight gates, a tower of steps that can be climbed, some three thousand houses round their
+  courts, palms, canals, sheep, boats round as bowls. No blue gate, no bridge and no hanging gardens: those are centuries off. Three gods live in it, who are AI
+  and cannot be killed. Massartu is the night watch, a robe with tonight's true sky inside it, and draws the old star figures over the real stars. Libittu is the bricks: they stand
+  about as people, and all together lay themselves over the river for whoever waits at the water, or become a lion or a tower. Umamu is the animal nobody sees
+  come in; look away and it is another, somewhere else. They think with the visitor's own AI when spoken to. What is known and what is made up are told apart.
+- **2026-12-25** — **The front door asks for fewer files** (`src/main.js`, `test/delivery.test.mjs`). Each script the front page imports is one more
   request from every newcomer. The duet had brought a whole ancient city along with it: 24 files of 180. The names of the gods now stand by
   themselves ("Just ask", below), and the duet itself is fetched when somebody asks for it: 158 files, and an eighth less to download. In a rush of 200
   people on a test copy the wait did not measurably change; that is set by the server's work for each person, not by these. A test now holds the

@@ -3,37 +3,41 @@
 // where the ground says that there is a city; every hook of the city hangs on the land's own object, so nothing else need know.
 import { solveBoxes, inBox, rayBox } from '../solids.js';
 import { BODY } from '../world.js';
-import { inBoxed, inRock, into, near, partOf } from '../tyre/plan.js';
 
+// each city's own files. `world`: its walls and its parts, as numbers
+const FILES = {
+  tyre: { world: () => import('../tyre/plan.js'), stage: () => import('../tyre/stage.js'), gods: () => import('../tyre/gods.js'), talk: () => import('../tyre/talk.js'), sounds: () => import('../tyre/sounds.js'), wide: 1400 },
+  babylon: { world: async () => ({ ...await import('../babylon/plan.js'), ...await import('../babylon/town.js') }), stage: () => import('../babylon/stage.js'), gods: () => import('../babylon/gods.js'), talk: () => import('../babylon/talk.js'), sounds: () => import('../babylon/sounds.js'), wide: 2100 },          // BABYLON
+};
 // what somebody does with what is in their hand (../combat.js events)
-const LINES = { tyre: 'Tyre, 974 BC · an island in the sea · its gods are about, and one of them is a ship' };
+const LINES = { tyre: 'Tyre, 974 BC · an island in the sea · its gods are about, and one of them is a ship', babylon: 'Babylon, 974 BC · mud brick by the Euphrates, in lean years · its gods are about, and one of them is the bricks' };
 const HANDS = new Set(['cast', 'recall', 'whirl', 'dive', 'slam', 'guard', 'nock', 'loose', 'volley', 'toll', 'circle', 'lash', 'line', 'throw', 'flame', 'jet', 'bind', 'bind-miss']);
 const COME = 6500, GONE = 9000, WAIT = 2600, NIGHT = { dusk: 0.55, night: 1 };
 const own = (b) => (b.own ||= { x0: -b.hx, x1: b.hx, z0: -b.hz, z1: b.hz, y0: b.y0, y1: b.y1 }), out = (b, u, v) => { const c = Math.cos(b.yaw), s = Math.sin(b.yaw); return [b.x + u * c + v * s, b.z - u * s + v * c]; };
 
 /** E: a country lit (door.js), with a city in it → the same, its land and its world to be told of the city */
 export async function settled(E, { renderer, lite, page = null }) {
-  const T = E.ground.town; if (!T || E.settled) return E; E.settled = true;
+  const T = E.ground.town; if (!T || E.settled) return E; E.settled = true; const F = FILES[T.id], { inBoxed, inRock, into, near, partOf } = await F.world(), WIDE = F.wide;
   let stage = null, coming = null, land = null, gods = null, talk = null, heard = null, body = null, night = 0;
   const at = [T.x, T.z], leave = () => { talk?.dispose(); gods?.dispose(); stage?.dispose(); talk = gods = stage = heard = null; };
   const far = (p) => Math.hypot(p.x - T.x, p.z - T.z);
   // the picture: begun when somebody is near enough to make it out, let go when they are far away again
   function come(L, o) {
     if (stage || coming) return coming; const mine = L;
-    return coming = (async () => { try { const { createStage } = await import('../tyre/stage.js'); const s = await createStage({ scene: mine.scene, renderer: o.renderer, at: [T.x, T.z], lite: o.lite, alive: () => land === mine }); if (!s) return; if (land !== mine) { s.dispose(); return; } stage = s;
-      const { createGods } = await import('../tyre/gods.js'); if (land !== mine || stage !== s) return; gods = createGods({ root: s.root, S: s.S, lite: o.lite, at }); if (!page) return;
-      const [K, W, H] = await Promise.all([import('../city/speak.js'), import('../tyre/talk.js'), import('../tyre/sounds.js')]); if (land !== mine || stage !== s) return; talk = K.createTalk({ ...page, gods, light: () => mine.light, city: W.talkOf({ gods, at }) }); heard = H.createVoices(page.play, at, s.gulls.homes); } catch (e) { console.error('[tyre] the city could not be drawn', e); await new Promise((r) => setTimeout(r, 8000)); } finally { coming = null; } })();
+    return coming = (async () => { try { const { createStage } = await F.stage(); const s = await createStage({ scene: mine.scene, renderer: o.renderer, at: [T.x, T.z], lite: o.lite, alive: () => land === mine }); if (!s) return; if (land !== mine) { s.dispose(); return; } stage = s;
+      const { createGods } = await F.gods(); if (land !== mine || stage !== s) return; gods = createGods({ root: s.root, S: s.S, lite: o.lite, at }); if (!page) return;
+      const [K, W, H] = await Promise.all([import('../city/speak.js'), F.talk(), F.sounds()]); if (land !== mine || stage !== s) return; const city = W.talkOf({ gods, at }); talk = K.createTalk({ ...page, gods, light: () => mine.light, city, ...(city.sky ? { sky: city.sky } : {}) }); heard = H.createVoices(page.play, at, s.gulls?.homes || [], s); } catch (e) { console.error(`[${T.id}] the city could not be drawn`, e); await new Promise((r) => setTimeout(r, 8000)); } finally { coming = null; } })();
   }
   function decorate(L, o) {
     leave(); land = L; const { update, dispose, live } = L;
-    L.city = { id: T.id, name: T.name, x: T.x, z: T.z, get stage() { return stage; }, get gods() { return gods; }, line: LINES[T.id], near: (p) => far({ x: p[0], z: p[2] }) < 1200 };
+    L.city = { id: T.id, name: T.name, x: T.x, z: T.z, get stage() { return stage; }, get gods() { return gods; }, line: LINES[T.id], near: (p) => far({ x: p[0], z: p[2] }) < WIDE - 200 };
     // its gods, as ../city/stage.js gives Karnak's to the game: lived, struck, spoken to, told of
     L.live = (dt, t, b, w) => { live(dt, t, b, w); body = b; if (!gods) return; const e = gods.update(dt, t, b, night); talk?.step(dt, e, page.can?.() ?? true); heard?.step(dt, e, gods, b, page.yaw?.() ?? 0, night); };
     Object.defineProperty(L, 'gods', { get: () => gods, configurable: true }); Object.defineProperty(L, 'talk', { get: () => talk, configurable: true });
-    L.onward = () => (gods?.O?.bound() ? 'road' : null); L.heads = 'karnak';          // ROAD: Oni, for Egypt
+    L.onward = () => (gods?.O?.bound() ? 'road' : null); if (T.id === 'tyre') L.heads = 'karnak';          // ROAD: Oni, for Egypt
     L.speak = () => !!talk?.open(); L.talking = () => !!talk?.on(); L.busy = () => !!talk?.busy(); L.fought = (c, evs, b, aim) => { if (talk && evs.some((e) => HANDS.has(e.type))) talk.hands(); gods?.fought(c, evs, b, aim); };
-    L.tell = (p) => (gods && far({ x: p[0], z: p[2] }) < 1500 ? { town: T.id, at: partOf(p[0] - T.x, p[1], p[2] - T.z), gods: gods.places() } : null);
-    L.update = (t, camera) => { update(t, camera); const d = far(camera.position); if (!stage && !coming && d < COME) come(L, o); else if (stage && d > GONE) leave(); night = NIGHT[L.light] || 0; stage?.update(t, camera, night); };
+    L.tell = (p) => (gods && far({ x: p[0], z: p[2] }) < WIDE + 100 ? { town: T.id, at: partOf(p[0] - T.x, p[1], p[2] - T.z), gods: gods.places() } : null);
+    L.update = (t, camera) => { update(t, camera); const d = far(camera.position); if (!stage && !coming && d < COME) come(L, o); else if (stage && d > GONE) leave(); night = NIGHT[L.light] || 0; stage?.update(t, camera, night); gods?.see?.(camera); };
     L.dispose = () => { if (land === L) { leave(); land = null; } dispose(); };
     return L;
   }
@@ -46,13 +50,13 @@ export async function settled(E, { renderer, lite, page = null }) {
     const top = (s) => { const x = s.p[0] - T.x, z = s.p[2] - T.z; let floor = -Infinity, ceiling = Infinity; for (let pass = 0; pass < 2; pass++) { let moved = false; for (const b of near(s.p[0] - T.x, s.p[2] - T.z)) { const [u, v] = into(b, s.p[0] - T.x, s.p[2] - T.z); if (Math.abs(u) > b.hx + 0.5 || Math.abs(v) > b.hz + 0.5) continue; const r = solveBoxes([own(b)], u, v, s.p[1], (s.was || s.p)[1], BODY.rad, BODY.tall, 0.35); if (r.hit) { const q = out(b, r.lx, r.lz); s.p[0] = q[0] + T.x; s.p[2] = q[1] + T.z; moved = true; } if (!pass || moved) { floor = Math.max(floor, r.floor); ceiling = Math.min(ceiling, r.ceiling); } } if (!moved) break; } void x; void z; return { floor, ceiling }; };
     return Object.assign(w, {
       solve(s) {
-        let f = solve(s); if (far({ x: s.p[0], z: s.p[2] }) > 1400) return f;
+        let f = solve(s); if (far({ x: s.p[0], z: s.p[2] }) > WIDE) return f;
         const r = top(s); if (r.floor > f) { f = r.floor; s.swim = false; s.depth = 0; s.on = null; }
         const on = w.raft?.(s.p[0] - T.x, s.p[1], s.p[2] - T.z, s); if (on?.out) { s.p[0] = on.out[0] + T.x; s.p[2] = on.out[1] + T.z; } if (on && on.floor > f) { f = on.floor; s.swim = false; s.depth = 0; s.on = null; }
         if (s.p[1] + BODY.tall > r.ceiling) { s.p[1] = Math.max(f, r.ceiling - BODY.tall); if (s.v?.[1] > 0) s.v[1] = 0; s.rising = false; } return f;
       },
       eye(from, to, seated) {
-        let t = eye(from, to, seated); if (far({ x: from[0], z: from[2] }) > 1400) return t; const dx = to[0] - from[0], dy = to[1] - from[1], dz = to[2] - from[2], len = Math.hypot(dx, dy, dz) || 1, n = Math.min(12, Math.ceil(len / 6)), seen = new Set();
+        let t = eye(from, to, seated); if (far({ x: from[0], z: from[2] }) > WIDE) return t; const dx = to[0] - from[0], dy = to[1] - from[1], dz = to[2] - from[2], len = Math.hypot(dx, dy, dz) || 1, n = Math.min(12, Math.ceil(len / 6)), seen = new Set();
         for (let i = 0; i <= n; i++) for (const b of near(from[0] + dx * i / n - T.x, from[2] + dz * i / n - T.z)) { if (seen.has(b)) continue; seen.add(b); const a = into(b, from[0] - T.x, from[2] - T.z), c = into(b, to[0] - T.x, to[2] - T.z), B = own(b); if (inBox(B, a[0], from[1], a[1])) continue; const h = rayBox(B, [a[0], from[1], a[1]], [c[0] - a[0], dy, c[1] - a[1]]); if (h < t) t = Math.max(0, h - 0.12 / len); }
         return t;
       },
