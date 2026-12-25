@@ -2623,6 +2623,23 @@ a known planet. `where to` lists the nearest and finds the rest by name, and a s
 - **Not yet**: nobody can name these worlds (a name is words a stranger reads). No weather, rivers or clouds are on them; the
   lava does not burn.
 
+### The moment of first light (25 December 2026, `src/game/stars/dawn.mjs`)
+
+Coming to a star before anybody else used to end like any other arrival, with a line of words. Now it is a moment of its own.
+
+- **The dark.** The ship comes to rest in the shadow of the first world, which is a black round in the stars. The one line said is that
+  nobody has ever been here.
+- **The light goes from world to world**, the near ones first, in their true order and each where it truly stands. Each comes up as a point,
+  brighter for a moment, with its name and one soft note: the slower its year, the deeper. The line at the top counts them.
+- **The star rises.** When the light has come as far as the first world, the ship is carried round it from its night to its day.
+- **The hands win.** A push of the stick takes the ship at any time; what is still dark is then lit at once.
+- It takes about half a minute and happens once for each star. Whoever comes later sees it in its light, and is told the day it was lit.
+- **What is chosen, not true:** the pace (light would need minutes to the near worlds and hours to the far ones), and that worlds are dark
+  under a shining star. The star itself is never put out.
+- The server still keeps the day and never the person. Which stars a browser was the first to light is kept in that browser only
+  (`y3k.lit`), and the list says "lit by you". Their AI is told, for a quarter of an hour, that the two of them are the first.
+- It is all numbers the picture is drawn by: no new art, no new picture passes, sixty frames a second on the laptop it was made on.
+
 ### The great sights (25 December 2026, `src/game/sights/`)
 
 Five real places between the stars, in the ship's list: the nearest black hole known (Gaia BH1), the one at the middle of the Galaxy
