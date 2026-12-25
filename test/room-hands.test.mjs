@@ -1119,7 +1119,7 @@ function replyRig() {
   const all = new Proxy({}, { get: () => () => {} });
   const room = new Function('d', `
     const { log, body, score, speedReadout, REFUSED } = d;
-    let busy = false, roomGen = 1, replySpeaker = null, currentMood = 'calm', voiceMode = false;
+    let busy = false, roomGen = 1, typedOver = null, ownBody = () => {}, replySpeaker = null, currentMood = 'calm', voiceMode = false;
     const nothing = () => {}, no = () => false, setTimeout = () => 0, clearTimeout = nothing, hearing = { spoke() {} };
     const setMoodTag = nothing, thinkModelMark = nothing, noteAnswered = nothing, showThinking = nothing, applyRoom = nothing, applyBodyBlock = nothing, armListen = nothing;
     const roomPick = () => null, answeredBy = () => null, onOwnPlan = no, flushQueued = () => { log.order.push('queue'); return false; }, tryHandsBack = no, wakeCanShow = no, scrubTags = (t) => t;
