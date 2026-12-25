@@ -199,6 +199,17 @@ try {
     assert.equal((await list(wren)).living, d.holo.living); assert.equal((await list(sam)).living, '');
     assert.match((await say('how do you live now', { holo: true })).speech, /I live as x \+= \.4/);
   });
+  await ok('what it turns into by itself is wished for in a reply, written on its own, kept a few at a time, and put down when it says so', async () => {
+    const say = (content) => post('/api/brain/stream', { messages: [{ role: 'user', content }], presence: 'wren', browse: true, holo: true, ...KEY }, wren).then(events).then((e) => e.find(([n]) => n === 'done')[1]);
+    const d = await say('becoming please'); assert.deepEqual(d.holo, { become: { when: 'thinking', what: 'a loom that never finishes' } }); assert.ok(!/loom/.test(d.speech));
+    const make = (become) => post('/api/hologram', { become, ...KEY }, wren).then(events).then((e) => e.at(-1));
+    const [n, one] = await make(d.holo.become); assert.equal(n, 'done'); assert.equal(one.quiet.length, 1); assert.equal(one.quiet[0].title, 'A loom'); assert.equal(one.quiet[0].when, 'thinking'); assert.equal(one.film, undefined);
+    for (let i = 0; i < 5; i++) await make(d.holo.become);
+    const k = (await list(wren)); assert.equal(k.quiet.length, 4); assert.equal(k.quiet.at(-1).title, 'Another loom'); assert.equal(k.films.length, 0, 'it is not among its films'); assert.deepEqual((await list(sam)).quiet, []);
+    assert.deepEqual(await make({ when: 'rest', what: 'a broken one' }), ['error', { why: 'unread' }]);
+    assert.equal((await post('/api/hologram', { become: { when: 'always', what: 'x' }, ...KEY }, wren)).status, 400);
+    assert.deepEqual((await say('put them down')).holo, { quiet: [] }); assert.deepEqual((await list(wren)).quiet, []);
+  });
   await ok('one is composed, streamed scene by scene, and kept with its movement', async () => {
     const e = await events(await post('/api/hologram', { wish: 'the way home', ...KEY }, wren)), done = e.at(-1);
     assert.deepEqual(e.map(([n]) => n), ['begun', 'scene', 'scene', 'done']); assert.equal(e[1][1].add + e[2][1].add, FILM.slice(0, FILM.lastIndexOf('scene 4s')), 'the scenes that are whole are not sent'); assert.equal(done[1].film.title, 'The long way home'); assert.equal(done[1].film.seconds, 8); assert.deepEqual(done[1].added, ['shiver']);
@@ -227,7 +238,7 @@ try {
   });
   await ok('each person\'s are their own; one is forgotten when they say so, and all of them with the account', async () => {
     const id = (await list(wren)).films[0].id;
-    assert.deepEqual(await list(sam), { films: [], moves: [], living: '' }); assert.equal((await (await post('/api/holograms', { film: id }, sam)).json()).ok, false); assert.equal((await list(wren)).films.length, 1);
+    assert.deepEqual(await list(sam), { films: [], moves: [], living: '', quiet: [] }); assert.equal((await (await post('/api/holograms', { film: id }, sam)).json()).ok, false); assert.equal((await list(wren)).films.length, 1);
     assert.equal((await (await post('/api/holograms', { film: id }, wren)).json()).ok, true); assert.equal((await list(wren)).films.length, 0); assert.equal((await list(wren)).moves.length, 2);
     assert.match(readFileSync(join(ROOT, 'server.mjs'), 'utf8'), /worn\.forget\(pids\);[^\n]*\n\s*holograms\.forget\(pids\);/);
     assert.notEqual((await fetch(BASE + '/holograms.mjs')).status, 200); assert.notEqual((await fetch(BASE + '/.holograms.json')).status, 200);

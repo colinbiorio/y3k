@@ -156,7 +156,11 @@ it and it is easy to over-credit a system you already built.
   is how the body moves from then on, every frame, until the next one. The same
   arithmetic, and it can feel who is there: `voice`, `them`, `thinking`,
   `quiet`, `near nx ny`. `when CONDITION: MOVEMENT` and `every 40s: MOVEMENT`
-  do a movement by themselves.
+  do a movement by themselves. Since 2026-12-25 also `mood` (0 to 1), `hour` (0 to 24),
+  `back` (1 as they return) and `luck`, one number for the whole body.
+- **Becoming** (since 2026-12-25, `src/quiet-life.mjs`): `<<becoming: rest, WHAT>>`,
+  or `thinking`, or `return`: a small piece with no words that the body turns into
+  by itself. `<<becoming: rest, nothing>>` puts down the ones it has.
 - **Surface knobs**: count, grain, mesh, glow, turn, trail.
 - **The pinch**: two slots, an anchor direction plus a displacement plus a
   reach, von Mises falloff (`PINCH_REACH = 9`), in the body's LOCAL space so the
