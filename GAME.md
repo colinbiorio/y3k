@@ -2566,6 +2566,14 @@ is likely, and what is ours to invent are kept apart in [`src/game/city/CITY.md`
   five seconds, and the rest comes while one looks.
 - **Not yet**: no boats go by, no animals but the gods, and nobody else is seen there. A real phone has not been tried.
 
+### The sea road, 974 BC (25 December 2026, `src/game/road/`)
+
+From Tyre to Karnak and back aboard Oni, the ship with a horse's head. In Tyre: stand still on her deck looking south, or ask her to take you to
+Egypt. At Karnak: she lies at the foot of the landing's stair for whoever came with her; stand still on her deck. `plan.js` is the way as numbers (the
+spline, the banks, what stands there, the hours), `sky.js` the sky whose days pass and the water, `land.js` the ground, `things.js` what stands on it,
+`stage.js` all of it under way, `moored.js` the ship at Karnak, `came.js` the one thing kept (how far, and from where), on the device. It is a place of the
+game like the others (`road`), entered only by sailing; view.js's lines are marked `// ROAD`. What is known and what was guessed: `src/game/road/ROAD.md`.
+
 ### Tyre, 974 BC (25 December 2026, `src/game/tyre/`, `src/game/earth/cities.mjs`)
 
 A second ancient city, and the first that stands on the game's own Earth: an island off the coast of Lebanon with two harbours, 950 houses, a
