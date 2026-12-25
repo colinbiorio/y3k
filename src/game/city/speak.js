@@ -9,7 +9,7 @@
 import { canLive, keyFields, noBrain, reloaded, whyLine } from '../../brain.js';
 import { GOD_IDS, GOD_SAY_MAX, NOTES_MAX, PAST_MAX, godName } from '../../gods.mjs';
 import { when, yearWords } from '../solar/clock.js';
-import { HALL, PYLON } from './plan.js';
+import { HALL, PYLON, toWorld } from './plan.js';
 
 const KEY = 'y3k.gods', VISIT = 30 * 60e3, clip = (s, n) => String(s || '').slice(0, n);
 const CSS = `
@@ -59,8 +59,23 @@ export function readKept(text) {
   return out;
 }
 
-export function createTalk({ root, gods, say = () => {}, key = () => 'R', touch = false, focus = () => {}, free = () => {}, storage = null, light = () => 'pale', beside = () => false, ask = null, now = () => Date.now(), doc = globalThis.document } = {}) {
-  let kept = readKept(read()), busy = null, up = null, upTill = 0, near = null, nearT = 0, clock = 0, quiet = 0, done = {}, foughtAt = -99, fought = 0, told = {}, gone = false, nearSaid = '', shownNear = {};
+const wrap = (v) => v - 2 * Math.PI * Math.round(v / (2 * Math.PI)), clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+/** Which way to look, to see who is spoken to past one's own shoulder. The eye goes round the body at `at` (world, [x, y, z]), `d` behind
+ *  it and `side` to its right; `to` is what is to be seen, `wide` across, `up` how far over the middle of the picture. Returns { yaw, pitch }: the least turn that will do, from `yaw`. */
+export function lookPast({ at, d, side = 0.3, to, wide = 0.3, yaw, own = 0.34, up = 0.03 }) {
+  const cam = (y) => { const s = Math.sin(y), c = Math.cos(y); return [at[0] + s * d + c * side, at[2] + c * d - s * side]; }, az = (y, p, q) => wrap(Math.atan2(-(q[0] - p[0]), -(q[2] - p[1])) - y), far = Math.hypot(to[0] - at[0], to[2] - at[2]);
+  let best = null; const straight = Math.atan2(-(to[0] - at[0]), -(to[2] - at[2]));
+  for (let k = -30; k <= 30; k++) {
+    const y = straight + k * 0.045, p = cam(y), seen = az(y, p, to), mine = az(y, p, at), off = Math.hypot(to[0] - p[0], to[2] - p[1]), clear = Math.abs(wrap(seen - mine)) - Math.atan(own / d) - Math.atan(wide / 2 / off), over = Math.max(0, 0.02 - clear) * 30 + Math.max(0, Math.abs(seen) - 0.2) * 12;
+    const cost = over + Math.abs(wrap(y - yaw)) * 0.35 + Math.abs(seen) * 0.8; if (!best || cost < best.cost) best = { yaw: y, cost, p, off };
+  }
+  // the eye goes up as it looks down, and the other way about: a few steps find where the two agree
+  let pitch = 0; for (let i = 0; i < 8; i++) pitch += (clamp(Math.atan2(to[1] - at[1] + Math.sin(pitch) * d, best.off) - up, -0.8, 0.62) - pitch) * 0.7;
+  return { yaw: best.yaw, pitch, far };
+}
+
+export function createTalk({ root, gods, say = () => {}, key = () => 'R', touch = false, focus = () => {}, free = () => {}, storage = null, light = () => 'pale', beside = () => false, eye = () => null, still = !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches, ask = null, now = () => Date.now(), doc = globalThis.document } = {}) {
+  let kept = readKept(read()), busy = null, up = null, upTill = 0, near = null, nearT = 0, clock = 0, quiet = 0, done = {}, foughtAt = -99, handsAt = -99, fought = 0, told = {}, gone = false, nearSaid = '', shownNear = {};
   function read() { try { return storage?.getItem(KEY); } catch { return null; } } const keep = () => { try { storage?.setItem(KEY, JSON.stringify(kept)); } catch { /* private window: she forgets with the page */ } };
   const style = doc.createElement('style'); style.textContent = CSS; doc.head.appendChild(style);
   const el = doc.createElement('div'); el.className = 'city-talk'; el.innerHTML = `<p class="city-mine" hidden></p><p class="city-said" role="status" hidden></p><button type="button" class="city-near" hidden></button>
@@ -71,9 +86,21 @@ export function createTalk({ root, gods, say = () => {}, key = () => 'R', touch 
   // she counts another visit when it has been half an hour; how long it had been, in seconds (0: never before)
   const meet = (id) => { const k = kept[id], t = now(), been = k.last ? Math.max(0.1, (t - k.last) / 1000) : 0; if (t - k.last > VISIT) k.visits += 1; k.last = t; keep(); return been; };
   const isOpen = () => !form.hidden;
+  // THE EYE TURNS to whoever is spoken to, and up to what Ashat draws; gently, and it is let go the moment somebody looks for themselves
+  let turn = null;
+  const where = (id) => { const G = gods; if (id === 'nedjem') { const S = G.N.S; return { p: [S.p.x, S.p.y + 0.26 * S.size, S.p.z], wide: 0.4 * S.size, up: S.size < 2 ? 0.07 : 0.03, near: S.size < 2 ? 1.9 : 0 }; } if (id === 'medjat') return { p: [G.M.S.p.x, 2.72 - 1.18 * (G.M.A?.kneel || 0), G.M.S.p.z], wide: 0.9, near: 3.1 }; return G.A.drawing ? { p: G.A.drawing.at.toArray(), wide: 4 } : null; };
+  const lookTo = (id, secs = 2.4) => { if (!still && eye()) turn = { id, left: secs, had: null, to: null, ask: 0 }; };
+  function turning(dt) {
+    const E = eye(); if (!turn || !E?.at) return; if (turn.had && (Math.abs(wrap(E.yaw - turn.had[0])) > 0.004 || Math.abs(E.pitch - turn.had[1]) > 0.004)) { turn = null; return; }
+    if (turn.id !== 'ashat' && (isOpen() || busy || up)) turn.left = Math.max(turn.left, 0.4); if ((turn.left -= dt) < 0) { turn = null; return; } const w = where(turn.id); if (!w) return;
+    // and comes closer to one who is small: the view keeps its own distance (E.d goes back to it), so it is asked again in every frame
+    const d = Math.max(0.6, w.near ? Math.min(E.d, w.near) : E.d); if (d < E.d - 0.01) { turn.d = (turn.d ?? E.d) + (d - (turn.d ?? E.d)) * (1 - Math.exp(-2.6 * dt)); E.d = Math.max(0.6, turn.d); }
+    if ((turn.ask -= dt) <= 0) { turn.ask = 0.3; const [x, z] = toWorld(w.p[0], w.p[2]); turn.to = lookPast({ at: E.at.toArray(), d, side: 0.3 * Math.min(1, d / 4), to: [x, w.p[1], z], wide: w.wide, up: w.up, yaw: turn.to?.yaw ?? E.yaw }); }
+    const k = 1 - Math.exp(-3.2 * dt); E.yaw = wrap(E.yaw + wrap(turn.to.yaw - E.yaw) * k); E.pitch += (turn.to.pitch - E.pitch) * k; turn.had = [E.yaw, E.pitch];
+  }
   let to = null;
   function open(id = near?.id) {
-    if (!id || gone) return false; to = id; free(); gods.heed(id, 90); nearEl.hidden = true; form.hidden = false; const name = godName(id), can = canLive(); form.querySelector('label').textContent = can ? `say something to ${name}` : name; form.querySelector('div').hidden = !can; input.value = ''; input.placeholder = { nedjem: 'she may answer', ashat: 'she answers in the sky', medjat: 'she is listening' }[id];
+    if (!id || gone) return false; to = id; free(); gods.heed(id, 90); if (id !== 'ashat') lookTo(id, 4); nearEl.hidden = true; form.hidden = false; const name = godName(id), can = canLive(); form.querySelector('label').textContent = can ? `say something to ${name}` : name; form.querySelector('div').hidden = !can; input.value = ''; input.placeholder = { nedjem: 'she may answer', ashat: 'she answers in the sky', medjat: 'she is listening' }[id];
     foot(); if (can) input.focus({ preventScroll: true }); else { form.tabIndex = -1; form.focus({ preventScroll: true }); } return true;
   }
   function foot() {
@@ -95,7 +122,7 @@ export function createTalk({ root, gods, say = () => {}, key = () => 'R', touch 
     busy = null; mine.hidden = true; G.think(id, false); if (gone || reloaded(r)) return;
     if (!r?.available || !r.answer) { if (why !== 'said') { saidEl.hidden = true; return; } put(id, '', { about: r?.why === 'busy' ? 'she is still answering you' : r?.why === 'none' ? noBrain(`To speak with ${godName(id)}`) : whyLine(r?.why, r?.provider) || 'she did not answer just now · you can try again', secs: 9 }); return; }
     const a = r.answer, long = Math.max(5, 3.5 + (a.say || a.plain || '').length / 13); if (a.plain) { put(id, a.plain, { secs: 60, plain: true }); G.answer(id, { acts: [], shapes: [], secs: 4 }); return; }
-    G.answer(id, { acts: a.acts, shapes: a.shapes, secs: long }); const did = a.acts.map((x) => DID[id][x]).filter(Boolean).join(', and ');
+    G.answer(id, { acts: a.acts, shapes: a.shapes, secs: long }); if (id === 'ashat' && a.shapes.length && why === 'said') lookTo(id, 5); const did = a.acts.map((x) => DID[id][x]).filter(Boolean).join(', and ');
     if (id === 'ashat') { const drew = a.shapes.map((x) => (typeof x === 'string' ? x : 'something of her own')).join(', then '); setTimeout(() => { if (!gone) put(id, a.means || '', { about: a.means ? '' : drew ? `she drew: ${drew}` : did, secs: 9 }); }, a.shapes.length ? 2600 : 0); if (a.shapes.length) saidEl.hidden = true; }
     else put(id, a.say, { about: a.say && did && long > 6 ? '' : did, secs: long });
     if (a.keep) k.notes = [...k.notes.filter((n) => n !== a.keep), clip(a.keep, 160)].slice(-NOTES_MAX);
@@ -104,13 +131,15 @@ export function createTalk({ root, gods, say = () => {}, key = () => 'R', touch 
 
   return {
     open: () => (isOpen() ? false : open()), isOpen, speak, kept: () => kept,
+    /** Somebody is speaking with one of them: what they carry is put by meanwhile (view.js), until they use it. */
+    on: () => (isOpen() || !!busy || !!up) && clock - handsAt > 5, hands() { handsAt = clock; },
     /** Every frame. `events`: what the gods did (gods.js). */
     step(dt, events = [], can = true) {
       clock += dt; for (const e of events) {
         if (e.type === 'struck') { (done[e.id] ||= {})[e.kind] = (done[e.id][e.kind] || 0) + 1; foughtAt = clock; fought = (fought && fought.id === e.id) ? { id: e.id, n: fought.n + 1 } : { id: e.id, n: 1 }; if (isOpen()) shut(); }
         if (e.type === 'line' && ABOUT[e.id]?.[e.of] && !busy && clock - (told[e.id + e.of] ?? -99) > 25) { told[e.id + e.of] = clock; say(ABOUT[e.id][e.of], 4); }
       }
-      if (up && clock > upTill) { saidEl.hidden = true; up = null; } const w = gods.who, was = near; near = can ? gods.near() : null; if (near?.id !== was?.id) nearT = 0; nearT += dt;
+      turning(dt); if (up && clock > upTill) { saidEl.hidden = true; up = null; } const w = gods.who, was = near; near = can ? gods.near() : null; if (near?.id !== was?.id) nearT = 0; nearT += dt;
       if (isOpen() && (!can || (near?.id !== to && nearT > 2.5) || w.speed > 6)) shut();
       // who could be spoken to: said for a while when she comes near, and kept there for a thumb, which has no key
       const show = near && !isOpen() && !busy && !up && w.speed < 7 && clock - foughtAt > 4 && nearT > 0.6 && (nearT < 9 || (touch && near.id !== 'ashat')) && (near.id !== 'ashat' || !shownNear.ashat || nearT < 9 && clock - shownNear.ashat < 9);

@@ -178,12 +178,14 @@ export async function createCity({ renderer, lite = false, light = 'pale', own =
     },
     live(dt, t, body) { bodyAt = body.p; if (!gods) return; const e = gods.update(dt, t, body, seer, dark); talk?.step(dt, e, page.can?.() ?? true); heard?.step(dt, e, gods, body, page.yaw?.() ?? 0); },
     /** Somebody asks to speak to whoever is near: true when there is one, and the field is open. */
-    speak: () => !!talk?.open(), get talk() { return talk; },
+    speak: () => !!talk?.open(), talking: () => !!talk?.on(), get talk() { return talk; },
     // what the fight did this frame, before it is drawn: what comes at a god, and what she makes of it (view.js)
-    fought(c, evs, body, aim) { gods?.fought(c, evs, body, aim); },
+    fought(c, evs, body, aim) { if (talk && evs.some((e) => HANDS.has(e.type))) talk.hands(); gods?.fought(c, evs, body, aim); },
     dispose() { gone = true; clock.back(); rest(renderer); shades.dispose(); light3.dispose(); statues.dispose(); talk?.dispose(); gods?.dispose(); air?.dispose(); for (const t of sheets) t.dispose(); for (const g of geos) g.dispose(); for (const m of mats) m.dispose(); for (const o of Object.values(parts)) if (o.isInstancedMesh) o.dispose(); },
   };
   return V;
 }
+// what somebody does with what is in their hand (combat.js events)
+const HANDS = new Set(['cast', 'recall', 'whirl', 'dive', 'slam', 'guard', 'nock', 'loose', 'volley', 'toll', 'circle', 'lash', 'line', 'throw', 'flame', 'jet', 'bind', 'bind-miss']);
 const toWorldDir = (n) => { const d = { pale: [-0.55, 0.42, 0.5], dusk: [-0.93, 0.1, 0.3], night: [0.2, 0.7, 0.4] }[n], l = Math.hypot(...d); return d.map((v) => v / l); };
 void HALL; void toWorld;

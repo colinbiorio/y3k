@@ -543,7 +543,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
   // EARTH: `at` { lat, lon, yaw } is anywhere on the Earth ('earth'; without it, where they last were there), and { ready } one lit already;
   // with { kind, thr, high } the body comes to it aboard
   // CITY: on foot, off the landing; or aboard, over the river with the temple ahead. And what its gods are spoken to and heard with (city/speak.js)
-  const cityPage = () => ({ root, storage, touch, say, focus: focusCanvas, free: () => { wire?.release(); input.clear(); }, key: () => actKey('board'), beside: () => !!K?.beside?.p, can: () => !K.aboard && !K.body.light && !chooser?.isOpen() && !menu?.isOpen(), play: (...a) => sound.play(...a), yaw: () => K.eye.yaw + Math.PI });
+  const cityPage = () => ({ root, storage, touch, say, focus: focusCanvas, free: () => { wire?.release(); input.clear(); }, key: () => actKey('board'), beside: () => !!K?.beside?.p, can: () => !K.aboard && !K.body.light && !chooser?.isOpen() && !menu?.isOpen(), play: (...a) => sound.play(...a), eye: () => K?.eye, yaw: () => K.eye.yaw + Math.PI });
   function cityIn(to, at, tell) {
     if (at?.kind) { const sh = placeShip(K.body, floorAt, at.kind), f = [Math.sin(to.yaw), Math.cos(to.yaw)]; K.world.ships = [sh]; sh.p = [...to.over]; sh.yaw = to.yaw; sh.thr = clamp(at.thr || 3, 1, 6); sh.v = [f[0] * 60, -8, f[1] * 60]; sh.gear = 0; sh.light = null; K.aboard = sh; board(sh, K.body); K.eye.yaw = to.yaw + Math.PI; K.eye.pitch = -0.2; }
     if (tell) say(cityLine(), 8);
@@ -1298,7 +1298,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
       body.grip = [GRIP.p.x, GRIP.p.y, GRIP.p.z];
     } else body.grip = null;
     K.fight.update(K.combat, paused ? 0 : dt, camera, body, fist);
-    { const off = K.place === 'town' || inSeat(); if (K.fight.off !== off) { K.fight.off = off; K.fight.away(off); } }          // SEAT: what is in hand is put by at the controls
+    { const off = K.place === 'town' || inSeat() || !!V.talking?.(); if (K.fight.off !== off) { K.fight.off = off; K.fight.away(off); } }          // SEAT: what is in hand is put by at the controls; CITY: and while one of its gods is spoken with
     if (body.light || K.lightArt) {
       if (K.lightArt?.scene !== V.scene) { K.lightArt?.dispose(); K.lightArt = createLightArt(V.scene, { lite: K.lite }); }
       const sh = K.aboard, len = sh ? SHIP_KIND[sh.kind].length : 0;                 // about a ship, the light is the ship's size

@@ -106,9 +106,15 @@ export async function createGods({ root, lite = false, sheets = null, lamp = nul
   // ======================================================================== ASHAT
   const s = { t: 16, hits: 0, calm: 99, round: 0, roundK: 0, last: '', to: V(-60, 14, 0), queue: [], heed: 0 };
   A.S.wall = skyWall; A.set(V(-104, 15, -6));
-  // up before the eye, in the open air: where a picture can be drawn for whoever looks
-  function canvas() { const f = tmp.copy(eye.d).setY(0); if (f.lengthSq() < 1e-4) f.set(1, 0, 0); f.normalize(); const at = V(who.p.x + f.x * 25, Math.max(who.p.y, 0) + 12.5, who.p.z + f.z * 25), over = at.x > SKY.a1 - 4; at.x = clamp(at.x, SKY.a0, SKY.a1 - 4); at.z = clamp(at.z, -SKY.c, SKY.c); if (over) at.y = clamp(who.p.y + (at.x - who.p.x) * 0.42 + 9, 11, 19); const g = tmp.set(at.x - eye.p.x, 0, at.z - eye.p.z).normalize(); return { at, right: V(-g.z, 0, g.x), size: clamp(at.distanceTo(eye.p) * 0.25, 4, 7.5) }; }
-  function draw(lines, seconds = 9) { const c = canvas(); A.draw(lines, { ...c, seconds }); s.t = seconds + rand(40, 75); return seconds; }
+  // up before the eye, in the open air: where a picture can be drawn for whoever looks. One who asked is given it over the
+  // roofs, where there is only sky behind it, and the eye is turned to it (speak.js): `asked`
+  const roofs = (dx, dz) => { let up = 0.12; if (dx > 0.02) { const t = -eye.p.x / dx, c = eye.p.z + dz * t; if (t > 0 && Math.abs(c) < 53 + t * 0.2) up = Math.atan2(38 - eye.p.y, t); } return up; };
+  function canvas(asked = false) {
+    const f = tmp.copy(eye.d).setY(0); if (f.lengthSq() < 1e-4) f.set(1, 0, 0); f.normalize();
+    if (asked) { const y0 = Math.atan2(f.x, f.z); for (const k of [0, 0.35, -0.35, 0.7, -0.7, 1.1, -1.1, 1.6, -1.6, 2.2, -2.2, 3.1]) { const x = Math.sin(y0 + k), z = Math.cos(y0 + k), a = who.p.x + x * 32, c = who.p.z + z * 32, up = roofs(x, z); if (up > 0.36 || a < SKY.a0 || a > SKY.a1 || Math.abs(c) > SKY.c) continue; const h = Math.min(SKY.y1 - 7, eye.p.y + 34 * Math.tan(Math.max(0.3, up + 0.23))), at = V(a, h, c), g = tmp.set(at.x - eye.p.x, 0, at.z - eye.p.z).normalize(); return { at, right: V(-g.z, 0, g.x), size: clamp(at.distanceTo(eye.p) * 0.2, 4, 7.6) }; } }
+    const at = V(who.p.x + f.x * 32, Math.max(who.p.y, 0) + 12.2, who.p.z + f.z * 32), over = at.x > SKY.a1 - 4; at.x = clamp(at.x, SKY.a0, SKY.a1 - 4); at.z = clamp(at.z, -SKY.c, SKY.c); if (over) at.y = clamp(who.p.y + (at.x - who.p.x) * 0.42 + 9, 11, 19); const g = tmp.set(at.x - eye.p.x, 0, at.z - eye.p.z).normalize(); return { at, right: V(-g.z, 0, g.x), size: clamp(at.distanceTo(eye.p) * 0.2, 4, 7.4) };
+  }
+  function draw(lines, seconds = 9, asked = false) { const c = canvas(asked); A.draw(lines, { ...c, seconds }); s.t = seconds + rand(40, 75); return seconds; }
   function flock(dt, t) {
     const S = A.S; s.calm += dt; s.heed = Math.max(0, s.heed - dt); if (s.calm > 14) s.hits = 0; s.round = Math.max(0, s.round - dt); const outside = who.here && !who.indoor; s.roundK += ((s.round > 0 && outside ? 1 : 0) - s.roundK) * ease(dt, 0.7);
     // she wanders where they are; when they are in the hall, before the gate; at night, low, where the fires are
@@ -116,7 +122,7 @@ export async function createGods({ root, lite = false, sheets = null, lamp = nul
     if (s.heed > 0 && outside) { s.to.set(clamp(who.p.x + eye.d.x * 17, SKY.a0, SKY.a1 - 12), who.p.y + 8.5, who.p.z + eye.d.z * 17); } if (s.roundK > 0.01) s.to.lerp(tmp.set(who.p.x, who.p.y + 1.7, who.p.z), s.roundK);
     const top = s.roundK > 0.05 ? 16 : s.heed > 0 ? 11 : 6.5, d = tmp.copy(s.to).sub(S.p), l = d.length(), v = Math.min(top, l * 0.8); d.multiplyScalar(l > 1e-4 ? v / l : 0); S.v.lerp(d, ease(dt, 0.8)); S.p.addScaledVector(S.v, dt);
     const k = s.roundK, h = s.heed > 0 ? 1 : 0; S.wide += (1 - 0.74 * k - 0.42 * h * (1 - k) - S.wide) * ease(dt, 0.6); S.tall += (4 - 2.3 * k - 1.4 * h * (1 - k) - S.tall) * ease(dt, 0.6); S.spin += (0.75 + 1.7 * k + 0.7 * h - S.spin) * ease(dt, 0.6); S.floor += ((k > 0.3 ? 0.3 : 1.6) - S.floor) * ease(dt, 0.4);
-    if (s.queue.length && !A.drawing) { const q = s.queue.shift(); draw(q.lines, q.seconds); }
+    if (s.queue.length && !A.drawing) { const q = s.queue.shift(); draw(q.lines, q.seconds, true); }
     // now and then a picture, of her own accord
     s.t -= dt; if (s.t <= 0 && !A.drawing) { if (outside && s.calm > 10 && who.speed < 9 && who.p.y < 30) { s.last = one(DRAWS.filter((x) => x !== s.last)); draw(SHAPES[s.last]); tell({ type: 'drew', id: 'ashat', what: s.last, own: true }); } else s.t = 8; }
   }

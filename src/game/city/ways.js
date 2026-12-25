@@ -54,7 +54,10 @@ export function hallWay(from, to) {
 // the nearest place to a point where she can stand: out of every column's foot
 export function clearOf(a, c, r = 0.65) {
   for (let k = 0; k < 8; k++) for (const q of columns) { const m = (q.great ? GREAT.foot : SMALL.foot) + r, da = a - q.a, dc = c - q.c, d = Math.hypot(da, dc); if (d < m) { a = q.a + (d > 1e-6 ? da / d : 1) * m; c = q.c + (d > 1e-6 ? dc / d : 0) * m; } }
-  return [Math.max(HALL.a0 + 1.4, Math.min(HALL.a1 - 1.6, a)), Math.max(-HALL.c + 1.4, Math.min(HALL.c - 1.4, c))];
+  a = Math.max(HALL.a0 + 1.4, Math.min(HALL.a1 - 1.6, a)); c = Math.max(-HALL.c + 1.4, Math.min(HALL.c - 1.4, c));
+  // held in by an end wall, with a column at her elbow: she steps along the wall
+  for (const q of columns) { const m = (q.great ? GREAT.foot : SMALL.foot) + r, da = a - q.a, dc = c - q.c; if (Math.hypot(da, dc) < m - 1e-3) c = q.c + (dc < 0 ? -1 : 1) * Math.sqrt(Math.max(0, m * m - da * da)); }
+  return [a, c];
 }
 export const inHall = (a, y, c) => a > HALL.a0 - 1 && a < HALL.a1 && Math.abs(c) < HALL.c && y < 20 && y > -1;
 
@@ -66,5 +69,6 @@ export function skyWall(a, y, c) {
   if (a > TOWN.a1) return [-20, 0, 0];
   if (a > -40 && a < -9 && c > 22 && c < 87 && y < 17) return [-4, 22, -8];          // the temple of Ramesses III
   if (a > -74 && a < -49 && c < -22 && c > -43 && y < 9.5) return [0, 22, 6];          // the shrine of Seti II
+  if (a < TOWN.a0 + 3 && a > TOWN.a0 - TOWN.thick - 4 && Math.abs(c) > 13 && y < (Math.abs(c) < 29 ? 15.5 : 12.5)) return [0, 22, 0];          // the brick wall, and the two towers of its gate
   return null;
 }
