@@ -4,7 +4,7 @@
 //
 //   node scripts/figures/flesh.mjs <data-dir> [out.js]
 //
-// data-dir: base.obj, *-{female,male}-young.target, default.mhskel, default_weights.mhw (scripts/kin/mh_load.py reads the same).
+// data-dir: base.obj, *-{female,male}-young.target, default.mhskel, default_weights.mhw, all from that repository's makehuman/data (3dobjs, targets/macrodetails, rigs).
 // What comes out (src/game/figures/flesh.js): three meshes on one set of bones, `body`, `tights` (a second skin, for clothes)
 // and `lashes`; each corner's place, how it moves from woman to man and from one people's shape to another's, its bones, how
 // shut in it is, and how much of a lip, a brow, an ear and so on it is.

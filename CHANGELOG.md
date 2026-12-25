@@ -5,7 +5,14 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **First light on the Moon and Mars** (`src/game/worlds/`; GAME.md "First light on the Moon and
+- **2026-12-25** (latest) — **The people in the game made again, and the sparring bots** (`src/game/figures/`; GAME.md "The
+  people and the bots, made again"). The human is a whole person now: one skin on finer bones, a face, hair in locks, and
+  clothes that are cut, sewn and swing, in the same five choices as before. It breathes, blinks, looks about, shifts its
+  weight, and shuts its hand on what it holds. The people of the town are made the same way from the same few words, each
+  with a face of their own. The bots are plates of dark glaze over the light of their level, hung in bronze rings; the eye
+  shuts to a point just before one shoots. `bodies/kin.js` and `scripts/kin/` are gone: `figures/flesh.js` and
+  `scripts/figures/flesh.mjs` do their work. Tests: `test/game.test.mjs`.
+- **2026-12-25** — **First light on the Moon and Mars** (`src/game/worlds/`; GAME.md "First light on the Moon and
   Mars"; NOTICE.md). Come low over either and there is ground: NASA's own heights, and craters, ripples and stones finer than
   those, the same for everyone and kept nowhere. Each has its own pull, sky and light; the Earth hangs over the Moon. One lands,
   walks, flies on and climbs out. Aboard a ship, the AI's body wears its veil again: it had been drawn far off from it.
