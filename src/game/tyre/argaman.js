@@ -8,7 +8,7 @@ import { kit, SHEET } from '../city/build.js';
 
 const PI = Math.PI, TAU = PI * 2, wrap = (v) => v - TAU * Math.round(v / TAU), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = (dt, s) => 1 - Math.exp(-dt / s);
 /** a garment with nobody in it: a long robe, two sleeves, a head cloth. Facing +z, its feet (it has none) at 0 */
-function garment(lite) {
+export function garment(lite) {
   const P = [], U = [], L = [], C = [], I = [], seg = lite ? 14 : 26, put = (p, uv, limb, c) => { P.push(...p); U.push(...uv); L.push(...limb); C.push(c, c, c); return P.length / 3 - 1; };
   const sheet = (nu, nv, f, skip = null, down = false) => { const g = []; for (let v = 0; v <= nv; v++) { const row = []; for (let u = 0; u <= nu; u++) row.push(put(...f(u / nu, v / nv))); g.push(row); } for (let v = 0; v < nv; v++) for (let u = 0; u < nu; u++) { if (skip?.((u + 0.5) / nu, (v + 0.5) / nv)) continue; const a = g[v][u], b = g[v][u + 1], c = g[v + 1][u + 1], d = g[v + 1][u]; down ? I.push(a, c, b, a, d, c) : I.push(a, b, c, a, c, d); } return g; };
   // the robe: [height, half width, half depth]
@@ -21,7 +21,7 @@ function garment(lite) {
   // one way out along the seams and at the crown, or the wind pulls them apart
   const m = g.attributes.normal, seam = (a, b) => { const v = [m.getX(a) + m.getX(b), m.getY(a) + m.getY(b), m.getZ(a) + m.getZ(b)], l = Math.hypot(...v) || 1; for (const i of [a, b]) m.setXYZ(i, v[0] / l, v[1] / l, v[2] / l); }; for (const r of [...robe, ...hood]) seam(r[0], r[r.length - 1]); for (const i of hood[0]) m.setXYZ(i, 0, 1, 0); return g;
 }
-const BEND = `if ( aLimb.x != 0.0 ) { float side = aLimb.x, a = ( side < 0.0 ? aPose.z : aPose.w ) + sin( aPose.x + side * 1.5708 ) * 0.42 * aPose.y; vec3 o3 = vec3( side * 0.205, 1.345, 0.0 ), q = transformed - o3; float c3 = cos( a ), s3 = sin( a ); transformed = o3 + vec3( q.x, q.y * c3 + q.z * s3, - q.y * s3 + q.z * c3 ); transformed.y -= 1.5 * aLimb.y * aLimb.y * clamp( 0.5 - q.z * 3.8, 0.0, 1.0 ) * max( 0.0, sin( a ) ); vUp = vec3( vUp.x, vUp.y * c3 + vUp.z * s3, - vUp.y * s3 + vUp.z * c3 ); }
+export const BEND = `if ( aLimb.x != 0.0 ) { float side = aLimb.x, a = ( side < 0.0 ? aPose.z : aPose.w ) + sin( aPose.x + side * 1.5708 ) * 0.42 * aPose.y; vec3 o3 = vec3( side * 0.205, 1.345, 0.0 ), q = transformed - o3; float c3 = cos( a ), s3 = sin( a ); transformed = o3 + vec3( q.x, q.y * c3 + q.z * s3, - q.y * s3 + q.z * c3 ); transformed.y -= 1.5 * aLimb.y * aLimb.y * clamp( 0.5 - q.z * 3.8, 0.0, 1.0 ) * max( 0.0, sin( a ) ); vUp = vec3( vUp.x, vUp.y * c3 + vUp.z * s3, - vUp.y * s3 + vUp.z * c3 ); }
   else { float w3 = aLimb.z; transformed.z += w3 * aPose.y * ( 0.13 * sin( aPose.x + ( position.x > 0.0 ? 0.0 : 3.1416 ) ) - 0.05 ); transformed.y += 0.022 * abs( sin( aPose.x ) ) * aPose.y; }`;
 
 export function createArgaman({ root, S, lite, who, tell, rand }) {
