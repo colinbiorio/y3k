@@ -19,6 +19,11 @@ export const WORLDS = {
   mars: { R: 3389500, file: 'mars', rough: [0.010, 0.085], old: [30, 160], deep: 0.55, many: 0.5, rocks: 1, air: 0.62, sky: [0.46, 0.34, 0.215], zenith: [0.21, 0.155, 0.105], dusk: [0.36, 0.44, 0.56], fog: 1.1e-5, name: 'Mars' },
 };
 export const landable = (id) => Object.prototype.hasOwnProperty.call(WORLDS, id);
+// …and those that were made about other stars (../stars/ground.mjs worldFrom), as they are come to: 'star/world' -> the same numbers
+const MADE = new Map();
+export const isMade = (id) => typeof id === 'string' && /^[a-z0-9-]{1,40}\/[a-z]\d{0,2}$/.test(id) && !id.startsWith('sol/');
+export const addWorld = (id, B) => { if (isMade(id)) MADE.set(id, B); return B; };
+export const worldAt = (id) => (landable(id) ? WORLDS[id] : MADE.get(id));
 
 export function hash3(a, b, c) { let h = Math.imul(a, 374761393) + Math.imul(b, 668265263) + Math.imul(c, 1440662683) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); h = Math.imul(h ^ (h >>> 15), 1597334677); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
 /** a smooth noise 0..1 of a point in space */
@@ -42,12 +47,13 @@ export function openSurvey(head, u) {
   return { w, h, z, step };
 }
 
-/** the ground of a world: { survey(lat, lon) m and how broken 0..1; height(lat, lon, S) m, with all that a grid of S m can show } */
-export function createRecipe(id, M) {
-  const B = WORLDS[id], R = B.R, seed = [...id].reduce((a, c) => a * 31 + c.charCodeAt(0) | 0, 7), px = Math.PI * R / M.h, out = [0, 0, 0];
+/** M: its survey, or { survey, px } of a world that has none (../stars/ground.mjs).
+ *  The ground of a world: { survey(lat, lon) m and how broken 0..1; height(lat, lon, S) m, with all that a grid of S m can show } */
+export function createRecipe(id, M, B = WORLDS[id]) {
+  const R = B.R, seed = [...id].reduce((a, c) => a * 31 + c.charCodeAt(0) | 0, 7), px = M.px || Math.PI * R / M.h, out = [0, 0, 0];
   const at = (i, j) => { if (j < 0) { j = -1 - j; i += M.w / 2; } else if (j >= M.h) { j = 2 * M.h - 1 - j; i += M.w / 2; } return M.z[j * M.w + ((i % M.w) + M.w) % M.w] * M.step; };
   /** out: [height, how broken the ground is there] */
-  function survey(lat, lon) {
+  const survey = M.survey || function survey(lat, lon) {
     const X = (lon + 180) / 360 * M.w - 0.5, Y = (90 - lat) / 180 * M.h - 0.5, i = Math.round(X), j = Math.round(Y), f = X - i, g = Y - j;
     const a0 = 0.5 * (0.5 - f) ** 2, a2 = 0.5 * (0.5 + f) ** 2, a1 = 1 - a0 - a2, b0 = 0.5 * (0.5 - g) ** 2, b2 = 0.5 * (0.5 + g) ** 2, b1 = 1 - b0 - b2;
     const p = at(i - 1, j - 1), q = at(i, j - 1), r = at(i + 1, j - 1), s = at(i - 1, j), t = at(i, j), u = at(i + 1, j), v = at(i - 1, j + 1), w = at(i, j + 1), x = at(i + 1, j + 1);
@@ -55,15 +61,15 @@ export function createRecipe(id, M) {
     // (smoothly from square to square: the differences are weighed as the heights are)
     const e = (b0 * (a0 * Math.abs(p - t) + a1 * Math.abs(q - t) + a2 * Math.abs(r - t)) + b1 * (a0 * Math.abs(s - t) + a2 * Math.abs(u - t)) + b2 * (a0 * Math.abs(v - t) + a1 * Math.abs(w - t) + a2 * Math.abs(x - t))) / px;
     out[1] = clamp((e - 0.004) / 0.045, 0, 1); return out;
-  }
+  };
   // the widest crater that is the recipe's own: what the survey cannot show (two of its squares)
   let top = 0; while (32 * 2 ** (top + 1) * 0.5 <= px * 1.4) top++;
   const cell = (o, j, i, k) => hash3(seed + o * 131 + k * 7919, j, i);
   /** what lies on the survey: [m, how fresh the ground is there 0..1] */
   function fine(lat, lon, S, broken) {
     const la = lat * D, lo = lon * D, c = Math.cos(la), y = la * R, sx = R * c * Math.cos(lo), sy = R * Math.sin(la), sz = R * c * Math.sin(lo); let h = 0, fresh = 0;
-    const amp = B.rough[0] + (B.rough[1] - B.rough[0]) * broken; let a = 1;
-    for (let w = px * 0.55, n = 0; w > Math.max(S * 2.2, 5); w *= 0.47, n++) { h += (noise3(sx / w + 9.1 * n, sy / w, sz / w - 4.7 * n) - 0.5) * w * amp * a * 2; a *= 0.96; }
+    const amp = B.rough[0] + (B.rough[1] - B.rough[0]) * broken, crest = (B.ridge || 0) * broken; let a = 1;
+    for (let w = px * 0.55, n = 0; w > Math.max(S * 2.2, 5); w *= 0.47, n++) { let v = noise3(sx / w + 9.1 * n, sy / w, sz / w - 4.7 * n) - 0.5; if (crest) v += crest * ((0.12 - Math.abs(v)) * 1.8 - v); h += v * w * amp * a * 2; a *= 0.96; }
     const old = B.old[0] * (B.old[1] / B.old[0]) ** broken;
     for (let o = top; o >= 0; o--) {
       const L = 32 * 2 ** o; if (L * 0.5 < S * 2.2) break; const j0 = Math.floor(y / L);
