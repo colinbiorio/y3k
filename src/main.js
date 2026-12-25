@@ -3111,7 +3111,7 @@ const flowGive = {
   fields: keyFields, said: () => recentTurns(6), note: (text) => toast(text, 7000), refused: reloaded,
   here: () => browsesHere() && !viewing() && !holos.playing && !!(account && myPresence), before: () => holos.stop(),
   moves: () => holos.moves, talking: () => !!currentSpeak || voice.isListening(), music: () => !!music.state().playing || !!music.spectrum, room: () => body.room?.(), enterRoom: (env) => applyRoom({ env }, false), around: (lines) => body.aroundIt?.(lines), strike: () => body.strike?.(),
-  shelf: { tape: null, of: '' }, whose: () => String(account?.id || account?.username || ''), canvas: () => body.canvas, eachFrame: (fn) => body.eachFrame(fn),      // the last one there was, to see again (holo-again.js)
+  shelf: { tape: null, of: '' }, name: presenceName, ready: async (t) => { if (t.with) await duet(); }, mate: () => duet_?.mate || null, whose: () => String(account?.id || account?.username || ''), canvas: () => body.canvas, eachFrame: (fn) => body.eachFrame(fn),      // the last one there was, to see again (holo-again.js)
   consent: () => consent({ kind: 'flow', terms: 'terms-flow', title: `Let ${presenceName()} flow?`, once: 'begin', always: 'begin, and do not ask again',
     note: `${presenceName()} performs with its whole body, writing the next few seconds while you watch the last. Talk to it, or touch it, and it answers.\n\nIt thinks the whole time it is on, with your own key or plan: roughly 5 to 10 cents a minute with Claude Opus and 1 cent with Claude Haiku, or that much of a plan. It stops when you press ✕, leave, or have not stirred for five minutes.` }),
 };
@@ -3143,7 +3143,13 @@ const flow = {
   again() {
     if (this.on) { toast('It is performing now. When it is over you can see it again.', 6000); return; }
     const stage = social.inGame() ? social.sky(body.lent) : null, it = !stage ? (duet_ && flowGive.shelf.tape?.with ? duet_ : homeFlow) : skyFlow?.stage === stage ? skyFlow.it : null;
-    if (!it?.again.has) toast('There is no performance to see again yet. Ask it to perform for you.', 6000); else it.again.play();
+    if (it?.again.has) it.again.play(); else this.kept();
+  },
+  /** The performances they kept on this device (src/repertoire.js). */
+  async kept() {
+    if (this.on) { toast('It is performing now. When it is over you can see it again.', 6000); return; }
+    if (social.inGame()) { toast('The performances you kept are at home.', 6000); return; }
+    duet_?.again.hide(); if (!(await homeFlow.again.open())) toast('There is no performance to see again yet. Ask it to perform for you.', 6000);
   },
   said(t) { this.now.said(t); },
 };
@@ -3151,6 +3157,7 @@ setStood(() => (viewing() ? null : body.walk.here?.where || null));             
 // WHAT IT CAN BEGIN ITSELF (src/begin.mjs), so that nobody has to guess a command: each goes the way the typed word goes,
 // through the same sheet where it spends or opens a camera.
 let beginning = 0;
+const keepsSome = () => { try { return +localStorage.getItem(`y3k.kept.${flowGive.whose()}`) > 0; } catch { return false; } };      // how many are on the shelf (repertoire.js)
 // out of the house and into the real universe: its words first, then the game opens, and when there is ground under them the ship sets out
 async function setOut(b, still) {
   const wait = async (f, n) => { for (let i = 0; i < n && still(); i++) { if (f()) return true; await new Promise((r) => setTimeout(r, 250)); } return false; };
@@ -3162,7 +3169,7 @@ const begins = createBegins({
   name: presenceName,
   can: () => browsesHere() && !viewing() && !!(account && myPresence) && !!body.stage?.able() && !holos.playing && (!social.inGame() || social.canSky()),
   clear: () => !document.body.classList.contains('panel-open') && !document.querySelector('.invite-card:not([hidden]):not(#offer), .holo:not([hidden]), .consent-scrim') && !busy && !currentSpeak && canLive(),
-  now: () => ({ on: flow.on || holos.playing, again: homeFlow.again.has, face: meetWanted, mirror: mirrorOn, music: !!music.state().playing, game: !!social.inGame() }),
+  now: () => ({ on: flow.on || holos.playing, again: homeFlow.again.has || keepsSome(), face: meetWanted, mirror: mirrorOn, music: !!music.state().playing, game: !!social.inGame() }),
   async go(b) {
     const mine = ++beginning;
     if (b.what === 'end') { if (flow.on) flow.now.stop(); if (meetWanted) setMeet(false); return; }
@@ -3365,6 +3372,7 @@ function sendChat() {
   if (/^\/name(?:\s|$)/i.test(text) && !viewing() && naming.typed(text)) { chatInput.value = ''; collapseTyping(); return; }
   if (/^\/(?:face|mirror)$/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); askFace(text); return; }
   if (/^\/(?:flow$|again$|duet(?:\s|$)|place(?:\s|$))/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); if (/^.flow/i.test(text)) flow.start(); else if (/^.duet/i.test(text)) flow.two(text.slice(5)); else if (/^.again/i.test(text)) flow.again(); else placed(text); return; }
+  if (/^\/performances?$/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); flow.kept(); return; }
   if (/^\/holograms?$/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); holos.open(); return; }
   if (text && !viewing() && !flow.on && social.canSky() && asksForSky(text)) { chatInput.value = ''; collapseTyping(); flow.start(); return; }
   const k = text ? runKommand(text) : null;
@@ -3507,7 +3515,7 @@ let aroundSaid = false;
 function showAround() {
   const c = $('arrive'), go = $('arrive-go'); if (aroundSaid || !c || !go || !document.body.classList.contains('in-home')) return;
   aroundSaid = true; hideArrive();
-  $('arrive-line').textContent = 'Much here needs no mind: an island to walk and build on, two ancient cities, the real sky to fly through. All of it is on the map in the game.';
+  $('arrive-line').textContent = 'Much here needs no mind: an island to walk and build on, three ancient cities, the real sky to fly through. All of it is on the map in the game.';
   c.classList.add('first'); go.hidden = false; go.textContent = 'go and see'; $('arrive-later').textContent = 'not now';
   arriveGo = () => $('nav-world').click();
   c.hidden = false; document.addEventListener('click', onGlyph, true);

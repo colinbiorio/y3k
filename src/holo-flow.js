@@ -12,7 +12,7 @@
 // key the whole time, so it begins only when they begin it, after they have been
 // told so, and it ends when they leave, close it, or have not stirred for five
 // minutes. What it was is written down in the page while it plays, so that it can be seen again or made into a video
-// (holo-again.js), and it goes when the page does. Nothing of it is kept anywhere else.
+// (holo-again.js), and it goes when the page does, unless they keep it on this device (repertoire.js).
 import { DARK, lasts, readHolo } from './holo.mjs';
 import { colorOf, roomOf } from './tags.mjs';
 import { reflexOf } from './flow-reflex.mjs';
@@ -74,10 +74,10 @@ export const isBrief = ({ took, seconds }) => took > 0 && seconds > 0 && seconds
 /** Said in the game: is it asked to perform in the sky? (It is agreed to first, as anywhere.) */
 export const asksForSky = (text) => /\b(?:drone|light|sky) ?show\b/i.test(text) || (/\b(?:perform|dance|play|flow|fly up|go up|rise|put on a show)\b/i.test(text) && /\bsky\b/i.test(text) && String(text).length < 90);
 
-export function createHoloFlow({ stage, fields, said, note, consent, here, enterRoom = () => {}, around = () => {}, strike = () => {}, room = () => null, sky = false, duet = () => null, guest = null, moves = () => ({}), talking = () => false, music = () => false, before = () => {}, refused = () => false, shelf = { tape: null, of: '' }, whose = () => '', canvas = () => null, eachFrame = () => {}, mate = () => null, doc = document, now = () => performance.now() }) {
+export function createHoloFlow({ stage, fields, said, note, consent, here, enterRoom = () => {}, around = () => {}, strike = () => {}, room = () => null, sky = false, duet = () => null, guest = null, moves = () => ({}), talking = () => false, music = () => false, before = () => {}, refused = () => false, shelf = { tape: null, of: '' }, whose = () => '', canvas = () => null, eachFrame = () => {}, ready, name, mate = () => null, doc = document, now = () => performance.now() }) {
   const sound = createHoloSound(guest ? { over: guest.sound } : {}), QUIET = 'y3k.holo.quiet', heard = () => { try { sound.quiet = localStorage.getItem(QUIET) === '1'; } catch { /* private mode */ } };
   const told = guest ? guest.told : createTold({ doc });      // what is seen and played, in words
-  const again = createAgain({ stage, sound, told, shelf, note, here, whose, enterRoom, around, strike, room, sky, talking, music, canvas, eachFrame, guest: !!guest, mate: () => mate(), doc, now, before: () => { before(); heard(); } });
+  const again = createAgain({ stage, sound, told, shelf, note, here, whose, enterRoom, around, strike, room, sky, talking, music, canvas, eachFrame, ready, name, guest, mate: () => mate(), doc, now, before: () => { before(); heard(); } });
   let run = null, ui = null, wrote = null;      // wrote: what a guest did, for whoever keeps the performance
 
   // ---- the pill -----------------------------------------------------------
@@ -104,7 +104,7 @@ export function createHoloFlow({ stage, fields, said, note, consent, here, enter
     if (!guest) { const yes = await consent(); if (yes !== 'once' && yes !== 'always') return false; }      // …and a guest comes to one that was agreed to
     if (run || !here()) return false;
     before(); again.hide(); heard(); if (!guest) told.look(); sound.start();
-    run = { end: null, opening: [], struck: 0, waiting: [], kept: null, n: 0, asking: null, cut: false, busy: false, fails: 0, again: 0, stirred: now(), touched: false, been: [], first: 0, pace: null, home: room(), moved: false, last: null, theme: '', ending: null, tape: createTape(), of: whose() };
+    run = { end: null, opening: [], struck: 0, waiting: [], kept: null, n: 0, asking: null, cut: false, busy: false, fails: 0, again: 0, stirred: now(), touched: false, been: [], title: '', first: 0, pace: null, home: room(), moved: false, last: null, theme: '', ending: null, tape: createTape(), of: whose() };
     // it begins at once, with its own body; the first scene that is written takes over from that where it is
     const open_ = read(guest ? COMING : openingIn()); if (open_) { run.opening = [open_]; run.waiting.push(open_); pump(); }
     draw(); ask(); run.clock = setInterval(watch, 1000);
@@ -115,7 +115,7 @@ export function createHoloFlow({ stage, fields, said, note, consent, here, enter
     // it closes as it was written to, unless they have gone, or something else is on the stage, or music of their own is playing
     run = null; clearInterval(r.clock); r.asking?.job.abort(); r.ending ||= homeward(r.theme); if (r.ending && r.kept && stage.film === r.kept && here() && !doc.hidden && !music()) sound.finish(r.ending); else sound.stop();
     const pair = duet(), theirs = pair?.over(why), tape = r.last ? r.tape.end(clock(), { ...moves() }) : null;
-    if (guest) { if (tape && r.ending) tape.ending = r.ending; wrote = tape && { tape, at: r.beside }; } else if (tape) { if (theirs) tape.with = { ...theirs, at: Math.max(0, theirs.at - r.began) }; if (r.ending) tape.ending = r.ending; shelf.tape = tape; shelf.of = r.of; }
+    if (guest) { if (tape && r.ending) tape.ending = r.ending; wrote = tape && { tape, at: r.beside }; } else if (tape) { if (theirs) tape.with = { ...theirs, at: Math.max(0, theirs.at - r.began) }; if (r.ending) tape.ending = r.ending; shelf.tape = tape; shelf.of = r.of; shelf.title = r.title; }
     if (r.kept && stage.film === r.kept) stage.leave(); else r.kept?.free?.();
     if (r.round) around(null);
     if (r.moved && r.home) enterRoom(r.home);
@@ -173,7 +173,7 @@ export function createHoloFlow({ stage, fields, said, note, consent, here, enter
     try {
       alive();
       const res = await fetch('/api/flow', { method: 'POST', headers: { 'content-type': 'application/json' }, signal: mine.job.signal,
-        body: JSON.stringify({ agreed: true, ...(sky ? { sky: sky() } : {}), room: room(), past, fresh, already, ...(duet() ? { duet: duet().tell(over ? 0 : left(), turn) } : {}), round: ((over ? endNow() : r.end)?.around || []).join(' | '), touched, theme: r.theme, been: r.been.slice(-24), brief: !!r.pace && isBrief(r.pace), said: guest ? [] : said(), ...fields() }) });
+        body: JSON.stringify({ agreed: true, ...(sky ? { sky: sky() } : {}), room: room(), past, fresh, already, ...(duet() ? { duet: duet().tell(over ? 0 : left(), turn) } : {}), round: ((over ? endNow() : r.end)?.around || []).join(' | '), touched, theme: r.theme, named: !!r.title, been: r.been.slice(-24), brief: !!r.pace && isBrief(r.pace), said: guest ? [] : said(), ...fields() }) });
       if (!(res.headers.get('content-type') || '').includes('event-stream')) { const j = await res.json().catch(() => ({})); if (refused(j)) { stop(); return; } why = j.why || 'none'; }
       else {
         const from = res.body.getReader(), dec = new TextDecoder(); let buf = '';
@@ -205,6 +205,7 @@ export function createHoloFlow({ stage, fields, said, note, consent, here, enter
     if (duet()) s.eye = null;                   // one eye for both of them (duet.js)
     if (sky || guest) { s.eye = null; s.around = []; s.room = null; s.strikes = []; }      // in the game's own sky (game/drones.js): the world is there, and they stand where they stand
     r.end = s.end = h.end; s.strikes?.sort((a, b) => a - b);
+    const name = /^[ \t]*title\s*[:=]\s*(.{3,})$/im.exec(text)?.[1]; if (name) r.title = name.replace(/[<>"“”]/g, '').trim().slice(0, 60);      // it is proud of it, and that is its name (holo-again.js offers to keep it)
     // its theme is the first tune it wrote: given back to it each turn, for it remembers nothing of the last one
     const tune = !r.theme && s.sounds.find((l) => l.lens && l.steps.filter((c) => c.length).length > 3); if (tune) r.theme = soundText({ ...tune, from: 0, to: null, shape: null, once: false, slowing: false }).slice(0, 240);
     // what it has been, so that it is not that again: in its own words, or by what it built

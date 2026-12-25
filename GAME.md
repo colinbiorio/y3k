@@ -385,6 +385,25 @@ What a pump, a stream or a full tank lets go runs down over the land (`things/fi
   and its field is still wet. Nothing withers or dies behind anyone's back. It is worked out as the page opens; nothing runs meanwhile.
 - `things/field-art.js` draws the dark earth, the banks and the water. The land itself is not cut: the banks stand on it.
 
+### Building big (25 December 2026)
+
+A street, a village, a harbour, a castle: asked for in one sentence, and put up as separate buildings, one after another.
+
+- **How it is said** (`src/build.mjs`): one answer holds up to six kinds of building, each with a line "stand x z degrees" for every place one
+  of it stands (24 of a kind, up to 120 m off). "toward the water" makes "ahead" the way to the nearest water for all of them. A real Claude,
+  before this, put a whole street into one design of 72 pieces on one flat plate.
+- **How it is laid** (`things.js` `lay`): the whole plan is moved on or turned a little to where the ground suits it (slope, sea, trees, what
+  stands there), keeping its shape. Then each building stands on the ground it finds. A pier (posts drawn below 0) is set with its near end
+  on the sand, its posts cut to the bed. A boat takes the nearest water it can float in; in water too shallow it lies aground. The AI is told which
+  way the water is, how far and how deep.
+- **How much stands**: 120 things, and 2400 pieces (1200 on a light device); it was 480 pieces, eleven houses. What only stands
+  there costs almost nothing: it sleeps, and fire, rain and drawing pass over it. 48 houses at phone size, with the processor slowed three times, went
+  from about 330 ms a picture to 50.
+- **How it is kept**: written down when something has changed and when the page is put away. A browser with no room says so and keeps the last
+  copy. All that was kept comes back, at rest; what cannot be read is laid aside under `y3k.game.things.unread`.
+- **"Take down all the cottages"** takes down all that bear the name.
+- **Left:** a change is made to one building at a time; roads are slabs that step with the ground; no real phone tried.
+
 ### A home (25 December 2026)
 
 None of this is a kind of thing the design names. A door, a seat or a dark room is found in the shape of what was built (`things/home.js`).
