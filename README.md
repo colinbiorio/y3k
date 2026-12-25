@@ -116,7 +116,8 @@ of its own, hosted by their account. The rails around the room are its places.
   long-term direction is a shared universe you have to physically travel.
 - **The void** (`src/game/`, [`GAME.md`](GAME.md)) — the open world, at its
   second stage. Where a life has lived on this computer, the town it lives in is a place
-  of its map (`src/game/town.js`). The world tab opens on an endless void under one inch of still
+  of its map (`src/game/town.js`). The person's own AI walks beside them there
+  (`src/game/beside.js`) and knows where they both are, and sees it with its own eyes when asked (`src/there.mjs`). The world tab opens on an endless void under one inch of still
   water, and a body that walks, runs, jumps (a tap 1.5 m; held, 3.0 m), dashes
   any way and, in creative, flies. Keys and mouse, a controller or a thumb,
   and a controls sheet to change them. The body is one of five kinds (human,
