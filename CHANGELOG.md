@@ -16,6 +16,9 @@ top, and move "(latest)" to it.*
     the flow goes on to the next scene then. A hologram, which is timed to its words and music, is not cut.
   - `color brown by basket` after `hue = …` took the hue from everything, baskets or not: forty balloons were white. Now the rest keep theirs.
   - A sun said to be very large was duller than the sky it stood in. It is the brightest thing there.
+- **2026-12-25** — **A lighter front door** (`index.html`, `styles.css`, `icon-tab.png`). Every first load fetched the
+  italic font for marks with no words in them, and a 57 kB picture for the browser tab. The tab has a 5 kB one of its own, and
+  the italic comes when there is something in italics. 88 kB less of 1,130. Test: `test/download-glyph.test.mjs`.
 - **2026-12-25** — **Beside you on the river too** (`src/game/view.js`). The Nile of the ancient city lies four metres lower
   than every other water in the game, and a person's own AI stayed at the old height: on the way over it hung in the sky above
   them. It stands by the water now. Test: `test/city.test.mjs`.
