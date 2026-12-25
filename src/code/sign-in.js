@@ -79,6 +79,6 @@ export function signInEnds(p, now = Date.now()) {
   if (p?.id !== 'claude' || p.account?.state !== 'signed-in' || p.keyChosen || !Number.isFinite(at) || at - now > SOON_MS) return null;
   if (at <= now) return 'Your Claude sign-in on this computer has ended.';
   const day = (t) => new Date(t).toDateString();
-  const when = day(at) === day(now) ? 'today' : day(at) === day(now + 86400000) ? 'tomorrow' : 'on ' + new Date(at).toLocaleDateString(undefined, { weekday: 'long' });
+  const when = day(at) === day(now) ? 'today' : day(at) === day(now + 86400000) ? 'tomorrow' : 'on ' + new Date(at).toLocaleDateString('en', { weekday: 'long' });
   return `Your Claude sign-in on this computer ends ${when}.`;
 }

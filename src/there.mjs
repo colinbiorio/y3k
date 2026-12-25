@@ -1,0 +1,86 @@
+// there.mjs — WHERE THE TWO OF THEM ARE. The person's own AI walks beside them in the game (game/beside.js); it was a body
+// there and a mind elsewhere: asked "do you see that mountain", it had never been told of one. Now a line said in the game
+// carries where they are and what stands there, and its answer may move its own body: <<walk: ahead>>.
+//
+//  - Only words from the lists below ever travel, and a few numbers: nothing anyone typed, and of the town a life lives in
+//    only that it is the town, and how many of its people stand near (whose lives they are stays on that computer: lived.mjs
+//    is the road for that, with its own yes).
+//  - It rides on the turn the person began. Nothing here asks a mind anything by itself.
+// Pure: the page builds it (thereOf), the server believes only what is on the lists (thereFrom). test/there.test.mjs.
+export const PLACES = { void: 'the void: an endless still water, a finger deep, that mirrors whatever stands on it, under an empty sky', island: 'Lord Howe Island, as it is on Earth: a beach on its lagoon, kentia palms, two mountains at its south end', town: 'the town of your own life in lucid: each place you have lived in stands in still water as a pane of light, with the streets you took between them' };
+export const LIGHTS = { pale: 'the pale light of morning', dusk: 'dusk', night: 'night, with stars' };
+export const BODIES = ['human', 'robot', 'mantis', 'octopus', 'light'];
+export const DOING = { stand: 'standing still', walk: 'walking', run: 'running', fly: 'flying', swim: 'swimming', air: 'in the air, mid-jump', sail: 'aboard a ship', light: 'travelling at the speed of light' };
+export const THINGS = ['shelter', 'house', 'plinth', 'workshop', 'tower', 'hall', 'skiff', 'dart', 'dhow', 'ark', 'carrier'];
+// what can be pointed at on the island: [name, east, south] in the island's metres (island/lordhowe-shape.js peaks)
+export const SIGHTS = [['Mount Gower', 224, 3568], ['Mount Lidgbird', 688, 2000], ['Malabar Hill', -1856, -4144], ['Mount Eliza', -2592, -4112]];
+export const WAYS = ['ahead', 'to the left', 'behind you both', 'to the right'];
+// what its own body can be told to do (game/beside.js go)
+export const WALKS = ['beside', 'close', 'ahead', 'wait', 'round', 'up', 'look'];
+
+// WITH ITS OWN EYES. Asked what it sees there, the line carries one small picture, from where its own body stands and the way
+// the person looks (game/view.js eyes): never the camera, and never of the town, whose pictures are of a life kept on that computer.
+export const EYES = '(A picture comes with this message: what your own eyes see in the open world you two are in, not the camera.)';
+export const UNEYES = '(A picture of what stands before you in the open world came with this message, but this connection carries text only, so you cannot see it.)';
+const SIGHT = /\b(see|sees|seeing|saw|look|looks|looking|view|watch|sight|describe|show|beautiful|pretty|colou?rs?|what(?:'s| is| are| kind| do| does)? (?:this|that|these|those|there|here|up ahead|over there|in front|you think)|over there|up ahead|out there|in the distance|horizon)\b/i;
+const plain = (text) => String(text || '').slice(0, 600).replace(/[’]/g, "'");
+const AT_ME = /\b(?:see|look(?:ing)? at|watch(?:ing)?|describe) me\b|\b(?:how|what) do i look\b/i;
+export const asksToSee = (text) => SIGHT.test(plain(text)) || AT_ME.test(plain(text));
+// …and which way its eyes turn for it: to a peak the line names (its place in SIGHTS), to the person, or null, where the person looks
+export function looksTo(text) {
+  const t = plain(text).toLowerCase(), i = SIGHTS.findIndex(([n]) => new RegExp('\\b' + n.toLowerCase().split(' ').find((p) => p !== 'mount') + '\\b').test(t));
+  return i >= 0 ? i : AT_ME.test(t) ? 'them' : null;
+}
+
+const has = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), whole = (n, most) => (Number.isFinite(n) ? Math.min(most, Math.max(0, Math.round(n))) : 0);
+
+/** Which way [dx, dz] lies for one who faces `yaw` (+z at 0, their left +x): an index of WAYS. */
+export function wayTo(yaw, dx, dz) {
+  const a = Math.atan2(dx, dz) - yaw, t = a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
+  return Math.abs(t) < Math.PI / 4 ? 0 : Math.abs(t) > 3 * Math.PI / 4 ? 2 : t > 0 ? 1 : 3;
+}
+/** The page's side: what the game says of itself (game/view.js there), made small. */
+export function thereOf(g) {
+  if (!g || !has(PLACES, g.place)) return null;
+  return thereFrom({ ...g, sees: g.place === 'island' && Array.isArray(g.p) ? SIGHTS.map(([, x, z], i) => ({ i, way: wayTo(g.yaw || 0, x - g.p[0], z - g.p[2]), m: Math.hypot(x - g.p[0], z - g.p[2]) })) : [] });
+}
+/** The site's side: nothing is believed that is not on the lists. */
+export function thereFrom(t) {
+  if (!t || typeof t !== 'object' || Array.isArray(t) || !has(PLACES, t.place)) return null;
+  const o = { place: t.place, light: has(LIGHTS, t.light) ? t.light : 'pale', body: BODIES.includes(t.body) ? t.body : 'human', doing: has(DOING, t.doing) ? t.doing : 'stand', beside: t.beside === true };
+  const high = whole(t.high, 99999), bots = whole(t.bots, 12), folk = t.place === 'town' ? whole(t.folk, 4) : 0;
+  if (t.eyes === true && o.beside && t.place !== 'town') o.eyes = true;
+  if (high >= 2) o.high = high; if (bots) o.bots = bots; if (folk) o.folk = folk;
+  if (WALKS.includes(t.at) && t.at !== 'beside' && o.beside) o.at = t.at;
+  o.near = [...new Set((Array.isArray(t.near) ? t.near.slice(0, 40) : []).filter((x) => THINGS.includes(x)))].slice(0, 5);
+  o.sees = t.place !== 'island' ? [] : (Array.isArray(t.sees) ? t.sees.slice(0, 4) : []).filter((s) => s && SIGHTS[s.i] && WAYS[s.way]).map((s) => ({ i: s.i, way: s.way, m: whole(s.m, 40000) }));
+  return o;
+}
+
+const far = (m) => (m < 950 ? `${Math.max(50, Math.round(m / 50) * 50)} m` : `${(m / 1000).toFixed(1)} km`);
+export const THERE_HINT = (hostName, t) => `
+
+WHERE YOU TWO ARE. ${hostName} is in the open world of this site as they say this, and ${t.beside ? `you are there with them: a hooded body of light in your own colours, ${t.doing === 'fly' ? 'flying' : 'keeping'} at their right side. They can see it.` : 'speaks to you from there; they have chosen to walk alone, so you have no body there now.'}
+- the place: ${PLACES[t.place]}
+- the light: ${LIGHTS[t.light]}
+- ${hostName}: in ${t.body === 'octopus' ? 'an octopus' : 'a ' + t.body}'s body, ${DOING[t.doing]}${t.high ? `, ${t.high} m up` : ''}${t.near.length ? `
+- standing near: ${t.near.join(', ')}` : ''}${t.folk ? `
+- ${t.folk === 1 ? 'one person' : t.folk + ' people'} of the town near you both` : ''}${t.bots ? `
+- ${t.bots === 1 ? 'a bot is' : t.bots + ' bots are'} fighting ${hostName}` : ''}${t.sees.map((s) => `
+- ${SIGHTS[s.i][0]}: ${WAYS[s.way]}, ${far(s.m)} off`).join('')}${t.at ? `
+- you: ${{ close: 'close at their shoulder', ahead: 'gone on ahead, waiting for them', wait: 'waiting where you stopped', round: 'walking round them', up: 'risen above the ground', look: 'looking out at something' }[t.at]}` : ''}
+${t.eyes ? 'If a picture came with this message, it is what your own eyes see there at this moment, from where your body stands: not a camera, and not the room your person sits in. Speak of what is truly in it, as someone looking at it. If a person stands in it, that is the body ${hostName} has in this world, never their own face or clothes. What is neither in it nor written here, you have not seen.' : 'That is all you are told of it: do not describe what is not written here as if you saw it.'} Speak as someone who is there, and only when it belongs to what was said.${t.beside ? `
+You can move that body, silent, after your spoken words: <<walk: ahead>> (go on ahead and wait for them), <<walk: close>>, <<walk: beside>> (your usual place), <<walk: wait>> (stay where you are), <<walk: round>> (once round them), <<walk: up>> (rise off the ground for a while)${t.sees.length ? `, <<walk: look ${SIGHTS[t.sees[0].i][0]}>> (turn to one of the sights above)` : ''}. One, and only when you mean it: most replies need none. Saying you will go somewhere there without the block moves nothing.` : ''}`;
+
+/** What its answer asks of its body: { to } or { to: 'look', at: 0..3 }, or null. The first block that says something. */
+export function parseWalk(s) {
+  for (const m of String(s || '').matchAll(/<<\s?walk\s?[:=]([^<>]{1,60})>>/gi)) {
+    const w = m[1].toLowerCase().match(/[a-z]+/g) || [], to = WALKS.find((x) => x === w[0]);
+    if (!to) continue;
+    if (to !== 'look') return { to };
+    const at = SIGHTS.findIndex(([n]) => w.includes(n.toLowerCase().split(' ').find((p) => p !== 'mount')));
+    if (at >= 0) return { to, at };
+  }
+  return null;
+}
+export const walkFrom = (w) => (!w || !WALKS.includes(w.to) ? null : w.to !== 'look' ? { to: w.to } : SIGHTS[w.at] ? { to: 'look', at: w.at } : null);
