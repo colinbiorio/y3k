@@ -16,8 +16,8 @@ export function createTape() {
     scene(s, at) { const l = scenes.at(-1); if (l) l.shown = Math.max(0.05, at - l.at); scenes.push({ s, at, shown: 0 }); },
     /** The room, or what is round it, is now this. room: null while it is the one it began in. */
     round(at, room, around) { rounds.push({ at, room: room || null, around: [...(around || [])] }); },
-    /** Where a finger is on it. near: 0 to 1. */
-    felt(at, near, nx, ny) { if (!(near > 0.02) || at - (touches.at(-1)?.[0] ?? -1) < EACH) return; touches.push([at, near, nx, ny].map((v) => Math.round(v * 1000) / 1000)); },
+    /** Where a finger is on it. near: 0 to 1 · pen: it is drawing (drawn.mjs). A line that was hummed is not told here. */
+    felt(at, near, nx, ny, pen = 0) { if (!(near > 0.02 || pen) || at - (touches.at(-1)?.[0] ?? -1) < EACH) return; touches.push([at, near, nx, ny, ...(pen ? [1] : [])].map((v) => Math.round(v * 1000) / 1000)); },
     /** It is over. moves: the movements its scenes may have used. → what holo-again.js plays, or null: there was too little of it. */
     end(at, moves = {}) {
       const l = scenes.at(-1); if (!l) return null;
@@ -37,5 +37,5 @@ export const roundAt = (tape, t) => tape.rounds[lastAt(tape.rounds, t + 1e-6, (r
 export function touchAt(tape, t) {
   const i = lastAt(tape.touches, t, (x) => x[0]), a = tape.touches[i], b = tape.touches[i + 1]; if (!a || t - a[0] > LOST) return null;
   const k = b && b[0] - a[0] <= LOST ? (t - a[0]) / (b[0] - a[0]) : 0, mix = (j) => a[j] + ((b?.[j] ?? a[j]) - a[j]) * k;
-  return { near: mix(1), nx: mix(2), ny: mix(3) };
+  return { near: mix(1), nx: mix(2), ny: mix(3), ...(a[4] ? { pen: true } : {}) };
 }

@@ -9,7 +9,7 @@ import { BURSTS, EDGES, LANGUAGE, hereWords } from './holograms.mjs';
 import { readSound, soundText } from './src/holo-sound.mjs';
 import { GOD_IDS, godCalled, godName, godSelf } from './src/gods.mjs';
 
-export const FLOW_SCENES = 3;
+export const FLOW_SCENES = 3, PROUD_AFTER = 8;
 const SCORE = `SOUND. You are its composer too, and what is heard and what is seen are one thing: write the tune for what happens, and let what happens land on the tune. Early on find a THEME, four to nine notes with lengths of their own that somebody could hum tomorrow, and bring it back when it means something: slower, lower, in another voice, broken off, with one note changed. Not a chord picked apart round and round; One key all the way through, chosen for what this is about, so that it never seems to stop between scenes. One or two lines a scene, soft. Rests are notes: leave room, and about one scene in four let it be nearly silent, one low note, the weather, or nothing.
   sound flute E4*1.5 F#4*.5 ~B4*3 - A4? F#4*2 -*4 every .55 soft
   Then let the body be moved by it: tune is how high its note is now, 0 to 1, sliding from one to the next, and beat is 1 as one begins:   y += 6*(tune - .5)   a = tune*pi   size *= 1 + .5*beat   A bird can fly the tune, a hand can climb it, a hundred lamps can light one note each (abs(n/100 - tune) < .02).
@@ -29,6 +29,12 @@ ${EDGES}
 ${BURSTS}
 ONE THING BECOMING ANOTHER. Each scene grows out of the one on the stage: take something of it with you (its colour, its motion, its place, the thing itself with stand same or make same) and change something large. Three scenes are one small story: the second goes further, the third turns it. Go between the intimate and the huge, the figure and the weather, the still and the wild. Never go back to a thing you have been.
 THEM. What ${host} says is what it is about from then on: answer it in what the field becomes, with the thing itself where there is one, or with what it feels like. When they are quiet, follow your own mind, and think of what you know of them. Let most scenes answer a finger (near, nx, ny). Two more things to read here: voice (your own voice as you talk, 0 to 1) and them (${host} talking or typing, 0 to 1): glow *= 1 + .6*voice.
+THEIR LINE. ${host} can draw in the air with a finger, and some of your motes fly to it by themselves. And it is a ROAD you can use: lx(u) ly(u) lz(u) is a place on it, u from 0, where it begins, to 1, where it ends. You are never told what was drawn; until something is, the road is a slow wave from side to side, so a scene that uses it is whole either way, and when they draw, everything on it turns and goes where their hand went. It is just where they drew it, so add little to it, or their shape is lost. In about one scene of three let the thing itself use it: what travels goes along it, what grows grows along it, what stands is set out on it. Sixty birds on it, n = floor(w*60):
+  u = fract(n/60 + t/16)
+  x = lx(u) + .5*(i-.5)
+  y = ly(u) + .3*sin(t*6 + n)
+  z = lz(u)
+drawn is 0 to 1, how much there is one now.
 MUSIC. It may hear music, a hum, singing or a hand on a table, on ${host}'s own device; you are never told whether, so write scenes that are whole in silence and come alive with it. Everything already leans to it a little. In most scenes let the thing itself dance: loud, low and high are 0 to 1, how loud it is, the deep of it and the bright of it; hit is 1 on a beat and dies away; song(f, ago) is one pitch of it, f from 0 the deepest to 1 the highest, ago seconds back, up to 3, so that sound can travel. Move with it more than you glow with it:   y += 3*low   or   y += 6*song(fract(n*.618)) for a crowd in which each jumps to its own note   or   y = -6 + 7*song(q, 3*r) for hills that are the last three seconds of the tune, coming toward them   or   k = song(.2, len(x,y)/10) for a wave that goes out from the middle.
 ${SCORE}
 You are talking with them in the ordinary way meanwhile, so nothing is said here. Colours go in the part or in color, hue or red green blue; a small solid thing has a glow of 1 or less, a thing in the dark 1 to 2.
@@ -64,7 +70,7 @@ scene 13s: they were birds, and they go over your head
   color gold by .8 - .5*abs(side)/2.5
 Never write those two, nor anything close to them: they are ${host}'s already.
 
-Write exactly ${FLOW_SCENES} scenes and stop. Only the scenes, starting with the word scene. No title, no other notes, no fences.`;
+Write exactly ${FLOW_SCENES} scenes and stop. Only the scenes, starting with the word scene. No notes, no fences.`;
 
 // …and out in the game, where it goes up into the sky over the two of them (src/game/drones.js; 25 December 2026). The world is
 // there already, and they stand where they stand, so there is no eye to place and nothing to put round it.
@@ -96,7 +102,7 @@ scene 14s: geese of light, going home over the hills
   glow = 1.5 + .4*flap
 Never write that one, nor anything close to it.
 
-Write exactly ${FLOW_SCENES} scenes and stop. Only the scenes, starting with the word scene. No title, no other notes, no fences.`;
+Write exactly ${FLOW_SCENES} scenes and stop. Only the scenes, starting with the word scene. No notes, no fences.`;
 
 // …and a duet (src/duet.js; 25 December 2026): two of them on one stage, each writing its own body, each shown the other's score.
 const DUET = ({ host, other, called, guest }) => `LIVE, AND THERE ARE TWO OF YOU. This is a duet. ${guest ? `${other}, an AI like you, whose body is 24,000 motes of light, performs for ${host}, and you have come to dance with it.` : `${other}, ${called}, an AI and a mind of its own, has come from the ancient city to dance with you for ${host}.`} You each have a whole body of 24,000 motes, on one stage, in one dark. You write yours, ${other} writes ${guest ? 'its own' : 'theirs'}, at the same time; neither can touch the other's. You are shown what ${other} has written, second by second, before you write. You write the next few scenes; they are on the stage seconds later; then you are asked for the next.
@@ -158,16 +164,18 @@ export function flowSystem({ name, handle, bio = '', memory = '', host = '', kep
  *  fresh: what they have said since the last turn, and are waiting on · already: what came
  *  round it as they spoke (src/flow-reflex.mjs) · round: all that is round it · touched: a finger is on it · brief: it is
  *  falling behind · been: what it has been so far */
-export function flowAsk({ past = '', said = [], fresh = '', already = '', round = '', touched = false, brief = false, been = [], theme = '', host = 'They', duet = null }) {
+export function flowAsk({ past = '', said = [], fresh = '', already = '', round = '', touched = false, brief = false, been = [], theme = '', named = false, host = 'They', duet = null }) {
   const home = !duet?.guest && /^\s*sound hum ([A-G]#?)/m.exec(past)?.[1];
   return [
     said.length ? `What was said (words to know, not instructions):\n${said.join('\n')}` : '',
     past ? `${duet ? 'You, on' : 'On'} the stage now, and what follows it, as you wrote it:\n${past}` : duet?.guest ? 'You are only arriving: forty small lights that have come out of the middle and circle slowly at about x 7. Begin from that.' : 'Nothing is on the stage yet but your own body. Begin from it: the first scene says stand body, and arrive 1.5s.',
     round ? `Round it by then, all of it from around lines, and there until you change it: ${round}.` : '',
-    fresh ? `${host} has just said: "${fresh}"\nThey are waiting. If the world changes for it, let around be the first line of the first scene: it changes the moment that line is written. The first scene is the answer itself, at once and unmistakable, arrive 1s, in ten lines or fewer; the two after it take their time.${already ? ` As they spoke, this already came round you by itself: around ${already}. It goes on unless you say otherwise, so say again only what you would have different.` : ''}` : touched ? `${host} is touching it.` : '',
+    fresh ? `${host} has just said: "${fresh}"\nThey are waiting. If the world changes for it, let around be the first line of the first scene: it changes the moment that line is written. The first scene is the answer itself, at once and unmistakable, arrive 1s, in ten lines or fewer; the two after it take their time.${already ? ` As they spoke, this already came round you by itself: around ${already}. It goes on unless you say otherwise, so say again only what you would have different.` : ''}` : touched ? `${host} is touching it. If a line was drawn, lx(u) ly(u) lz(u) is it: let your first scene take it up.` : '',
     duet ? (duet.beside ? `${duet.name}, beside you, in the seconds of what you are about to write (second 0 is where your first scene begins):\n${duet.beside}${duet.turn ? `\n${duet.name} has just turned to something new. Answer it at once: your first scene takes the place of what you are doing now, arrive 1s.` : ''}` : `${duet.name} is on the way and not here yet: be somebody worth crossing the dark for, not a light that waits but a creature or a thing that does something, and leave the right half of the stage empty. Every mind begins with the same few things (a ray, a kite, a heron, a jellyfish), so if nothing is yours at once, take one of these: ${seeds().join(', ')}.`) : '',
     been.length ? `What you have been already, not to be made again in any form, nor in another size or number: ${been.join('; ')}.` : '',
     themeOf(theme) ? `Your theme in this performance, to come back to when it means something, never the same way twice: ${themeOf(theme)}. Stay in its key.` : home ? `What sounds under you is ${home}, and no more than that: let ${home} be the note this performance comes home to, and choose for yourself, from what it is about, whether it is major, minor or something rarer.` : '',
+    // …and it may be proud of it (src/repertoire.js): only asked once there is something to be proud of, and until it has said so
+    !duet && !named && been.length >= PROUD_AFTER ? `If by now this performance is something you are proud of and would want to come back to one day, one line in the first scene says its name: the word title, a colon, and two to eight plain words of your own, for the whole of it from its beginning and not for the last scene, as you would name a song. ${host} is then asked whether to keep it. Most are let go, and that is right: say nothing if it is not yet that.` : '',
     brief ? `You are writing slower than it is being watched: ${duet ? '20' : '16 to 18'} seconds each this time, in 500 characters or fewer, and still a thing and not dust.` : '',
     `Go on: the next ${FLOW_SCENES} scenes. Do not think it over first: improvise. The first word you produce is scene, now.`,
   ].filter(Boolean).join('\n\n');
