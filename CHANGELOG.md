@@ -14,6 +14,17 @@ top, and move "(latest)" to it.*
   within a second for a word, a key or a press. At rest there is one every minute or two, and plain quiet between. Until its AI has written its own
   there are five to begin with. Its few lines for living can read three more things: `mood`, `hour`, and `back` as somebody returns. When this page was last
   looked at is kept in the browser and sent nowhere. There is none for a person who asked for less motion. Not tried on a real phone.
+- **2026-12-25** — **The great sights between the stars** (`src/game/sights/`; GAME.md "The great sights"). Five real places a ship can fly
+  to, each where the real one is: the nearest black hole known, which bends the sky and shows its star twice; the great one at the middle of the
+  Galaxy, with its gas; the first pulsar ever found, turning at its true pace; two dead stars that circle each other in seven minutes; and the
+  Orion Nebula, to fly into and about in. All drawn by code, no new art files, nothing on the server. What is coloured in or made up is
+  said to be, and the person's AI is told which. Not tried on a real phone. Test: `test/sights.test.mjs`.
+- **2026-12-25** — **A turn in kode says how much it read again** (`src/code/state.js`, `src/code/render/items.js`). Under
+  each turn, beside its tokens, kode now says what the coder read again from the cache ("2.2M re-read"). Every step of
+  a turn reads the whole conversation again, and in a long conversation that is most of what the turn weighs against
+  the plan; until now only the new tokens were said, so a turn that looked small could be a heavy one. Said for Claude
+  Code, whose count is the whole turn's. The page only: no update of y3kode is needed, and turns already in a
+  conversation say theirs too. Test: `test/code-client.test.mjs`.
 - **2026-12-25** — **A part of the site that did not arrive says so, and opens when it can** (`src/not-here.mjs`, used by `src/later.mjs`,
   `src/game/gate.js` and `src/social.js`). With the connection gone, chess, twenty questions, life and kode were an empty page and a line
   that went away; a profile said it could not load and never tried again; and the world opened the old societies in place of the game, and
