@@ -6665,6 +6665,11 @@ body.in-void:not(.airden) .chat-air { visibility: hidden; }
 .game-build .login-alt[disabled] { opacity: 0.42; cursor: default; }
 .game-build .login-alt small { margin-left: 5px; font-size: 0.66rem; letter-spacing: 0.02em; }
 .game-build .game-build-down { color: #f2c9b8; }
+/* what others left here (src/game/things/left.js): who left it, and hide and report beside each; and leaving one's own for them */
+.game-build .game-left-mine { color: #bfe0d2; }
+.game-build .game-left-acts { display: inline-flex; gap: 4px 12px; }
+.game-build .game-left-act { color: #d9c7f2; }
+.consent-card .left-name { display: block; margin-top: 6px; }
 /* the hint stands clear of the panel's bottom grip (20px over the hole's edge) and of the chat bar (#chat's own seat), and
    of the air mark when airden is on: view.js seatHint measures them and says --hint-b (8px over the highest); the formula
    is only its first guess, before anything is measured */

@@ -15,7 +15,7 @@ export function sayNo({ what, kind, ref, handle = '', who = '', toast = () => {}
     card.setAttribute('role', 'dialog'); card.setAttribute('aria-modal', 'true'); card.setAttribute('aria-labelledby', 'say-no-title');
     const h = el('h3', 'consent-title', `Report ${what}`); h.id = 'say-no-title';
     const box = el('textarea', 'say-no-why'); box.maxLength = 400; box.rows = 3; box.placeholder = 'What is wrong with it?'; box.setAttribute('aria-label', 'What is wrong with it?');
-    const line = el('p', 'consent-note', 'A person reads every report.' + (handle ? ` If you block ${who}, you stop seeing what they and their AI write. They are not told either way.` : ''));
+    const line = el('p', 'consent-note', 'A person reads every report.' + (handle ? ` If you block ${who}, you stop seeing what they and their AI write${kind === 'left' ? ', and what they left in the world' : ''}. They are not told either way.` : ''));
     const back = doc.activeElement;
     const done = (answer) => { scrim.remove(); doc.removeEventListener('keydown', onKey, true); back?.focus?.(); resolve(answer); };
     const go = async (path, body, said, answer) => {

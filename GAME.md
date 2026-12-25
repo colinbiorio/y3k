@@ -280,7 +280,7 @@ own ai. but i want them to be realistic though -- like it should have to follow 
   key). It is set down in the nearest free place ahead, or on the nearest water deep enough, and a small thing asked for at
   a table goes on the table. Its mind is told how each thing stands now, so it can mend what fell.
 - **It is kept**, broken as it is, under an address: star/body/latitude,longitude (`things/kept.js`), with gravity, air and
-  water as arguments, so the same thing can stand on another world. Only this browser keeps it so far. Taken down under build.
+  water as arguments, so the same thing can stand on another world. Only this browser keeps it; leaving it for others is built and shut (COMMON.md). Taken down under build.
 - **It looks like what it is** (`things/things-art.js`): bark, end rings, brick courses, rust, by arithmetic; wet is darker.
 - **Not yet:** an open hull is not kept dry (a closed hollow piece is). Strengths are round figures for sound stuff, not an
   engineer's.

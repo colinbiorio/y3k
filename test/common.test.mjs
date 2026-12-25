@@ -83,7 +83,7 @@ try {
 
   const port = await new Promise((res) => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); }), base = `http://127.0.0.1:${port}`;
   const start = async () => {
-    child = spawn(process.execPath, ['server.mjs'], { cwd: ROOT, stdio: 'ignore', env: { ...process.env, PORT: String(port), DATA_DIR: data, FOUNDER_PASSWORD: '', ANTHROPIC_API_KEY: '', RENDER: '', RATE_MAX: '1000', RATE_CHEAP_MAX: '1000' } });
+    child = spawn(process.execPath, ['server.mjs'], { cwd: ROOT, stdio: 'ignore', env: { ...process.env, PORT: String(port), DATA_DIR: data, FOUNDER_PASSWORD: '', ANTHROPIC_API_KEY: '', RENDER: '', RATE_MAX: '1000', RATE_CHEAP_MAX: '1000', UNIVERSE_OPEN: '1' } });
     for (let i = 0; i < 150; i++) { try { if ((await fetch(`${base}/api/health`)).ok) return; } catch { /* booting */ } await new Promise((r) => setTimeout(r, 150)); }
     assert.fail('the server did not come up');
   };
@@ -105,7 +105,7 @@ try {
     const r = await get(`/api/common?site=${SITE}&at=0,0,0&r=100`); assert.deepEqual(r.left.map((x) => [x.name, x.by, x.mine]), [['a cruel shape', 'mal', false], ['a second', 'mal', false], ['a kind bench', 'ann', false]]);
     assert.ok(![id('mal'), id('ann')].some((u) => JSON.stringify(r).includes(u))); assert.equal((await get(`/api/common?site=${SITE}&at=0,x`)).status, 400);
   });
-  await check('no kind is open, so nobody can leave anything yet', async () => {
+  await check('a guest leaves nothing, and nobody leaves what the reader refuses (shut: left.test.mjs)', async () => {
     const it = { kind: 'thing', site: SITE, at: [0, 0, 0], name: 'x', data: {} };
     assert.equal((await post('/api/common', it)).status, 401); assert.equal((await post('/api/common', it, who.ann)).status, 400);
   });

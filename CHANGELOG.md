@@ -5,7 +5,14 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **The ground of other stars' worlds** (`src/game/stars/ground.mjs`, `down.js`; GAME.md "The other
+- **2026-12-25** (latest) — **Leaving what you built for others: built, and shut.** With `UNIVERSE_OPEN=1`, a thing built in the
+  game can be left where it stands: it goes from this browser to the site, and everyone who comes there finds it, solid, under
+  its maker's name. Nobody else can move, break or burn it. Beside each is hide, and report or block, and its maker takes it back
+  the way they left it. The server keeps none of what a page sends: it stands the thing up itself and keeps what comes out, with
+  no words and no flame in it (`src/game/things/left.mjs`). Without the switch nothing can be left and nobody is shown anybody
+  else's, which is how the site runs. What people are told before they leave one is in one place (`left-sheet.js` PROMISE). An
+  AI in the game is told only how many such things stand near. Tests: `test/left.test.mjs`.
+- **2026-12-25** — **The ground of other stars' worlds** (`src/game/stars/ground.mjs`, `down.js`; GAME.md "The other
   stars"). A ship can come down on any made world that has ground, and walk, build, swim and climb out again. The ground is made
   from the same numbers as the face seen from space, so the coast one saw is the coast one lands on, and it is the same for
   everyone. Seas, sand, snow, lava in its cracks, orange haze; each with its own pull, air and light, and its planets and moons

@@ -17,6 +17,19 @@
    40 m, 6 MB together. Pass `clear` to `leave` for arrivals, gates and doors, or somebody will be walled in.
 7. **The keeper can stop it.** Closed, nothing new can be left. What stands goes on standing.
 
+## Things people built (built, and shut)
+
+- **The switch** is `UNIVERSE_OPEN=1` on the server; anything else is shut. Shut, `/api/common` keeps nothing and shows a
+  person only what they left themselves, which they can take back. Do not set it before the terms and the privacy page say
+  what `src/game/things/left-sheet.js` PROMISE says: that sheet, those pages and what is done must be the same words.
+- **The reader** is `cleanLeft` (`src/game/things/left.mjs`). It stands the thing up with our own code and keeps what comes
+  out: pieces from the list, where each body rests, how it is turned. No name inside it, no flame, nothing wider than 46 m.
+- **Where:** real places somebody has come to (`mayLeaveAt`), never the void. `clearAt` holds the ground kept free. A place
+  made by hand adds its own line there.
+- **On the page** (`left.js`): stood up within 400 m, solid, and moved by nothing. One that would stand up round somebody lets
+  them out first. One hanging in the air is not shown. Build's list has leave, take back, hide, report.
+- **Its look cannot be checked by a filter.** A person reads the reports.
+
 ## The gods
 
 - What a person says to one is between the two of them: `told.keep(god, uid, line)`. It is given back only when speaking
@@ -39,7 +52,6 @@
 
 ## Still owed when it opens
 
-- The game's own report and block buttons, and hiding a thing the moment it is reported.
 - What a thing looks like cannot be filtered by words. The keeper sees it drawn from in front and above; a person decides.
 - The privacy page and the terms: that things left there are public under your name, what the gods keep, how to clear it.
 - More room than 6 MB means one file for each region, and copies of those (`safekeep.mjs`).

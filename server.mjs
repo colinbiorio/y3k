@@ -63,6 +63,7 @@ import * as worn from './worn.mjs';
 import { left, forgetLeft } from './left.mjs';
 import { hours, forgetHours, allowed as hoursDoor, TOKEN as HOURS_TOKEN } from './hours.mjs';
 import { createEarthLight } from './src/game/earth/light.mjs';
+import { cleanLeft, clearAt, mayLeaveAt } from './src/game/things/left.mjs';
 import { createUniverse } from './src/universe.mjs';                    // the stars somebody has reached
 import { createFirstReplies, trimmed, FIRST_HINT, FIRST_MODEL, OUT_MAX } from './first-replies.mjs';
 import * as holograms from './holograms.mjs';
@@ -158,7 +159,9 @@ const blockList = (uid) => safety.blocksOf(uid)
   .map((p) => ({ id: p.id, handle: p.handle }));
 
 // THE ONE UNIVERSE (common.mjs, told.mjs). What people leave in it for others, and what the minds that live there know. A
-// kind is opened by giving `common.kinds` the reader that checks it: common.kinds.thing = cleanBuild. Until one is, nothing can be left.
+// kind is opened by giving `common.kinds` the reader that checks it. Until one is, nothing can be left.
+// THE SWITCH: shut unless UNIVERSE_OPEN=1. Shut, nothing is kept, and what was left is shown to nobody but whoever left it, who can still take it away.
+const UNIVERSE_OPEN = process.env.UNIVERSE_OPEN === '1'; if (UNIVERSE_OPEN) common.kinds.thing = cleanLeft;
 // WHO MAY SEE WHAT SOMEBODY LEFT: the only way to ask common.near and told.deeds. Not somebody they have blocked, not
 // somebody set aside, not a thing they have reported themselves. `viewerUid` null: a guest, or everyone at once.
 function onCommon(viewerUid) {
@@ -2806,14 +2809,16 @@ const server = http.createServer(async (req, res) => {
     if (reqPath === '/api/common' && req.method === 'GET') {
       const q = new URL(req.url, 'http://x').searchParams, at = String(q.get('at') || '').split(',').map(Number), me = sessionUser(req);
       if (at.length !== 3 || !at.every(Number.isFinite)) return json(400, { error: 'There is no such place.' });
-      return json(200, { left: common.near(String(q.get('site') || ''), at, q.get('r'), onCommon(me?.id || null).row).map((r) => leftHere(r, me?.id)), closed: common.closed });
+      return json(200, { left: common.near(String(q.get('site') || ''), at, q.get('r'), UNIVERSE_OPEN ? onCommon(me?.id || null).row : (r) => !!me && r.uid === me.id).map((r) => leftHere(r, me?.id)), closed: common.closed, ...(UNIVERSE_OPEN ? {} : { shut: true }) });
     }
     if (reqPath === '/api/common' && req.method === 'POST') {
       const user = sessionUser(req);
       if (!user) return json(401, { error: 'Sign in to leave something here.' });
       const b = await readJsonBody(req, 64 * 1024).catch(() => ({}));
       if (b.remove) return common.remove(String(b.remove), user.id) ? json(200, { ok: true }) : json(404, { error: 'That is not here any more.' });
-      const r = common.leave({ uid: user.id, kind: b.kind, site: b.site, at: b.at, name: b.name, data: b.data });
+      if (!UNIVERSE_OPEN) return json(403, { error: 'Nothing can be left for others yet.' });
+      if (b.kind === 'thing' && !mayLeaveAt(b.site, b.at, (s) => earthLight.has(s))) return json(400, { error: 'That cannot be left here.' });
+      const r = common.leave({ uid: user.id, kind: b.kind, site: b.site, at: b.at, name: b.name, data: b.data, clear: clearAt(b.site) });
       return r.error ? json(400, r) : json(200, { ok: true, left: leftHere(r.row, user.id) });
     }
 

@@ -84,6 +84,7 @@ export function thereFrom(t) {
   const l = t.place !== 'town' && t.lamp && typeof t.lamp === 'object' ? t.lamp : null, next = l && has(LAMPS, l.kind) && Object.hasOwn(WAYS, l.way) && Number.isInteger(l.way);
   if (l && (next || whole(l.lit, 4))) o.lamp = { lit: whole(l.lit, 4), ...(next ? { kind: l.kind, way: l.way, m: whole(l.m, 40000), ...(l.held === true ? { held: true } : {}) } : {}) };
   if (t.place !== 'town' && t.place !== 'space') o.built = (Array.isArray(t.built) ? t.built.slice(0, 5) : []).filter((b) => b && typeof b.name === 'string' && has(HOWS, b.how)).map((b) => ({ name: b.name.replace(BUILT, ' ').replace(/\s+/g, ' ').trim().slice(0, 48) || 'something', how: b.how, kg: whole(b.kg, 9e6), m: whole(b.m, 40000), ...(b.on === true ? { on: true } : {}), ...(whole(b.broke, 99) ? { broke: whole(b.broke, 99) } : {}) }));
+  if (t.place !== 'town' && t.place !== 'space' && whole(t.left, 40)) o.left = whole(t.left, 40);          // how many things other people left near: never what they are called, nor by whom
   o.sees = t.place !== 'island' ? [] : (Array.isArray(t.sees) ? t.sees.slice(0, 4) : []).filter((s) => s && SIGHTS[s.i] && WAYS[s.way]).map((s) => ({ i: s.i, way: s.way, m: whole(s.m, 40000) }));
   return o;
 }
@@ -100,7 +101,8 @@ WHERE YOU TWO ARE. ${hostName} is in the open world of this site as they say thi
 - ${t.folk === 1 ? 'one person' : t.folk + ' people'} of the town near you both` : ''}${t.bots ? `
 - ${t.bots === 1 ? 'a bot is' : t.bots + ' bots are'} fighting ${hostName}${t.beside ? `. You strike nothing; you stand back to back with them, and turn aside a shot their guard does not cover, then need eight seconds before the next${t.turned ? `. You have turned ${t.turned} so far in this fight` : ''}` : ''}` : ''}${t.sees.map((s) => `
 - ${SIGHTS[s.i][0]}: ${WAYS[s.way]}, ${far(s.m)} off`).join('')}${(t.built || []).map((b) => `
-- built here: ${b.name}, ${b.kg} kg, ${HOWS[b.how]}${b.on ? `, ${hostName} standing on it` : `, ${far(b.m)} off`}`).join('')}${t.lamp?.kind ? `
+- built here: ${b.name}, ${b.kg} kg, ${HOWS[b.how]}${b.on ? `, ${hostName} standing on it` : `, ${far(b.m)} off`}`).join('')}${t.left ? `
+- ${t.left === 1 ? 'one thing' : t.left + ' things'} other people built and left here, near you both. They are not yours or ${hostName}'s to change, and you are not told what they are called` : ''}${t.lamp?.kind ? `
 - a light that is asleep, ${WAYS[t.lamp.way]}, ${t.lamp.m < 40 ? t.lamp.m + ' m' : far(t.lamp.m)} off. It takes the two of you to wake it: ${LAMPS[t.lamp.kind]}.${t.lamp.held ? ' You are doing it at this moment: the thread is joined.' : ' Your body goes to its place in it by itself.'}` : ''}${t.lamp?.lit ? `
 - you two have woken ${t.lamp.lit} of the 4 such lights${t.lamp.lit === 4 ? ', which is all of them' : ''}` : ''}${t.at ? `
 - you: ${{ close: 'close at their shoulder', ahead: 'gone on ahead, waiting for them', wait: 'waiting where you stopped', round: 'walking round them', up: 'risen above the ground', look: 'looking out at something' }[t.at]}` : ''}

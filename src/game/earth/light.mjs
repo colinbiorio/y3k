@@ -110,5 +110,7 @@ export function createEarthLight({ dir, get = fetch, room = ROOM, spare = SPARE,
     return { site: a.site, first: true, at: Math.round(now / 1000) };
   }
   async function save() { if (!lit) return; mkdirSync(home, { recursive: true }); const tmp = `${LIT}.${process.pid}.tmp`; await writeFile(tmp, JSON.stringify(Object.fromEntries(lit))); await rename(tmp, LIT); }
-  return { square, arrive, save, clear, tag: (b) => `"${createHash('sha1').update(b).digest('hex').slice(0, 16)}"`, lit: () => readLit().size, get size() { return size; } };
+  return { square, arrive, save, clear, tag: (b) => `"${createHash('sha1').update(b).digest('hex').slice(0, 16)}"`, lit: () => readLit().size,
+    /** has somebody come to this country (its site, as arrive gives it) */
+    has: (site) => readLit().has(site), get size() { return size; } };
 }

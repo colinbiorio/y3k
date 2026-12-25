@@ -87,6 +87,7 @@ import { createBesideArt } from './beside-art.js';
 import { createThings } from './things/things.js';
 import { createThingsArt } from './things/things-art.js';
 import { loadThings, saveThings, SITES } from './things/kept.js';
+import { createLeft } from './things/left.js';
 import { siteOf as siteAt } from './space/site.mjs';
 import { MATTER } from '../build.mjs';
 const NO_BLOCKS = Object.freeze([]);
@@ -149,7 +150,7 @@ function tip(figure, at, yaw, k, roll = 0, ship = null) {
 let kept = null;
 function stage(lite, st) {
   if (kept && (kept.renderer.getContext().isContextLost() || kept.lite !== lite)) {
-    kept.figure.dispose(); kept.besideArt?.dispose(); kept.mateArt?.dispose(); kept.pane?.dispose(); kept.journeyArt?.dispose(); kept.thingsArt?.dispose(); kept.fight?.dispose(); kept.void.dispose(); kept.renderer.dispose(); kept.renderer.domElement.remove();
+    kept.figure.dispose(); kept.besideArt?.dispose(); kept.mateArt?.dispose(); kept.pane?.dispose(); kept.journeyArt?.dispose(); kept.thingsArt?.dispose(); kept.leftArt?.dispose(); kept.left?.off(); kept.fight?.dispose(); kept.void.dispose(); kept.renderer.dispose(); kept.renderer.domElement.remove();
     kept = { body: kept.body, worlds: kept.worlds, at: kept.at, island: kept.island, combat: kept.combat, eye: kept.eye, clock: kept.clock, ms: kept.ms, learned: kept.learned, fine: kept.fine, rs: kept.rs, aboard: kept.aboard, beside: kept.beside };
   }
   if (!kept?.renderer) {
@@ -528,9 +529,12 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     if (open) {
       listBots(false); listShips(false);
       const near = K.world.near(K.body.p);
+      const L = K.left, others = L ? L.tell(K.body.p, 40).slice(0, 6) : [], lb = (what, id, text, cls = 'game-build-down', said = '') => `<button type="button"${said ? ` aria-label="${esc(said)}"` : ''} class="login-alt ${cls}" data-left="${what}" data-id="${esc(String(id))}">${text}</button>`;
       const mine = K.world.things?.tell(K.body.p).slice(0, 6) || [], esc = (x) => x.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
       el.innerHTML = (near ? `<button type="button" class="login-alt game-build-down" data-build="down">take down the ${near.kind}</button>` : '')
-        + mine.map((t) => `<button type="button" class="login-alt game-build-down" data-thing="${t.id}">take down ${esc(t.name)}</button>${t.burns && K.world.things?.physics.here.burns ? `<button type="button" class="login-alt game-build-down" data-fire="${t.id}">${t.how === 'burning' ? 'put out' : 'light'} ${esc(t.name)}</button>` : ''}`).join('')
+        + mine.map((t) => `<button type="button" class="login-alt game-build-down" data-thing="${t.id}">take down ${esc(t.name)}</button>${t.burns && K.world.things?.physics.here.burns ? `<button type="button" class="login-alt game-build-down" data-fire="${t.id}">${t.how === 'burning' ? 'put out' : 'light'} ${esc(t.name)}</button>` : ''}${L && L.shut === false ? lb('leave', t.id, `leave ${esc(t.name)} for others`, 'game-left-mine') : ''}`).join('')
+        + others.map((r) => (r.mine ? lb('back', r.id, `take back ${esc(r.name)}`) : `<small class="game-build-ask">${esc(r.name)} · left by ${esc(r.by)}, ${Math.round(r.m)} m off</small><span class="game-left-acts">${lb('hide', r.id, 'hide', 'game-left-act', `hide ${r.name}`)}${lb('no', r.id, 'report', 'game-left-act', `report ${r.name}, or block ${r.by}`)}</span>`)).join('')
+        + (L && L.shut === false ? lb('show', '', L.on ? 'hide what others left' : 'show what others left', 'game-left-mine') : '')
         + (heart ? '<small class="game-build-ask">anything else: ask your AI for it</small>' : '')
         + BUILDINGS.map((b) => `<button type="button" class="login-alt${b.kind === st.building ? ' on' : ''}" data-build="${b.kind}"${b.ready ? '' : ' disabled aria-disabled="true"'}>${b.label}${b.ready ? capOf('build_' + b.kind) : '<small>to come</small>'}</button>`).join('');
     }
@@ -579,7 +583,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
       K.shipArts.clear();
       for (const art of K.arts.values()) art.dispose();
       K.arts.clear(); dropGround(); K.fight.dispose(); clearBots(K.combat); K.combat.bolts = []; K.combat.events.length = 0;
-      K.void.dispose(); K.townArt?.dispose(); K.townArt = null; K.folkArt?.dispose(); K.folkArt = null; hearTown(null); K.besideArt?.dispose(); K.besideArt = null; K.beside = null; K.journeyArt?.dispose(); K.journeyArt = null; K.thingsArt?.dispose(); K.thingsArt = null; keepThings();
+      K.void.dispose(); K.townArt?.dispose(); K.townArt = null; K.folkArt?.dispose(); K.folkArt = null; hearTown(null); K.besideArt?.dispose(); K.besideArt = null; K.beside = null; K.journeyArt?.dispose(); K.journeyArt = null; K.thingsArt?.dispose(); K.thingsArt = null; K.leftArt?.dispose(); K.leftArt = null; K.left?.off(); K.left = null; keepThings();
       if (K.place === 'earth') { spotNow(); K.world.things = null; }
       if (E) { const w = K.worlds.earth = createWorld(); w.ground = E.ground; w.pull = E.body ? siteAt(E.site).g / 9.81 : 1; w.trunks = (x, z) => E.land.trees.near(x, z); K.earth = { ...E, again: (o) => { const land = E.make(o); w.trunks = (x, z) => land.trees.near(x, z); return land; } }; K.at.earth = null; }
       K.void = made; K.place = name; K.world = K.worlds[name]; K.body.world = K.world;
@@ -646,7 +650,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
   function keepThings() { thingsT = 0; for (const [place, w] of Object.entries(K?.worlds || {})) if (w.things) saveThings(storage, place === 'earth' ? K.earth.site : SITES[place], w.things.keep(), place === 'void' ? K.origin : null); }
   const heavy = (kg) => (kg < 1000 ? `${Math.max(1, Math.round(kg))} kg` : `${(kg / 1000).toFixed(kg < 10000 ? 1 : 0)} t`);
   function thingsStep(dt, inp, now) {
-    const T = thingsHere(); if (!T) return; const { body, eye } = K;
+    const T = thingsHere(); if (!T) return; const { body, eye } = K; leftStep(dt, T);
     const w = wish({ ...inp, yaw: eye.yaw }), on = !K.aboard && !body.flying && !body.light;
     if (paddles && (!T.paddling() || inp.jumpPressed || !on)) { T.paddle(false); paddles = false; }
     T.step(dt, on ? body : null, on ? { push: [w[0], w[2]], paddle: paddles ? inp.move : null, yaw: eye.yaw + Math.PI } : {});
@@ -669,8 +673,37 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     if (T.list.length && !thingsT) thingsT = now + 6000;
     if (thingsT && now > thingsT) keepThings();
   }
+  // ---- WHAT OTHERS LEFT HERE (things/left.js), and leaving a thing of one's own for them. The void is each person's own: nothing is left there
+  const SHOWS = 'y3k.game.left';
+  function leftStep(dt, T) {
+    const site = siteNow(); if (K.left && K.left.T !== T) { K.left.off(); K.left = null; }
+    if (!K.left && site !== SITES.void) { K.left = createLeft({ T, site, floor: T.physics.floor, sea: T.physics.sea, storage }); K.left.T = T; try { K.left.on = storage?.getItem?.(SHOWS) !== 'off'; } catch { /* shown, then */ } }
+    K.left?.step(dt, K.body.p);
+  }
+  function leftDraw(dt) {
+    const V = K.void, L = K.left; if (K.leftArt && K.leftArt.scene !== V.scene) { K.leftArt.dispose(); K.leftArt = null; }
+    if (!L || (!K.leftArt && !L.list.length)) return; K.leftArt ||= createThingsArt(V.scene, { lite: K.lite }); K.leftArt.update(L.art, { sea: L.T.physics.sea, dt, pale: !(LIGHTS[V.light].stars > 0) });
+  }
+  /** a sheet over the game: the world waits, and the hands come back to it after */
+  async function over(ask) { const was = root; input.clear(); if (document.pointerLockElement) document.exitPointerLock(); was.inert = true; try { return await ask(); } finally { was.inert = false; input.clear(); if (root === was) focusCanvas(); } }
+  async function leftDo(what, id) {
+    const L = K?.left; if (!L) return; const p = () => [...K.body.p]; listBuilds(false); still = 0;
+    if (what === 'show') { const on = !L.on; L.show(on, p()); try { storage?.setItem?.(SHOWS, on ? 'on' : 'off'); } catch { /* for this visit */ } say(on ? 'what others left here is shown' : 'what others left here is hidden', 4); return; }
+    if (what === 'leave') {
+      const t = L.T.at(+id), no = L.whyNot(t); if (no) { say(no, 4); return; }
+      const name = await over(async () => (await import('./things/left-sheet.js')).askLeave({ name: t.name })); if (!name || K?.left !== L) return;
+      const r = await L.leave(t, name, p()); if (K?.left !== L) return; keepThings(); say(r.ok ? `${name} is here for everyone now · build, then take back, when you want it again` : r.error, 6); return;
+    }
+    const x = L.rows.get(id)?.row; if (!x) return;
+    if (what === 'back') { const r = await L.back(id, p()); if (K?.left !== L) return; keepThings(); say(r.ok ? `${x.name} is yours alone again` : r.error, 5); return; }
+    if (what === 'hide') { L.hide(id, p()); say(`${x.name} is hidden from you`, 4); return; }
+    if (what === 'no') {
+      const did = await over(async () => (await import('../say-no.js')).sayNo({ what: 'what was left here', kind: 'left', ref: id, handle: x.handle, who: x.by, toast: (m) => say(m, 5) })); if (!did || K?.left !== L) return;
+      L.hide(id, p()); if (did === 'blocked') L.fresh(p());
+    }
+  }
   function thingsDraw(dt) {
-    const V = K.void, T = K.world.things;
+    leftDraw(dt); const V = K.void, T = K.world.things;
     if (K.thingsArt && K.thingsArt.scene !== V.scene) { K.thingsArt.dispose(); K.thingsArt = null; }
     if (!T || (!K.thingsArt && !T.list.length)) return;
     K.thingsArt ||= createThingsArt(V.scene, { lite: K.lite }); K.thingsArt.update(T, { sea: T.physics.sea, dt, pale: !(LIGHTS[V.light].stars > 0) });
@@ -1429,10 +1462,11 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
       }); }
     { const el = $('#game-build-list');
       on(el, 'click', (e) => {
-        const btn = e.target.closest?.('[data-build],[data-thing],[data-fire]'); if (!btn || btn.disabled) return;
+        const btn = e.target.closest?.('[data-build],[data-thing],[data-fire],[data-left]'); if (!btn || btn.disabled) return;
         if (e.detail > 0) focusCanvas();
         if (btn.dataset.thing) { const T = K.world.things, t = T?.at(+btn.dataset.thing); listBuilds(false); if (t) { T.remove(t); keepThings(); say(`${t.name}, taken down`, 3); } return; }
         if (btn.dataset.fire) { const t = K.world.things?.at(+btn.dataset.fire); listBuilds(false); if (t) fireOn(t, !K.world.things.burning(t)); return; }
+        if (btn.dataset.left) { leftDo(btn.dataset.left, btn.dataset.id); return; }
         const k = btn.dataset.build; listBuilds(false);
         if (k === 'down') { planEnd(); said(K.world.toggle(K.body, st.building)); } else buildHere(k);
       });
@@ -1564,7 +1598,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
       folk: K.place === 'town' ? (K.town?.folk.here || []).filter((a) => a.p && near(a.p[0], a.p[2], 14)).length : 0,
       ...(K.place === 'earth' ? { spot: { ...spotNow(), ...K.void.country(p) } } : {}),          // EARTH
       lamp: K.place !== 'town' && K.journey ? K.journey.tell() : null,
-      built: K.world.things?.tell(p).slice(0, 5) || [],
+      built: K.world.things?.tell(p).slice(0, 5) || [], left: K.left?.tell(p, 60).filter((r) => !r.mine).length || 0,
     };
   }
   // WHAT IT SEES THERE (../there.mjs EYES): one small picture from its own head, the way the person looks, or toward
