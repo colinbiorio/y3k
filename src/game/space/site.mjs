@@ -7,6 +7,7 @@
 // built on. (Colin, 25 December 2026: go to any star; what is there is made when somebody first gets there, "first light", and
 // kept the same for everyone.)
 import { BODIES } from '../solar/bodies.js';
+import { worldAt } from '../worlds/recipe.mjs';
 
 export const ISLAND = 'sol/earth/-31.55,159.08', VOID = 'void';
 const R = 8.314462618, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -38,7 +39,8 @@ function moleOf(gas) {
 /** what it is like there: g (m/s2); air, how heavy it is (kg/m3); brine, how heavy its sea is, or 0 where there is none */
 export function siteOf(s) {
   if (s === VOID) return { g: 9.81, air: 1.225, brine: 1000, water: true, name: 'the void' };
-  const p = readSite(s); if (!p || p.star !== 'sol') return null;
+  const p = readSite(s); if (!p) return null;
+  if (p.star !== 'sol') { const B = worldAt(`${p.star}/${p.body}`); return B ? { g: Math.round(B.g * 1000) / 1000, air: B.rho || 0, brine: B.sea ? 1025 : 0, water: !!B.sea, name: B.name } : null; }          // a made world, once its star's page is at hand
   const b = BODIES[p.body], a = b.atmosphere, earth = p.body === 'earth';
   return { g: Math.round(pullOf(b) * 1000) / 1000, air: earth ? 1.225 : a ? (a.pressure * moleOf(a.gas) / 1000) / (R * a.temperature) : 0, brine: earth ? 1025 : 0, water: earth, name: b.name };
 }

@@ -735,7 +735,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
   function hear(now, paused, pos) {
     if (now > shoreT) { shoreT = now + 400; shore = K.world.ground ? shoreAt((x, z) => K.world.wet(x, z), pos[0], pos[2]) : 0; }
     const v = K.aboard?.v || K.body.v, h = heart?.(), g = K.world.ground;
-    sound.step(weatherOf({ place: K.place === 'earth' ? (K.earth?.body ? 'void' : 'island') : K.place, shore, high: pos[1] - (g ? Math.max(0, g.height(pos[0], pos[2])) : 0), speed: K.body.light || !Array.isArray(v) ? 0 : Math.hypot(...v), night: LIGHTS[K.void.light].stars >= 1, talking: !!h && (h.speaking || h.mood === 'listening') }), paused);
+    sound.step(weatherOf({ place: K.place === 'earth' ? (K.earth?.body && K.world.ground.dry ? 'void' : 'island') : K.place, shore, high: pos[1] - (g ? Math.max(0, g.height(pos[0], pos[2])) : 0), speed: K.body.light || !Array.isArray(v) ? 0 : Math.hypot(...v), night: LIGHTS[K.void.light].stars >= 1, talking: !!h && (h.speaking || h.mood === 'listening') }), paused);
   }
 
   // ---- the fight. The bar's bots list: the five levels (the one last chosen marked), and a line to clear them

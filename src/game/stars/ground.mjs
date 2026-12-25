@@ -34,7 +34,7 @@ const SKY = {
 /** what ../worlds/ must know of a world: { R, name, o, ... }. star: star.mjs's */
 export function worldFrom(star, o) {
   const G = GROUND[o.t], g = o.gm / o.r ** 2 * 1000, A = airOf({ r: o.r, gm: o.gm, look: o }), hue = hueOf(star.T), S = A && SKY[o.t], soft = hue.map((v) => 0.35 + 0.65 * v);
-  return { R: o.r * 1000, name: o.name, star: star.id, starName: star.name, o, g, kind: o.t, hue, ...G, air: 0, sea: o.t === 'sea', ...(S ? { ...S, sky: times(S.sky, soft), zenith: times(S.zenith, soft), dusk: times(S.dusk, soft), high: clamp(A.H * o.r * 1000, 3000, 40000) } : {}) };
+  return { R: o.r * 1000, name: o.name, rho: airAt(o), star: star.id, starName: star.name, o, g, kind: o.t, hue, ...G, air: 0, sea: o.t === 'sea', ...(S ? { ...S, sky: times(S.sky, soft), zenith: times(S.zenith, soft), dusk: times(S.dusk, soft), high: clamp(A.H * o.r * 1000, 3000, 40000) } : {}) };
 }
 /** what its air weighs (kg/m3), by its pressure (that of the Earth's: 1) */
 export const airAt = (o) => { const heavy = { sea: 29, dust: 43, cloud: 43, haze: 28, ember: 44 }[o.t]; return heavy && o.p ? o.p * 101325 * heavy / 1000 / (8.314462618 * Math.max(90, o.T + (o.t === 'cloud' ? 400 : o.t === 'sea' ? 33 : 0))) : 0; };

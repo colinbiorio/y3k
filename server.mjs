@@ -2403,7 +2403,7 @@ const server = http.createServer(async (req, res) => {
           return send(res, 200, b, { 'content-type': 'application/octet-stream', 'Cache-Control': 'public, max-age=2592000, immutable' });
         } catch (e) { if (!e.busy) console.error('[first light]', e.message); return json(503, { error: 'that ground could not be lit just now' }); }
       }
-      if (req.method === 'POST' && reqPath === '/api/earth/light') { const b = await readJsonBody(req, 256); const r = earthLight.arrive(Number(b?.lat), Number(b?.lon), b?.body); return r ? json(200, r) : json(400, { error: 'no such place' }); }
+      if (req.method === 'POST' && reqPath === '/api/earth/light') { const b = await readJsonBody(req, 256); const R = await universe.groundOf(b?.body).catch(() => 0), r = earthLight.arrive(Number(b?.lat), Number(b?.lon), b?.body, Date.now(), R); return r ? json(200, r) : json(400, { error: 'no such place' }); }
       return json(404, { error: 'not found' });
     }
     // THE STARS (src/universe.mjs): which have been reached; setting out for one, coming to it, turning back. Open like the ground is,

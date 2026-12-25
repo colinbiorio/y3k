@@ -71,14 +71,14 @@ export function createRecipe(id, M, B = WORLDS[id]) {
     const amp = B.rough[0] + (B.rough[1] - B.rough[0]) * broken, crest = (B.ridge || 0) * broken; let a = 1;
     for (let w = px * 0.55, n = 0; w > Math.max(S * 2.2, 5); w *= 0.47, n++) { let v = noise3(sx / w + 9.1 * n, sy / w, sz / w - 4.7 * n) - 0.5; if (crest) v += crest * ((0.12 - Math.abs(v)) * 1.8 - v); h += v * w * amp * a * 2; a *= 0.96; }
     const old = B.old[0] * (B.old[1] / B.old[0]) ** broken;
-    for (let o = top; o >= 0; o--) {
+    if (B.many) for (let o = top; o >= 0; o--) {
       const L = 32 * 2 ** o; if (L * 0.5 < S * 2.2) break; const j0 = Math.floor(y / L);
       for (let j = j0 - 1; j <= j0 + 1; j++) {
         const mid = (j + 0.5) * L / R; if (Math.abs(mid) > Math.PI / 2) continue; const n = Math.max(1, Math.round(TAU * R * Math.cos(mid) / L)), i0 = Math.floor((lo + Math.PI) / TAU * n);
         for (let e = -1; e <= 1; e++) {
-          const i = ((i0 + e) % n + n) % n, size = cell(o, j, i, 0), W = L * 0.25 * 2 ** size; if (W < S * 2.2) continue;
+          const i = ((i0 + e) % n + n) % n, is = cell(o, j, i, 3); if (is > B.many) continue; const size = cell(o, j, i, 0), W = L * 0.25 * 2 ** size; if (W < S * 2.2) continue;
           const dy = y - (j + cell(o, j, i, 1)) * L; if (Math.abs(dy) > W) continue; let dl = lo - ((i + cell(o, j, i, 2)) / n * TAU - Math.PI); if (dl > Math.PI) dl -= TAU; else if (dl < -Math.PI) dl += TAU; const dx = dl * R * c, r = Math.sqrt(dx * dx + dy * dy) / (W / 2); if (r >= 2) continue;
-          if (cell(o, j, i, 3) > B.many * Math.min(1, (old / W) ** 1.1)) continue; const f = cell(o, j, i, 4) ** 2, k = Math.min(1, W / (S * 2.2) - 1 + 0.25);
+          if (is > B.many * Math.min(1, (old / W) ** 1.1)) continue; const f = cell(o, j, i, 4) ** 2, k = Math.min(1, W / (S * 2.2) - 1 + 0.25);
           h += craterAt(r, W, f, B.deep) * k; if (f > 0.4) fresh = Math.max(fresh, (f - 0.4) / 0.6 * Math.max(0, 1 - r / 2) * Math.min(1, W / 60));
         }
       }
