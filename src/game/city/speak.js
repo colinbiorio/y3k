@@ -83,7 +83,7 @@ export function lookPast({ at, d, side = 0.3, to, wide = 0.3, yaw, own = 0.34, u
   return { yaw: best.yaw, pitch, far };
 }
 
-export function createTalk({ root, gods, say = () => {}, key = () => 'R', touch = false, focus = () => {}, free = () => {}, storage = null, light = () => 'pale', beside = () => false, eye = () => null, still = !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches, ask = null, now = () => Date.now(), doc = globalThis.document } = {}) {
+export function createTalk({ root, gods, say = () => {}, key = () => 'R', touch = false, focus = () => {}, free = () => {}, storage = null, light = () => 'pale', sky = () => [], beside = () => false, eye = () => null, still = !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches, ask = null, now = () => Date.now(), doc = globalThis.document } = {}) {
   let kept = readKept(read()), busy = null, up = null, upTill = 0, near = null, nearT = 0, clock = 0, quiet = 0, done = {}, foughtAt = -99, handsAt = -99, fought = 0, told = {}, gone = false, nearSaid = '', shownNear = {};
   function read() { try { return storage?.getItem(KEY); } catch { return null; } } const keep = () => { try { storage?.setItem(KEY, JSON.stringify(kept)); } catch { /* private window: she forgets with the page */ } };
   const style = doc.createElement('style'); style.textContent = CSS; doc.head.appendChild(style);
@@ -126,7 +126,7 @@ export function createTalk({ root, gods, say = () => {}, key = () => 'R', touch 
   async function speak(id, text, why = 'said') {
     if (busy || gone) return; busy = id; const been = meet(id), k = kept[id], G = gods, w = G.who; if (text) { mine.textContent = text; mine.hidden = false; }
     G.heed(id, 60); G.think(id, true); saidEl.hidden = true; if (why === 'said') put(id, '', { about: { nedjem: 'she is thinking, or she is not', ashat: 'a thousand of her turn toward you', medjat: 'she is thinking', geru: 'he is quiet', seshem: 'he has his ears up', remet: 'their hands go on with the work' }[id], secs: 90 });
-    const body = { god: id, say: text, why, place: placeOf(w.p.x, w.p.y, w.p.z), year: yearWords(when()), light: LIGHT[light()] || '', done: Object.entries(done).flatMap(([g, d]) => Object.entries(d).map(([kind, n]) => ({ god: g, kind, n }))), past: k.past, notes: k.notes, visits: k.visits, last: k.past.length ? been : 0, still: w.still, seen: G.seen(), beside: !!beside() };
+    const body = { god: id, say: text, why, place: placeOf(w.p.x, w.p.y, w.p.z), year: yearWords(when()), light: LIGHT[light()] || '', done: Object.entries(done).flatMap(([g, d]) => Object.entries(d).map(([kind, n]) => ({ god: g, kind, n }))), past: k.past, notes: k.notes, visits: k.visits, last: k.past.length ? been : 0, still: w.still, seen: G.seen(), sky: light() === 'night' ? sky() : [], beside: !!beside() };
     let r = null; try { r = ask ? await ask(body) : await fetch('/api/god', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...keyFields(), ...body }) }).then((x) => x.json()); } catch { r = { why: 'offline' }; }
     busy = null; mine.hidden = true; G.think(id, false); if (gone || reloaded(r)) return;
     if (!r?.available || !r.answer) { if (why !== 'said') { saidEl.hidden = true; return; } put(id, '', { about: r?.why === 'busy' ? `${many(id) ? 'they are' : `${they(id)} is`} still answering you` : r?.why === 'none' ? noBrain(`To speak with ${godName(id)}`) : whyLine(r?.why, r?.provider) || `${they(id)} did not answer just now · you can try again`, secs: 9 }); return; }

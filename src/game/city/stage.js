@@ -18,6 +18,8 @@ import { createLine } from './arrive.js';
 import { createWater } from './water.js';
 import { createGods } from './gods.js';
 import { byFire, firelight } from './hearth.js';
+import { createNight } from './night.js';
+import { shadeOf } from '../space/events.mjs';
 
 // the hour (UTC) each named light begins at; time runs on from there
 export const HOURS = { pale: 13.1, dusk: 14.72, night: 18.6 };
@@ -179,8 +181,9 @@ export async function createCity({ renderer, lite = false, light = 'pale', own =
   const setClock = () => { if (!own && clock.pinned === null) clock.set(instantOf(name)); };
   setClock();
   await already.tables;
-  const air = sky && sky.canDrawTrueSky(renderer) ? sky.createTrueSky({ renderer, lite, later: true, lat: CITY.lat, lon: CITY.lon, ground: { height: () => -5, hides: (p, s) => { const [a, c] = toCity(p.x, p.z), [da, dc] = toCity(s[0], s[2]); return lineTo([a, p.y, c], [da, s[1], dc], 260) < 260; } } }) : null;
+  const air = sky && sky.canDrawTrueSky(renderer) ? sky.createTrueSky({ renderer, lite, later: true, lat: CITY.lat, lon: CITY.lon, shade: shadeOf, ground: { height: () => -5, hides: (p, s) => { const [a, c] = toCity(p.x, p.z), [da, dc] = toCity(s[0], s[2]); return lineTo([a, p.y, c], [da, s[1], dc], 260) < 260; } } }) : null;
   const key = new THREE.DirectionalLight(0xffffff, 2), fill = new THREE.HemisphereLight(0xffffff, 0x6b5a40, 1); scene.add(key, key.target, fill); key.castShadow = false;
+  const over = air ? createNight({ scene, renderer, air, light: name, say: page?.say, clear: (w) => { const p = seer.position, [a, c] = toCity(p.x, p.z), [da, dc] = toCity(w[0], w[2]); return underRoof(a, p.y, c) < 0.5 && lineTo([a, p.y, c], [da, w[1], dc], 260) >= 260; } }) : null; let tall = 800, dense = 1;          // the stars, the Milky Way and what falls
   sky3 = air?.seaSky && sky.SKY_OVER_GLSL ? { u: air.seaSky, glsl: sky.SKY_OVER_GLSL } : null;
   scene.fog = air ? air.fog : new THREE.FogExp2(0xe8d8bc, 5e-5); if (air) scene.add(air.dome); else scene.background = new THREE.Color(0x9dbcd6);
   const sun = { uSun: { value: new THREE.Vector3(0.4, 0.5, 0.3) }, uSeaE: { value: new THREE.Vector3() }, uSeaLight: { value: new THREE.Vector4() } };
@@ -216,7 +219,7 @@ export async function createCity({ renderer, lite = false, light = 'pale', own =
   loadSheets({ renderer, line, lite, put(kind, t) { const u = kind === 'colour' ? U.uSheets : U.uRelief, i = kind === 'colour' ? 0 : 1; sheets[i].dispose(); u.value = sheets[i] = t; if (i) { carved = true; gods?.M.sheets(sheets); } } }).then(() => line.rest(() => { if (line.quick()) skies(); })).catch(lost('the painted walls'));
   loadLight(line, (box) => { light3.add(box); mixed = ''; mixAt = -1; }).catch(lost('the light reckoned for it'));
   // ---- its gods (gods.js), once their bodies have come; and, on a page, how they are spoken to (speak.js) and heard (sounds.js)
-  createGods({ root, lite, line, warm, lamp: light3, water: W, flames, again: () => shades.again() }).then(async (g) => { if (gone) { g.dispose(); return; } gods = g; if (carved) g.M.sheets(sheets); if (!page) return; const [T, H] = await Promise.all([import('./speak.js'), import('./sounds.js')]); if (gone) return; talk = T.createTalk({ ...page, gods: g, light: () => name }); heard = H.createVoices(page.play); }).catch(lost('its gods'));
+  createGods({ root, lite, line, warm, lamp: light3, water: W, flames, again: () => shades.again() }).then(async (g) => { if (gone) { g.dispose(); return; } gods = g; if (carved) g.M.sheets(sheets); if (!page) return; const [T, H] = await Promise.all([import('./speak.js'), import('./sounds.js')]); if (gone) return; talk = T.createTalk({ ...page, gods: g, light: () => name, sky: () => over?.sky() || [] }); heard = H.createVoices(page.play); }).catch(lost('its gods'));
   const lum = (v) => 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
   // at night the eye goes by the fires it is turned to, each by how large its lit wall stands in the view: or a gate with fires before it would be white from the river
   const way = new THREE.Vector3(), seen = (camera, a, c, under) => { camera.getWorldDirection(way); const [da, dc] = toCity(way.x, way.z); let sum = 0; for (const [fa, fy, fc] of fires) { if ((fa > 14 && Math.abs(fc) < 52) !== under > 0.5) continue; const x = fa - a, y = fy - camera.position.y, z = fc - c, d = Math.hypot(x, y, z) || 1, on = (x * da + y * way.y + z * dc) / d; if (on > 0.8) sum += Math.min(1, (14 / d) ** 2) * Math.min(1, (on - 0.8) / 0.1); } return sum * (FIRE / 25) * 0.12; };
@@ -224,8 +227,8 @@ export async function createCity({ renderer, lite = false, light = 'pale', own =
 
   const V = {
     scene, drops, place: 'city', root, parts, U,
-    get light() { return name; }, get key() { return key; }, get air() { return air; }, get lamp() { return light3; }, get gods() { return gods; },
-    setLight(n) { const next = HOURS[n] ? n : 'pale'; if (next !== name || own) { name = next; setClock(); } return name; },
+    get light() { return name; }, get key() { return key; }, get air() { return air; }, get lamp() { return light3; }, get gods() { return gods; }, get heavens() { return over?.heavens || null; }, get over() { return over; },
+    setLight(n) { const next = HOURS[n] ? n : 'pale'; if (next !== name || own) { name = next; setClock(); over?.setLight(name); } return name; },
     setIndoor(k) { indoor = k; }, drop(x, z, hard) { const [a, c] = toCity(x, z); W.drop(a, c, hard); }, rebase() {}, resize() {}, setScale() {}, renderMirror() {},
     /** True while its first programs are being made: whoever draws leaves the picture that is there (view.js), and the page goes on. */
     get held() { return held; },
@@ -237,7 +240,7 @@ export async function createCity({ renderer, lite = false, light = 'pale', own =
       const L = air ? air.update({ camera, t, key, fill, sea: sun, scene, indoor: 1 }) : null, x = air ? air.state.exposure : 1;
       if (!air) sun.uSun.value.set(...toWorldDir(name)); const dir = sun.uSun.value;
       key.target.position.copy(camera.position); key.position.copy(dir).multiplyScalar(400).add(camera.position); key.target.updateMatrixWorld(); key.updateMatrixWorld();
-      const S3 = L ? L.fill.map((v) => v * x) : [0.6, 0.7, 0.9], K3 = L ? L.key.direct.map((v) => v * x) : [2.4, 2.1, 1.7], alt = L ? (Math.asin(Math.max(-1, Math.min(1, dir.y))) * 180) / Math.PI : 30, night = air ? air.state.night : name === 'night' ? 1 : 0; dark = night; seer = camera;
+      const S3 = L ? L.fill.map((v) => v * x) : [0.6, 0.7, 0.9], K3 = L ? L.key.direct.map((v) => v * x) : [2.4, 2.1, 1.7], alt = L ? (Math.asin(Math.max(-1, Math.min(1, dir.y))) * 180) / Math.PI : 30, night = air ? air.state.night : name === 'night' ? 1 : 0; dark = night; seer = camera; if (over) { if (adoptN % 30 === 0) { tall = renderer.domElement.height; dense = renderer.getPixelRatio(); } over.step(dt, camera, night, tall, dense); }
       const flick = 0.92 + 0.08 * Math.sin(t * 7.3) * Math.sin(t * 3.1 + 1), burn = night > 0.05 ? night * FIRE * x * flick : 0, F3 = [burn, burn * 0.55, burn * 0.21]; glow.value = night > 0.05 ? night * 14000 * x : 0; U.uLamp.value = night * 3200 * x; parts.flames.visible = glow.value > 0;
       // which way the Sun stood when its light off the stone was reckoned: the nearer of the two
       const part = alt > 12 ? 'pale' : 'dusk'; hour = night > 0.5 ? 'night' : part; now.light = hour; now.S3 = S3; now.K3 = K3; now.x = x; { const [da, dc] = toCity(dir.x, dir.z); now.dir = [da, dir.y, dc]; } if (night > 0) skies(); const sig = [...S3, ...K3, ...F3].map((v) => v.toPrecision(3)).join() + part;
@@ -258,7 +261,7 @@ export async function createCity({ renderer, lite = false, light = 'pale', own =
     tell(p) { const [a, c] = toCity(p[0], p[2]), G = gods; return { at: partOf(a, p[1], c), gods: G ? [['nedjem', G.N.S.p], ['medjat', G.M.S.p], ['ashat', G.A.centre], ['geru', G.C.S.p], ['seshem', G.H.S.p], ...(G.folk() || [])].filter(([, q]) => Math.hypot(q.x - a, q.z - c) < 70).map(([id, q]) => ({ id, at: toWorld(q.x, q.z) })) : [] }; },
     // what the fight did this frame, before it is drawn: what comes at a god, and what she makes of it (view.js)
     fought(c, evs, body, aim) { if (talk && evs.some((e) => HANDS.has(e.type))) talk.hands(); gods?.fought(c, evs, body, aim); },
-    dispose() { gone = true; line.close(); clock.back(); rest(renderer); shades.dispose(); light3.dispose(); statues.dispose(); feet.dispose(); talk?.dispose(); gods?.dispose(); air?.dispose(); for (const t of sheets) t.dispose(); for (const g of geos) g.dispose(); for (const m of mats) m.dispose(); for (const o of Object.values(parts)) if (o.isInstancedMesh) o.dispose(); },
+    dispose() { gone = true; line.close(); clock.back(); rest(renderer); shades.dispose(); light3.dispose(); statues.dispose(); feet.dispose(); talk?.dispose(); gods?.dispose(); over?.dispose(); air?.dispose(); for (const t of sheets) t.dispose(); for (const g of geos) g.dispose(); for (const m of mats) m.dispose(); for (const o of Object.values(parts)) if (o.isInstancedMesh) o.dispose(); },
   };
   return V;
 }

@@ -19,6 +19,10 @@ ok('eclipses of the Sun that people stood under: Dallas in 2024 and Carbondale i
   const n = E.nextSunHid(40.71, -74, at('2017-08-01')); near(n.at, at('2017-08-21T18:44:50Z'), 4, 'New York'); assert.ok(n.much > 0.68 && n.much < 0.75, n.much);
   const on = E.nextSunHid(32.78, -96.8, at('2024-04-08T18:00:00Z')); near(on.at, d.at, 0.1, 'and one that has begun is still that one');
 });
+ok('what the Earth\'s shadow leaves of the Moon: all of it, then less, and at the darkest a ten-thousandth, with never a jump', () => {
+  const mid = Date.parse('2025-03-14T06:58:00Z'), S = (h) => E.shadeOf(mid + h * 36e5); assert.deepEqual(S(12), { light: 1, face: 1 }); assert.deepEqual(S(0), { light: 1e-4, face: 0 });
+  let was = S(-4); for (let h = -4; h <= 0; h += 1 / 60) { const s = S(h); assert.ok(s.light <= was.light + 1e-9 && s.face <= was.face + 1e-9 && was.light - s.light < 0.05 && was.face - s.face < 0.2, `${h}: ${JSON.stringify([was, s])}`); was = s; }
+});
 ok('eclipses of the Moon: March 2025 all of it, September 2024 a twelfth', () => {
   const m = E.nextMoonHid(34, -78, at('2025-03-01')); near(m.at, at('2025-03-14T06:58:45Z'), 3, '2025'); assert.ok(Math.abs(m.much - 1.178) < 0.02, m.much);
   const s = E.nextMoonHid(34, -78, at('2024-09-01')); near(s.at, at('2024-09-18T02:44:15Z'), 3, '2024'); assert.ok(Math.abs(s.much - 0.085) < 0.02, s.much);

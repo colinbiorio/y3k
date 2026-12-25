@@ -193,7 +193,7 @@ export function cleanFlight(k, sys) {
   if (J && Object.prototype.hasOwnProperty.call(sys.by, J.to) && Array.isArray(J.path) && [2, 3].includes(J.path.length) && J.path.every((p) => nums(p, 3)) && nums(J.end, 3) && nums(J.ramp, 2) && [J.long, J.left, J.arrives].every(Number.isFinite)) {
     // no way of light takes less than light does
     const long = J.path.slice(1).reduce((s, p, i) => s + len(sub(p, J.path[i])), 0);
-    if (Math.abs(long - J.long) < 1 + long * 1e-6 && J.arrives - J.left >= 1000 * long / C - 1) F.journey = { to: J.to, path: J.path, long, left: J.left, arrives: J.arrives, ramp: J.ramp, end: J.end };
+    if (Math.abs(long - J.long) < 1 + long * 1e-6 && J.arrives - J.left >= 1000 * long / C - 1) F.journey = { to: J.to, path: J.path, long, left: J.left, arrives: J.arrives, ramp: J.ramp, end: J.end, ...(typeof J.from === 'string' && Object.prototype.hasOwnProperty.call(sys.by, J.from) ? { from: J.from } : {}) };
   }
   return F;
 }

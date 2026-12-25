@@ -1,6 +1,7 @@
 // Wiring. Turns input (voice or text) into a brain reply, then drives the body
 // and the voice together so shape, color, and words land as one gesture.
 
+import { watchShip } from './game/space/ashore.mjs';
 import * as doorstep from './doorstep.js';
 import { createBody } from './body.js';
 import { createGfx, createStepNotice } from './gfx.js';
@@ -57,6 +58,7 @@ import { createWaits, waitLine, waitNote, WAIT_SEEN_MS } from './wait.mjs';
 import { createWaitChip } from './wait-chip.js';
 import { createHoloPlayer } from './holo-player.js';
 import { asksForSky, createHoloFlow } from './holo-flow.js';
+import { readySound } from './sound-ready.js';
 import { createPlaces } from './places.js';
 import { createPlaceSound } from './place-sound.js';
 import { createFirst } from './first.mjs';
@@ -823,6 +825,7 @@ const pointerAt = { x: 0, y: 0, ok: false };
 const pointerSeen = (e) => { pointerAt.x = e.clientX; pointerAt.y = e.clientY; pointerAt.ok = true; };
 window.addEventListener('pointermove', pointerSeen, { passive: true });
 window.addEventListener('pointerdown', pointerSeen, { passive: true });
+for (const on of ['pointerdown', 'keydown']) window.addEventListener(on, () => readySound(), { once: true, passive: true, capture: true });      // before there is any sound (sound-ready.js)
 window.addEventListener('pointerout', (e) => { if (!e.relatedTarget) pointerAt.ok = false; }, { passive: true });   // out of the window, not merely off an element
 window.addEventListener('blur', () => { pointerAt.ok = false; });
 body.setFollowSource('pointer', () => pointerAt);
@@ -2144,6 +2147,8 @@ function toastTo(msg, ms, go) {
   t.classList.add('act');
   t.onclick = () => { clearTimeout(toastTimer); t.classList.remove('show', 'act'); go(); };
 }
+// a ship of the game's that comes in while they are elsewhere on the site (src/game/space/ashore.mjs)
+watchShip({ storage: localStorage, say: (words) => toastTo(words, 16000, () => $('nav-world').click()), flying: () => document.body.classList.contains('in-world') && !!globalThis.Y3K?.game?.space?.() });
 // THE CHIPS (src/chips.js): what waits for their tap, one at a time, in the
 // toast: a page Orion wants to read, a site it wants to open. Made the first
 // time one is needed, and kept on the function itself, so a toast asked for
