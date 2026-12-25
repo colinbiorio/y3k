@@ -9,6 +9,8 @@ top, and move "(latest)" to it.*
   Ask for a boat with a sail, step aboard and take the helm. It goes with the wind, across it and a little toward it, never straight
   into it, because of the shape of its hull and the set of its sail, and in a gale there is less sail up. Boats are set afloat where the
   water bears them, not dropped in, and canvas weighs what cloth weighs. Tests: `test/sail.test.mjs`.
+- **2026-12-25** — **The map names another world's ground for what it is** (`src/game/menu.js`). The card for where one last stood
+  called the Moon's ground, and any other world's, "the wild ground of the Earth". Test: `test/game.test.mjs`.
 - **2026-12-25** — **Worlds of other stars with something of their own** (`src/game/stars/own.mjs`, `own-art.js`; GAME.md "What a world has of
   its own"). Most worlds that form from now on have one thing that few others have: forests whose crowns turn to their star and shut at
   night, meadows of living lamps, bells that drift in heavy air, light that runs under ice, crystals taller than a person, arches of
