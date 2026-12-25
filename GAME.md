@@ -369,6 +369,22 @@ water wheel, a wheel a person turns.
 - What is put up is braced to bear twice its own weight at its joints where it only just bore it (`physics.js`), so that a hand laid
   on it, or a slope under it, does not bring it down later.
 
+### Water on the ground, and farms (25 December 2026)
+
+What a pump, a stream or a full tank lets go runs down over the land (`things/field.js`), and the ground drinks it as it goes.
+
+- **A ditch** (the `ditch` line of a design) leads it, from place to place or to what bears a name: "to the barley". It finds its own
+  way round what is high and what stands there, may cut 0.7 m into rising ground, and stops where it would have to run uphill.
+  Along the way little is lost; at its end the water floods the field it was dug for, and what is left runs on.
+- **The ground drinks by the litre**: about 150 square metres can be kept wet by one litre a second, and dry out in a quarter of
+  an hour without. Days are minutes here for the soil, as they are for what grows in it. Rain wets all of it.
+- **What is sown in dry land waits.** A seed whose ground is too dry for its kind does not come up until water reaches it; then it
+  grows up to 1.8 times as fast as on rain alone, each plant as the water comes to it. Left dry it hangs its head, and stands up
+  again when it drinks. It does not die of that alone. What likes it dry needs none.
+- **It goes on while nobody looks.** When a page opens again, what was doing well has grown on, a pump that ran has filled its tank
+  and its field is still wet. Nothing withers or dies behind anyone's back. It is worked out as the page opens; nothing runs meanwhile.
+- `things/field-art.js` draws the dark earth, the banks and the water. The land itself is not cut: the banks stand on it.
+
 ### What turns, bends and burns (25 December 2026)
 
 - **What turns** (`things/hinge.js`): a wheel about its own line; a door, a seesaw, a mill's sails about a line its AI names
@@ -2565,6 +2581,14 @@ is likely, and what is ours to invent are kept apart in [`src/game/city/CITY.md`
   only by who goes there, in an order (`arrive.js`): over a slow phone connection the painted gate, the rams and the light are there in some
   five seconds, and the rest comes while one looks.
 - **Not yet**: no boats go by, no animals but the gods, and nobody else is seen there. A real phone has not been tried.
+
+### The sea road, 974 BC (25 December 2026, `src/game/road/`)
+
+From Tyre to Karnak and back aboard Oni, the ship with a horse's head. In Tyre: stand still on her deck looking south, or ask her to take you to
+Egypt. At Karnak: she lies at the foot of the landing's stair for whoever came with her; stand still on her deck. `plan.js` is the way as numbers (the
+spline, the banks, what stands there, the hours), `sky.js` the sky whose days pass and the water, `land.js` the ground, `things.js` what stands on it,
+`stage.js` all of it under way, `moored.js` the ship at Karnak, `came.js` the one thing kept (how far, and from where), on the device. It is a place of the
+game like the others (`road`), entered only by sailing; view.js's lines are marked `// ROAD`. What is known and what was guessed: `src/game/road/ROAD.md`.
 
 ### Tyre, 974 BC (25 December 2026, `src/game/tyre/`, `src/game/earth/cities.mjs`)
 

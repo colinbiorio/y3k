@@ -12,12 +12,48 @@ top, and move "(latest)" to it.*
   light does, and the AI says so first. It knows which of these they have been to and where they lingered: that is kept in the browser, and goes to
   their AI with a line said in the game, as names from the list and nothing else. No star nobody has reached is ever chosen. Tried with real Claudes.
   Not tried on a real phone. Test: `test/show.test.mjs`.
+- **2026-12-25** — **Every test is run** (`package.json`, `test/test-part.test.mjs`). The tests of Tyre and of the sea road were written,
+  and passed when somebody ran them by hand, but no run included them. Both are in it now, and a test file that is in no step fails the run.
+- **2026-12-25** — **Water makes a farm grow** (`src/game/things/field.js`, `field-art.js`; GAME.md "Water on the ground, and farms").
+  Water that lands on the ground used to vanish. Now it runs downhill and the ground drinks it. Ask for a ditch, or for a farm that waters itself: a
+  design has a new line, `ditch`, that finds its own way to the field. In dry land what is sown waits for water, comes up where it reaches, and
+  droops without it. A farm goes on while you are away. What was already growing in dry country may droop until it rains or is watered; it does not
+  die of that. Mended on the way: asking for something round a thing that was built ("a fence round the well") failed. A real Claude was asked for
+  eight farms; see the pull request. Not tried on a phone. Test: `test/farm.test.mjs`.
+- **2026-12-25** — **The sea road, from Tyre to Karnak** (`src/game/road/`, ROAD.md). Stand still on Oni's deck in Tyre's harbour and look
+  south, or ask her for Egypt, and she sails there: under Carmel, past Dor and the long sand shore, in at a mouth of the Nile, through the papyrus,
+  by Tanis, the pyramids in their white casing, cliffs with the doors of tombs, an empty city and Abydos, up to the landing at Karnak. It takes about seven
+  minutes, and five days go by. Everything stands in its true order, on its true side of the water and at its true size; the empty stretches
+  between are left out, and the notes say what was guessed. Leave the ship and she waits; come back and she sails on. At Karnak she lies at the landing
+  for whoever came with her, and takes them home. The gods of each city are told that somebody has come from the other, and by what way.
+- **2026-12-25** — **A duet** (`src/duet.js`; `test/duet.test.mjs`). `/duet` brings one of the gods of the ancient city to the stage, or `/duet geru`
+  a certain one, and there are two bodies of light in one sky, each written by a mind of its own. Each is shown what the other has written, second for second,
+  before it writes, and a scene can read where the other one is at that moment (`ox oy oz`), so they catch, carry, chase and refuse each other. What the person
+  says is answered by their own AI, and the other one answers that. One slow eye keeps both in the picture. Both think on the person's own AI, as the gods do
+  when they are spoken to; the one who comes is told who she is, the name of the presence and what it has written for the stage, and nothing of the person,
+  of what was said or of what is remembered. It is agreed to on a sheet of its own, which says that two minds spend more than one, and stops as the flow does. Nothing of
+  it is sent anywhere new or kept. It can be seen again and saved as a video, with both in it. The second body draws with the program the first has already. The empty box offers it once. Not
+  tried on a real phone.
+- **2026-12-25** — **A chess challenge that cannot load says so** (`src/social.js`). On someone's page, "challenge to chess"
+  whose game did not arrive called a helper that had been removed, so nothing was said and the button stayed dead. It
+  now says it did not load and gives the button back. Test: `test/later.test.mjs`.
 - **2026-12-25** — **Down into the giants** (`src/game/giants/`; GAME.md "Into the giants"). A ship can fall through the clouds of Jupiter,
   Saturn, Uranus and Neptune: from a sea of cloud under a black sky, down through three layers of it with clear air between, into brown dusk and
   then the dark, with the wind heard, far lightning, and thunder that comes after it. The weight and the heat of the air are worked out, and agree with
   the one probe that ever fell into Jupiter. At 22 bars the ship turns back by itself. Up and down now go by a giant's own flattened shape. All drawn
   by code, no new art files, nothing on the server. On worlds with a sea, a body of light is no longer lost in front of the water. On a phone the
   line that says where the ship is stands beside the bar, where the hint no longer covers it. Not tried on a real phone. Test: `test/giants.test.mjs`.
+- **2026-12-25** — **Choose the model the coder's helpers run on** (y3kode 0.3.66; `y3k-code/engine.mjs`, `y3k-code/adapters/claude.mjs`, `src/code/render/context-panel.js`).
+  In kode's context panel, under the room, a new row: "Helpers run on" Claude Code decides, Sonnet, Haiku, Opus, or the
+  coder's model. A helper the coder sends off reads its own conversation again at every step, as the coder does; on a
+  lighter model that spends a plan slower. Nothing changes until you choose, a brief that names its own model keeps it,
+  and it holds from the next conversation you start. The panel no longer grows past a small window: it ends inside it and scrolls. Also in this update: a shell line
+  waits a little longer for its last words. Needs "update y3kode". Tests: `test/kode-more.test.mjs`, `test/code-claude.test.mjs`, `test/code-client.test.mjs`.
+- **2026-12-25** — **Getting a mind, for somebody new** (`src/main.js` showWake, showAround; `src/openrouter.js` unfinished). The card
+  that offers a mind now says what OpenRouter is, and that a free account there asks for no card. "Not now" is answered with what needs no
+  mind: the island, two ancient cities and the real sky, one press away. Making an account there may take an hour, where it had ten minutes
+  from the first press, and whoever left halfway is told so when they come back and can go on. Speaking to it after "not now" brings the card again
+  in place of a long line. The consent sheet and the terms are as they were. Tests: `test/openrouter.test.mjs`.
 - **2026-12-25** — **What turns raises water** (`src/game/things/stream.js`; GAME.md). Ask your AI for a windmill that fills a tank, a water
   wheel that lifts water to a tower, a wind pump for a garden, or a well with a wheel you turn yourself. A design has a new line, `pump`. How much comes
   up is what the wind, the water or a person's arms can lift, and no more. What it falls into fills; dry land it falls on will grow things. The board

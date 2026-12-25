@@ -46,6 +46,9 @@ export const KEY_LABEL = 'yearthreethousand';      // how the key is named on th
 // connection nobody finished; and a key handed over that long ago and never
 // taken was not taken by this person.
 export const SLOT_MS = 10 * 60 * 1000;
+// …but a connection waits longer than that: whoever has no account there makes one first, and finds the letter that proves
+// their address. The code comes only after, and the verifier is this browser's own and good for one answer (25 Dec 2026).
+export const BEGUN_MS = 60 * 60 * 1000;
 
 // What the button agrees to (consent.js), in plain words: what it opens, what
 // comes back and where it is kept, what it spends and who bills it, and how to
@@ -170,7 +173,7 @@ export async function finishReturn({ search = '', store = globalThis.localStorag
   const slot = read(store, PKCE_SLOT);
   drop(store, PKCE_SLOT);   // a verifier is used once, whatever happens next
   if (!code) return { ok: false, line: 'OpenRouter sent no key back, so nothing changed. You can try again from yearthreethousand.' };
-  if (!slot?.verifier || !(now() - (slot.at || 0) <= SLOT_MS)) {
+  if (!slot?.verifier || !(now() - (slot.at || 0) <= BEGUN_MS)) {
     return { ok: false, line: 'This connection was begun too long ago, or in another browser, so nothing was kept. Begin it again from yearthreethousand.' };
   }
   // THE STATE IS REQUIRED. PKCE ties a code to this browser only when the
@@ -318,5 +321,10 @@ export function createWake({
     listening = true;
     win?.addEventListener?.('storage', (e) => { if (e?.key === KEY_SLOT && e.newValue) take(); });
   }
-  return { prepare, wake, take, listen, page };
+  /** begun by whoever is here, within the hour, and never finished: the card says so when they come back (main.js) */
+  function unfinished() {
+    const slot = read(store, PKCE_SLOT);
+    return !!slot?.verifier && String(slot.who) === String(who()) && now() - (slot.at || 0) <= BEGUN_MS;
+  }
+  return { prepare, wake, take, listen, unfinished, page };
 }

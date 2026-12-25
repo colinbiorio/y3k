@@ -60,6 +60,7 @@ import { createHoloPlayer } from './holo-player.js';
 import { askedStill } from './motion.js';
 import { createQuietLife } from './quiet-life.mjs';
 import { asksForSky, createHoloFlow } from './holo-flow.js';
+import { createDuet } from './duet.js';
 import { readySound } from './sound-ready.js';
 import { createPlaces } from './places.js';
 import { createPlaceSound } from './place-sound.js';
@@ -478,7 +479,7 @@ enterApp.now = function enterAppNow() {
     // …and an account whose presence has nothing to think with is offered
     // one, once its own sign-in has had a moment to answer (checkOwnBrain),
     // counted from when the room is seen
-    else (veil ? veil.opened : Promise.resolve()).then(() => setTimeout(() => { if (!canLive() && nothingChosen() && !firstOn() && !firstMinute()) showWake(); }, 2500));
+    else (veil ? veil.opened : Promise.resolve()).then(() => setTimeout(() => { if (!canLive() && nothingChosen() && !firstOn() && (wakeFlow.unfinished() || !firstMinute())) showWake(); }, 2500));
     await coded;
   })();
   veil?.until(made);
@@ -2519,7 +2520,7 @@ async function runReply(call, onSettled, { wake = false, unasked = false, asked 
   // `wake`): the card is the answer, in fewer words and with the way in, so
   // the long line is neither captioned, nor put in the conversation column,
   // nor spoken over it (2026-10-26: one message on the screen)
-  const byCard = wake && !!result?.nobrain && wakeCanShow();
+  const byCard = wake && !!result?.nobrain && wakeCanShow({ asked: true });
   if (speech && !byCard) showCaption(speech, 'y3k');
 
   // Release whatever the splitter was holding behind a possible mark — a
@@ -2701,7 +2702,7 @@ async function handle(text, attachedImage, { private: priv = false, page = null,
   if (!priv && !unasked) goLiveAndPublish(gen, hosting, r);
   // nothing chosen to think on: the one-click key, in place of the line that
   // says so (runReply left that line unsaid when the card could show)
-  if (r?.nobrain && !priv) showWake();
+  if (r?.nobrain && !priv) showWake({ asked: true });
   if (r?.lastFirst && !priv) setTimeout(() => showWake({ after: true }), 6000);   // (once it has been read)
   // A reply to y3kode is private as the line it answers (see codeLink.talk).
   if (r?.speech && !r.local) window.dispatchEvent(new CustomEvent('y3k:chat', { detail: { role: 'presence', text: r.speech, private: priv } }));
@@ -3107,21 +3108,30 @@ const flowGive = {
 const homeFlow = createHoloFlow({ stage: body.stage, ...flowGive });
 // …and in the game it goes up into the sky there (game/drones.js): the same mind and the same words, on a stage the game draws
 let skyFlow = null;
+// …and with somebody: one of the city's gods beside it, writing her own part (src/duet.js)
+let duet_ = null;
+const duet = () => (duet_ ||= createDuet({ stage: body.stage, second: body.second, held: askedStill, note: (t) => toast(t, 7000), whose: flowGive.whose, makeFlow: (stage, more) => createHoloFlow({ ...flowGive, ...more, stage }),
+  // asked by itself, though they said “do not ask again” to the flow: there are two minds here, and it spends more
+  consent: (name) => consent({ kind: 'duet', terms: 'terms-flow', title: `Let ${presenceName()} dance with ${name}?`, once: 'begin', always: 'begin, and do not ask again',
+    note: `${name} is one of the gods of the ancient city. The two of them perform for you, each with a whole body of light, and each writes the next few seconds while you watch the last. Talk to ${presenceName()}, and both answer.\n\nBoth think the whole time it is on, with your own key or plan: together roughly half as much again as when ${presenceName()} flows alone, so 8 to 15 cents a minute with Claude Opus and 2 cents with Claude Haiku, or that much of a plan. ${name} is not told what you say. It stops when you press ✕, leave, or have not stirred for five minutes.` }) }));
 const flow = {
-  get now() { return skyFlow?.it.on ? skyFlow.it : homeFlow; }, get on() { return this.now.on; },
+  get now() { return duet_?.on ? duet_ : skyFlow?.it.on ? skyFlow.it : homeFlow; }, get on() { return this.now.on; },
   start() {
     if (this.on) { this.now.stop(); return; }
+    duet_?.again.hide();
     if (!social.inGame()) { homeFlow.start(); return; }
     const stage = social.sky(body.lent);
     if (!stage) { toast('It can go up into the sky where there is ground to stand on.', 6000); return; }
     if (skyFlow?.stage !== stage) skyFlow = { stage, it: createHoloFlow({ ...flowGive, stage, sky: () => { const w = social.there(); return { place: w?.place, light: w?.light }; }, here: () => social.canSky() && !viewing() && !!(account && myPresence), room: () => null, enterRoom: () => {}, around: () => {}, strike: () => {}, canvas: () => stage.canvas, eachFrame: (fn) => stage.eachFrame(fn) }) };
     skyFlow.it.start();
   },
-  stop() { for (const f of [homeFlow, skyFlow?.it]) { f?.stop(); f?.again.hide(); } },
+  /** /duet, or /duet and a name: only at home. */
+  two(words) { if (this.on) { this.now.stop(); return; } if (social.inGame()) { toast('A duet is danced at home. Here it can go up into the sky: /flow.', 6000); return; } homeFlow.again.hide(); duet().start(words); },
+  stop() { duet_?.stop(); duet_?.again.hide(); for (const f of [homeFlow, skyFlow?.it]) { f?.stop(); f?.again.hide(); } },
   /** The last performance, once more. */
   again() {
     if (this.on) { toast('It is performing now. When it is over you can see it again.', 6000); return; }
-    const stage = social.inGame() ? social.sky(body.lent) : null, it = !stage ? homeFlow : skyFlow?.stage === stage ? skyFlow.it : null;
+    const stage = social.inGame() ? social.sky(body.lent) : null, it = !stage ? (duet_ && flowGive.shelf.tape?.with ? duet_ : homeFlow) : skyFlow?.stage === stage ? skyFlow.it : null;
     if (!it?.again.has) toast('There is no performance to see again yet. /flow begins one.', 6000); else it.again.play();
   },
   said(t) { this.now.said(t); },
@@ -3317,7 +3327,7 @@ function sendChat() {
   if (/^\/(?:new|clear)$/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); if (busy) { toast('it is still answering — once it is done, say /new again.'); return; } newThread(); history.clear(); clearCaption(); toast('a new conversation. What it remembers, it still remembers.'); return; }
   if (/^\/name(?:\s|$)/i.test(text) && !viewing() && naming.typed(text)) { chatInput.value = ''; collapseTyping(); return; }
   if (/^\/(?:face|mirror)$/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); askFace(text); return; }
-  if (/^\/(?:flow$|again$|place(?:\s|$))/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); if (/^.flow/i.test(text)) flow.start(); else if (/^.again/i.test(text)) flow.again(); else placed(text); return; }
+  if (/^\/(?:flow$|again$|duet(?:\s|$)|place(?:\s|$))/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); if (/^.flow/i.test(text)) flow.start(); else if (/^.duet/i.test(text)) flow.two(text.slice(5)); else if (/^.again/i.test(text)) flow.again(); else placed(text); return; }
   if (/^\/holograms?$/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); holos.open(); return; }
   if (text && !viewing() && !flow.on && social.canSky() && asksForSky(text)) { chatInput.value = ''; collapseTyping(); flow.start(); return; }
   const k = text ? runKommand(text) : null;
@@ -3404,26 +3414,30 @@ $('invite-decline')?.addEventListener('click', () => {
 // account comes home to a presence with nothing to think with, a card beside
 // the line offers OpenRouter's one-click key (src/openrouter.js). Home only,
 // one card at a time (a guest's arrival card makes way), and "not now" puts
-// it away for the rest of the visit; the line in Settings → Brain stays.
+// it away for the rest of the visit, but for an answer to somebody who speaks
+// to it; the line in Settings → Brain stays.
 const WAKE_LATER = 'y3k.wake.later';
 // whether the card may show now: home, nothing open over it, not put away this visit
-function wakeCanShow() {
+function wakeCanShow({ asked = false } = {}) {
   if (!$('wake') || (!oneClickHere() && !firstOffered())) return false;   // the desktop app cannot finish it (openrouter.js)
-  try { if (sessionStorage.getItem(WAKE_LATER)) return false; } catch { /* no storage: it may */ }
+  try { if (!asked && sessionStorage.getItem(WAKE_LATER)) return false; } catch { /* no storage: it may */ }
   if (document.querySelector('.holo:not([hidden])')) return false;   // in the same place: a shared hologram they came to see goes first
   const b = document.body.classList;
   return b.contains('in-home') && !b.contains('panel-open') && !b.contains('in-code') && !viewing();
 }
-function showWake({ after = false } = {}) {   // → true when the card is on the screen
-  if (!wakeCanShow()) return false;
+function showWake({ after = false, asked = false } = {}) {   // → true when the card is on the screen
+  if (!wakeCanShow({ asked })) return false;
   const card = $('wake');
   wakeOffered = true;
   hideArrive();
   const line = $('wake-line');
   // the site's own first replies, where it has them (brain.js firstOffered): who answers is said before the yes
   const n = firstOn() ? 0 : firstOffered(), its = myPresence?.nameSet ? myPresence.name : 'Your presence';
-  if (line) line.textContent = n ? `${its} can answer you ${n === 1 ? 'once' : `${n} times`} now, free. What you say goes to Claude, made by Anthropic.` : after ? `That was the last of its first replies. A free OpenRouter account gives ${its === 'Your presence' ? 'it' : its} a mind.` : `${account ? `${myPresence?.nameSet ? myPresence.name : 'Your presence'} needs a mind.` : 'y3k needs a mind to answer you.'} A free OpenRouter account gives it one.`;
-  if ($('wake-go')) $('wake-go').textContent = 'wake it';
+  const it = its === 'Your presence' ? 'it' : its, begun = !n && wakeFlow.unfinished();
+  // what OpenRouter is, and that it asks for no card, said before the press (25 Dec 2026: a newcomer met only its name)
+  const way = 'OpenRouter runs AI from many makers. A free account there gives it one, and asks for no card.';
+  if (line) line.textContent = n ? `${its} can answer you ${n === 1 ? 'once' : `${n} times`} now, free. What you say goes to Claude, made by Anthropic.` : begun ? `You began with OpenRouter, and it is not finished. Go on where you were, and ${it} wakes here.` : after ? `That was the last of its first replies. ${way.replace('gives it one', `gives ${it} a mind`)}` : `${account ? `${its} needs a mind.` : 'y3k needs a mind to answer you.'} ${way}`;
+  if ($('wake-go')) $('wake-go').textContent = begun ? 'go on' : 'wake it';
   card.hidden = false;
   // one message on the screen, not two: the card says what is missing and
   // offers the way (a turn's own line was left unsaid: runReply `byCard`),
@@ -3448,7 +3462,20 @@ $('wake-other')?.addEventListener('click', () => { hideWake(); settings.open('br
 $('wake-later')?.addEventListener('click', () => {
   hideWake();
   try { sessionStorage.setItem(WAKE_LATER, '1'); } catch { /* this page load only */ }
+  showAround();
 });
+// WHAT NEEDS NO MIND (25 Dec 2026). "Not now" used to leave a newcomer with a body that cannot answer and a row of glyphs
+// with no names, while a whole world stood open to them. Said once a visit, on the arrival card, by the world's own button.
+let aroundSaid = false;
+function showAround() {
+  const c = $('arrive'), go = $('arrive-go'); if (aroundSaid || !c || !go || !document.body.classList.contains('in-home')) return;
+  aroundSaid = true; hideArrive();
+  $('arrive-line').textContent = 'Much here needs no mind: an island to walk and build on, two ancient cities, the real sky to fly through. All of it is on the map in the game.';
+  c.classList.add('first'); go.hidden = false; go.textContent = 'go and see'; $('arrive-later').textContent = 'not now';
+  arriveGo = () => $('nav-world').click();
+  c.hidden = false; document.addEventListener('click', onGlyph, true);
+  clearTimeout(arriveTimer); arriveTimer = setTimeout(hideArrive, 45000);
+}
 // THE KEY IS IN USE: the card goes, Settings → Brain follows (settings.js),
 // the name under the wordmark already has (y3k:model), and the presence
 // takes the first turn on its new mind — one request, once, at the moment it
@@ -3539,6 +3566,7 @@ function firstMinute() {   // → true when it has begun
 }
 async function greetGuest() {
   if (account || arrived) return;
+  if (!canLive() && wakeFlow.unfinished() && showWake()) return;   // they went to OpenRouter and came back without a key
   try { if (sessionStorage.getItem(ARRIVED)) return; } catch { /* no storage: this page load is the session */ }
   // a refusal, an outage or an empty answer all read as nothing
   const get = (u) => fetch(u).then((r) => (r.ok ? r.json() : {})).then((j) => j || {}).catch(() => ({}));
