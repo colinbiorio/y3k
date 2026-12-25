@@ -333,7 +333,7 @@ of its name (`things/sail.js`).
   (`trim`), let out as she leans, and less of it is up in a hard wind. They lean out to the side that lifts. Pressed back, the
   sail flies loose, as it does with nobody at the helm. Straight into the wind nothing drives it, and the line says so.
 - **Truer besides:** a thing "on water" is set down where the water bears it (`afloatAt`), and canvas, drawn no thinner than two
-  centimetres, weighs what a cloth of three millimetres weighs. It weighed as much as planks before.
+  centimetres, weighs what a sailcloth weighs. It weighed as much as planks before.
 - **Tried:** a real Claude asked for a boat four ways made two sloops, a catamaran and a two-masted ship of 7.5 tonnes. All four
   sail with the wind (0.9 to 1.3 m/s in a wind of 6 m/s) and across it, and 50 degrees off it. `test/sail.test.mjs`.
 - **Left:** a mooring rope; waves do not lift a hull yet; no real phone tried.
