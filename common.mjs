@@ -23,7 +23,7 @@ const flat = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]), off = (a, b) => Mat
 
 /** `kinds`: { thing: (raw) => what is kept of it, or null }. `now` and `file` are for the tests. */
 export function createCommon({ file = join(process.env.DATA_DIR || fileURLToPath(new URL('.', import.meta.url)), '.common.json'), now = Date.now, kinds = {}, limits = LIMITS } = {}) {
-  let s = { rows: [], sent: {}, closed: false };
+  let s = { rows: [], sent: {}, down: {}, closed: false };
   try { const v = JSON.parse(readFileSync(file, 'utf8')); if (v && Array.isArray(v.rows)) s = { ...s, ...v }; } catch { /* none yet */ }
   const sizeOf = (r) => JSON.stringify(r).length;
   let held = s.rows.reduce((n, r) => n + sizeOf(r), 0);
@@ -34,6 +34,8 @@ export function createCommon({ file = join(process.env.DATA_DIR || fileURLToPath
   const asked = new Map(), often = (uid) => { const t = now(), l = (asked.get(uid) || []).filter((x) => t - x < 60e3); if (l.length >= limits.tries) return true; asked.delete(uid); asked.set(uid, [...l, t]); if (asked.size > 5000) asked.delete(asked.keys().next().value); return false; };
   return {
     kinds,
+    /** is a word in a name somebody's username (server.mjs)? A thing is not named at another person */
+    someone: () => false,
     /** Leave one. `clear`: [{ at, r }], ground that is kept free there: an arrival, a gate, a door. → { row } or { error } */
     leave({ uid, kind, site, at, name, data, clear = [] } = {}) {
       if (!uid) return no('Sign in to leave something here.');
@@ -44,7 +46,9 @@ export function createCommon({ file = join(process.env.DATA_DIR || fileURLToPath
       const called = plainName(name), ok = moderateName(called);
       if (!called) return no('It needs a name.');
       if (!ok.safe) return no('That name cannot be shown to others. Choose another.');
+      if (called.toLowerCase().split(/[^a-z0-9_]+/).some((w) => w.length > 3 && /[_0-9]/.test(w) && this.someone(w, uid))) return no('That name has another person\'s username in it. Choose another.');
       const t = now(), day = Math.floor(t / DAY);     // only the day is kept, and only the day is told
+      if (Object.hasOwn(s.down, uid) && t - s.down[uid] < DAY) return no('Something you left was taken down, so nothing new can be left for a day.');
       if (clear.some((c) => flat(c.at, at) < c.r)) return no('This ground is kept clear for people arriving. Try a little further off.');
       const mine = s.rows.filter((r) => r.uid === uid), spot = s.rows.filter((r) => r.site === site && off(r.at, at) < limits.spotSize);
       if (mine.length >= limits.person) return no('You have left as much as one person can. Take something away first.');
@@ -60,26 +64,29 @@ export function createCommon({ file = join(process.env.DATA_DIR || fileURLToPath
       if (mine.reduce((n, r) => n + sizeOf(r), size) > limits.mine) return no('You have left as much as one person can. Take something away first.');
       if (held + size > limits.all) return no('There is no room for more just now.');
       for (const [k, v] of Object.entries(s.sent)) if (v.day !== day) delete s.sent[k];
+      for (const [k, v] of Object.entries(s.down)) if (t - v >= DAY) delete s.down[k];
       s.sent[uid] = { day, n: sent + 1 };   // taking one away does not give the day back
       s.rows.push(row); held += size; save();
       return { row };
     },
-    /** What stands round a spot, nearest first. `sees(row)` is asked of every one. */
-    near(site, at, r, sees) {
+    /** What stands round a spot, nearest first. `sees(row)` is asked of every one. `uid`: whoever is looking, whose own are all given
+     *  however crowded it is, so that a page never takes one it was not sent for one that was taken down. */
+    near(site, at, r, sees, uid = null) {
       if (typeof sees !== 'function') throw new Error('common.near: who is looking?');
       const far = Math.min(Math.max(0, Number(r) || 0), limits.far);
-      return s.rows.filter((x) => x.site === site && flat(x.at, at) <= far && sees(x)).sort((a, b) => flat(a.at, at) - flat(b.at, at)).slice(0, limits.rows);
+      const all = s.rows.filter((x) => x.site === site && flat(x.at, at) <= far && sees(x)).sort((a, b) => flat(a.at, at) - flat(b.at, at));
+      return all.filter((x, i) => i < limits.rows || (uid && x.uid === uid));
     },
     byId: (id) => s.rows.find((r) => r.id === id) || null,
     of: (uid) => s.rows.filter((r) => r.uid === uid),
     /** its maker takes it away */
     remove: (id, uid) => !!uid && drop((r) => r.id === id && r.uid === uid) > 0,
     /** the keeper takes it down */
-    takeDown: (id) => drop((r) => r.id === id) > 0,
+    takeDown(id) { const r = s.rows.find((x) => x.id === id); if (!r) return false; s.down[r.uid] = now(); return drop((x) => x.id === id) > 0; },
     /** the keeper stops anything new, for everybody, at once. What stands goes on standing. */
     close(on) { s.closed = !!on; save(); return s.closed; },
     get closed() { return s.closed; },
-    forget(uid) { if (Object.hasOwn(s.sent, uid)) { delete s.sent[uid]; save(); } drop((r) => r.uid === uid); },
+    forget(uid) { if (Object.hasOwn(s.sent, uid) || Object.hasOwn(s.down, uid)) { delete s.sent[uid]; delete s.down[uid]; save(); } drop((r) => r.uid === uid); },
   };
 }
 export const common = createCommon();

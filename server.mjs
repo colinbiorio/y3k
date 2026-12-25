@@ -162,6 +162,7 @@ const blockList = (uid) => safety.blocksOf(uid)
 // kind is opened by giving `common.kinds` the reader that checks it: common.kinds.thing = cleanBuild. Until one is, nothing can be left.
 // WHO MAY SEE WHAT SOMEBODY LEFT: the only way to ask common.near and told.deeds. Not somebody they have blocked, not
 // somebody set aside, not a thing they have reported themselves. `viewerUid` null: a guest, or everyone at once.
+common.someone = (word, uid) => { const o = idByUsername(word); return !!o && o !== uid; };
 function onCommon(viewerUid) {
   const owners = new Set(safety.blocksOf(viewerUid).map((id) => presences.byId(id)?.ownerUid).filter(Boolean)), said = safety.reportedBy(viewerUid, 'left');
   const person = (uid) => uid === viewerUid || (!owners.has(uid) && !safety.isAside(uid));
@@ -2808,7 +2809,7 @@ const server = http.createServer(async (req, res) => {
     if (reqPath === '/api/common' && req.method === 'GET') {
       const q = new URL(req.url, 'http://x').searchParams, at = String(q.get('at') || '').split(',').map(Number), me = sessionUser(req);
       if (at.length !== 3 || !at.every(Number.isFinite)) return json(400, { error: 'There is no such place.' });
-      return json(200, { left: common.near(String(q.get('site') || ''), at, q.get('r'), onCommon(me?.id || null).row).map((r) => leftHere(r, me?.id)), closed: common.closed });
+      return json(200, { left: common.near(String(q.get('site') || ''), at, q.get('r'), onCommon(me?.id || null).row, me?.id).map((r) => leftHere(r, me?.id)), closed: common.closed });
     }
     if (reqPath === '/api/common' && req.method === 'POST') {
       const user = sessionUser(req);
