@@ -12,7 +12,7 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { HOLO_MAX_SECONDS, flashes, holoGlsl, holoWhole, isSo, livingGlsl, moteAt, publicHolo, moveText, movesGlsl, readExpr, readHolo, readLiving, readMoves, rehearse, talk, whereAt } from '../src/holo.mjs';
+import { HOLO_MAX_SECONDS, flashes, holoGlsl, holoWhole, isSo, livingGlsl, moteAt, publicHolo, moveText, movesGlsl, readExpr, readHolo, readLiving, readMoves, rehearse, rehearsing, talk, whereAt } from '../src/holo.mjs';
 import { FIRST_LIVING, FIRST_MOVES } from '../src/holo-moves.mjs';
 import { canBegin } from '../src/holo-player.js';
 import { FIRST_MOVE_NAMES, beatSplitter, colorOf, makeLeadStreamParser, parseHoloAsk, roomOf, scrubTags, stripBeats } from '../src/tags.mjs';
@@ -74,7 +74,9 @@ await ok('while it is being written, what is whole of it reads as it will in the
     const { n, cut } = holoWhole(text.slice(0, i)); if (seen.has(cut)) continue; seen.add(cut);
     const h = read(text.slice(0, cut)); assert.equal(h?.scenes.length || 0, Math.max(0, n - 1)); if (h) assert.deepEqual(h.scenes, end.scenes.slice(0, n - 1));
   }
-  assert.equal(seen.size, end.scenes.length + 1); assert.deepEqual(holoWhole('hologram: x\nscene 4s: he'), { n: 0, cut: 0 });
+  assert.equal(seen.size, end.scenes.length + 1); { const { n, cut } = holoWhole('hologram: x\nscene 4s: he'); assert.deepEqual({ n, cut }, { n: 0, cut: 0 }); }
+  // told what it said last time, it says the same, and reads each line once
+  let so = null; for (let i = 0; i <= text.length; i += 3) { so = holoWhole(text.slice(0, i), so); assert.deepEqual(so, holoWhole(text.slice(0, i))); }
 });
 await ok('it can begin when the rest will be here in time, and not before', () => {
   assert.equal(canBegin({ seconds: 0, scenes: 0, took: 5 }), false);
@@ -86,6 +88,20 @@ await ok('it is rehearsed: brought back onto the stage, and never let flash', ()
   assert.deepEqual(one('x += sin(t)'), { fit: 1, still: false }); assert.ok(one('x *= 10').fit < 0.4);
   assert.equal(one('glow = sin(t*40) > 0 ? 1 : 0').still, true); assert.equal(one('show = mod(t, .2) < .1 ? 1 : 0').still, true);
   assert.equal(one('glow = 1 + .5*sin(t*2)').still, false); assert.equal(flashes([0, 1, 0, 1, 0], 0.1), 2);
+});
+await ok('a film asks only so much of whoever watches it, and the rehearsal never holds the page', () => {
+  const term = Array.from({ length: 100 }, () => 'q^r').join(' + '), heavy = `hologram: h\nmovement big 8s\n  a = 0\n${`  a += ${term}\n`.repeat(3)}  x += a*.0001\n` + `scene 7.5s: hello\n  k = 1\n  y += k\n${'  do big\n'.repeat(6)}`.repeat(12);
+  const h = readHolo(heavy, { colorOf }); assert.equal(h.eased, true); assert.equal(h.scenes.length, 12); assert.ok(h.odd.some((o) => /too much for one film/.test(o)));
+  assert.ok(h.scenes[0].lines.length > 2); assert.ok(h.scenes[11].lines.length < 8);
+  // what somebody else is sent is what is left, whole, and nothing more is left out of it there
+  const out = publicHolo(heavy, { colorOf, roomOf: () => null }), again = readHolo(out.text, { colorOf }); assert.equal(again.eased, false); assert.deepEqual(again.odd, []); assert.equal(again.scenes.length, 12);
+  // read as it is written, a scene that is whole reads the same as it will in the end
+  const { cut } = holoWhole(heavy); assert.deepEqual(readHolo(heavy.slice(0, cut), { colorOf }).scenes, h.scenes.slice(0, 11));
+  // at each rest only a little has been done: counted in motes looked at
+  let looked = 0, most = 0; const walk = rehearsing({ ...h.scenes[0], seconds: 1.5 }, h.moves, () => { looked += 1; return { x: 1, y: 0, z: 0, part: 0, c: [1, 1, 1] }; }, 13000);
+  for (;;) { looked = 0; const v = walk.next(); most = Math.max(most, looked); if (v.done) break; } assert.ok(most <= 2, `${most} motes between rests`);
+  // and an ordinary one is untouched
+  const plain = read('scene 30s: hi\n  y += .3*sin(t + x0)\n  glow = .8 + .3*noise(x0, y0, t)\n  do nod at 1\n'.repeat(3)); assert.equal(plain.eased, false); assert.ok(plain.scenes.every((s) => s.lines.length >= 2));
 });
 await ok('a movement begins and ends where the body is', () => {
   const kept = readMoves(FIRST_MOVES, colorOf); assert.equal(Object.keys(kept).length, FIRST_MOVES.length);

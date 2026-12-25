@@ -1,0 +1,116 @@
+// ITS PLACES, ON THE PAGE (place.mjs, place-stage.js; the server's half is places.mjs).
+//
+// The presence wishes for a place in a reply (tags.mjs parseHoloAsk, <<place: …>>),
+// or its person does (/place, or Settings → Room). The site has it written
+// (/api/place) and every piece is put up as soon as it is whole, sky first, out of
+// whatever was there before. Then it is kept, and going back to it is a word.
+//
+// A few lines in the language itself change the place they are in at once, and
+// nothing is asked of a mind for it: dusk can fall in the middle of a sentence.
+import { isChange, placeWhole, placeWith, readPlace } from './place.mjs';
+import { FIRST_PLACES } from './first-places.mjs';
+import { colorOf } from './tags.mjs';
+
+const HERE = 'y3k.place';        // the one they are in, so that a page that opens can put it up before it has asked anybody
+const DRAFT = 'own:new';
+const plain = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, ' ').replace(/^(the|a|an) /, '').trim();
+
+/** What Settings shows of them: every place there is, and what can be done. Filled in by createPlaces. */
+export const standing = { all: FIRST_PLACES.map((p) => ({ ...p, first: true })), changed: () => {}, make: null, forget: null };
+/** Three colours of its sky and one of its ground: a place at a glance. */
+export function swatch(text) {
+  const p = readPlace(text, { colorOf }); if (!p) return '';
+  return `linear-gradient(${p.sky[0]}, ${p.sky[1]} 38%, ${p.sky[2]} 62%, ${p.sea?.c || p.land?.c || p.sky[3]} 63%, ${p.land?.c || p.sea?.c || p.sky[3]})`;
+}
+
+export function createPlaces({ body, fields, said, note, enter, here = () => true, room = () => 'room', refused = () => false, signedIn = () => true }) {
+  let mine = [], job = null, leftFrom = null;
+  const made = (text) => readPlace(text, { colorOf });
+  const put = (id, text) => { const p = made(text); if (p) body.composePlace(id, p); return p; };
+  const find = (id) => mine.find((p) => p.id === id) || FIRST_PLACES.find((p) => p.id === id) || null;
+  const store = (p) => { try { localStorage.setItem(HERE, JSON.stringify({ id: p.id, title: p.title, text: p.text })); } catch { /* private mode */ } };
+  function tell() { standing.all = [...mine, ...FIRST_PLACES.map((p) => ({ ...p, first: true }))]; standing.changed(); }
+
+  for (const p of FIRST_PLACES) put(p.id, p.text);
+  try { const p = JSON.parse(localStorage.getItem(HERE) || 'null'); if (p && /^own:/.test(p.id) && typeof p.text === 'string') put(p.id, p.text); } catch { /* nothing kept */ }
+
+  const call = async (method, b) => {
+    const r = await fetch('/api/place', method === 'GET' ? {} : { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...fields(), ...b }) });
+    const j = await r.json().catch(() => ({})); return refused(j) ? null : j;
+  };
+  const mineOf = (p) => ({ ...p, id: 'own:' + p.id });
+  async function refresh() {
+    if (!signedIn()) { mine = []; tell(); return; }
+    try { const j = await call('GET'); if (!Array.isArray(j?.places)) return; mine = j.places.map(mineOf); for (const p of mine) if (p.id !== room()) put(p.id, p.text); else if (p.text !== shown(p.id)) put(p.id, p.text); tell(); } catch { /* offline: what is here stays */ }
+  }
+  const shown = (id) => { try { const p = JSON.parse(localStorage.getItem(HERE) || 'null'); return p?.id === id ? p.text : null; } catch { return null; } };
+  function go(p) { put(p.id, p.text); store(p); enter(p.id); }
+
+  // ---- a few lines of the one that is on, written again -----------------------
+  async function change(lines) {
+    const p = find(room()); if (!p) return false;
+    const text = placeWith(p.text, lines); if (!made(text)) return false;
+    put(p.id, text);                                    // seen now; kept when the site has it
+    const was = p.text; if (mine.includes(p)) { p.text = text; store(p); }
+    if (!signedIn()) return true;
+    try {
+      const j = await call('POST', { change: mine.includes(p) ? { id: p.id.slice(4), lines } : { first: p.id, lines } });
+      if (j?.place) { const q = mineOf(j.place), i = mine.findIndex((o) => o.id === q.id); if (i < 0) { mine.unshift(q); put(p.id, was); go(q); } else mine[i] = q; tell(); }
+    } catch { /* offline: it stands for as long as the page does */ }
+    return true;
+  }
+
+  // ---- one made whole -----------------------------------------------------------
+  async function make(wish) {
+    if (job) { note('It is still making the last one.'); return false; }
+    const mineNow = job = new AbortController(), from = room(), now = find(from); leftFrom = from;
+    let text = '', cut = 0, up = false, why = null, done = null, idle = 0;
+    const alive = () => { clearTimeout(idle); idle = setTimeout(() => mineNow.abort(), 120000); };
+    note('Making a place. It appears as it is written.');
+    const show = (whole) => {
+      if (!put(DRAFT, whole)) return;
+      if (!up && here()) { up = true; enter(DRAFT); }
+    };
+    try {
+      alive();
+      const res = await fetch('/api/place', { method: 'POST', headers: { 'content-type': 'application/json' }, signal: mineNow.signal, body: JSON.stringify({ wish, now: now ? now.text : '', said: said(), ...fields() }) });
+      if (!(res.headers.get('content-type') || '').includes('event-stream')) { const j = await res.json().catch(() => ({})); if (refused(j)) return false; why = j.why || 'none'; }
+      else {
+        const read = res.body.getReader(), dec = new TextDecoder(); let buf = '';
+        for (;;) {
+          const { value, done: over } = await read.read(); if (over) break;
+          alive(); buf += dec.decode(value, { stream: true });
+          for (let i; (i = buf.indexOf('\n\n')) >= 0; buf = buf.slice(i + 2)) {
+            const ev = /^event: (.*)$/m.exec(buf.slice(0, i))?.[1], data = /^data: (.*)$/m.exec(buf.slice(0, i))?.[1]; if (!ev || !data) continue;
+            const p = JSON.parse(data);
+            if (ev === 'part') { text += p.add; const n = placeWhole(text); if (n > cut) { cut = n; show(text.slice(0, n)); } }
+            else if (ev === 'done') done = p.place; else if (ev === 'error') why = p.why || 'none';
+          }
+        }
+      }
+    } catch { why ||= 'offline'; }
+    finally { clearTimeout(idle); if (job === mineNow) job = null; }
+    if (done) { const p = mineOf(done); mine = [p, ...mine].slice(0, 24); put(p.id, p.text); tell(); if (!up || room() === DRAFT) { if (here()) go(p); } note(`${p.title}. It is kept: it can be gone back to by name.`); return true; }
+    if (up && room() === DRAFT) enter(leftFrom === DRAFT ? 'room' : leftFrom);          // half a place is not left standing
+    note(why === 'key' ? 'It cannot make a place until it has a mind to think with.' : why === 'limit' ? 'Its plan or key is at its limit for now, so the place was not made.' : 'The place did not come out this time.');
+    return false;
+  }
+
+  /** What was wished for: a name goes there, lines in the language change where they are, and anything else is made. */
+  async function ask(wish) {
+    const w = String(wish || '').trim(); if (!w) return false;
+    if (isChange(w) && await change(w)) return true;
+    const name = plain(w), known = [...mine, ...FIRST_PLACES].find((p) => plain(p.title) === name);
+    if (known) { if (here()) go(known); return true; }
+    return make(w.replace(/\s+/g, ' '));
+  }
+  async function forget(id) {
+    const p = mine.find((o) => o.id === id); if (!p) return;
+    try { const j = await call('POST', { forget: id.slice(4) }); if (!j?.ok) return; } catch { return; }
+    mine = mine.filter((o) => o !== p); if (room() === id) enter('room'); tell();
+  }
+  /** Chosen in Settings: its words are kept beside it for the next time the page opens. */
+  const chosen = (id) => { const p = find(id); if (p) store(p); };
+  standing.make = ask; standing.forget = forget; standing.chosen = chosen;
+  return { ask, refresh, forget, stop: () => job?.abort(), get making() { return !!job; }, get mine() { return mine.map((p) => p.title); } };
+}

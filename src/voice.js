@@ -167,7 +167,7 @@ export async function setHearsHere(on, { R = SpeechRecognition, waitMs = 300000 
   } catch { return false; }
 }
 
-export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice, onMicError, endSilenceMs = END_SILENCE_MS }) {
+export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice, onMicError, endSilenceMs = END_SILENCE_MS, silenceOf = null, keepsSound = null }) {
   const sttSupported = Boolean(SpeechRecognition);
   let recog = null;
   let listening = false;
@@ -202,7 +202,9 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
     if (micStream) releaseMic();
     const since = letGo;
     let stream;
-    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+    // (a browser's noise filter takes out music, breath and a sigh, which are part of how something was said)
+    const how = !!keepsSound?.();
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: how ? { noiseSuppression: false } : true }); }
     catch { return false; }
     // let go of since, or another listen opened one first: this one is closed at once
     if (since !== letGo || micStream) { stream.getTracks().forEach((t) => t.stop()); return !!micStream; }
@@ -212,7 +214,27 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
     meterAnalyser = ctx.createAnalyser();
     meterAnalyser.fftSize = 512;
     meterSrc.connect(meterAnalyser); // read-only: never connected to destination
+    if (how) keepSound(ctx, meterSrc);
     return true;
+  }
+  // THE SOUND OF THE LINE BEING SAID (sound.mjs), held in this page's memory only while the person has agreed to it: the
+  // last half minute at most, let go as each line is taken, and when the microphone closes.
+  let ear = null, heardSound = [];
+  async function keepSound(ctx, src) {
+    try {
+      await ctx.audioWorklet.addModule(new URL('./ear-worklet.js', import.meta.url));
+      if (meterSrc !== src) return;                      // closed while that was loading
+      ear = new AudioWorkletNode(ctx, 'y3k-ear', { numberOfInputs: 1, numberOfOutputs: 0 });
+      ear.port.onmessage = (e) => { if (!keepsSound?.()) { heardSound = []; return; } heardSound.push(e.data); if (heardSound.length > 300) heardSound.shift(); };
+      src.connect(ear);
+    } catch { ear = null; }                              // no worklets here: the words alone, as before
+  }
+  /** the samples since the last time (16,000 a second), or null; they are gone from here once taken */
+  function takeSound() {
+    const parts = heardSound; heardSound = [];
+    if (!parts.length) return null;
+    const all = new Float32Array(parts.length * 1600); parts.forEach((p, i) => all.set(p, i * 1600));
+    return all;
   }
   // EVERY METER HANDS TWO NUMBERS ON (2026-10-22): the level it always did,
   // and the voice's dominant frequency from the same analyser's spectrum
@@ -238,7 +260,7 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
     letGo += 1;
     stopMeter();
     try { meterSrc?.disconnect(); meterAnalyser?.disconnect(); } catch { /* ignore */ }
-    meterSrc = null; meterAnalyser = null;
+    meterSrc = null; meterAnalyser = null; if (ear) ear.port.onmessage = null; ear = null; heardSound = [];
     micStream?.getTracks().forEach((t) => t.stop());
     micStream = null;
   }
@@ -270,7 +292,7 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
     let interim = '';
     let done = false;
     let quiet = 0;
-    let spoke = false;
+    let spoke = false, worded = false;
     const mine = recog;
     const finish = () => {
       if (done) return;
@@ -279,18 +301,20 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
       const text = (finalText + interim).trim();
       if (text) wordless = 0;
       else if (here && spoke && ++wordless === 3) onNotice?.(HERE_WHY.wordless);
-      if (text) onTranscript?.({ text, final: true });
+      if (text && taken !== mine) onTranscript?.({ text, final: true });
       if (recog === mine) stopListening();
     };
     // no word for END_SILENCE_MS: the person has finished; the browser hands over what it
     // still holds, and onend finishes
     const hush = () => {
       clearTimeout(quiet);
-      quiet = setTimeout(() => { try { mine.stop(); } catch { finish(); } }, endSilenceMs);
+      quiet = setTimeout(() => { try { mine.stop(); } catch { finish(); } }, silenceOf?.((finalText + interim).trim()) || endSilenceMs);
     };
 
     recog.onspeechstart = () => { spoke = true; };
     recog.onresult = (e) => {
+      if (taken === mine) return;
+      if (!worded) { worded = true; heardSound = heardSound.slice(-25); }   // the sound of the line begins about here, not with the door that shut a minute ago
       interim = '';
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const t = e.results[i][0].transcript;
@@ -311,13 +335,54 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
     recog.start();
   }
 
-  function stopListening() {
+  // taken: what it has heard of this line is in hand already (main.js mayCut), so its end hands nothing over again
+  let taken = null;
+  function stopListening({ taken: has = false } = {}) {
     if (!listening) return;
+    if (has) taken = recog;
     listening = false;
     try { recog?.stop(); } catch { /* already stopped */ }
     recog = null;
     stopMeter();
     onListeningChange?.(false);
+  }
+
+  // HEARD THROUGH ITS OWN VOICE (24 Dec 2026, cutin.mjs). A listen with no light, no meter and no mood, open while a
+  // reply is thought of and spoken; it opens itself again until it is stopped, or until a real listen begins.
+  // onPart(text) → false when none of it was theirs: what is settled of it is let go, so a long reply does not pile up.
+  // onLine(text): a silence came after it.
+  function overhear({ onPart, onLine, onLevel: onDb = null, silence = 1400 }) {
+    const here = hearsHere();
+    let off = !sttSupported || (here && !canHearHere()), rec = null, settled = '', interim = '', quiet = 0, again = 0;
+    const over = () => { clearTimeout(quiet); const line = `${settled} ${interim}`.trim(); settled = interim = ''; if (line && !off) onLine(line); };
+    function open() {
+      if (off || listening) return;
+      const mine = rec = new SpeechRecognition();
+      mine.lang = HERE_LANG; mine.interimResults = true; mine.continuous = true;
+      if (here) mine.processLocally = true;
+      mine.onresult = (e) => {
+        if (off || rec !== mine) return;
+        interim = ''; let ended = false;
+        for (let i = e.resultIndex; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) { settled = `${settled} ${t}`.trim(); ended = true; } else interim += t; }
+        const theirs = onPart(`${settled} ${interim}`.trim());
+        if (off) return;
+        if (theirs === false && ended) settled = '';
+        clearTimeout(quiet); quiet = setTimeout(over, silence);
+      };
+      mine.onerror = (e) => { if (MIC_FATAL.has(String(e?.error || ''))) off = true; };   // (the next real listen says why)
+      mine.onend = () => { if (rec !== mine) return; rec = null; if (off) return; clearTimeout(again); again = setTimeout(open, 250); };
+      try { mine.start(); } catch { rec = null; }
+    }
+    // its level, for a voice over its own (cutin.mjs createStartle): the meter the listen before it opened, read and not shown
+    const buf = new Float32Array(512);
+    const feel = onDb && !off ? setInterval(() => {
+      if (!meterAnalyser || off) return;
+      meterAnalyser.getFloatTimeDomainData(buf);
+      let s = 0; for (let i = 0; i < buf.length; i++) s += buf[i] * buf[i];
+      onDb(20 * Math.log10(Math.max(1e-6, Math.sqrt(s / buf.length))));
+    }, 40) : 0;
+    again = setTimeout(open, 120);   // (once the listen before it has let go of the microphone)
+    return { stop() { off = true; clearInterval(feel); clearTimeout(quiet); clearTimeout(again); const r = rec; rec = null; try { r?.abort ? r.abort() : r?.stop(); } catch { /* already over */ } } };
   }
 
   // A failed /api/voice/tts. When the service said no, the reason is kept for
@@ -434,6 +499,9 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
     let working = false;
     let cancelled = false;    // stop() called — abandon everything in flight
     let notified = false;     // onEnd fired once (from finish OR stop, never both)
+    let paused = false;       // hold() called: it waits, in the middle of a word, for carry() or stop()
+    const kept = [];          // pushed while it waited
+    const said = [];          // { text, at, long, upTo }: every piece, in order; `at` once its sound began
     const sources = [];       // live ElevenLabs buffer nodes, so stop() can kill them
 
     const fireEnd = () => { if (notified) return; notified = true; onEnd?.(); };
@@ -453,7 +521,7 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
       tick();
     }
     function maybeFinish() {
-      if (ended && active === 0 && queue.length === 0 && !working) {
+      if (ended && active === 0 && queue.length === 0 && !working && !kept.length) {
         if (raf) { cancelAnimationFrame(raf); raf = 0; onLvl?.(0); }
         // Detach the analyser from the shared AudioContext so it can be GC'd — a
         // fresh speaker is built per reply, so an un-disconnected node would leak
@@ -464,13 +532,15 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
     }
     function pushBrowser(text) {
       if (!('speechSynthesis' in window)) return;
+      const piece = said.find((p) => p.text === text && p.at === null);
       active += 1;
       const u = new SpeechSynthesisUtterance(text);
       u.rate = 1.0; u.pitch = 1.0;
       freeVoice(u, deviceVoice);
       if (!started) { started = true; onStart?.(); }
-      const done = () => { active -= 1; if (!cancelled) onChunk?.(text, 'end'); maybeFinish(); };
-      u.onstart = () => { if (!cancelled) onChunk?.(text, 'start', 0); };
+      const done = () => { active -= 1; if (piece && !cancelled) piece.upTo = text.length; if (!cancelled) onChunk?.(text, 'end'); maybeFinish(); };
+      u.onboundary = (e) => { if (piece && Number(e?.charIndex) >= 0) piece.upTo = e.charIndex + (e.charLength || 0); };
+      u.onstart = () => { if (piece) piece.at = 0; if (!cancelled) onChunk?.(text, 'start', 0); };
       u.onend = done; u.onerror = done;
       window.speechSynthesis.speak(u);
     }
@@ -499,7 +569,7 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
             audioBuf = await ctx.decodeAudioData(await r.arrayBuffer());
           }
           if (cancelled) break; // stopped while the chunk was in flight — don't schedule it
-          if (ctx.state === 'suspended') await ctx.resume();
+          if (ctx.state === 'suspended' && !paused) await ctx.resume();
           if (!analyser) { analyser = ctx.createAnalyser(); analyser.fftSize = 512; analyser.connect(ctx.destination); meterLoop(); }
           const src = ctx.createBufferSource();
           src.buffer = audioBuf;
@@ -508,6 +578,7 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
           src.start(at);
           if (!kv) voiceSpoke(provider);   // the service answered with sound: the kept refusal goes
           nextStart = at + audioBuf.duration;
+          const piece = said.find((p) => p.text === text && p.at === null); if (piece) { piece.at = at; piece.long = audioBuf.duration; }
           if (!started) { started = true; onStart?.(); }
           active += 1;
           sources.push(src);
@@ -526,7 +597,40 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
     }
 
     return {
-      push(text) { const t = (text || '').trim(); if (!t || cancelled) return; if (browser) pushBrowser(t); else { queue.push(t); worker(); } },
+      push(text) {
+        const t = (text || '').trim(); if (!t || cancelled) return;
+        if (paused) { kept.push(t); return; }
+        said.push({ text: t, at: null, long: 0, upTo: 0 });
+        if (browser) pushBrowser(t); else { queue.push(t); worker(); }
+      },
+      // CUTTING IN (cutin.mjs): hold() stops where it is, carry() goes on from there
+      hold() {
+        if (cancelled || paused) return;
+        paused = true;
+        try { if (sources.length) ctx.suspend(); window.speechSynthesis?.pause(); } catch { /* it speaks on */ }
+        onLvl?.(0);
+      },
+      carry() {
+        if (cancelled || !paused) return;
+        paused = false;
+        try { if (ctx.state === 'suspended') ctx.resume(); window.speechSynthesis?.resume(); } catch { /* ignore */ }
+        for (const t of kept.splice(0)) this.push(t);
+        maybeFinish();
+      },
+      /** its voice is sounding now */
+      aloud: () => !paused && !cancelled && said.some((p) => p.at !== null && (p.long ? ctx.currentTime >= p.at && ctx.currentTime < p.at + p.long : p.upTo < p.text.length)),
+      /** everything given to it to say, spoken yet or not: what may come back from the speakers */
+      saying: () => said.map((p) => p.text).join(' '),
+      /** what it has not said aloud yet, of all it was given */
+      left() { return [...said.map((p) => p.text), ...kept].join(' ').slice(this.heard().length).trim(); },
+      /** what has been heard of it, to the word where that can be known */
+      heard() {
+        const now = ctx.currentTime;
+        return said.filter((p) => p.at !== null && p.at <= now).map((p) => {
+          const n = p.long ? Math.round(p.text.length * Math.min(1, (now - p.at) / p.long)) : p.upTo || p.text.length;
+          return n >= p.text.length - 1 ? p.text : p.text.slice(0, n + (/^\S*/.exec(p.text.slice(n))?.[0].length || 0));
+        }).filter(Boolean).join(' ');
+      },
       end() { ended = true; maybeFinish(); },
       // Cut speech off now: drop the queue, silence every scheduled/playing buffer
       // and any browser utterance, tear down the meter, and fire onEnd exactly once.
@@ -537,7 +641,9 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
         for (const s of sources) { try { s.onended = null; s.stop(); } catch { /* already stopped */ } }
         sources.length = 0;
         active = 0;
+        kept.length = 0;
         try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch { /* ignore */ }
+        if (paused) { paused = false; try { window.speechSynthesis?.resume(); if (ctx.state === 'suspended') ctx.resume(); } catch { /* ignore */ } }   // or the next reply would wait for ever
         if (raf) { cancelAnimationFrame(raf); raf = 0; }
         if (analyser) { try { analyser.disconnect(); } catch { /* ignore */ } analyser = null; }
         onLvl?.(0);
@@ -582,6 +688,8 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
     isListening: () => listening,
     startListening,
     stopListening,
+    overhear,
+    takeSound,
     releaseMic, // free the persistent mic when a voice session fully ends
     toggle() { listening ? stopListening() : startListening(); },
     speak,

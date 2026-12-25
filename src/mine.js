@@ -44,7 +44,7 @@ export function createMine({ toast } = {}) {
       if (r.status === 401) j.error = j.error || 'sign in';
       if (!r.ok && !j.error) j.error = 'the mine did not answer (' + r.status + ')';
       return j;
-    } catch (e) { return { error: 'no road to the mine — ' + (e?.message || 'network') }; }
+    } catch { return { error: 'The site cannot be reached just now. Try again in a moment.' }; }
   };
   // The server holds no transcript, so the whole thing rides every call, and a
   // long dig grew until the body cap turned it into an error. Only the recent

@@ -486,6 +486,7 @@ function openBrainPane({ pick = null, kept = null, inUse = null, own = null, her
     // how fast it writes (speed.js, 2026-10-19): the pane's Speed section, standing still here
     speedShown: () => true, setSpeedShown() {}, recentSpeeds: () => [], speedsByModel: () => [], fmtRate: String, fmtSec: String,
     testSpeed: async () => [], testModels: () => [], engineCmd: async () => ({ ok: false }), tabOf: () => null,
+    breaksIn: () => false, setBreaksIn: (v) => v, howOn: () => null, setHow: (v) => v, soundOn: () => false, setSound: (v) => v, HOW_SAID: '', SOUND_SAID: '',   // (mayi.mjs, sound.mjs)
     hearsHere: () => false, canHearHere: () => false, setHearsHere: async () => false,   // the sound kept on this device (voice.js)
     livedOn: () => false, setLived: () => false, LIVED_SAID: '',   // days it lived in lucid (lived.mjs)
     // the one-click OpenRouter key (2026-10-26): the press, and how a free model is chosen and said
@@ -582,10 +583,10 @@ function openAccountPane({ here }) {
     'auth-none-line': { textContent: 'You are not signed in. Sign in to post.' }, 'auth-signin': { textContent: 'Sign in' } };
   const tabs = [], blocks = [], asks = [], shown = {};
   const $ = (id) => (els[id] ||= { hidden: false, textContent: '', innerHTML: '', type: 'password', placeholder: '', autocomplete: '', named: '', setAttribute(k, v) { this.named = `${k}=${v}`; } });
-  const again = new Function('$', 'isSignedIn', 'askWho', 'SOMEONE', 'NOBODY', 'NO_ANSWER', 'esc', 'hideTab', 'showTab', 'wireInheritance', 'paintBlocks', 'onPaneShown',
+  const again = new Function('$', 'isSignedIn', 'askWho', 'SOMEONE', 'NOBODY', 'NO_ANSWER', 'esc', 'hideTab', 'showTab', 'wireInheritance', 'paintBlocks', 'onPaneShown', 'wayBack', 'myCopy',
     `let askAccountNow = null;\n${accountPane}\nreturn askAccountNow;`)(
     $, () => here, () => { const d = defer(); asks.push(d); return d.p; }, SOMEONE, NOBODY, NO_ANSWER, (s) => String(s).replace(/</g, '&lt;'),
-    (id) => tabs.push('hide ' + id), (id) => tabs.push('show ' + id), () => tabs.push('wire'), () => blocks.push(1), shown);
+    (id) => tabs.push('hide ' + id), (id) => tabs.push('show ' + id), () => tabs.push('wire'), () => blocks.push(1), shown, () => {}, () => {});
   // which of its two halves stands: the account's, or "You are not signed in"
   const stands = () => [!$('auth-sec').hidden && 'account', !$('auth-none').hidden && 'not signed in'].filter(Boolean).join(' and ');
   return { $, tabs, blocks, asks, again, shown, stands };

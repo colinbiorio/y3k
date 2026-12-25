@@ -12,7 +12,7 @@
 //   a movement   a push on whatever the body is wearing: no form to go back to,
 //                because it never left it
 import * as THREE from 'three';
-import { HOLO_MAX_SCENES, holoGlsl, isSo, livingGlsl, movesGlsl, rehearse, rehearsing, talk, touching, whereAt } from './holo.mjs';
+import { HOLO_MAX_SCENES, holoGlsl, isSo, livingGlsl, movesGlsl, rehearse, rehearsing, talk, touching, lasts, whereAt } from './holo.mjs';
 import { standOn } from './make.mjs';
 import { beatIn } from './holo-sound.mjs';
 import { FACE_POINTS, motesOnFace, onStage } from './meet.mjs';
@@ -64,10 +64,15 @@ void mote(int k, float t, vec3 uR, float uI, out vec4 p, out vec4 c, out vec4 e)
 }
 void main(){
   ${RANDOMS}
-  vec4 p, c, e; gBeat = uBeat.x; mote(uK, uT, uR, uI, p, c, e);
+  // the scene that is on, and the one it comes from: once through the same words for each, since a card takes as long
+  // to make a program ready as the program is long, and said twice it was twice as long
+  vec4 p, c, e, q, d, f; int turns = uWas >= 0 ? 2 : 1;
+  for (int j = 0; j < turns; j++) {
+    vec4 a, b, g; gBeat = j == 0 ? uBeat.x : uBeat.y; mote(j == 0 ? uK : uWas, j == 0 ? uT : uWasT, uR, uI, a, b, g);
+    if (j == 0) { p = a; c = b; e = g; } else { q = a; d = b; f = g; }
+  }
   if (uWas >= 0) {
     // one scene becomes the next: both go on moving, and each mote crosses in its own time, a wave over the body
-    vec4 q, d, f; gBeat = uBeat.y; mote(uWas, uWasT, uR, uI, q, d, f);
     float a = float(uK) * 2.399963, y = sin(float(uK) * 1.7) * 0.7; vec3 from = vec3(cos(a) * sqrt(1.0 - y * y), y, sin(a) * sqrt(1.0 - y * y));
     float late = 0.5 - 0.5 * dot(q.xyz, from) / max(length(q.xyz), 1e-3), g = clamp((uGo * 1.55 - (late * 0.8 + uR.x * 0.2) * 0.55), 0.0, 1.0);
     g = g * g * g * (g * (g * 6.0 - 15.0) + 10.0);
@@ -215,7 +220,7 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
     let t = performance.now();
     for (;;) { const v = work.next(); if (v.done) return v.value; if (performance.now() - t > (gentle ? 3 : 14)) { await (gentle ? nextFrame() : breathe()); t = performance.now(); } }
   }
-  const before_ = (holo, k) => holo.scenes.slice(0, k).reduce((n, s) => n + s.seconds, 0);
+  const before_ = (holo, k) => holo.scenes.slice(0, k).reduce((n, s) => n + lasts(s), 0);
   function* standing(at) {
     const p = new Float32Array(WIDE * rows * 4), c = new Uint8Array(WIDE * rows * 4), o = [0, 0, 0, 0];
     for (let j = 0; j < count; j++) { at.put(j, o); p.set(o, j * 4); for (let n = 0; n < 3; n++) c[j * 4 + n] = 255 * (at.rgb ? at.rgb[j * 3 + n] : PLAIN[n]); c[j * 4 + 3] = 255; if (j % 2000 === 1999) yield; }
@@ -244,7 +249,7 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
         grain.push(at.grain);
       }
       onStep?.((k + 0.5) / (list.length + 1)); await breathe();
-      const o = [0, 0, 0, 0], r = await share(rehearsing({ ...s, sense: (t) => ({ ...touching(t), beat: beatIn(holo, k, t, before_(holo, k) + t) }) }, moves, (id) => { at.put(id, o); return { x: o[0], y: o[1], z: o[2], part: o[3], c: at.rgb ? [at.rgb[id * 3], at.rgb[id * 3 + 1], at.rgb[id * 3 + 2]] : PLAIN }; }, count));
+      const o = [0, 0, 0, 0], r = await share(rehearsing({ ...s, sense: (t) => ({ ...talk(t), ...touching(t), beat: beatIn(holo, k, t, before_(holo, k) + t) }) }, moves, (id) => { at.put(id, o); return { x: o[0], y: o[1], z: o[2], part: o[3], c: at.rgb ? [at.rgb[id * 3], at.rgb[id * 3 + 1], at.rgb[id * 3 + 2]] : PLAIN }; }, count));
       fit.push(r.fit); still.push(r.still ? 1 : 0);
       onStep?.((k + 1) / (list.length + 1)); await breathe();
     }
@@ -257,7 +262,7 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
     const sp = tex(P, Float32Array, THREE.FloatType), sc = tex(C, Uint8Array, THREE.UnsignedByteType);
     const p = program(filmVert(holo, moves, Math.max(0, begin - 1)), { uStandP: { value: sp }, uStandC: { value: sc }, uRows: { value: rows }, uDur: { value: pad(list.map((s) => s.seconds), 1) }, uFit: { value: pad(fit, 1) },
       uStill: { value: pad(still, 0) }, uGrain: { value: pad(grain, 1) }, uStand: { value: pad(stand, 0) }, uK: { value: 0 }, uWas: { value: -1 }, uT: { value: 0 }, uWasT: { value: 0 }, uGo: { value: 1 }, uLife: { value: 0 }, uBeat: { value: new THREE.Vector2() }, uSense: { value: new THREE.Vector4() }, uWhere: { value: new THREE.Vector3() } });
-    const part = { begin, p, gone: false, free() { if (this.gone) return; this.gone = true; p.free(); sp.dispose(); sc.dispose(); } };
+    const part = { begin, p, scenes: list, had, gone: false, free() { if (this.gone) return; this.gone = true; p.free(); sp.dispose(); sc.dispose(); } };
     // the parts that were there go over to the longer film with it
     const kept = { holo, parts: [...(before?.parts || []), part], fit, still, had, open: false, free() { for (const o of this.parts) o.free(); } };
     await build(p.scene, into());
@@ -267,15 +272,17 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
     return kept;
   }
   function place(k) {
-    const w = whereAt(k.holo, T), p = k.parts.findLast((o) => o.begin <= w.k).p, u = p.u;
-    u.uK.value = w.k; u.uT.value = w.t; u.uWas.value = w.was; u.uWasT.value = w.wasT; u.uGo.value = w.go;
+    const w = whereAt(k.holo, T), on = k.holo.scenes[w.k], was = w.was >= 0 ? k.holo.scenes[w.was] : null;
+    const part = k.rolling ? k.parts.findLast((o) => o.scenes.includes(on) && (!was || o.scenes.includes(was))) : k.parts.findLast((o) => o.begin <= w.k), p = part.p, u = p.u;
+    const here = k.rolling ? part.scenes.indexOf(on) : w.k, past = !was ? -1 : k.rolling ? part.scenes.indexOf(was) : w.was;      // a scene's number in the program that draws it
+    u.uK.value = here; u.uT.value = w.t; u.uWas.value = past; u.uWasT.value = w.wasT; u.uGo.value = w.go;
     if (w.k === lag.k) u.uT.value += lag.s; else if (w.was === lag.k) u.uWasT.value += lag.s;
     u.uBeat.value.set(beatIn(k.holo, w.k, u.uT.value, T + slack), w.was < 0 ? 0 : beatIn(k.holo, w.was, u.uWasT.value, T + slack));
     // a finger on it, where it is on the film, which a hand may have turned
     at3.set(feel.nx, feel.ny, 0).applyQuaternion(q.copy(rig.quaternion).multiply(front).invert());
-    u.uSense.value.w = feel.near; u.uWhere.value.copy(at3);
+    u.uSense.value.set(feel.voice, feel.them, 0, feel.near); u.uWhere.value.copy(at3);
     u.uLife.value = life;
-    return { ...w, p };
+    return { ...w, k: w.k, here, past, p };
   }
 
   // ---- movements ---------------------------------------------------------
@@ -389,8 +396,37 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
     /** The film that is on has more written: the longer one goes on from where it is. kept.open: more is still
      *  to come, so its last scene goes on moving at its end instead of the film being over. */
     longer(old, kept) { if (film !== old) return false; film = kept; return true; },
+    // ---- a film with no end (holo-flow.js): each time more of it is written it is joined on, and what has been seen is
+    // let go. Scenes are known by being the same object. A piece is small, the scene it follows and the new one, for a
+    // card makes a program ready at its first use: four scenes at once held a frame for 130 ms.
+    /** What is already worked out of the last scene of a film, for the piece that begins with it. */
+    carry(kept) {
+      const h = kept.had, i = kept.holo.scenes.length - 1, k = h.stand.length - 1, n = h.stand[k], own = n >= 0;
+      return i < 0 ? null : { holo: { scenes: [] }, parts: [], had: { seen: own ? [h.seen[n]] : [], P: own ? [h.P[n]] : [], C: own ? [h.C[n]] : [], stand: [own ? 0 : n], grain: [h.grain[k]], fit: [h.fit[k]], still: [h.still[k]] } };
+    },
+    /** What was worked out of one scene that is on, wherever it is in the film. */
+    carryOne(kept, s) { const part = kept.parts.findLast((o) => o.scenes.includes(s)), k = part ? part.scenes.indexOf(s) : -1; return k < 0 ? null : this.carry({ holo: { scenes: [s] }, had: { ...part.had, stand: [part.had.stand[k]], grain: [part.had.grain[k]], fit: [part.had.fit[k]], still: [part.had.still[k]] } }); },
+    /** Join a piece on: it begins with a scene of the film that is on, and takes the place of whatever followed that.
+     *  cut: the scene that is on is left for the next as soon as it has arrived.
+     *  → the film as it is now, or null: that scene has been left meanwhile. */
+    follow(old, piece, cut = false) {
+      if (film !== old) return null;
+      const list = film.holo.scenes, w = whereAt(film.holo, T), at = w.was >= 0 ? w.was : w.k, j = list.indexOf(piece.holo.scenes[0]);
+      if (j < w.k || (cut && j !== w.k)) return null;
+      if (cut) list[j].until = Math.min(lasts(list[j]), Math.max(w.t, w.k ? list[j].arrive : 0) + 0.02);
+      const scenes = [...list.slice(at, j), ...piece.holo.scenes], from = before_(film.holo, at);
+      const parts = [...film.parts, ...piece.parts].filter((o) => { const on = o.scenes.some((s) => scenes.includes(s)); if (!on) o.free(); return on; });
+      if (lag.k >= at) lag = { k: lag.k - at, s: lag.s }; else lag = { k: -1, s: 0 };
+      slack += from; T -= from;
+      film = { ...piece, rolling: true, open: true, parts, holo: { ...piece.holo, scenes, get seconds() { return scenes.reduce((n, s) => n + lasts(s), 0); } }, free() { for (const o of parts) o.free(); } };
+      return film;
+    },
+    /** The scene that is on; the first that is still seen (the one before, while it is becoming this one); and when this one began. */
+    get k() { return film ? whereAt(film.holo, T).k : 0; }, get at() { const w = film && whereAt(film.holo, T); return !w ? 0 : w.was >= 0 ? w.was : w.k; }, get from() { return film ? whereAt(film.holo, T).from : 0; },
     play(on) { playing = !!on; }, seek(s) { if (film) { T = Math.max(0, Math.min(film.holo.seconds, s)); lag = { k: -1, s: 0 }; slack = 0; if (leaving) leaving = false; } },
     /** Keep the scene that is on from ending. held: how long it has been kept. */
+    /** Is one on it now, and does it answer? (All a page is told of what the body feels: the rest can be a face.) */
+    get touched() { return this.touchable && feel.near > 0.6; },
     /** Does the scene that is on answer a finger? */
     get touchable() { if (!film || leaving) return false; const s = film.holo.scenes[whereAt(film.holo, T).k]; return s.touch ??= /"v":"near"/.test(JSON.stringify(s.lines)); },
     hold(on) { hold = !!on; }, get slack() { return slack; }, get held() { return lag.k >= 0 && film && whereAt(film.holo, T).k === lag.k ? lag.s : 0; },
@@ -427,7 +463,7 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
       }
       if (film && !run.length && !lives) {          // a movement already begun is finished first, and how it lives is laid down
         if (playing && !leaving) {
-          const w = whereAt(film.holo, T), end = w.from + film.holo.scenes[w.k].seconds;
+          const w = whereAt(film.holo, T), end = w.from + lasts(film.holo.scenes[w.k]);
           if ((hold || film.open && w.k === film.holo.scenes.length - 1) && T + dt >= end) { if (lag.k !== w.k) lag = { k: w.k, s: 0 }; T = Math.max(T, end - 1e-3); lag.s += dt; slack += dt; }
           else T = Math.min(film.holo.seconds, T + dt);
         }
@@ -437,7 +473,7 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
         shared.uOut.value.setFromMatrix4(m4.makeRotationFromQuaternion(front));
         shared.uIn.value.setFromMatrix4(m4.makeRotationFromQuaternion(q.copy(front).invert()));
         const n = w.p.u.uStand.value;
-        if (n[w.k] < 0 || (w.was >= 0 && n[w.was] < 0)) shared.uBody.value = where();
+        if (n[w.here] < 0 || (w.past >= 0 && n[w.past] < 0)) shared.uBody.value = where();
         draw(w.p);
         uniforms.uGuideMode.value = 1; uniforms.uGuide.value = over;
         onTick?.({ T, k: w.k, over, leaving, done: !film.open && T >= film.holo.seconds });
