@@ -626,7 +626,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     for (const p of T.came.splice(0)) V.drop(p.x, p.z, 0.3);                        // the water rings where one has come to
     K.townArt.update(T, dt, x, z, LIGHTS[V.light].stars > 0);
     // the people of it (folk.js)
-    if (!K.folkArt) K.folkArt = createFolkArt({ lite: K.lite || touch });
+    if (!K.folkArt) K.folkArt = createFolkArt();
     if (K.folkArt.group.parent !== V.scene) V.scene.add(K.folkArt.group);
     for (const [fx, fz] of K.folkArt.update(T.folk, dt, LIGHTS[V.light].env)) V.drop(fx, fz, 0.08);
     hearTown(chooser?.isOpen() ? null : T.line);
@@ -1210,8 +1210,8 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     }
     // struck down: the body goes over backward where it stood, and comes up again
     K.fallen += ((K.combat.player.down > 0 ? 1 : 0) - K.fallen) * ease(K.combat.player.down > 0 ? 7 : 4, dt);
-    // along a wall the body leans into it (its right side toward a wall on its right)
-    const wr = body.wallrun, lean = wr ? -0.42 * Math.sign(wr.n[0] * -Math.cos(body.yaw) + wr.n[1] * Math.sin(body.yaw)) : 0;
+    // along a wall the body leans out from it, its feet the nearest of it: leaning in, its head was inside the wall (25 Dec 2026)
+    const wr = body.wallrun, lean = wr ? 0.42 * Math.sign(wr.n[0] * -Math.cos(body.yaw) + wr.n[1] * Math.sin(body.yaw)) : 0;
     K.lean = (K.lean || 0) + (lean - (K.lean || 0)) * ease(12, dt);
     tip(figure, pos, body.yaw, K.fallen, K.lean, K.aboard);
     // far from where the numbers began, they begin again under the body
