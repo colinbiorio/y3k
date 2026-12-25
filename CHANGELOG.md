@@ -10,6 +10,12 @@ top, and move "(latest)" to it.*
   blade by blade round whoever walks there: a hand high in December, gold in early April, cut by May. Reeds grow at the edge of the Nile, and the
   western hills have stones on them. Each blade is in the same strip that is seen from the air, and moves in the wind. Tests: `test/city.test.mjs`.
 
+- **2026-12-25** — **The world opens before the bodies come** (`src/game/figure-soon.js`, `src/game/figures/told.js`).
+  A person's shape is the largest thing the game is made of, and over a slow phone connection everything waited behind it.
+  Now the world opens first, a gathering of light stands where you will, and you take its place when your body is here: 4.4 s
+  to the world and 6.7 s to the body, where both took 8.7 s (phone size, 1.6 Mb/s). Over a quick connection nothing looks
+  different. The shape itself is kept 40 percent smaller (`told.js`: each number as how far it is from the last), the same to
+  the last digit.
 - **2026-12-25** — **The ancient city opens in half the time over a slow connection** (`src/game/city/arrive.js`, `pack.js`;
   `src/game/city/CITY.md` "How it comes"). Everything was asked for at once, the largest pictures with the rest, and the gate stood bare for
   most of a minute. Now what the eye is on comes first, by the hour and by where one stands. The first picture has the painted walls, the
