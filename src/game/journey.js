@@ -35,9 +35,9 @@ export const lengthOf = (path) => path.slice(1).reduce((n, p, i) => n + off(path
 /** `lit`: the ids already awake. */
 export function createJourney(lit = []) {
   const j = { lit: cleanLit(lit), place: null, lamp: null, post: null, rings: [], thread: 0, k: 0, events: [], at: null };
-  let near = false, raised = false, freed = false, walked = 0, said = '', callT = 3, held = 0, side = 0, outside = false, moved = [0, 0];
+  let near = false, raised = false, freed = false, walked = 0, said = '', callT = 3, held = 0, side = 0, outside = false, fresh = false, moved = [0, 0];
   const say = (type, more = {}) => j.events.push({ type, ...more }), once = (type) => { if (said !== type) { said = type; say(type); } };
-  const begin = (place) => { j.place = place; j.lamp = LAMPS.find((l) => l.place === place && !j.lit.includes(l.id)) || null; near = raised = freed = outside = false; walked = 0; j.k = 0; j.thread = 0; j.post = null; j.rings = []; said = ''; callT = 3; held = 0; if (place !== 'void') moved = [0, 0]; };
+  const begin = (place) => { fresh = false; j.place = place; j.lamp = LAMPS.find((l) => l.place === place && !j.lit.includes(l.id)) || null; near = raised = freed = outside = false; walked = 0; j.k = 0; j.thread = 0; j.post = null; j.rings = []; said = ''; callT = 3; held = 0; if (place !== 'void') moved = [0, 0]; };
   /** where a lamp stands now (the void's numbers begin again under a body gone far: shift) */
   j.where = (l) => (l === j.lamp && l.kind === 'walk' ? alongPath(l.path, walked) : l.kind === 'walk' ? l.path[l.path.length - 1] : [l.at[0] - (l.place === 'void' ? moved[0] : 0), l.at[1] - (l.place === 'void' ? moved[1] : 0)]);
   j.here = () => LAMPS.filter((l) => l.place === j.place && (l === j.lamp || j.lit.includes(l.id)));
@@ -49,8 +49,9 @@ export function createJourney(lit = []) {
    *  person looks; `foes`: how many of this lamp's machines still stand; `able`: false aboard a ship or at the speed of light. */
   j.step = (dt, { place, them, mate = null, yaw = 0, foes = 0, able = true }) => {
     if (place !== j.place) begin(place);
-    // the first, once awake, is a way to the island: walked into, from outside it
-    if (place === 'void' && j.lit.includes('first')) { const d = off(them, j.where(LAMPS[0])); if (d > 3) outside = true; else if (outside && d < 1.1 && able) { outside = false; say('through'); } }
+    // the first, once awake, is a way to the island: walked into, from outside it. Whoever has just woken it stands in a ring
+    // 1.7 m from its middle, told to walk into it: that is outside already (it asked for 3 m, and nothing happened)
+    if (place === 'void' && j.lit.includes('first')) { const d = off(them, j.where(LAMPS[0])); if (d > 1.5) outside = true; else if (((outside && d < 1.1) || (fresh && d < 0.5)) && able) { outside = fresh = false; say('through'); } }
     const l = j.lamp; j.post = null; j.rings = []; j.at = null;
     if (!l || dt <= 0) { if (!l) j.thread = 0; return; }
     const at = j.at = j.where(l), d = off(them, l.kind === 'apart' ? l.here : at);
@@ -75,7 +76,7 @@ export function createJourney(lit = []) {
     } else if (l.kind !== 'walk') j.k = Math.max(0, j.k - dt / 1.2);
     j.thread += ((on ? 1 : 0) - j.thread) * (1 - Math.exp(-(on ? 5 : 8) * dt));
     if (j.k >= 1) {
-      j.lit = cleanLit([...j.lit, l.id]); const i = LAMPS.indexOf(l); begin(place);
+      j.lit = cleanLit([...j.lit, l.id]); const i = LAMPS.indexOf(l); begin(place); outside = d > 1.1; fresh = true;
       say('lit', { id: l.id, i, at }); if (j.whole()) say('whole');
     }
   };
@@ -85,6 +86,7 @@ export function createJourney(lit = []) {
 }
 export const WORDS = {
   far: 'a light, far off · it takes two to wake it',
+  back: 'turn to the gold spark',
   alone: 'this light takes two · let your AI walk beside you, under controls',
   join: 'stand in a ring · the one beside you takes the other',
   walk: 'walk with it, the two of you',
