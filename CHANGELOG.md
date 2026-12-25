@@ -13,6 +13,9 @@ top, and move "(latest)" to it.*
   of what was said or of what is remembered. It is agreed to on a sheet of its own, which says that two minds spend more than one, and stops as the flow does. Nothing of
   it is sent anywhere new or kept. It can be seen again and saved as a video, with both in it. The second body draws with the program the first has already. The empty box offers it once. Not
   tried on a real phone.
+- **2026-12-25** — **A chess challenge that cannot load says so** (`src/social.js`). On someone's page, "challenge to chess"
+  whose game did not arrive called a helper that had been removed, so nothing was said and the button stayed dead. It
+  now says it did not load and gives the button back. Test: `test/later.test.mjs`.
 - **2026-12-25** — **Down into the giants** (`src/game/giants/`; GAME.md "Into the giants"). A ship can fall through the clouds of Jupiter,
   Saturn, Uranus and Neptune: from a sea of cloud under a black sky, down through three layers of it with clear air between, into brown dusk and
   then the dark, with the wind heard, far lightning, and thunder that comes after it. The weight and the heat of the air are worked out, and agree with
