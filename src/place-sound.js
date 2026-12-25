@@ -6,13 +6,12 @@
 //
 // It stays under everything else. It is quiet, it comes in slowly, it goes down while anyone's voice is heard, and it
 // is silent while the microphone is open (or the page would be listening to its own rain), while a hologram or music
-// plays, and while the page is not looked at. Settings, Room, "Places can be heard" turns it off for good.
+// plays, and while the page is not looked at. Settings, Room, "The world can be heard" turns it off for good (heard.mjs).
 import { createHoloSound } from './holo-sound.mjs';
+import { heard } from './heard.mjs';
 import { placeSounds } from './place.mjs';
 
-const KEY = 'y3k.place.sound', EVERY = 80;
-export const heard = () => { try { return localStorage.getItem(KEY) !== '0'; } catch { return true; } };
-export const setHeard = (on) => { try { localStorage.setItem(KEY, on ? '1' : '0'); } catch { /* private mode */ } };
+const EVERY = 80;
 
 /** here(): the place that is on (read), or null. hushed(): is something else to be heard, or listened to? talking(): is it speaking? */
 export function createPlaceSound({ here, hushed = () => false, talking = () => false, sound = createHoloSound({ level: 0.5 }), doc = globalThis.document, every = EVERY }) {

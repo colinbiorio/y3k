@@ -3029,7 +3029,7 @@ const places = createPlaces({
 });
 // …and what is heard there (src/place-sound.js): never into an open microphone, nor over a hologram, music, the game or kode
 createPlaceSound({ here: () => body.placeNow(), talking: () => !!currentSpeak,
-  hushed: () => !document.body.classList.contains('in-home') || document.body.classList.contains('in-code') || viewing() || voiceMode || voice.isListening() || holos.playing || body.stage.on || music.state().playing || !!social.there() });
+  hushed: () => !document.body.classList.contains('in-home') || document.body.classList.contains('in-code') || viewing() || voiceMode || voice.isListening() || holos.playing || body.stage.on || music.state().playing || social.inGame() });
 // /place a harbour at dusk · /place alone: the ones there are, in Settings
 const placed = (text) => { const w = text.replace(/^\/place\s*/i, ''); const pic = chatImageB64; if (pic) clearChatImage(); if (w || pic) places.ask(w, pic); else settings.open('room'); };
 // …and a picture they gave with the line is the place it is asked for, unless its words are a change or a name (src/places.js)

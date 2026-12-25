@@ -13,7 +13,8 @@ top, and move "(latest)" to it.*
   is made in the browser: nothing is downloaded and nothing costs anything. It is quiet,
   waits until the page has been touched, goes down while a voice speaks, and is silent
   while the microphone is open, over a hologram, music, the game and kode, and when the
-  page is not looked at (`src/place-sound.js`). Settings, Room, "Places can be heard".
+  page is not looked at (`src/place-sound.js`). Settings, Room, "The world can be
+  heard" is the one switch for it (`src/heard.mjs`).
 - **2026-12-25** — **It notices you.** Looked at as somebody new would, the body
   rippled and took no notice of anyone. Now its light goes to where its attention is, and
   its surface swells a little on that side (`src/notice.mjs`): your pointer or finger, your

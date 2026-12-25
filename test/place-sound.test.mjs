@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs';
 import { isChange, placeSounds, placeWith, readPlace, PLACE_MAX_SOUNDS } from '../src/place.mjs';
 import { FIRST_PLACES } from '../src/first-places.mjs';
 import { colorOf } from '../src/tags.mjs';
-import { createPlaceSound, heard, setHeard } from '../src/place-sound.js';
+import { createPlaceSound } from '../src/place-sound.js';
+import { heard, setHeard } from '../src/heard.mjs';
 import { PLACE_LANGUAGE, PLACE_HINT } from '../places.mjs';
 let n = 0; const ok = (what, f) => { f(); n += 1; console.log('  ✓ ' + what); };
 const P = (t) => readPlace(t, { colorOf }), names = (t) => placeSounds(P(t)).map((s) => s.inst);
@@ -45,6 +46,6 @@ ok('a place drawn again with the same sounds goes on sounding, and a new one is 
 ok('it is told of it, and the page keeps it from an open microphone', () => {
   assert.match(PLACE_LANGUAGE, /^sound NAME/m); for (const w of ['stream', 'birds', 'crickets']) assert.ok(PLACE_LANGUAGE.includes(w)); assert.match(PLACE_HINT('Ann', [], 'the sea'), /sound NAME quiet/);
   const m = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), at = m.slice(m.indexOf('createPlaceSound({'), m.indexOf('createPlaceSound({') + 400);
-  for (const w of ['voiceMode', 'voice.isListening()', 'holos.playing', 'body.stage.on', 'music.state().playing', 'social.there()', "contains('in-home')", "contains('in-code')"]) assert.ok(at.includes(w), w);
+  for (const w of ['voiceMode', 'voice.isListening()', 'holos.playing', 'body.stage.on', 'music.state().playing', 'social.inGame()', "contains('in-home')", "contains('in-code')"]) assert.ok(at.includes(w), w);
 });
 console.log(`\n${n} checks passed.`);
