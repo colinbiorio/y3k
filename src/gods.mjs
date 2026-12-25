@@ -10,6 +10,7 @@
 //
 // Pure: the server builds with it, the page reads names from it, the suite checks it.
 import { GODS } from './god-names.mjs';
+import { dayTold } from './feasts.mjs';
 import { hearsay, letterForm, letterWords, readSend } from './word-between.mjs';
 import { SHAPES, SHAPE_NAMES, readLines } from './shapes.mjs';
 import { OVERHEAD, SIDES } from './game/city/overhead.js';
@@ -274,9 +275,10 @@ const long = (s) => (s < 90 ? 'a moment ago' : s < 5400 ? `${Math.round(s / 60)}
 
 /** The moment, as she knows it. Everything in it is a number or one of the words above, but for the visitor's own words and
  *  what she wrote herself, and `clean` has been over those (server.mjs). */
-export function godAsk(id, { host = 'somebody', say = '', why = 'said', place = 'way', year = '', light = '', sky = [], done = [], past = [], notes = [], visits = 1, last = 0, still = 0, companion = '', seen = [], letter = null, out: sent = [], met = [], waiting = [] } = {}) {
+export function godAsk(id, { host = 'somebody', say = '', why = 'said', place = 'way', year = '', at = NaN, light = '', sky = [], done = [], past = [], notes = [], visits = 1, last = 0, still = 0, companion = '', seen = [], letter = null, out: sent = [], met = [], waiting = [] } = {}) {
   const w = WHO[id], out = [];
   out.push(`The visitor is called ${host}. They stand ${PLACES[place] || PLACES[{ tyre: 'lanes', babylon: 'merkes' }[w.home] || 'way']}.${year ? ` It is ${year}` : ''}${light ? `, ${light}.` : year ? '.' : ''}${companion ? ` Beside them goes ${companion}, an AI of theirs, in a body of light.` : ''}`);
+  const day = dayTold(homeOf(id), at); if (day) out.push(`${day}${id === 'remet' && /boat-shrine/.test(day) ? ' The priests who carry the boat are you, too.' : ''} Bring the day up only if it is a feast; but if they ask about the day or about feasts, you know this much, as anybody here does: tell them, in your own way.`);
   out.push(whole(visits, 9999) > 1 ? `They have come to you ${times(whole(visits, 9999))}${last > 0 ? `; you last spoke ${long(last)}` : ''}.` : last > 0 ? `You last spoke ${long(last)}.` : 'You have not spoken with them before.');
   if (notes.length) out.push(`What you have kept about them, in your own words, oldest first:\n${notes.slice(-NOTES_MAX).map((n) => `- ${n}`).join('\n')}`);
   const did = done.filter((d) => BLOWS[d?.kind] && WHO[d?.god] && whole(d.n, 999)).slice(0, 8).map((d) => `${BLOWS[d.kind][0]} ${d.god === id ? 'you' : WHO[d.god].name} ${times(whole(d.n, 999))}`);

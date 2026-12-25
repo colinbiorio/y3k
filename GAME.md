@@ -385,6 +385,25 @@ What a pump, a stream or a full tank lets go runs down over the land (`things/fi
   and its field is still wet. Nothing withers or dies behind anyone's back. It is worked out as the page opens; nothing runs meanwhile.
 - `things/field-art.js` draws the dark earth, the banks and the water. The land itself is not cut: the banks stand on it.
 
+### Building big (25 December 2026)
+
+A street, a village, a harbour, a castle: asked for in one sentence, and put up as separate buildings, one after another.
+
+- **How it is said** (`src/build.mjs`): one answer holds up to six kinds of building, each with a line "stand x z degrees" for every place one
+  of it stands (24 of a kind, up to 120 m off). "toward the water" makes "ahead" the way to the nearest water for all of them. A real Claude,
+  before this, put a whole street into one design of 72 pieces on one flat plate.
+- **How it is laid** (`things.js` `lay`): the whole plan is moved on or turned a little to where the ground suits it (slope, sea, trees, what
+  stands there), keeping its shape. Then each building stands on the ground it finds. A pier (posts drawn below 0) is set with its near end
+  on the sand, its posts cut to the bed. A boat takes the nearest water it can float in; in water too shallow it lies aground. The AI is told which
+  way the water is, how far and how deep.
+- **How much stands**: 120 things, and 2400 pieces (1200 on a light device); it was 480 pieces, eleven houses. What only stands
+  there costs almost nothing: it sleeps, and fire, rain and drawing pass over it. 48 houses at phone size, with the processor slowed three times, went
+  from about 330 ms a picture to 50.
+- **How it is kept**: written down when something has changed and when the page is put away. A browser with no room says so and keeps the last
+  copy. All that was kept comes back, at rest; what cannot be read is laid aside under `y3k.game.things.unread`.
+- **"Take down all the cottages"** takes down all that bear the name.
+- **Left:** a change is made to one building at a time; roads are slabs that step with the ground; no real phone tried.
+
 ### A home (25 December 2026)
 
 None of this is a kind of thing the design names. A door, a seat or a dark room is found in the shape of what was built (`things/home.js`).
@@ -2654,6 +2673,26 @@ a known planet. `where to` lists the nearest and finds the rest by name, and a s
   there weighs what it would, and nothing burns. The server keeps only the day a country was first lit.
 - **Not yet**: nobody can name these worlds (a name is words a stranger reads). No weather, rivers or clouds are on them; the
   lava does not burn.
+
+### The whole universe by thumb (25 December 2026, `src/game/thumbs.mjs`)
+
+Everything out there could be done with keys. On a phone some of it could not be done at all (a ship had no way to sink), and some was a word in a list.
+
+- **One wide button says the next thing there is to do**, and does it. On foot: board the ship that stands near, or call the one left behind. In a
+  ship: up to space when it is low, down to the ground when it is high. Among the worlds: go to what was chosen, stop, turn round, land on the world it is
+  by, into a giant's clouds, home. `thumbs.mjs` decides (pure, tested), `view.js` (`thumbing`, `deed`) draws and does it, `space.js` answers for space
+  (`deed`, `act`).
+- **By itself, till a thumb takes it back.** Up: the nose lifts, the throttle opens, and it goes faster the longer it climbs. Down: over the place first,
+  then down, never through a hill; off the island it comes to the beach. A push of the stick, rise or sink takes the ship at any moment.
+- **Home is one choice** from anywhere: from another star to the solar system, to the Earth, and down. A stop on the way, or another choice, ends it.
+- Landing on a world picks the nearest ground in daylight to where the ship is.
+- **Sizes and places** (`styles.css`, UNDER THE THUMB): 44 px for what is pressed (the bar over the picture is 31 wide on a small phone, so that all of it
+  fits); nothing on anything else; on a phone on its side the small buttons stand beside the bar. While first light comes, nothing stands before it.
+- **A new ground is got ready while the ship still flies in the haze over it** (`ready.js`): its pictures sent one a frame, its shaders compiled beside
+  the page, its ship made. The number of lights is part of a program: ready.js is told the lights the view will bring, or all of it is made twice. A ship made again
+  finds how its corners see the sky already worked out (`forge.js`). With the processor slowed four times the longest stop while the Moon's ground opens went
+  from 1.7 or 1.8 seconds to about half a second.
+- Known: the thumb's words are short, so the numbers a keyboard's line has are fewer there. The way up is not offered in the town.
 
 ### The moment of first light (25 December 2026, `src/game/stars/dawn.mjs`)
 
