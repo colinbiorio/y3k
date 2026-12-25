@@ -16,6 +16,32 @@ top, and move "(latest)" to it.*
   somebody stays on that person's device and goes at sign-out. The AI that walks beside a visitor is told where in the city they
   are. Fetched only by who goes there. Not tried on a real phone. Tests: `test/city.test.mjs`, `test/gods.test.mjs`.
 
+- **2026-12-25** — **What the coder wrote with y3k closed is not lost**
+  (y3kode 0.3.62). The coder's journal line, a thing it noticed and a change to the
+  checklist go to its person's page, which keeps them with their account. With no
+  y3k window open they were dropped: a night of keep going could not mark what it
+  had finished, nor keep why. Now they wait on the computer (`waiting.json`, forty
+  at most, a week each) and go to the first page of the same account that answers,
+  oldest first and one at a time, so the list changes in the order it was asked
+  (`y3k-code/orb.mjs`). The coder is told that it waits, and a look at the list is
+  answered from the copy that came with its memory, with what waits. A window that
+  is open and takes nothing (asleep, another account's) counts as none, and a
+  change asked while others still wait goes behind them. One the site cannot be
+  reached with goes on waiting; one the site refuses is let go; one a page took and
+  never answered is let go too, since a line is kept once. The page says in a line
+  what came in (`src/code/code-view.js` `answerSelf`, `lateSaid`). Nothing new
+  leaves the computer: y3kode still tells the site nothing itself, and a
+  conversation of no account never waits. A line is dated when it is kept, not
+  when it was written. The page's half is live at once; the waiting needs "update
+  y3kode". `test/code-waits.test.mjs`.
+
+- **2026-12-25** — **The people in the game made again, and the sparring bots** (`src/game/figures/`; GAME.md "The
+  people and the bots, made again"). The human is a whole person now: one skin on finer bones, a face, hair in locks, and
+  clothes that are cut, sewn and swing, in the same five choices as before. It breathes, blinks, looks about, shifts its
+  weight, and shuts its hand on what it holds. The people of the town are made the same way from the same few words, each
+  with a face of their own. The bots are plates of dark glaze over the light of their level, hung in bronze rings; the eye
+  shuts to a point just before one shoots. `bodies/kin.js` and `scripts/kin/` are gone: `figures/flesh.js` and
+  `scripts/figures/flesh.mjs` do their work. Tests: `test/game.test.mjs`.
 - **2026-12-25** — **The other stars** (`src/game/stars/`, `src/universe.mjs`; GAME.md "The other stars"; NOTICE.md). Any of
   9,976 real stars can be flown to. Its worlds form while the ship is on its way, and once somebody has come they are the same for
   everyone; turning back leaves what had formed to the nearest star nobody has reached. Known planets are there as measured, the

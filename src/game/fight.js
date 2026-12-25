@@ -48,6 +48,7 @@
 import * as THREE from 'three';
 import { LEVELS, RING, BOW, BELL, BINDING, THREAD, TORCH, leftHandOf } from './combat.js';
 import { WATER } from './body.js';
+import { botParts, botBody } from './figures/bot.js';
 
 const BRONZE = new THREE.Color(0.66, 0.44, 0.21), GLAZE = new THREE.Color(0.075, 0.085, 0.105);
 const PLASMA = new THREE.Color(0.55, 0.85, 1.0), GOLD = new THREE.Color(1.0, 0.8, 0.42);
@@ -334,34 +335,18 @@ export function createFightArt(scene, { lite = false } = {}) {
   }
 
   // ---- bots
-  const shellGeo = geo(new THREE.SphereGeometry(1, lite ? 20 : 32, lite ? 14 : 24)), bandGeo = geo(new THREE.TorusGeometry(1.06, 0.085, 10, lite ? 40 : 64));
-  const seamGeo = geo(new THREE.TorusGeometry(1, 0.022, 6, lite ? 40 : 64)), eyeGeo = geo(new THREE.SphereGeometry(0.4, 24, 12)), pupilGeo = geo(new THREE.CircleGeometry(0.13, 24));
-  const bezelGeo = geo(new THREE.TorusGeometry(0.42, 0.065, 10, 40)), finGeo = geo(new THREE.BoxGeometry(0.05, 1.0, 0.7));
-  const dotGeo = geo(new THREE.SphereGeometry(0.07, 10, 8)), barGeo = geo(new THREE.PlaneGeometry(1, 0.07));
+  const shellGeo = geo(new THREE.SphereGeometry(1, lite ? 20 : 32, lite ? 14 : 24)), finGeo = geo(new THREE.BoxGeometry(0.05, 1.0, 0.7)), botGeo = botParts(geo, lite);   // how a bot is made: figures/bot.js
+  const barGeo = geo(new THREE.PlaneGeometry(1, 0.07));
   const bronzeMat = mat(new THREE.MeshStandardMaterial({ color: BRONZE, metalness: 1, roughness: 0.32, envMapIntensity: 1.1 }));
   const shardMat = mat(new THREE.MeshStandardMaterial({ color: GLAZE, roughness: 0.3, metalness: 0.1, envMapIntensity: 1.2 }));
-  const pupilMat = mat(new THREE.MeshBasicMaterial({ color: new THREE.Color(0.02, 0.02, 0.03) }));
   const drawn = new Map(), debris = [];
   let dropFn = null;
   // a bot's own materials go with it
   function unmake(d) { root.remove(d.g); for (const m of d.own) m.dispose(); }
   function makeBot(b) {
-    const g = new THREE.Group(), L = LEVELS[b.level - 1], col = levelCol(b.level);
+    const g = new THREE.Group(), col = levelCol(b.level);
     const body = new THREE.Group(); g.add(body); body.scale.setScalar(b.r);
-    const shellMat = new THREE.MeshStandardMaterial({ color: GLAZE, roughness: 0.26, metalness: 0.12, envMapIntensity: 1.3, emissive: new THREE.Color(0, 0, 0) });
-    body.add(new THREE.Mesh(shellGeo, shellMat));
-    // the bronze ring it hangs in, round its outline as seen from the front
-    body.add(new THREE.Mesh(bandGeo, bronzeMat));
-    // two seams of its level's colour, and its eye, bulging from the front in a bronze bezel, a dark pupil in it
-    const lensMat = new THREE.MeshBasicMaterial({ color: col });
-    for (const lat of [-0.5, 0.5]) { const sm = new THREE.Mesh(seamGeo, lensMat); sm.rotation.x = Math.PI / 2; sm.position.y = Math.sin(lat); sm.scale.setScalar(Math.cos(lat) + 0.012); body.add(sm); }
-    const eye = new THREE.Mesh(eyeGeo, lensMat); eye.scale.set(1, 1, 0.55); eye.position.z = 0.86; body.add(eye);
-    const pupil = new THREE.Mesh(pupilGeo, pupilMat); pupil.position.z = 0.865 + 0.4 * 0.55 + 0.004; body.add(pupil);
-    const bezel = new THREE.Mesh(bezelGeo, bronzeMat); bezel.position.z = 0.88; body.add(bezel);
-    // its level: as many lights on the ring's crown
-    for (let i = 0; i < b.level; i++) { const a = (i - (b.level - 1) / 2) * 0.24; const d = new THREE.Mesh(dotGeo, lensMat); d.position.set(Math.sin(a) * 1.06, Math.cos(a) * 1.06, 0.1); body.add(d); }
-    const fins = new THREE.Group(); fins.position.z = -0.8; body.add(fins);
-    for (let i = 0; i < 3; i++) { const f = new THREE.Mesh(finGeo, bronzeMat); const a = (i / 3) * Math.PI * 2 + Math.PI / 2; f.position.set(Math.cos(a) * 0.5, Math.sin(a) * 0.5, -0.12); f.rotation.z = a + Math.PI / 2; fins.add(f); }
+    const made = botBody({ parts: botGeo, bronze: bronzeMat, level: b.level, color: col, glaze: GLAZE, lite }), shellMat = made.flash; body.add(made.group);
     const hover = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: col.clone().multiplyScalar(0.7), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }));
     hover.scale.setScalar(b.r * 2.2); g.add(hover);
     const eyeGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: col.clone().multiplyScalar(0.5), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }));
@@ -372,7 +357,7 @@ export function createFightArt(scene, { lite = false } = {}) {
       fragmentShader: 'varying vec2 vUv; uniform float uFill; uniform vec3 uCol; void main() { vec3 c = vUv.x < uFill ? uCol : vec3(0.08); gl_FragColor = vec4(c, vUv.x < uFill ? 0.95 : 0.5);\n#include <colorspace_fragment>\n}' }));
     bar.renderOrder = 30; bar.visible = false; g.add(bar);
     add(g);
-    return { g, body, fins, shellMat, lensMat, hover, eyeGlow, bar, barU, col, drop: 0, own: [shellMat, lensMat, hover.material, eyeGlow.material, bar.material] };
+    return { g, body, made, fins: made.fins, shellMat, hover, eyeGlow, bar, barU, col, drop: 0, own: [...made.own, hover.material, eyeGlow.material, bar.material] };
   }
   function breakBot(d, at, v, r) {
     // the shell in pieces, the fins loose, into the water
@@ -687,7 +672,7 @@ export function createFightArt(scene, { lite = false } = {}) {
         d.body.rotation.set(Math.sin(b.t * 1.7 + b.phase) * 0.08 - b.v[1] * 0.04, face, Math.sin(b.t * 1.1) * 0.06 - (b.v[0] * Math.cos(face) - b.v[2] * Math.sin(face)) * 0.03);
         if (b.mode === 'bound') { d.body.rotation.x += Math.sin(b.t * 29) * 0.14; d.body.rotation.z += Math.sin(b.t * 23 + 1) * 0.12; }   // it struggles in the binding
         else if (b.mode === 'flung' || b.mode === 'tumble') d.body.rotation.set(b.t * 9, face + b.t * 5, b.t * 7);                     // thrown, it spins
-        d.fins.rotation.z = b.t * 2.4;
+        d.fins.rotation.z = b.t * 2.4; d.made.step(b.t, dt, b.mode === 'fight' && b.fire < 0.35);
         const flash = b.hitT > 0 ? b.hitT / 0.16 : 0, ht = Math.min(1, b.heat || 0);
         heatCol(ht, C3); d.shellMat.emissive.setRGB(Math.max(flash, C3.r), Math.max(flash, C3.g), Math.max(flash * 0.95, C3.b));
         if (ht > 0.35 && b.mode !== 'rise') {
