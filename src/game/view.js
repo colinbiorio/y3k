@@ -685,6 +685,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     const w = K.world, T = thingsHere(); if (!T) return null; const site = siteNow();
     if (!w.living) { const G = w.ground, at = K.place === 'earth' && K.earth.body, land = K.place === 'earth' && !at; w.living = createLiving({ site, floor: G ? (x, z) => G.height(x, z) : () => WATER, sea: at || !G ? null : 0, here: { ...T.physics.here, breath: !at }, bed: !G, things: () => w.things, trunks: w.trunks && ((x, z) => w.trunks(x, z) || []), seats: w.seats && ((x, z, r) => w.seats?.(x, z, r) || []),
       ground: !G ? null : at ? () => ({ is: 'soil', warm: 20, wet: 0.6 }) : land ? (x, z) => { const c = K.earth.land.country([x, 0, z]); return { is: { wood: 'soil', grass: 'soil', bare: 'soil', snow: 'snow', shore: 'shore', sea: 'sea' }[c.is], warm: c.warm ?? 18, wet: { wood: 0.85, grass: 0.6, bare: 0.12, snow: 0.5, shore: 0.6, sea: 1 }[c.is] }; } : (x, z) => ({ is: G.height(x, z) < 2.2 ? 'shore' : 'soil', warm: 21, wet: 0.75 }), kept: loadLiving(storage, site) }); if (!G && K.origin) w.living.shift(K.origin[0], K.origin[1]); }
+    if (w.living.came && !sayUntil) { const n = w.living.came; w.living.came = null; say(`while you were away ${n.slice(0, 2).join(' and ')} grew on`, 7); }
     return w.living;
   }
   function livingStep(dt) {
@@ -742,6 +743,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
       if (e.type === 'knock' && knocks < 3) { const look = MATTER[e.of[0]].look, loud = clamp(e.hard / 5, 0.1, 1.2) * clamp(Math.cbrt(e.m / 200), 0.3, 1.3); if (loud > 0.14) { knocks += 1; heard(look === 'metal' ? 'metal' : ['stone', 'marble', 'brick', 'glass', 'clay'].includes(look) ? 'stone' : 'wood', ear(e.at), loud); } if (e.at[1] < 0.2 && K.world.wet(e.at[0], e.at[2])) K.void.drop(e.at[0], e.at[2], clamp(e.hard * 0.1, 0.1, 0.6)); }
       else if (e.type === 'broke') { heard('crack', ear(e.at), 1); if (!e.said && !sayUntil) say(e.snap ? `the ${e.of[0]} snapped · it was asked to bear ${e.load.toFixed(1)} times what it can` : `a joint of ${e.of[0]} let go · it was asked to bear ${e.load < 10 ? e.load.toFixed(1) : Math.round(e.load)} times what it can`, 5); }
       else if (e.type === 'braced') { if (!sayUntil) say(`${T.at(e.from.thing)?.name || 'it'} was weak at a joint · it is braced there`, 4); }
+      else if (e.type === 'dug') { thingsT = now + 1500; if (!sayUntil || e.stuck) say(e.stuck ? `a ditch, ${e.m} m · then the ground rises, and water does not run uphill` : `a ditch, ${e.m} m · it runs downhill all the way`, 6); }
       else if (e.type === 'hiss') heard('quench', ear(e.at), 0.8); else if (e.type === 'ash') thingsT = now + 1500;
       if (e.type === 'broke' || e.type === 'parted') thingsT = now + 1500;
     }
@@ -768,7 +770,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
   function fireOn(t, lit) { const T = K.world.things, did = lit ? T.kindle(t) : T.douse(t); still = 0; say(did ? (lit ? `${t.name} is lit` : `${t.name} is put out`) : lit ? (!T.physics.here.burns ? T.physics.here.air ? 'nothing burns here · the air of Mars does not feed a flame' : 'nothing burns here · there is no air to feed a flame' : T.burning(t) ? `${t.name} burns already` : T.wet(t) ? `${t.name} is too wet to catch yet` : `${t.name} has nothing that will catch`) : `${t.name} was not burning`, 4); if (did && !lit) sound.play('quench', null, 0.7); thingsT = performance.now() + 1500; }
   function grow(d) {
     const L = livingHere(), p = K.aboard ? K.aboard.p : K.body.p, r = L.grow(d, { p: [...p], yaw: K.eye.yaw + Math.PI }); still = 0; if (r.did !== 'up') { say(r.did === 'full' ? 'there is no more room for living things here · let one go first, under build' : r.said || 'that could not be grown', 5); return r; }
-    sound.play('wood', null, 0.35); say(`${r.t.name} · ${r.said || (r.noair ? 'there is no air here: it cannot live in the open · build a glasshouse for it' : r.poor ? 'it has poor ground here and may not do well' : `${r.t.list.length > 1 ? `${r.t.list.length} seeds are` : 'the seed is'} in the ground`)}${r.m > 9 ? ` · ${r.m} m off` : ''}`, 7); thingsT = performance.now() + 2500; return r;
+    sound.play('wood', null, 0.35); say(`${r.t.name} · ${r.said || (r.noair ? 'there is no air here: it cannot live in the open · build a glasshouse for it' : r.dry ? 'the ground is too dry here: it waits for rain, or for water led to it' : r.poor ? 'it has poor ground here and may not do well' : `${r.t.list.length > 1 ? `${r.t.list.length} seeds are` : 'the seed is'} in the ground`)}${r.m > 9 ? ` · ${r.m} m off` : ''}`, 7); thingsT = performance.now() + 2500; return r;
   }
   /** what its AI's answer builds here, or takes down: { build, unbuild } as ../build.mjs buildFrom gives it */
   function make(b) {

@@ -7,6 +7,7 @@ import { GROW } from './things.js';
 import { gives } from './bend.js';
 import { createFireArt } from './fire-art.js';
 import { createRopeArt } from './rope-art.js';
+import { createFieldArt } from './field-art.js';
 import { createStreamArt } from './stream-art.js';
 import { add, mv, sub } from './hull.js';
 import { MATTER } from '../../build.mjs';
@@ -135,7 +136,7 @@ function shapeOf(x, seed) {
 }
 
 export function createThingsArt(scene, { lite = false } = {}) {
-  const drawn = new Map(), q = new THREE.Quaternion(), v = new THREE.Vector3(); uses.n += 1; let fire = null, water = null, ropes = null;
+  const drawn = new Map(), q = new THREE.Quaternion(), v = new THREE.Vector3(); uses.n += 1; let fire = null, water = null, ropes = null, land = null;
   function make(b) {
     const group = new THREE.Group(), by = new Map(), rows = [], spans = [];
     b.parts.forEach((x, pi) => {
@@ -167,6 +168,7 @@ export function createThingsArt(scene, { lite = false } = {}) {
   return {
     scene,
     update(T, { sea = null, dt = 0, pale = false, eye = { x: 0, y: 2, z: 0 } } = {}) {
+      { const F = T.field, dug = F ? T.list.flatMap((t) => (t.dug || []).filter(Boolean)) : [], any = dug.length || F?.cells.size; if (any) land ||= createFieldArt(scene); if (land) { land.update(F, dug, T.physics.floor, { dt, eye, pale }); if (!any) { land.dispose(); land = null; } } }
       const flows = T.water?.list || []; if (flows.length) water ||= createStreamArt(scene, { lite }); if (water) { water.update(flows, dt, eye, { pale }); if (!flows.length) { water.dispose(); water = null; } }
       const cords = T.cords(); if (cords.length) ropes ||= createRopeArt(scene); if (ropes) { ropes.update(cords, dt, eye, { pale, wind: T.physics.wind, floor: T.physics.floor }); if (!cords.length) { ropes.dispose(); ropes = null; } }
       CLOCK.value += dt; const hot = T.flames(); if (hot.length) fire ||= createFireArt(scene, { lite }); if (fire && !fire.update(hot, dt, { pale }) && !hot.length) { fire.dispose(); fire = null; }
@@ -181,6 +183,6 @@ export function createThingsArt(scene, { lite = false } = {}) {
     },
     fireLight: () => fire?.light || null,
     read: () => ({ ...(fire?.read() || {}), bodies: drawn.size, meshes: [...drawn.values()].reduce((n, d) => n + d.group.children.length, 0) }),
-    dispose() { fire?.dispose(); fire = null; water?.dispose(); water = null; ropes?.dispose(); ropes = null; for (const d of drawn.values()) drop(d); drawn.clear(); if (!--uses.n) { for (const m of mats.values()) m.dispose(); mats.clear(); } },
+    dispose() { land?.dispose(); land = null; fire?.dispose(); fire = null; water?.dispose(); water = null; ropes?.dispose(); ropes = null; for (const d of drawn.values()) drop(d); drawn.clear(); if (!--uses.n) { for (const m of mats.values()) m.dispose(); mats.clear(); } },
   };
 }
