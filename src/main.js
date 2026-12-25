@@ -1139,7 +1139,7 @@ let howVisit = null;    // "for this visit", or a sheet closed without an answer
 const hearsHow = () => { const on = howOn(); return on === null ? howVisit === true : on; };
 async function howAgreed() {
   if (howOn() !== null || howVisit !== null || room?.mode !== 'host' || !globalThis.AudioWorkletNode) return;   // (only its own person's lines are told of: handle)
-  const a = await consent({ kind: 'sound-how', terms: 'terms-sound', title: `Let ${presenceName()} hear how you say it?`, note: HOW_SAID, always: 'yes, always', once: 'for this visit', cancel: 'no' });
+  const a = await consent({ kind: 'sound-how2', terms: 'terms-sound', title: `Let ${presenceName()} hear how you say it?`, note: HOW_SAID, always: 'yes, always', once: 'for this visit', cancel: 'no' });
   if (a === 'always') setHow(true); else if (a === false) setHow(false); else howVisit = a === 'once';
 }
 // THE SOUND ITSELF, only where they switched that on and the mind in use takes sound: the server knows which of OpenRouter's do

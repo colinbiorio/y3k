@@ -1,0 +1,37 @@
+# EVERY TEST, ON GITHUB'S MACHINES, in four parts beside each other, so that nobody's own computer has to: about two
+# minutes, where one 8 GB Mac takes eight, and half an hour when it is busy.
+# It reads the code and says what passed. It holds no secret and no key, deploys nothing and merges nothing.
+# To try a commit: push it to a branch named cloud/<anything>. Or Actions → "tests" → Run workflow.
+# ARM machines, because SOLAR.md's measurements are written to the last digit and other processors round it another way;
+# and the Node this is written on. What is macOS's own (y3kode's shells, its look, its screen) is only tried on a Mac.
+name: tests
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['cloud/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  part:
+    name: part ${{ matrix.part }} of 4
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.14.0
+      - run: node scripts/test-part.mjs ${{ matrix.part }} 4
