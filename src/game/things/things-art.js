@@ -4,6 +4,9 @@
 // piece and not round it. What stands in the water is dark with it.
 import * as THREE from 'three';
 import { GROW } from './things.js';
+import { gives } from './bend.js';
+import { createFireArt } from './fire-art.js';
+import { add, mv, sub } from './hull.js';
 import { MATTER } from '../../build.mjs';
 
 const lin = (h) => new THREE.Color(h);
@@ -61,24 +64,25 @@ vec3 stuff(vec3 g, float s, float k, vec3 a, vec3 b, out float up, out float ro)
   up = tf(q * 50.0) * 0.0009; return mix(a, b, tf(q * 5.0) * 0.6);
 #endif
 }`;
-const mats = new Map(), SEA = { value: -1e6 }, uses = { n: 0 };
+const mats = new Map(), SEA = { value: -1e6 }, CLOCK = { value: 0 }, uses = { n: 0 };
 function matOf(of) {
   let m = mats.get(of); if (m) return m;
   const [a, b, rough, metal, fine] = TONES[of], look = MATTER[of].look, kind = KIND[look], clear = look === 'glass' || of === 'ice';
   m = clear ? new THREE.MeshPhysicalMaterial({ roughness: rough, metalness: 0, transparent: true, opacity: of === 'ice' ? 0.72 : 0.26, envMapIntensity: 1.2, clearcoat: 1, clearcoatRoughness: 0.05, side: THREE.DoubleSide, depthWrite: of === 'ice' }) : new THREE.MeshStandardMaterial({ roughness: rough, metalness: metal, envMapIntensity: metal ? 1 : 0.55 });
-  const rust = { iron: '1.0', copper: '0.45', bronze: '0.35', lead: '0.3' }[of] || '0.0', head = `#define KIND ${kind}\n#define RUST ${rust}\n${of === 'rope' ? '#define TWIST\n' : ''}`;
+  const rust = { iron: '1.0', copper: '0.45', bronze: '0.35', lead: '0.3' }[of] || '0.0', head = `#define KIND ${kind}\n#define RUST ${rust}\n${of === 'rope' ? '#define TWIST\n' : ''}${MATTER[of].burn ? '#define BURNS\n' : ''}`;
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { uA: { value: lin(a) }, uB: { value: lin(b) }, uFine: { value: fine }, uSea: SEA });
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aG; attribute vec3 aN; attribute vec2 aS; varying vec3 vG; varying vec3 vNl; varying vec2 vS; varying float vY;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvG = aG; vNl = aN; vS = aS; vY = (modelMatrix * vec4(transformed, 1.0)).y;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${head}varying vec3 vG; varying vec3 vNl; varying vec2 vS; varying float vY; uniform vec3 uA, uB; uniform float uFine, uSea; float gMetal = 1.0; float tUp, tRo, tWet;\n${NOISE}\n${LOOK}`)
-      .replace('#include <color_fragment>', '#include <color_fragment>\ntWet = smoothstep(0.06, -0.02, vY - uSea); diffuseColor.rgb = stuff(vG * uFine, vS.x, vS.y, uA, uB, tUp, tRo) * mix(1.0, 0.5, tWet * float(RUST < 0.01));')
+    Object.assign(sh.uniforms, { uA: { value: lin(a) }, uB: { value: lin(b) }, uFine: { value: fine }, uSea: SEA, uTime: CLOCK });
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aG; attribute vec3 aN; attribute vec2 aS; attribute vec2 aC; varying vec2 vC; varying vec3 vG; varying vec3 vNl; varying vec2 vS; varying float vY;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvG = aG; vNl = aN; vS = aS; vC = aC; vY = (modelMatrix * vec4(transformed, 1.0)).y;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${head}varying vec3 vG; varying vec3 vNl; varying vec2 vS; varying vec2 vC; varying float vY; uniform vec3 uA, uB; uniform float uFine, uSea; uniform float uTime; float gMetal = 1.0; float tUp, tRo, tWet, tEmber = 0.0;\n${NOISE}\n${LOOK}`)
+      .replace('#include <color_fragment>', '#include <color_fragment>\ntWet = smoothstep(0.06, -0.02, vY - uSea); diffuseColor.rgb = stuff(vG * uFine, vS.x, vS.y, uA, uB, tUp, tRo) * mix(1.0, 0.5, tWet * float(RUST < 0.01));\n#ifdef BURNS\nif (vC.x > 0.001) { float cr = tf(vG * 19.0 + vS.x * 9.0), k = smoothstep(0.0, 0.55, vC.x * 1.5 + (cr - 0.5) * 0.5), al = smoothstep(0.42, 0.5, abs(fract(vG.y * 26.0 + cr * 1.3) - 0.5)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.018, 0.016, 0.015) * (0.7 + 0.8 * cr) + vec3(0.16) * smoothstep(0.62, 0.8, cr) * smoothstep(0.5, 0.9, vC.x), k); tUp -= al * 0.004 * k; tRo += 0.2 * k; float br = tf(vG * 7.0 + vS.x * 5.0 + vec3(0.0, uTime * 0.12, uTime * 0.05)); tEmber = vC.y * k * (0.1 + 0.9 * smoothstep(0.45, 0.75, br)) * (0.25 + 0.75 * al * smoothstep(0.3, 0.6, cr)); }\n#endif')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += mix(vec3(0.7, 0.05, 0.004), vec3(1.0, 0.24, 0.03), tEmber) * tEmber * 0.95;')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + tRo - 0.4 * tWet, 0.04, 1.0);')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= gMetal;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         { vec3 px = dFdx(vViewPosition), py = dFdy(vViewPosition), n = normal; vec3 r1 = cross(-py, n), r2 = cross(n, -px); float det = dot(-px, r1); vec2 d = vec2(dFdx(tUp), dFdy(tUp)); d *= min(1.0, 1.2 / (1e-6 + length(d) / (1e-6 + length(px) + length(py)))) ; vec3 g = sign(det) * (d.x * r1 + d.y * r2); normal = normalize(abs(det) * n - g); }`);
   };
-  m.customProgramCacheKey = () => 'thing' + kind + rust + (of === 'rope') + clear;
+  m.customProgramCacheKey = () => 'thing' + kind + rust + !!MATTER[of].burn + (of === 'rope') + clear;
   mats.set(of, m); return m;
 }
 
@@ -129,36 +133,50 @@ function shapeOf(x, seed) {
 }
 
 export function createThingsArt(scene, { lite = false } = {}) {
-  const drawn = new Map(), q = new THREE.Quaternion(), v = new THREE.Vector3(); uses.n += 1;
+  const drawn = new Map(), q = new THREE.Quaternion(), v = new THREE.Vector3(); uses.n += 1; let fire = null;
   function make(b) {
-    const group = new THREE.Group(), by = new Map(), rows = [];
+    const group = new THREE.Group(), by = new Map(), rows = [], spans = [];
     b.parts.forEach((x, pi) => {
       let t = by.get(x.of); if (!t) by.set(x.of, t = { p: [], n: [], g: [], m: [], s: [], idx: [] });
       const s = shapeOf(x, rnd((x.i ?? pi) + 1)), at = t.p.length / 3; q.set(...x.q);
       for (let i = 0; i < s.p.length; i += 3) { v.set(s.p[i], s.p[i + 1], s.p[i + 2]).applyQuaternion(q); t.p.push(v.x + x.p[0], v.y + x.p[1], v.z + x.p[2]); v.set(s.n[i], s.n[i + 1], s.n[i + 2]).applyQuaternion(q); t.n.push(v.x, v.y, v.z); t.s.push(rnd((x.i ?? pi) * 3.7 + 2), s.k[i / 3]); }
       t.g.push(...s.g); t.m.push(...s.m); for (const i of s.idx) t.idx.push(i + at);
-      rows.push([x.of, t.idx.length]);
+      rows.push([x.of, t.idx.length]); spans.push({ x, of: x.of, at, to: t.p.length / 3, key: '' });
     });
     for (const [of, t] of by) {
-      const geo = new THREE.BufferGeometry(); for (const [k, a, n] of [['position', t.p, 3], ['normal', t.n, 3], ['aG', t.g, 3], ['aN', t.m, 3], ['aS', t.s, 2]]) geo.setAttribute(k, new THREE.Float32BufferAttribute(a, n)); geo.setIndex(t.idx);
+      const geo = new THREE.BufferGeometry(); for (const [k, a, n] of [['position', t.p, 3], ['normal', t.n, 3], ['aG', t.g, 3], ['aN', t.m, 3], ['aS', t.s, 2], ['aC', new Float32Array(t.p.length / 3 * 2), 2]]) geo.setAttribute(k, new THREE.Float32BufferAttribute(a, n)); geo.setIndex(t.idx);
       const m = new THREE.Mesh(geo, matOf(of)); m.castShadow = !lite; m.receiveShadow = true; m.userData.of = of; m.userData.steps = rows.filter((r) => r[0] === of).map((r) => r[1]); if (MATTER[of].look === 'glass') m.renderOrder = 4; group.add(m);
     }
-    scene.add(group); return { group };
+    for (const p of spans) { p.m = group.children.find((m) => m.userData.of === p.of); p.base = p.m.geometry.attributes.position.array.slice(p.at * 3, p.to * 3); }
+    scene.add(group); return { group, spans, came: [...b.came] };
+  }
+  // a piece that is bent, or burnt thinner, is drawn so: each corner moved, only while it changes
+  function reshape(d, b) {
+    for (const s of d.spans) {
+      const x = b.parts.find((p) => p.uid === s.x.uid); if (!x) continue; const S = x.slim, bend = S && S.big > 0.0008, key = `${Math.round((x.eaten || x.burnt) * 60)}${x.lit}${bend || x.off ? 1 : 0}`; if (key === s.key && !((bend || x.off) && b.swings)) continue; s.key = key;
+      const P = s.m.geometry.attributes.position, N = s.m.geometry.attributes.normal, C = s.m.geometry.attributes.aC, k = x.thin / 2 * x.burnt, c = add(sub(b.came, d.came), x.p), glow = x.lit ? 1 : 0, black = x.lit ? Math.min(1, 0.3 + (x.eaten || 0) * 2.5) : Math.min(1, (x.eaten || x.burnt) * 2.5 + (x.heat > 0.6 ? 0.2 : 0));
+      for (let i = s.at, j = 0; i < s.to; i++, j += 3) {
+        let X = s.base[j] - N.getX(i) * k, Y = s.base[j + 1] - N.getY(i) * k, Z = s.base[j + 2] - N.getZ(i) * k; if (bend) { const g = gives(S, [X - c[0], Y - c[1], Z - c[2]]); X += g[0]; Y += g[1]; Z += g[2]; } else if (x.off) { X += x.off[0]; Y += x.off[1]; Z += x.off[2]; }
+        P.setXYZ(i, X, Y, Z); C.setXY(i, black, glow);
+      } P.needsUpdate = true; C.needsUpdate = true;
+    }
   }
   const drop = (d) => { scene.remove(d.group); for (const m of d.group.children) m.geometry.dispose(); };
   return {
     scene,
-    update(T, { sea = null } = {}) {
+    update(T, { sea = null, dt = 0, pale = false } = {}) {
+      CLOCK.value += dt; const hot = T.flames(); if (hot.length) fire ||= createFireArt(scene, { lite }); if (fire && !fire.update(hot, dt, { pale }) && !hot.length) { fire.dispose(); fire = null; }
       SEA.value = sea ?? -1e6; const live = new Set(T.physics.bodies);
       for (const [b, d] of drawn) if (!live.has(b)) { drop(d); drawn.delete(b); }
       for (const b of live) {
         let d = drawn.get(b); if (!d) { d = make(b); drawn.set(b, d); }
-        d.group.position.set(...b.p); d.group.quaternion.set(...b.q);
+        reshape(d, b); d.group.position.set(...add(b.p, mv(b.R, sub(d.came, b.came)))); d.group.quaternion.set(...b.q);
         // put together piece by piece, when it is new
         const t = T.at(b.thing)?.t ?? 9; if (t < GROW || !d.whole) { d.whole = t >= GROW; for (const m of d.group.children) { const s = m.userData.steps, k = Math.min(s.length, Math.ceil(t / GROW * s.length)); m.geometry.setDrawRange(0, d.whole ? Infinity : k ? s[k - 1] : 0); } }
       }
     },
-    read: () => ({ bodies: drawn.size, meshes: [...drawn.values()].reduce((n, d) => n + d.group.children.length, 0) }),
-    dispose() { for (const d of drawn.values()) drop(d); drawn.clear(); if (!--uses.n) { for (const m of mats.values()) m.dispose(); mats.clear(); } },
+    fireLight: () => fire?.light || null,
+    read: () => ({ ...(fire?.read() || {}), bodies: drawn.size, meshes: [...drawn.values()].reduce((n, d) => n + d.group.children.length, 0) }),
+    dispose() { fire?.dispose(); fire = null; for (const d of drawn.values()) drop(d); drawn.clear(); if (!--uses.n) { for (const m of mats.values()) m.dispose(); mats.clear(); } },
   };
 }
