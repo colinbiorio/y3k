@@ -122,6 +122,25 @@ top, and move "(latest)" to it.*
   and wrote `count 5 glow 5`: one point in twenty, and it all but vanished. The words
   for its body now say that a sparse one gives little light, whatever its glow
   (`server.mjs`).
+- **2026-12-25** — **What the coder wrote with y3k closed is not lost**
+  (y3kode 0.3.62). The coder's journal line, a thing it noticed and a change to the
+  checklist go to its person's page, which keeps them with their account. With no
+  y3k window open they were dropped: a night of keep going could not mark what it
+  had finished, nor keep why. Now they wait on the computer (`waiting.json`, forty
+  at most, a week each) and go to the first page of the same account that answers,
+  oldest first and one at a time, so the list changes in the order it was asked
+  (`y3k-code/orb.mjs`). The coder is told that it waits, and a look at the list is
+  answered from the copy that came with its memory, with what waits. A window that
+  is open and takes nothing (asleep, another account's) counts as none, and a
+  change asked while others still wait goes behind them. One the site cannot be
+  reached with goes on waiting; one the site refuses is let go; one a page took and
+  never answered is let go too, since a line is kept once. The page says in a line
+  what came in (`src/code/code-view.js` `answerSelf`, `lateSaid`). Nothing new
+  leaves the computer: y3kode still tells the site nothing itself, and a
+  conversation of no account never waits. A line is dated when it is kept, not
+  when it was written. The page's half is live at once; the waiting needs "update
+  y3kode". `test/code-waits.test.mjs`.
+
 - **2026-12-25** — **A place can be walked in.** A place was seen from one
   spot. Now a drag off the body looks about, and a scroll, two fingers, the arrow keys
   or a double tap on the ground go there (`src/walk.mjs`, `src/place-stage.js` roam):

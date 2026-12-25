@@ -249,6 +249,48 @@ export const PUSH_TOOL = {
 };
 const PUSH_MAX = { branch: 200, pr_title: 256, pr_body: 6000 };
 
+// WHAT WAITS FOR A WINDOW (0.3.62). A journal line, a thing noticed and a change to the checklist go to the person's
+// page, which keeps them with their account. With no y3k window open on the computer they had nowhere to go: a night
+// of keep going could neither mark what it had finished nor keep why. They wait now, in the order they were asked,
+// and go to the first page of THE SAME ACCOUNT that opens (a conversation's events reach its own account's pages
+// only, http.mjs; a conversation of no known account is not waited for), which keeps each as it would have then. A
+// look at the list is answered from the copy that came with the conversation's memory. A few dozen, a week each.
+// A window that is open and takes nothing (asleep, or another account's) counts as none: what no page claimed was
+// not kept, so it waits too. And a change asked while others still wait goes behind them, though a page is here by
+// then, so the list is changed in the order the coder asked.
+export const WAIT_MOST = 40, WAIT_MS = 7 * 24 * 3600 * 1000, WAIT_AGAIN_MS = 30_000, WAIT_AGAIN_MOST_MS = 600_000, WAIT_FIRST_MS = 2500;
+const WAIT_OPS = new Set(['journal', 'noticed', 'checklist']);
+const WAIT_TEXT = 1200;
+// why something waits, as the coder is told
+const WHY_WAITS = {
+  closed: 'no y3k window is open on this computer right now',
+  asleep: 'no y3k window answered just now (one is open on this computer, but it may be asleep, or signed in to another account)',
+  behind: 'things you asked for earlier still wait for a y3k window, and this waits behind them so the order holds',
+};
+const whyWaits = (r) => { const s = WHY_WAITS[r.behind ? 'behind' : r.asleep ? 'asleep' : 'closed']; return s[0].toUpperCase() + s.slice(1); };
+const listDo = (text) => { try { const d = JSON.parse(text)?.do; return typeof d === 'string' ? d : ''; } catch { return ''; } };
+// What was read from the disk, as what may wait: nothing else is believed of it.
+export function cleanWaiting(x, t = Date.now()) {
+  const out = [];
+  for (const w of Array.isArray(x) ? x : []) {
+    if (!w || typeof w !== 'object' || typeof w.sid !== 'string' || !/^[a-f0-9]{16}$/.test(w.sid) || !WAIT_OPS.has(w.op)) continue;
+    if (typeof w.text !== 'string' || !w.text.trim() || w.text.length > WAIT_TEXT) continue;
+    if (!Number.isFinite(w.at) || t - w.at > WAIT_MS || w.at > t + 60_000) continue;
+    if (w.op === 'checklist' && (!LIST_DOES.includes(listDo(w.text)) || listDo(w.text) === 'show')) continue;
+    out.push({ sid: w.sid, op: w.op, text: w.text, at: w.at });
+    if (out.length >= WAIT_MOST) break;
+  }
+  return out;
+}
+// a change to the list, said in a few words (what waits is shown back to the coder)
+export function sayListOp(text) {
+  let o = null;
+  try { o = JSON.parse(text); } catch { /* not one */ }
+  if (!o || typeof o !== 'object') return 'a change';
+  const n = Number.isInteger(o.n) ? ` #${o.n}` : '', t = typeof o.text === 'string' ? `: ${o.text}` : '', at = o.at != null ? ` (at ${String(o.at).slice(0, 12)})` : '';
+  return `${String(o.do).slice(0, 12)}${n}${t}${at}`;
+}
+
 const same = (a, b) => {
   const x = Buffer.from(String(a)), y = Buffer.from(String(b));
   return x.length === y.length && timingSafeEqual(x, y);
@@ -259,12 +301,19 @@ const same = (a, b) => {
 // handsOf(sid): is it the presence's hands (0.3.27)? look(sid, { url, view, wait, full }): the engine's look
 // (look.mjs createLook's shoot); the look tool is listed only for hands, and only where there is one.
 // earlier(sid, query): the engine's search of a conversation's own record (0.3.53), listed for all but the hands.
+// ownerOf(sid): the account a conversation belongs to (its hash), or null · listOf(sid): the checklist as it came with
+// its memory · waitingStore { load(), save(list) }: where what waits for a window is kept across a restart (0.3.62).
 // push(sid, { branch, pr_title, pr_body }, { signal }): the engine's outward door (0.3.35), listed the same way.
-export function createOrb({ emit, hasPage = () => true, version = '0.1.0', answerMs = ANSWER_MS, selfAnswerMs = SELF_ANSWER_MS, selfOf = () => false, handsOf = () => false, look = null, push = null, earlier = null, now = () => Date.now() } = {}) {
+export function createOrb({ emit, hasPage = () => true, version = '0.1.0', answerMs = ANSWER_MS, selfAnswerMs = SELF_ANSWER_MS, selfOf = () => false, handsOf = () => false, look = null, push = null, earlier = null, ownerOf = () => null, listOf = () => '', waitingStore = null, againMs = WAIT_AGAIN_MS, firstMs = WAIT_FIRST_MS, now = () => Date.now() } = {}) {
   const tokens = new Map();    // sid → token
   const waiting = new Map();   // move id → { resolve, timer }
   const asking = new Map();    // self ask id → { resolve, timer, sid, op }
   let n = 0;
+  // what waits for a window, oldest first: { sid, op, text, at }, and `out` (its ask's id) while a page is asked
+  let later = [];
+  try { later = cleanWaiting(waitingStore?.load?.(), now()); } catch { later = []; }
+  const saveLater = () => { try { waitingStore?.save?.(later.map(({ sid, op, text, at }) => ({ sid, op, text, at }))); } catch { /* a full disk: they wait in memory */ } };
+  const waitsOf = (sid) => { const h = ownerOf(sid); return h ? later.filter((w) => ownerOf(w.sid) === h).map(({ op, text, at }) => ({ op, text, at })) : []; };
 
   // The MCP server entry for a session's client, in y3k's connector shape
   // (mcp.mjs) — each adapter turns it into its own client's.
@@ -302,12 +351,37 @@ export function createOrb({ emit, hasPage = () => true, version = '0.1.0', answe
 
   // Ask the page to keep a line, or to recall; resolve with what it said.
   function ask(sid, op, text) {
-    const listing = op === 'checklist', telling = op === 'tell';
-    if (!hasPage()) return Promise.resolve({ ok: false, why: `no y3k window is open on this computer right now, so ${listing ? 'the list could not be reached' : telling ? 'nothing was sent' : 'nothing was kept'}` });
+    const listing = op === 'checklist', telling = op === 'tell', show = listing && listDo(text) === 'show';
+    const copy = () => String(listOf(sid) || '').slice(0, 4000);
+    // may this one wait? A line or a change, of a conversation whose account is known (it goes to that account's pages alone)
+    const may = WAIT_OPS.has(op) && !show && !!ownerOf(sid) && typeof text === 'string' && text.length <= WAIT_TEXT;
+    const wait = (why) => {
+      if (later.length >= WAIT_MOST) return { ok: false, why: `${WHY_WAITS[why]}, and ${WAIT_MOST} things already wait for one, so ${listing ? 'nothing was changed' : 'nothing was kept'}` };
+      later.push({ sid, op, text, at: now() });
+      saveLater();
+      return { ok: true, waiting: true, [why]: true, waits: waitsOf(sid), ...(listing ? { text: copy() } : {}) };
+    };
+    if (!hasPage()) {
+      const none = `${WHY_WAITS.closed}, so ${listing ? 'the list could not be reached' : telling ? 'nothing was sent' : 'nothing was kept'}`;
+      // a look at the list: the copy that came with its memory, and what waits to be done to it
+      if (show) return Promise.resolve(ownerOf(sid) ? { ok: true, away: true, text: copy(), waits: waitsOf(sid) } : { ok: false, why: none });
+      return Promise.resolve(may ? wait('closed') : { ok: false, why: none });
+    }
+    // behind what already waits for its account, though a page is here now: what was asked first is done first
+    if (may && waitsOf(sid).length) { const r = wait('behind'); gap = againMs; flush(); return Promise.resolve(r); }
     const id = `m${++n}`;
     return new Promise((resolve) => {
-      const timer = setTimeout(() => { asking.delete(id); resolve({ ok: false, unconfirmed: true, why: `the page did not answer in time, so it may not have ${listing ? 'changed' : telling ? 'been sent' : 'been kept'}` }); }, selfAnswerMs);
-      asking.set(id, { resolve, timer, sid, op });
+      const timer = setTimeout(() => {
+        const claimed = !!asking.get(id)?.claimedBy;
+        asking.delete(id);
+        // No page took it (the one open may be asleep, or another account's): nothing was kept, so it waits as it does
+        // with none open. One a page took and never answered may have been kept: that is said, and it does not wait.
+        if (!claimed && may) { const r = wait('asleep'); flush(); return resolve(r); }
+        if (!claimed && show && ownerOf(sid)) return resolve({ ok: true, away: true, asleep: true, text: copy(), waits: waitsOf(sid) });
+        resolve({ ok: false, unconfirmed: true, why: `the page did not answer in time, so it may not have ${listing ? 'changed' : telling ? 'been sent' : 'been kept'}` });
+      }, selfAnswerMs);
+      // (a look at the list is answered with what still waits to be done to it, if anything does)
+      asking.set(id, { resolve: show ? (r) => resolve({ ...r, waits: waitsOf(sid) }) : resolve, timer, sid, op });
       emit({ type: 'self.ask', sid, id, op, text, at: now() });
     });
   }
@@ -316,23 +390,72 @@ export function createOrb({ emit, hasPage = () => true, version = '0.1.0', answe
   // self.done (the engine holds the claim by page, below), and an unclaimed one by anyone.
   function claim(id, sid, by) {
     const w = asking.get(id);
-    if (!w || (sid != null && sid !== w.sid) || w.claimedBy) return false;
+    if (!w || (sid != null && sid !== w.sid) || (w.late && sid !== w.sid) || w.claimedBy) return false;
     w.claimedBy = by || true;
     return true;
   }
   const claimedBy = (id) => asking.get(id)?.claimedBy || null;
   // The page's answer (the `self.done` command). The first answer wins, and only for the session that asked.
-  function selfDone({ id, sid, ok, t, text, why, lines, fallback }) {
+  function selfDone({ id, sid, ok, t, text, why, lines, fallback, again }) {
     const w = asking.get(id);
-    if (!w || (sid != null && sid !== w.sid)) return false;
+    if (!w || (sid != null && sid !== w.sid) || (w.late && sid !== w.sid)) return false;
     clearTimeout(w.timer);
     asking.delete(id);
     const clip = (v, k) => (typeof v === 'string' ? v.slice(0, k) : '');
     w.resolve({
       ok: !!ok, t: Number.isFinite(t) ? t : null, text: clip(text, w.op === 'checklist' ? 4000 : 600), why: clip(why, 300), fallback: !!fallback,
       lines: Array.isArray(lines) ? lines.slice(0, 8).map((l) => ({ when: clip(l?.when, 10), text: clip(l?.text, 600), where: l?.where === 'kode' ? 'kode' : null })) : [],
+      // (one that waited, and the page could not reach the site with it: it goes on waiting)
+      ...(w.late && again === true && !ok ? { again: true } : {}),
     });
     return { sid: w.sid, op: w.op };
+  }
+  // SENDING WHAT WAITS (0.3.62), when a page has come (pageCame) and every little while after, while any waits and a
+  // page is open. One at a time for an account, oldest first: the next goes when this one is answered, so the list is
+  // changed in the order the coder asked. One that no page takes stays (the page open may be another account's, or
+  // one where its memory is off), and so does one whose page could not reach the site with it (`again`). One the site
+  // refused is let go, and the page says so. One that a page claimed and then never answered is let go: it may have
+  // been kept, and a line is kept once.
+  // (asked again every little while, and less often each time no page takes one: a page left open where its memory
+  // is off is not told twice a minute for a week. A page that comes, or a new thing to wait, begins again.)
+  let again = null, gap = againMs;
+  function flush() {
+    clearTimeout(again); again = null;
+    const t = now(), before = later.length;
+    later = later.filter((w) => w.out || t - w.at <= WAIT_MS);
+    if (later.length !== before) saveLater();
+    if (!later.length || !hasPage()) return;
+    const busy = new Set(later.filter((w) => w.out).map((w) => ownerOf(w.sid)));
+    for (const w of later) {
+      const h = ownerOf(w.sid);
+      if (!h || w.out || busy.has(h)) continue;
+      busy.add(h);
+      send(w);
+    }
+    again = setTimeout(flush, gap); again.unref?.();
+  }
+  function send(w) {
+    const id = `w${++n}`;
+    w.out = id;
+    const settle = (r) => {
+      w.out = null;
+      if (r.unconfirmed && !r.claimed) gap = Math.min(gap * 2, Math.max(againMs, WAIT_AGAIN_MOST_MS));
+      if ((r.unconfirmed && !r.claimed) || r.again) return;   // nobody took it, or the site was not reached: it waits on
+      later = later.filter((x) => x !== w);
+      saveLater();
+      gap = againMs;
+      if (!r.unconfirmed) flush();               // answered: the next one for that account
+    };
+    const timer = setTimeout(() => { const claimed = !!asking.get(id)?.claimedBy; asking.delete(id); settle({ ok: false, unconfirmed: true, claimed }); }, selfAnswerMs);
+    timer.unref?.();
+    asking.set(id, { resolve: settle, timer, sid: w.sid, op: w.op, late: true });
+    emit({ type: 'self.ask', sid: w.sid, id, op: w.op, text: w.text, at: w.at, late: true });
+  }
+  // a page said hello: once it has had a moment to listen, what waits is sent
+  function pageCame() {
+    if (!later.length) return;
+    gap = againMs;
+    const t = setTimeout(flush, firstMs); t.unref?.();
   }
   // Its own lines, said back as its own and fenced as data: a line once kept is never an instruction.
   const fence = (s) => String(s).replace(/</g, '‹').replace(/>/g, '›').replace(/[\u0000-\u001f]/g, ' ');
@@ -340,10 +463,20 @@ export function createOrb({ emit, hasPage = () => true, version = '0.1.0', answe
     // (what was said of one item stands first, an empty line before the list)
     const cut = (r.text || '').indexOf('\n\n'), lines = (t) => t.split('\n').map(fence).join('\n');
     const head = cut < 0 ? '' : `${lines(r.text.slice(0, cut))}\n`, rows = lines(cut < 0 ? r.text || '' : r.text.slice(cut + 2));
+    // what waits to be done to it (0.3.62), said with every answer while anything does
+    const ws = (r.waits || []).filter((w) => w.op === 'checklist');
+    const waits = ws.length ? `\nWaiting for a y3k window, to be done then in this order:\n${ws.map((w) => `- ${fence(sayListOp(w.text))}`).join('\n')}` : '';
+    // with no window to answer: the copy that came with its memory
+    if (r.away || r.waiting) {
+      const copy = lines(r.text || '');
+      const stood = copy ? `\nThe list as it stood when your memory was last read${ws.length ? ' (before what waits)' : ''}; it may have changed since:\n${copy}` : '\n(No copy of the list came with this conversation.)';
+      return r.away ? `${whyWaits(r)}, so the list itself could not be reached.${stood}${waits}`
+        : `${whyWaits(r)}${r.behind ? '' : ', so this waits'}: it will be done when a y3k window next answers here. Do not ask it again.${waits}${stood}`;
+    }
     // no answer is not a no: the page may have made the change all the same
     if (r.unconfirmed) return 'The page did not answer in time: it may or may not have changed. Look at the list (do: show) before you ask again.';
     if (!r.ok) return `Nothing was changed: ${r.why || 'it did not go through'}.${rows ? `\nThe list as it stands:\n${rows}` : ''}`;
-    return head + (rows ? `The list as it stands (what is planned, in order; to read it is not to be asked to begin):\n${rows}` : 'Nothing is left on the list.');
+    return head + (rows ? `The list as it stands (what is planned, in order; to read it is not to be asked to begin):\n${rows}` : 'Nothing is left on the list.') + waits;
   }
   // what the coder is told of a line it left for its person
   function tellAnswer(r) {
@@ -359,6 +492,7 @@ export function createOrb({ emit, hasPage = () => true, version = '0.1.0', answe
       return { text: `${head}:\n${r.lines.map((l) => `- ${l.when}${l.where === 'kode' ? ' (kept while coding)' : ''}: ${fence(l.text)}`).join('\n')}`, isError: false };
     }
     const what = op === 'journal' ? 'journal' : 'noticings';
+    if (r.ok && r.waiting) return { text: `${whyWaits(r)}${r.behind ? '' : ', so it waits'}: it will be kept in your ${what} when a y3k window next answers here (${(r.waits || []).length} waiting in all). Do not write it again.`, isError: false };
     if (r.ok && r.t) return { text: `Kept in your ${what}. The person can see it and strike it for a day.`, isError: false };
     if (r.ok) return { text: op === 'noticed' ? 'Already noticed: something too like it is on the record, so nothing new was kept.' : 'Nothing new was kept.', isError: false };
     return { text: `Not kept: ${r.why || 'it did not go through'}.`, isError: true };
@@ -527,5 +661,5 @@ export function createOrb({ emit, hasPage = () => true, version = '0.1.0', answe
     return one(sid, body, ctx);
   }
 
-  return { server, close, allowed, move, done, ask, selfDone, claim, claimedBy, rpc, get open() { return tokens.size; }, get waiting() { return waiting.size + asking.size; } };
+  return { server, close, allowed, move, done, ask, selfDone, claim, claimedBy, rpc, pageCame, flush, get later() { return later.length; }, get open() { return tokens.size; }, get waiting() { return waiting.size + asking.size; } };
 }
