@@ -5,7 +5,19 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **It knows how the hologram it made was watched.** With their next line its AI is told, once, whether they saw it to the end or closed it and during which scene, how many times they played it, which scenes they touched, and whether they saved it as a video; so it can speak of it as whoever made it. It is told that this is all the page knows, that it did not see their face, and to answer what they said first. The page sends only a film's id and numbers: its title and words are looked up on the site (`holograms.mjs watchedLine`), and only for its maker's own films. The player asks the stage one question, whether it is being touched, and still cannot read what the body senses of a face.
+- **2026-12-24** (latest) — **You can cut in.** The microphone was shut from the end of your line to the end of the answer,
+  so "wait, stop" was never heard. Now it hears while it thinks and speaks (Chrome or Edge on a computer; Settings → Voice →
+  "Let me cut in"). Its own voice, back from the speakers, is dropped by its own words (`src/cutin.mjs`); "mm-hm" is a
+  listener; a voice clearly louder than its own echo stops it before a word is understood, so a quick "stop" is not lost; anything else holds it at once. A line for it ends the reply there, the call is stopped, its memory of the turn
+  ends where its voice did, and its mind is told what was left, and chooses to let it go, come back to it or go on. A line
+  for someone else, and it goes on from the word it stopped at. On its last few words it finishes them.
+  How long a silence ends a line now depends on the line: longer after "and" or "the", sooner after a whole question where
+  you can still cut in (say more before it has begun, and both halves are answered as one).
+- **2026-12-24** — **"That was not for me", however a small model writes it.** The free models a new account
+  starts on may write `[not me]`, `<not me>`, "Not me." or the marker with a sentence after it, and all of those would have
+  been said aloud. On a turn that was asked who a line was for, the start of the reply is now read for any of them before a
+  word goes out (`src/tags.mjs` beginsNotMe, hearsNotMe), on both routes. Everywhere else, words are words.
+- **2026-12-24** — **It knows how the hologram it made was watched.** With their next line its AI is told, once, whether they saw it to the end or closed it and during which scene, how many times they played it, which scenes they touched, and whether they saved it as a video; so it can speak of it as whoever made it. It is told that this is all the page knows, that it did not see their face, and to answer what they said first. The page sends only a film's id and numbers: its title and words are looked up on the site (`holograms.mjs watchedLine`), and only for its maker's own films. The player asks the stage one question, whether it is being touched, and still cannot read what the body senses of a face.
 - **2026-12-24** — **By keyboard, and by ear.** Walked with only a keyboard: everything has a name and is reached.
   Three things were missing. A line of the site's own (its mind refused, it is resting) was only drawn, and is now told
   to a screen reader; a reply is still left to its voice. The room you are in is said as well as lit (`aria-current`).
@@ -21,10 +33,6 @@ top, and move "(latest)" to it.*
   guest, or in a turn that carries a page or anyone else's words. It is told that it has only what came back, and to say so
   rather than make the rest up. It is off until the person agrees: a sheet asks the first time it would matter, a switch in
   Settings → Brain says the same in one sentence, and the terms match (`terms-lived`). The site neither stores nor logs them.
-- **2026-12-24** — **"That was not for me", however a small model writes it.** The free models a new account
-  starts on may write `[not me]`, `<not me>`, "Not me." or the marker with a sentence after it, and all of those would have
-  been said aloud. On a turn that was asked who a line was for, the start of the reply is now read for any of them before a
-  word goes out (`src/tags.mjs` beginsNotMe, hearsNotMe), on both routes. Everywhere else, words are words.
 - **2026-12-24** — **A copy of everything.** The privacy page promised people a copy of what is held about them, by
   email, within 30 days. It is a button now: Settings → Account → Your copy (`my-copy.mjs`, `src/my-copy.js`). One file,
   after the password again. Every store has a line there or a reason why not, and a test fails for a store with neither.
