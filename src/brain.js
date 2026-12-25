@@ -11,6 +11,7 @@ import { MOODS, FORMS, SCHEMES, MORPHS, scrubTags } from './tags.mjs';
 import { PROVIDER_NAMES, modelName } from './models.js';
 import { BRAIN_BODY_MAX } from './media-rules.mjs';
 import { walkFrom } from './there.mjs';
+import { buildFrom } from './build.mjs';
 import { ownDeclined, ownChoice, ownChoiceFor, recentOwnFailure, ownLive, roomPick, roomChosen, roomEffort } from './own-brain.js';
 import { oneClickHere } from './openrouter.js';
 import { LOGIN } from './code/sign-in.js';
@@ -610,6 +611,7 @@ function reachOf(p) {
     ...waitOf(p.wait),
     ...holoOf(p.holo),
     ...(walkFrom(p.walk) ? { walk: walkFrom(p.walk) } : {}),   // what it does with its body in the game (there.mjs)
+    ...(buildFrom(p.built) ? { built: buildFrom(p.built) } : {}),   // what it builds in the game (build.mjs)
     ...(typeof p.name === 'string' && p.name.trim() ? { name: p.name.slice(0, 64) } : {}),   // a name its person gave it (src/naming.mjs)
     // `held`: the site says its memory holds someone else's words (memory.mjs
     // keepsOthersWords). Reading and opening sites do not need it: without
