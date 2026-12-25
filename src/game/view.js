@@ -112,7 +112,7 @@ const FAR = { void: 20000, island: 45000, town: 20000, earth: 260000, city: 6000
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const ease = (rate, dt) => 1 - Math.exp(-rate * dt);
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-const worn = (st) => st.kind + ' ' + JSON.stringify(st.looks[st.kind]);
+const worn = (st, sealed = false) => st.kind + ' ' + JSON.stringify(st.looks[st.kind]) + (sealed && st.kind === 'human' ? ' sealed' : '');
 const LEARNED = 14;        // seconds of moving after which the standing hint is put away
 // the island's middle: its flat map is a globe laid flat about it (wrap.js, until the planets are built)
 const MID = midOf(SHAPE.extent);
@@ -394,12 +394,15 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     on(bar, 'contextmenu', (e) => { if (barb(e)) e.preventDefault(); });
   }
   // the body, made again as it was chosen, standing where it stood. One that cannot be made leaves the one that was.
+  // where there is nothing to breathe (another world, or space with an open boat under them) a person wears a suit. Not while the
+  // body sheet is open: there they see what they choose
+  const airless = () => (!!K.space || !!K.toSpace || (K.place === 'earth' && !!K.earth?.body)) && !(root && chooser?.isOpen?.());
   function dress() {
-    let made = null;
-    try { made = createFigure({ kind: st.kind, look: st.looks[st.kind], lite: K.lite }); } catch (e) { console.error('[void] a body could not be made', e); toast('that body could not be made'); return false; }
-    K.void.scene.remove(K.figure.group); K.figure.dispose();
-    K.figure = made; K.worn = worn(st); K.size = null; standT = 0;
-    K.void.scene.add(made.group); made.setEnv(LIGHTS[K.void.light].env);
+    let made = null; const sealed = airless(), home = K.figure.group.parent || K.void.scene;
+    try { made = createFigure({ kind: st.kind, look: st.looks[st.kind], lite: K.lite, sealed }); } catch (e) { console.error('[void] a body could not be made', e); toast('that body could not be made'); return false; }
+    home.remove(K.figure.group); K.figure.dispose();
+    K.figure = made; K.worn = worn(st, sealed); K.size = null; standT = 0;
+    home.add(made.group); made.setEnv(LIGHTS[K.void.light].env);
     shown(K.body, pos); made.update(K.body, 0, pos); still = 0;
     return true;
   }
@@ -407,7 +410,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
   function wear(kind, look) {
     const k = cleanKind(kind), was = { kind: st.kind, look: st.looks[k] };
     st.kind = k; if (look) st.looks[k] = cleanLook(k, look);
-    if (worn(st) === K.worn) return;
+    if (worn(st, airless()) === K.worn) return;
     if (dress()) save(); else { st.kind = was.kind; st.looks[k] = was.look; }
   }
   // the same canvas, of plainer stuff: the watch asked for it (fine.js). The void and the body are made again;
@@ -1088,6 +1091,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
       const sh = K.aboard, from = sh && !asked ? { ...(K.place === 'earth' ? spotNow() : K.place === 'city' ? CITY_AT : {}), yaw: K.eye.yaw, pitch: K.eye.pitch, thr: Math.min(9, sh.thr || 0) } : null, make = await toSpace();          // CITY: up from where it stands
       if (!root || K.space || (from && K.aboard !== sh)) return;
       listShips(false); listBuilds(false); listBots(false); listWeapons(false); planEnd();
+      K.toSpace = true; if (K.worn !== worn(st, airless())) dress(); K.toSpace = false;
       K.void.scene.remove(K.figure.group); K.at.ground = [...K.body.p]; if (K.aboard && K.aboard.p[1] > CLIMB && K.place !== 'earth') K.aboard.p[1] = CLIMB * 0.7;
       K.space = make({ renderer: K.renderer, root, storage, arts: SHIP_ARTS, look: (k) => looks[k], lite: K.lite, kind: sh?.kind || 'skiff', from, figure: K.figure, say, key: actKey, touch, onHome: (h) => { backDown(h); }, onGround: (h) => { comeDown(h); } });
       if (sh) { sh.thr = 0; sh.v = [0, 0, 0]; }
@@ -1191,6 +1195,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     if (!since) { if (rest(K.fine) === 'ratio') size(); }
     else if (!paused && K.rs) { const did = watch(K.fine, since, K.rs); if (did === 'ratio') size(); else if (did === 'plain' && !K.lite) plain(); }
     if (K.figure.soon && !K.space && bodies() && !dress()) K.figure.soon = false;       // the body is here (figure-soon.js): it takes the place of the light that stood for it
+    if (K.worn !== worn(st, airless())) dress();
     const { body, eye, camera, figure } = K, V = K.void;
     const inp = paused || posing ? IDLE : input.frame(dt);
     if (K.space) { inSpace(now, dt, inp, paused, posing); return; }          // SPACE: the frame is its own there
@@ -1250,7 +1255,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
         const wet = K.world.wet(at[0], at[2]) && at[1] < 0.05;
         if (MOVES[e.type]) sound.play(wet && e.type === 'land' ? 'splash' : MOVES[e.type], null, e.type === 'land' ? clamp((e.speed || 0) / 8, 0.25, 1.3) : 1);
         if (e.type === 'jump') { if (wet) V.drop(at[0], at[2], 0.2); }
-        else if (e.type === 'land') { figure.land(e.speed); if (wet) { V.drop(at[0], at[2], clamp(0.12 + 0.045 * e.speed, 0.12, 0.6)); if (e.speed > 5) V.drop(at[0] + 0.05, at[2] - 0.03, 0.25); } }
+        else if (e.type === 'land') { figure.land(e.speed); if (V.tread && Math.abs(at[1] - K.world.ground.floor(at[0], at[2])) < 0.35) V.tread(at[0], at[2], 1, body.yaw, clamp(e.speed, 0.5, 8)); if (wet) { V.drop(at[0], at[2], clamp(0.12 + 0.045 * e.speed, 0.12, 0.6)); if (e.speed > 5) V.drop(at[0] + 0.05, at[2] - 0.03, 0.25); } }
         else if (e.type === 'dash') wake = 0;
         else if (e.type === 'fly') { showMode(); if (e.tapped) say('you let go of the air', 2); }
         else if (e.type === 'light' && (e.on === 'go' || e.home) && K.world.wet(at[0], at[2]) && at[1] < 8) V.drop(at[0], at[2], e.home ? 0.45 : 0.6);   // the water rings under where it sets out and where it comes home
@@ -1280,6 +1285,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     for (const [x, z] of figure.update(body, paused ? 0 : dt, pos)) {
       const wet = K.world.wet(x, z), hv = Math.hypot(body.v[0], body.v[2]);
       if (pos[1] < 0.05 && wet) V.drop(x, z, 0.1 + 0.012 * hv);
+      if (V.tread && body.grounded && Math.abs(pos[1] - K.world.ground.floor(x, z)) < 0.35) V.tread(x, z, hv, body.yaw);          // the dust of another world
       if (!paused && body.grounded) sound.play(wet ? 'water' : K.world.ground && Math.abs(pos[1] - K.world.ground.floor(x, z)) < 0.35 ? 'sand' : 'hard', null, clamp(0.4 + hv / 9, 0.4, 1.2));
     }
     // struck down: the body goes over backward where it stood, and comes up again
@@ -1458,7 +1464,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     root.dataset.light = st.light;
     K.figure.setEnv(LIGHTS[K.void.light].env);
     if (K.void.light !== st.light) lightTo(st.light);
-    if (K.worn !== worn(st)) dress();                   // chosen somewhere else since it was last here
+    if (K.worn !== worn(st, airless())) dress();                   // chosen somewhere else since it was last here
 
     menu = createMenu({ input, storage, getMode: () => K.body.mode, setMode: (m) => modeTo(m, false), getLight: () => st.light, setLight: lightTo,
       getSpot: () => (K.place === 'earth' && !K.space ? spotNow() : st.spot), getPlace: () => (K.space ? 'space' : K.place), setPlace: (p) => { if (p === 'space') leaveAir(true); else placeTo(p); }, hasTown: () => townThere(cmd), getSound: () => worldHeard(), setSound: (v) => { setHeard(v); sound.on = v; still = 0; }, getBeside: heart ? () => st.beside : null, setBeside: (on) => { st.beside = on; save(); still = 0; }, getLit: () => st.lit.length, setLit: () => { sendAway(K.combat, K.guards || []); K.guards = null; K.called = false; K.journey?.again(); st.lit = []; save(); still = 0; }, where: () => (K.place === 'island' ? { p: [...K.body.p], yaw: K.body.yaw } : null),

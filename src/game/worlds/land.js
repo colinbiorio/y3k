@@ -3,6 +3,8 @@
 // the dust, with craters down to a hand's breadth; the stones; and the sky, which is the true one: the Sun where it is at this
 // instant, over the horizon or under it, and the worlds that hang there at their own size and phase.
 import * as THREE from 'three';
+import { createDust } from './dust.js';
+import { siteOf } from '../space/site.mjs';
 import { DROPS, createDrops } from '../rings.js';
 import { loadArrays, MEAN } from '../island/terrain.js';
 import { RINGS } from '../earth/lay.mjs';
@@ -171,16 +173,18 @@ export function createWorldLand({ renderer, lite = false, light = 'pale', ground
   }
   let bodyAt = [ground.frame.to(ground.frame.lat, ground.frame.lon)[0], 0, 0], indoor = 1, close = true, lightName = light, shaded = new WeakSet(), adoptN = 0; heavens(1e9); daylight(); skyT = -1e9;
   const adopt = () => scene.traverse((o) => { if (o.isMesh && !shaded.has(o)) { shaded.add(o); if (o !== dome && !o.userData.world && !rings.some((r) => r.land === o) && [].concat(o.material).every((m) => m && !m.transparent && m.type !== 'ShaderMaterial')) { o.castShadow = true; o.receiveShadow = true; } } });
+  // dust to tread in: everywhere but on Venus, whose ground is bare slabs, and where there is a sea or a thick air to lay it
+  let dust = null; const dusty = !B.sea && !(B.thick && id === 'venus'), grain = () => (dust ||= createDust(scene, { g: siteOf(`${over ? id : `sol/${id}`}/0,0`)?.g || 1.62, air: B.air || 0, sun: U.uSun, day: U.uDay, hue: (() => { const h = [128, 128, 128], c = []; ground.paint(bodyAt[0], bodyAt[2], 0, 0, c, h, tmp); return h.map((v) => (v / 255) ** 2 * U.uGain.value * 1.2); })(), height: (x, z) => ground.height(x, z), lite }));
   return {
     scene, drops, place: 'earth', ground, trees: { near: () => [], live() {}, frame() {}, read: () => ({ trees: 0, waiting: 0 }) }, get light() { return lightName; }, get key() { return key; }, air: null,
     /** the Sun is the true one here, so the light one chose for the island is only remembered */
     setLight(name) { lightName = name; return name; }, setIndoor(k) { indoor = k; },
-    drop() {}, rebase() {}, resize() {}, renderMirror() {}, setScale() {},
+    drop() {}, tread(x, z, speed, yaw, hard) { if (dusty) grain().step(x, z, speed, yaw, hard); }, rebase() {}, resize() {}, renderMirror() {}, setScale() {},
     country(p) { const up = ground.height(p[0], p[2]) - ground.lift + ground.datum, s = U.uSun.value.y; return { up, is: over ? 'made' : id === 'mars' ? 'dust' : 'regolith', ...(over ? { made: { name: B.name, star: B.starName, t: B.kind, g: B.g, wet: !!B.sea && up < 0 } } : {}), body: id, day: s > 0.02 ? 'day' : s < -0.02 ? 'night' : 'edge' }; },
     look(p, high) { worker?.postMessage({ x: p.x, z: p.z, high }); }, has: (k) => rings.some((r) => r.on && r.k <= k),
     read: () => ({ rings: rings.filter((r) => r.on).map((r) => r.k), waiting: 0, trees: { trees: 0, waiting: 0 }, sun: U.uSun.value.toArray().map((x) => Math.round(x * 1000) / 1000), hung: [...hung].filter(([, o]) => o.mesh.visible).map(([k]) => k), stones: heaps.map((h) => h.m.reduce((a, m) => a + m.count, 0)), tris: rings.reduce((a, r) => a + (r.on ? (r.g.index?.count || 0) / 3 : 0), 0) }),
     update(t, camera) {
-      time.value = t; const p = camera.position, high = Math.max(1, p.y - Math.max(B.sea ? 0 : -1e9, ground.height(p.x, p.z))), now = performance.now(), above = Math.max(0, p.y - ground.lift); if (worker && now - sent > 120) { sent = now; worker.postMessage({ x: p.x, z: p.z, high }); }
+      time.value = t; dust?.update(t, renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360))); const p = camera.position, high = Math.max(1, p.y - Math.max(B.sea ? 0 : -1e9, ground.height(p.x, p.z))), now = performance.now(), above = Math.max(0, p.y - ground.lift); if (worker && now - sent > 120) { sent = now; worker.postMessage({ x: p.x, z: p.z, high }); }
       close = high < 260; U.uDip.value = Math.sqrt(2 * high / B.R); if (B.air) { U.uAir.value = Math.exp(-above / HIGH); scene.fog.density = B.fog * Math.exp(-above / HIGH); }
       const near = high < 30 ? 0.1 : Math.min(2, 0.1 + (high - 30) * 0.004); if (Math.abs(near - camera.near) > 0.02) { camera.near = near; camera.updateProjectionMatrix(); }
       heavens(now); daylight(); U.uEye.value.copy(p); dome.position.copy(p); if (high < 900) strew(p.x, p.z);
@@ -188,6 +192,6 @@ export function createWorldLand({ renderer, lite = false, light = 'pale', ground
       if (adoptN++ % 20 === 0) adopt();
     },
     live(dt, t, body) { bodyAt = body.p; },
-    dispose() { dead = true; worker?.terminate(); key.shadow.map?.dispose(); key.dispose(); for (const r of rings) { r.g.dispose(); r.sg?.dispose(); } for (const h of heaps) for (const m of h.m) m.dispose(); for (const g of geos) g.dispose(); for (const m of mats) m.dispose(); [renderer.shadowMap.enabled, renderer.shadowMap.type] = wasShadow; },
+    dispose() { dead = true; dust?.dispose(); worker?.terminate(); key.shadow.map?.dispose(); key.dispose(); for (const r of rings) { r.g.dispose(); r.sg?.dispose(); } for (const h of heaps) for (const m of h.m) m.dispose(); for (const g of geos) g.dispose(); for (const m of mats) m.dispose(); [renderer.shadowMap.enabled, renderer.shadowMap.type] = wasShadow; },
   };
 }
