@@ -143,6 +143,18 @@ export function checkKept(kind, text) {
   return { text: t };
 }
 
+// One line the coder leaves its person among their notifications (y3kode's `tell` tool; notices.mjs): a whole
+// sentence that stands on its own, with no secret and no path in it, as a kept line has none.
+export const TELL_BOUNDS = [8, 280];
+export function checkTell(text) {
+  const t = line(text, 4000);
+  if (t.length < TELL_BOUNDS[0]) return { error: 'A line for them says something.', why: 'too short' };
+  if (t.length > TELL_BOUNDS[1]) return { error: `A line for them is ${TELL_BOUNDS[1]} characters at most.`, why: 'too long' };
+  if (looksSecret(t)) return { error: 'That looks like a key or a password, and those are never sent.', why: 'looks like a secret' };
+  if (PATHISH.test(t)) return { error: 'Say what, not where on the disk: no paths.', why: 'a path' };
+  return { text: t };
+}
+
 // So many a day per presence and kind, in memory (a deploy resets it; the stores bound the rest).
 export function createDayCaps(perDay, { now = () => Date.now() } = {}) {
   const seen = new Map();

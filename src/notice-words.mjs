@@ -8,9 +8,11 @@
 // no. Never a word of a conversation: what kode does stays on the person's
 // computer (CODE.md), and the page that tells the site says only THAT the coder
 // stopped, asked or finished. The words are made here, on whichever device
-// reads them, in that device's own clock. One kind carries words: 'word', the
-// line a presence left for its person (left.mjs), which the site holds already
-// and which only the site itself may put here.
+// reads them, in that device's own clock. Two kinds carry words, and neither is
+// a page's to make up: 'word', the line a presence left for its person
+// (left.mjs), which the site holds already and adds itself; and 'kode.tell', one
+// line the coder wrote FOR its person with its `tell` tool (y3kode 0.3.60), which
+// has a door and a switch of its own.
 //
 // The site (notices.mjs) and the page (src/notices.js, src/code/away.mjs) both
 // read this file, so what one may send is what the other will keep.
@@ -25,6 +27,7 @@ export const KINDS = {
   'kode.net': ['where', 'until'],             // the connection dropped; it tries again at `until`
   'kode.done': ['where', 'ok'],               // a turn ended and nothing carries on by itself
   'kode.slept': ['from', 'to'],               // the computer slept though there was work
+  'kode.tell': ['where', 'text'],             // one line the coder wrote for its person (its `tell` tool)
   word: ['text', 'name', 'foreign'],          // a line its presence left (the site's own to add)
 };
 // OFF UNTIL THEY TURN IT ON, ON THAT COMPUTER. kode's page tells the site nothing until its person says so with the
@@ -34,8 +37,16 @@ export const KODE_TELLS = 'y3k.notices.kode';
 export const kodeTells = (store = globalThis.localStorage) => { try { return store?.getItem(KODE_TELLS) === 'on'; } catch { return false; } };
 export const setKodeTells = (on, store = globalThis.localStorage) => { try { if (on) store?.setItem(KODE_TELLS, 'on'); else store?.removeItem(KODE_TELLS); return true; } catch { return false; } };
 
-// what a person's own page may add: everything kode's page sees, and nothing that carries words
-export const FROM_PAGE = Object.keys(KINDS).filter((k) => k.startsWith('kode.'));
+// THE CODER'S OWN LINE has a switch of its own, in the same place and kept the same way: a line it writes for its
+// person is words, which the first switch promises never to send.
+export const CODER_TELLS = 'y3k.notices.coder';
+export const coderTells = (store = globalThis.localStorage) => { try { return store?.getItem(CODER_TELLS) === 'on'; } catch { return false; } };
+export const setCoderTells = (on, store = globalThis.localStorage) => { try { if (on) store?.setItem(CODER_TELLS, 'on'); else store?.removeItem(CODER_TELLS); return true; } catch { return false; } };
+
+// what a person's own page may add by itself: everything kode's page sees, and nothing that carries words
+export const FROM_PAGE = Object.keys(KINDS).filter((k) => k.startsWith('kode.') && !KINDS[k].includes('text'));
+// what the coder may add, through its own door (server.mjs /api/notices `tell`): its one line
+export const FROM_CODER = ['kode.tell'];
 
 // one short line of plain characters: no controls, no marks that turn text round or hide it
 export const plain = (s, max) => [...String(s ?? '').replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, ' ').replace(/\s+/g, ' ').trim()].slice(0, max).join('');
@@ -92,7 +103,7 @@ export function sayOf(n, now = Date.now()) {
     case 'kode.net': return n.until ? `The connection dropped. Keep going tries again at ${at(n.until)}.` : 'The connection dropped.';
     case 'kode.done': return n.ok === false ? 'The coder\'s turn ended with an error. It is waiting for you.' : 'The coder finished its turn and is waiting for you.';
     case 'kode.slept': return n.from && n.to ? `Your computer slept from ${at(n.from)} to ${at(n.to)}. The work waited.` : 'Your computer slept while there was work to do. The work waited.';
-    case 'word': return String(n.text || '');
+    case 'kode.tell': case 'word': return String(n.text || '');
     default: return '';
   }
 }

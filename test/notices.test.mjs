@@ -7,8 +7,9 @@ import { join } from 'node:path';
 
 const DIR = mkdtempSync(join(tmpdir(), 'y3k-notices-'));
 process.env.DATA_DIR = DIR;   // (the site's own store is made when the file is read: it must not look at a real one)
-const { createNotices, KEEP, LASTS, A_DAY, SAME_MS } = await import('../notices.mjs');
-const { tidy, sayOf, fromOf, inKode, clock, plain, KINDS, FROM_PAGE, WHERE_MAX, TEXT_MAX, KODE_TELLS, kodeTells, setKodeTells } = await import('../src/notice-words.mjs');
+const { createNotices, KEEP, LASTS, A_DAY, SAME_MS, TELLS_A_DAY } = await import('../notices.mjs');
+const { checkTell, TELL_BOUNDS } = await import('../code-handoff.mjs');
+const { tidy, sayOf, fromOf, inKode, clock, plain, KINDS, FROM_PAGE, WHERE_MAX, TEXT_MAX, KODE_TELLS, kodeTells, setKodeTells, FROM_CODER, CODER_TELLS, coderTells, setCoderTells } = await import('../src/notice-words.mjs');
 const { createAway, ASK_MS, IDLE_MS } = await import('../src/code/away.mjs');
 
 const ROOT = new URL('../', import.meta.url);
@@ -24,7 +25,8 @@ await ok('a notice from kode is a kind and a few facts: there is no field a conv
   assert.deepEqual(tidy('kode.done', { ok: false, where: 7 }), { where: '7', ok: false });
   assert.deepEqual(tidy('kode.done', { ok: 'no' }), {});
   for (const k of FROM_PAGE) assert.ok(!KINDS[k].includes('text') && !KINDS[k].includes('name'), k + ' could carry words');
-  assert.deepEqual(FROM_PAGE.sort(), Object.keys(KINDS).filter((k) => k !== 'word').sort());
+  assert.deepEqual(FROM_PAGE.slice().sort(), Object.keys(KINDS).filter((k) => k !== 'word' && k !== 'kode.tell').sort());
+  assert.deepEqual(FROM_CODER, ['kode.tell']); assert.ok(!FROM_PAGE.includes('kode.tell'), 'a page could add the coder\'s words by itself');
 });
 await ok('what is not a notice is refused, and a fact that is not one is dropped', () => {
   for (const k of ['kode.other', 'constructor', '__proto__', '', null, 7]) assert.equal(tidy(k, {}), null);
@@ -118,6 +120,40 @@ await ok('bounded: the newest hundred, a month, and so many a day from a page', 
   assert.ok(s.add('u-wren', 'kode.ask', { where: 'the site itself' }), 'the site\'s own are not counted as a page\'s');
   now += 86400000; assert.ok(s.add('u-wren', 'kode.ask', { where: 'tomorrow' }, { page: true }));
   s.forget('u-wren'); assert.deepEqual(s.list('u-wren'), []); assert.equal(make().unread('u-wren'), 0); assert.ok(make().unread('u-moss') > 0);
+});
+
+// --- the coder's own line ----------------------------------------------------------------------------------------------
+await ok('the coder\'s own line has one way in, a few a day, and is said as it was written', () => {
+  now = Math.ceil(now / 86400000) * 86400000 + 86400000;   // the start of a day nobody has used
+  const s = make(); s.clear('u-wren');
+  const line = 'The release is ready to land. Shall I queue it for tonight, or wait for you?';
+  assert.equal(s.add('u-wren', 'kode.tell', { text: line }, { page: true }), null, 'a page added the coder\'s words by itself');
+  assert.equal(s.add('u-wren', 'kode.tell', { text: line }), null, 'the site\'s general way in took the coder\'s words');
+  const r = s.tell('u-wren', line, 'p-vs-np');
+  assert.equal(r.ok, true); assert.deepEqual([r.notice.kind, r.notice.text, r.notice.where], ['kode.tell', line, 'p-vs-np']);
+  assert.deepEqual([sayOf(r.notice, now), fromOf(r.notice), inKode(r.notice)], [line, 'kode · p-vs-np', true]);
+  assert.deepEqual(s.tell('u-wren', '   ', 'p'), { ok: false, why: 'empty' }); assert.deepEqual(s.tell('', line), { ok: false, why: 'empty' });
+  assert.equal(s.tell('u-wren', line, 'p-vs-np').notice.id, r.notice.id, 'said twice within ten minutes, kept once');
+  assert.equal(s.list('u-wren').length, 1);
+  let kept = 2;   // (the two above count: each is a write)
+  for (let i = 0; i < TELLS_A_DAY + 5; i++) if (s.tell('u-wren', `line number ${i} of the day`, 'p').ok) kept += 1;
+  assert.equal(kept, TELLS_A_DAY); assert.deepEqual(s.tell('u-wren', 'one more for today', 'p'), { ok: false, why: 'cap' });
+  assert.equal(s.tell('u-moss', 'theirs is their own day', 'p').ok, true);
+  now += 86400000; assert.equal(s.tell('u-wren', 'tomorrow is another day', 'p').ok, true);
+  s.clear('u-wren'); s.clear('u-moss');
+});
+await ok('a line for them is a sentence, with no key, no password and no path in it', () => {
+  assert.deepEqual(checkTell('  The tests   pass:\nshall I land it?  '), { text: 'The tests pass: shall I land it?' });
+  assert.equal(checkTell('ok').why, 'too short'); assert.equal(checkTell('').why, 'too short'); assert.equal(checkTell(null).why, 'too short');
+  assert.equal(checkTell('x'.repeat(TELL_BOUNDS[1]) ).text.length, TELL_BOUNDS[1]); assert.equal(checkTell('y '.repeat(TELL_BOUNDS[1])).why, 'too long');
+  assert.equal(checkTell('The key is sk-ant-' + 'a1B2'.repeat(12) + ' if you need it').why, 'looks like a secret');
+  assert.equal(checkTell('I left the notes in /Users/someone/notes.md for you').why, 'a path');
+  assert.equal(checkTell('It is in ~/work/plan.md, have a look').why, 'a path');
+  // the switch for it is its own, off until they turn it on
+  const kept = new Map(), store = { getItem: (k) => (kept.has(k) ? kept.get(k) : null), setItem: (k, v) => kept.set(k, String(v)), removeItem: (k) => kept.delete(k) };
+  assert.equal(coderTells(store), false); setKodeTells(true, store); assert.equal(coderTells(store), false, 'the first switch turned on the second');
+  assert.equal(setCoderTells(true, store), true); assert.equal(kept.get(CODER_TELLS), 'on'); assert.equal(coderTells(store), true);
+  setCoderTells(false, store); assert.equal(coderTells(store), false); assert.equal(kodeTells(store), true); assert.notEqual(CODER_TELLS, KODE_TELLS);
 });
 
 // --- how it is said --------------------------------------------------------------------------------------------------
@@ -255,14 +291,16 @@ await ok('kode tells nothing until its person turns it on, in the browser kode r
   for (const f of ['engine.mjs', 'orb.mjs', 'keep.mjs', 'awake.mjs']) assert.ok(!/api\/notices/.test(read('y3k-code/' + f)), f + ' tells the site');
   // the switch says what it sends, and the terms say the same
   const page = read('src/notices.js'), terms = /<li id="terms-notices">.*?<\/li>/s.exec(read('legal.html'))?.[0] || '';
-  assert.match(page, /terms\.href = '\/legal\.html#terms-notices'/); assert.match(page, /input\.checked = kodeTells\(\);/);
+  assert.match(page, /terms\.href = '\/legal\.html#terms-notices'/); assert.match(page, /input\.checked = on\(\);/);
+  assert.match(page, /aSwitch\(\{ id: 'nt-kode-on', name: 'Let kode on this computer tell you here', on: kodeTells, set: setKodeTells,/);
+  assert.match(page, /aSwitch\(\{ id: 'nt-coder-on', name: 'Let the coder write to you here', on: coderTells, set: setCoderTells,/);
   for (const w of ['kode sends nothing there until you turn on', 'the same switch turns it off', 'It never sends a word of a conversation', 'with the name of the folder and the time', 'gone with your account']) assert.ok(terms.includes(w), 'the terms do not say: ' + w);
 });
 
 // --- the door, as it is written ----------------------------------------------------------------------------------------
 await ok('the door is its person\'s alone, says whose page asked, and lets a page add only as a page', () => {
   const s = read('server.mjs'), at = s.indexOf("reqPath === '/api/notices'"), r = s.slice(at, s.indexOf("reqPath === '/api/hours'", at));
-  assert.ok(at > 0 && r.length < 3000);
+  assert.ok(at > 0 && r.length < 4500);
   const o = ['sessionUser(req)', "return json(401, { error: 'sign in' })", 'forAnother(req, body?.as)', 'body?.as == null', "'Cache-Control': 'private, no-store'", 'notices.list(user.id)'].map((x) => r.indexOf(x));
   assert.ok(o.every((n, i) => n > 0 && (!i || n > o[i - 1])), 'the door\'s order: ' + o);
   assert.match(r, /notices\.add\(user\.id, body\.kind, body, \{ page: true \}\)/);
@@ -274,6 +312,12 @@ await ok('the door is its person\'s alone, says whose page asked, and lets a pag
   assert.equal(s.split("notices.add(").length - 1, 2, 'two roads in: a page\'s own, and the site\'s for a word');
   assert.match(s, /forgetNotices\(uid\);/);
   assert.match(read('hull.mjs'), /'\.notices\.json'/);
+  // the coder's own line: only where kode is open to them, vetted, then kept through its own way in
+  const t = ['body.do === \'tell\'', 'if (!codeOpenTo(user)) return jsonNS(404', 'const c = checkTell(body.text);', 'if (c.error) return jsonNS(400', 'notices.tell(user.id, c.text, body.where)'].map((x) => r.indexOf(x));
+  assert.ok(t.every((n, i) => n > 0 && (!i || n > t[i - 1])), 'the coder\'s door, in order: ' + t);
+  const link = read('src/main.js'), la = link.indexOf('async tell(text, where = \'\')'), lr = link.slice(la, link.indexOf('async notice(kind', la));
+  const lo = ['if (!account) return', 'if (!coderTells()) return { ok: false, why: \'off\' }', 'fetch(\'/api/notices\'', 'body: JSON.stringify({ as: account.id, do: \'tell\', text, where })'].map((x) => lr.indexOf(x));
+  assert.ok(la > 0 && lo.every((n, i) => n > 0 && (!i || n > lo[i - 1])), 'the page asks its person\'s switch before it sends the coder\'s line: ' + lo);
   assert.match(read('my-copy.mjs'), /'\.notices\.json': \['notifications', \(d, me\) => own\(d, me\.uid\)\]/);
 });
 

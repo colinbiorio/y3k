@@ -94,7 +94,7 @@ import { createRelay, LEDGER_MODEL as OWN_MODEL, ownWhy, ownChosen } from './own
 import { upstreamWhy } from './upstream-why.mjs';
 import { crossSiteRefused, BASE_HEADERS, appShellCsp, inlineScriptHashes, noteCspReport, sourceOf } from './security.mjs';
 import { HANDOFF_HINT, cleanNote, checkNote, createNoteCap, publicFace, NOTE_PREFIX, checkTurn, REMEMBER_PER_DAY,
-  checkKept, createDayCaps, KEEP_PER_DAY, RECALL_PER_DAY, SELF_PER_DAY, LIST_PER_DAY, KEEP_STRIKE_MS } from './code-handoff.mjs';
+  checkKept, checkTell, createDayCaps, KEEP_PER_DAY, RECALL_PER_DAY, SELF_PER_DAY, LIST_PER_DAY, KEEP_STRIKE_MS } from './code-handoff.mjs';
 import { VOICE_MODEL, VOICE_MAX_IN, voicePrompt, faithful, rankOf, createVoiceCap, readVoiced } from './code-voice.mjs';
 import { COMPRESSIBLE, MIN_COMPRESS_BYTES, negotiate, notModified, describe, cached, encoded, appShell, byteRange, etagOf, light } from './delivery.mjs';
 import { POST_BODY_MAX, POST_TOO_LARGE, BRAIN_BODY_MAX, MAX_MEDIA } from './src/media-rules.mjs';
@@ -2279,6 +2279,9 @@ const server = http.createServer(async (req, res) => {
     // alone, on whichever device they open. GET → { notices, unread }. POST, from their own page: `add` (kode's page,
     // which says only THAT the coder stopped, asked or finished: a kind and a few facts, never a word of it), `seen`
     // { upTo }, `remove` { id }, `clear`. The page always says whose it is, and every answer is no-store.
+    // `tell` { text, where } is THE CODER'S OWN LINE to its person (y3kode's `tell` tool, relayed by kode's page): one
+    // sentence it wrote for them. Only where kode is open to them, never a key, a password or a path (checkTell),
+    // and a few a day (notices.tell).
     if ((req.method === 'GET' || req.method === 'POST') && reqPath === '/api/notices') {
       const user = sessionUser(req);
       if (!user) return json(401, { error: 'sign in' });
@@ -2292,6 +2295,14 @@ const server = http.createServer(async (req, res) => {
       if (body.do === 'seen') { notices.seen(user.id, Number(body.upTo)); return jsonNS(200, { ok: true, ...theirs() }); }
       if (body.do === 'remove') return jsonNS(200, { ok: notices.remove(user.id, String(body.id ?? '')), ...theirs() });
       if (body.do === 'clear') return jsonNS(200, { ok: notices.clear(user.id), ...theirs() });
+      if (body.do === 'tell') {
+        if (!codeOpenTo(user)) return jsonNS(404, { ok: false, error: 'not found' });
+        const c = checkTell(body.text);
+        if (c.error) return jsonNS(400, { ok: false, why: c.why, error: c.error });
+        const r = notices.tell(user.id, c.text, body.where);
+        if (r.ok) return jsonNS(200, { ok: true, ...theirs() });
+        return jsonNS(r.why === 'cap' ? 429 : r.why === 'disk' ? 503 : 400, { ok: false, why: r.why, error: r.why === 'cap' ? 'That is enough lines for them today.' : 'It could not be kept.' });
+      }
       return jsonNS(400, { ok: false, error: 'unknown' });
     }
     if (reqPath === '/api/hours') {

@@ -6,7 +6,7 @@
 // said in this device's own clock (src/notice-words.mjs). What is new is marked while they look at it, and counted on
 // the bell until they have. The bell looks once a minute while the page is shown, and when it is shown again.
 // Nothing here is spoken, and no mind is asked: the words were made from facts.
-import { sayOf, fromOf, inKode, clock, kodeTells, setKodeTells } from './notice-words.mjs';
+import { sayOf, fromOf, inKode, clock, kodeTells, setKodeTells, coderTells, setCoderTells } from './notice-words.mjs';
 import { ago } from './when.mjs';
 import { reloaded } from './brain.js';
 
@@ -43,6 +43,7 @@ export function createNoticesView({ getAccount, kodeWay = () => null, onCount = 
     head.append(el('span', 'nt-from', fromOf(n)), el('span', 'nt-when', [ago(t - n.t), clock(n.t, t)].filter(Boolean).join(' · ')));
     li.append(head, el('p', 'nt-say', sayOf(n, t)));
     if (n.kind === 'word' && n.foreign) li.append(el('p', 'nt-note', 'Written after it had read someone else\'s words.'));
+    if (n.kind === 'kode.tell') li.append(el('p', 'nt-note', 'The coder wrote this for you.'));
     const acts = el('div', 'nt-acts');
     const way = inKode(n) ? kodeWay() : null;
     if (way) {
@@ -57,22 +58,27 @@ export function createNoticesView({ getAccount, kodeWay = () => null, onCount = 
     return li;
   }
 
-  // KODE'S SWITCH, where kode is on this device: off until they turn it on, with what it sends said beside it.
-  function kodeSwitch() {
+  // KODE'S TWO SWITCHES, where kode is on this device: each off until they turn it on, with what it sends said beside it.
+  // The first sends facts only. The second lets the coder write them a line of its own: words, so it is asked apart.
+  function aSwitch({ id, name, words, on, set }) {
     const row = el('label', 'tog nt-kode');
     const text = el('span', 'tog-text');
-    const desc = el('span', 'tog-desc', 'While nobody is at kode on this computer, it tells this site that the coder stopped, asked you something or finished, with the folder\'s name and the time. Never a word of the conversation. ');
+    const desc = el('span', 'tog-desc', words + ' ');
     const terms = el('a', 'nt-terms', 'The terms say the same.'); terms.href = '/legal.html#terms-notices'; terms.target = '_blank'; terms.rel = 'noopener';
     desc.append(terms);
-    text.append(el('span', 'tog-name', 'Let kode on this computer tell you here'), desc);
-    const input = el('input', 'tog-input'); input.type = 'checkbox'; input.setAttribute('role', 'switch'); input.id = 'nt-kode-on';
-    input.checked = kodeTells();
-    input.addEventListener('change', () => { if (!setKodeTells(input.checked)) input.checked = kodeTells(); });
+    text.append(el('span', 'tog-name', name), desc);
+    const input = el('input', 'tog-input'); input.type = 'checkbox'; input.setAttribute('role', 'switch'); input.id = id;
+    input.checked = on();
+    input.addEventListener('change', () => { if (!set(input.checked)) input.checked = on(); });
     const sw = el('span', 'tog-sw'); sw.setAttribute('aria-hidden', 'true');
-    row.htmlFor = 'nt-kode-on';
+    row.htmlFor = id;
     row.append(text, input, sw);
     return row;
   }
+  const kodeSwitch = () => aSwitch({ id: 'nt-kode-on', name: 'Let kode on this computer tell you here', on: kodeTells, set: setKodeTells,
+    words: 'While nobody is at kode on this computer, it tells this site that the coder stopped, asked you something or finished, with the folder\'s name and the time. Never a word of the conversation.' });
+  const coderSwitch = () => aSwitch({ id: 'nt-coder-on', name: 'Let the coder write to you here', on: coderTells, set: setCoderTells,
+    words: 'When it has a question for you, or has finished something you would want to know of, the coder may leave you one line here that it wrote for you: up to 280 characters, a few a day, and nothing else of the conversation.' });
 
   function draw() {
     if (!grid) return;
@@ -95,7 +101,7 @@ export function createNoticesView({ getAccount, kodeWay = () => null, onCount = 
       for (const n of list) ul.append(row(n));
       box.append(bar, ul);
     }
-    if (getAccount?.()?.id && loaded && kodeWay()) box.append(kodeSwitch());
+    if (getAccount?.()?.id && loaded && kodeWay()) box.append(kodeSwitch(), coderSwitch());
     grid.replaceChildren(box);
   }
 
