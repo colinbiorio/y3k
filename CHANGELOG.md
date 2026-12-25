@@ -5,7 +5,13 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **The night over the ancient city** (`src/game/city/night.js`, `overhead.js`, over `space/heavens.js`; CITY.md "Coming and
+- **2026-12-25** (latest) — **A turn in kode says how much it read again** (`src/code/state.js`, `src/code/render/items.js`). Under
+  each turn, beside its tokens, kode now says what the coder read again from the cache ("2.2M re-read"). Every step of
+  a turn reads the whole conversation again, and in a long conversation that is most of what the turn weighs against
+  the plan; until now only the new tokens were said, so a turn that looked small could be a heavy one. Said for Claude
+  Code, whose count is the whole turn's. The page only: no update of y3kode is needed, and turns already in a
+  conversation say theirs too. Test: `test/code-client.test.mjs`.
+- **2026-12-25** — **The night over the ancient city** (`src/game/city/night.js`, `overhead.js`, over `space/heavens.js`; CITY.md "Coming and
   going"). The stars over Karnak stood in their true places and could hardly be seen: a picture open for great fires has no room for them. Now they are
   drawn as an eye has them that has been out of the light a while, with the Milky Way over the temple, fewer beside a fire and all of them in the dark. Meteors fall at
   their true rate. When the Earth's shadow is on the Moon the sky goes dark and the Moon turns red (`events.mjs` shadeOf). Look up at Orion and one
