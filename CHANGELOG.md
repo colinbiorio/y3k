@@ -5,10 +5,32 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **Weather worth a roof, and birds in the trees** (`src/game/weather.js`, `things/rain.js`, `weather-art.js`; GAME.md "The weather").
+- **2026-12-25** (latest) — **What stands is changed by asking** (`src/build.mjs` writeBuild, readChange, changed; `things/things.js` alter;
+  GAME.md "Changed, not built again"). "Make the mast taller", "put a cabin on the raft", "add some windows": the person's AI is shown the
+  design of what is near as it stands, each line numbered, and writes only what is to be different. The thing stays where it is, a boat
+  keeps its way, a fire that was not touched burns on, and what had fallen or broken is whole again and upright. Tests:
+  `test/build-change.test.mjs`.
+- **2026-12-25** — **Weather worth a roof, and birds in the trees** (`src/game/weather.js`, `things/rain.js`, `weather-art.js`; GAME.md "The weather").
   Cloud, wind, rain and snow come and go on the island and the open Earth, and its AI can bring some when asked. Rain puts out a fire in the open,
   runs off a roof and fills what holds water, by the litre. Animals come in out of it. A storm comes only when somebody asks for one, and
   leans on what is built: what stands thin and alone may fall. Birds settle in the trees. Tests: `test/weather.test.mjs`.
+- **2026-12-25** — **Its AI performs in the sky of the game** (`src/game/drones.js`, `src/game/drones-art.js`, `src/holo-flow.js`,
+  `flow.mjs`; GAME.md "It performs in the sky"). `/flow`, "dance in the sky" or "drone show", said in the game: the body of light
+  beside them comes apart, goes up, and performs in the air ahead, 126 metres wide, as a swarm of drones does.
+  - It is the flow as it was, on the same stage and with the same mind; the mind is told it is in a sky, and over what.
+  - What it shines on takes its colour: the ground, the trees, the person. The sea under it glitters. By day it is paint, not light.
+  - It hangs in one place in the world, off to the side of a hill that is in the way, and comes along if they go far.
+  - What the light falls on cannot flash more than three times a second, however fast the show changes.
+  - It asks first, by the flow's own sheet and terms. Leaving the game, or the sheet's five still minutes, ends it.
+  Test: `test/drones.test.mjs`.
+- **2026-12-25** — **A stranger's walk, on a phone** (`src/game/view.js`, `src/game/journey.js`, `src/main.js`, `styles.css`). The whole
+  way from the front door to the island's shore, by taps and thumbs alone, and what stopped a newcomer mended:
+  - **The first light opens.** "Walk into it" did nothing until one had gone three metres off and come back, and the ring stands 1.7 m from it.
+  - **A gold spark** at the edge of the picture says where the light is while it is out of sight. Walking straight on went past it.
+  - **The fighting buttons come with a fight**, or with a weapon taken from the list. They stood over the AI beside the person.
+  - The walking line goes once they have walked, and a first machine is met with words a phone's buttons make sense of.
+  - "Another way" to give their AI a mind opens on the other ways. Two stray marks no longer show around the first card.
+  Tests: `test/journey.test.mjs`, `test/game.test.mjs`.
 - **2026-12-25** — **A sky where things happen** (`src/game/space/events.mjs`, `heavens.js`, `watch.js`; GAME.md "What happens
   in the sky"). Eclipses of the Sun and the Moon, close meetings of planets and showers of meteors, found from the clockwork for the
   place one stands on and the date 3,000 years back. By night the island and the wild Earth have the true stars, the planets and the

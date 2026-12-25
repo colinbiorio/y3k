@@ -146,6 +146,22 @@ on the person's own computer, there is a third place, **the town it lives in**
   walks over. They say what they said and no more: nobody there thinks. Four bodies at once at the most, made one at a time.
 - **What it wants to become**: a way to leave something for the life to find when it wakes, on the person's yes and its own.
 
+### It performs in the sky (25 December 2026)
+
+`/flow`, or a line like "dance in the sky" or "drone show", said in the game, and the companion's body comes apart into motes, goes
+up, and performs in the air ahead: 24,000 of them (13,000 on a small device), 126 m wide, 190 m off
+([`drones.js`](src/game/drones.js), the numbers; [`drones-art.js`](src/game/drones-art.js), the drawing; `test/drones.test.mjs`).
+
+- **It is the flow** (`src/holo-flow.js`, `flow.mjs`), with the same mind, sheet and terms, and its own stage (`src/holo-stage.js`)
+  run on the game's renderer: the game's picture reads where each mote is. The mind is told the place and the light, in the game's own words.
+- **It adds no lamp.** A light put into the scene makes every material be built again. The sky's own fill light is tinted for the
+  picture and put back after it, so the ground, the trees and the person take its colour. The sea has a second draw of the same motes,
+  glittering at the water line.
+- **Brightest, not sum.** At night the motes are drawn with the brighter of two kept: added up, a whale of them was a white blot. By day they are paint.
+- **Where it stands.** Where they look, unless a hill hides it: then to one side, then higher. Its AI writes without seeing the land and
+  writes high, so the whole of it is carried, slowly, until its middle is where one looks.
+- **Slow light.** What falls on the ground is eased twice, so that it cannot rise and fall more than three times a second.
+
 ### It walks with you (24 December 2026)
 
 "A person's presence travels with them, as their companion" was decided on 14 November. The person's own AI could be talked
@@ -286,7 +302,24 @@ own ai. but i want them to be realistic though -- like it should have to follow 
   engineer's.
 - **How to look:** `test/build.test.mjs` for the laws. `Y3K.game.make({ build })` in a page stands one up without a mind.
 
-#### What turns, bends and burns (25 December 2026)
+#### Changed, not built again (25 December 2026)
+
+A thing that stands can be asked to be otherwise. Building it anew lost its place, its water and whatever its maker had not
+thought to repeat, so a change is a small answer of its own.
+
+- **Its AI is shown the design** (`there.mjs` plans): the thing they stand on, the last one built or changed, the nearest; two
+  at most, within 60 m, 72 pieces between them. It is the design as it is now, legs cut to the slope and snapped pieces and all,
+  written as a maker writes it (`writeBuild`), a number before each line and a row of the same piece in one line.
+- **It writes only what is different**: `<<change: its name`, then "11: a new line", "8-10: gone", and lines with no number to
+  add. `readChange` reads it, `buildFrom` believes only what the lists allow, `changed` makes the new design.
+- **`T.alter` sets it up where it was**, at its heading, whole and upright. A boat keeps its way. A piece that was not touched
+  keeps its fire. New legs reach the ground on a slope. What is fixed only to a turning part turns with it, though nobody said
+  so (six new sails on a mill). Where a new piece would go into something else that stands there, nothing is changed.
+- **Tried** with a real Claude, eight asks: all eight changed what stood there, and stood or floated after.
+- `test/build-change.test.mjs`; `Y3K.game.make({ change })` in a page does it without a mind.
+- **Left:** a change is not undone by a word yet, and people or animals aboard are not asked to step aside.
+
+### What turns, bends and burns (25 December 2026)
 
 - **What turns** (`things/hinge.js`): a wheel about its own line; a door, a seesaw, a mill's sails about a line its AI names
   ("turning about y at x y z"). A greased bearing drags a little. A cart rolls down a slope and slows on the flat.
