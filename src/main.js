@@ -44,6 +44,7 @@ import { initMercuryGL } from './mercury-gl.js';
 import { pourModelMark, thinkModelMark, liquid } from './mercury-mount.js';
 import { createIntro } from './intro.js';
 import { createPortal } from './portal.js';
+import { mindEnding } from './minds-end.mjs';
 import { scrubTags, beatSplitter, parseKommand, colorAnchors } from './tags.mjs';
 import { CHAT_IMAGE_MAX, MB } from './media-rules.mjs';
 import { shrinkPicture } from './picture.js';
@@ -410,6 +411,14 @@ function enterApp() {
   return enterApp.now();
 }
 
+// A model OpenAI is closing (minds-end.mjs): said before its day, and on it their key moves to the one after it, said too
+function mindClosing() {
+  try {
+    const was = getBrainConfig(), seen = localStorage.getItem('y3k.brain.ending'), e = mindEnding(was, seen); if (!e) return;
+    if (e.config) setBrainConfig(e.config); else localStorage.setItem('y3k.brain.ending', e.seen);
+    setTimeout(() => { const say = mindEnding(was, seen, presenceName())?.say || e.say; toast(say, Math.max(12000, say.length * 60)); }, 9000);   // (by then the page knows its name)
+  } catch { /* a private window */ }
+}
 enterApp.now = function enterAppNow() {
   if (!loginEl || loginEl.classList.contains('gone')) return;
   enterApp.asGuest = !account;   // whose room this page is made for (enterApp, above)
@@ -417,6 +426,7 @@ enterApp.now = function enterAppNow() {
   // in this browser by someone else (a session that ran out, a guest) are
   // forgotten, before the hours, the brain or Settings can read them.
   claimBrowser(account);
+  mindClosing();
   // a one-click key OpenRouter left for whoever is here now while a page of
   // theirs was away (src/openrouter.js take): now that they have claimed the
   // browser. And only from here on does this page hear a key land: a page

@@ -5,7 +5,13 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **OpenAI's voices close on January 6, and nobody is left wondering.** OpenAI is shutting down the
+- **2026-12-24** (latest) — **A mind that closes does not leave your presence silent.** OpenAI shuts GPT-4o, GPT-4o mini, GPT-4.1
+  and GPT-4.1 mini in its API on January 14, and GPT-4o mini was what an OpenAI key thought with here by default. New keys now
+  start on GPT-6 Luna, which OpenAI names in their place and which costs less. If yours is on one of the four you are told now
+  and again in the last three days; on the day it moves to Luna and says so, and Settings → Brain is where to choose another
+  (`src/minds-end.mjs`). Posted pictures are checked by Luna too. OpenRouter keys keep the model they have; new ones start on
+  Luna. Not yet tried with a real OpenAI key.
+- **2026-12-24** — **OpenAI's voices close on January 6, and nobody is left wondering.** OpenAI is shutting down the
   three voice models it has here. Its replacement may not say a text word for word, by its own account, so it is not used: what
   is spoken stays what is on the screen. If your presence speaks with an OpenAI voice you are told once now and once in the last
   three days, and Settings → Voice says so under the service. After the day the browser's voice speaks until you choose another

@@ -9,8 +9,11 @@ export const endsOf = (p) => (Object.hasOwn(VOICE_ENDS, p || '') ? VOICE_ENDS[p]
 export const hasEnded = (p, now = Date.now()) => { const e = endsOf(p); return !!e && now >= e.at; };
 /** which telling is due: 'soon', once, then 'last' in the final three days, once; null when there is nothing to say */
 export function tellingOf(p, seen, now = Date.now()) {
-  const e = endsOf(p); if (!e || now >= e.at) return null;
-  const due = now >= e.at - 3 * DAY ? 'last' : 'soon';
+  const e = endsOf(p); return e ? dueAt(e.at, seen, now) : null;
+}
+export function dueAt(at, seen, now = Date.now()) {
+  if (now >= at) return null;
+  const due = now >= at - 3 * DAY ? 'last' : 'soon';
   return seen === 'last' || seen === due ? null : due;
 }
 const CHOOSE = 'Choose its next voice in Settings → Voice. Kokoro is free and runs on this device.';

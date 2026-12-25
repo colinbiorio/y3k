@@ -93,6 +93,7 @@ import * as checklist from './checklist.mjs';
 import * as safety from './safety.mjs';
 import { createRelay, LEDGER_MODEL as OWN_MODEL, ownWhy, ownChosen } from './own-relay.mjs';
 import { upstreamWhy } from './upstream-why.mjs';
+import { effortFor } from './src/minds-end.mjs';
 import { crossSiteRefused, BASE_HEADERS, appShellCsp, inlineScriptHashes, noteCspReport, sourceOf } from './security.mjs';
 import { HANDOFF_HINT, cleanNote, checkNote, createNoteCap, publicFace, NOTE_PREFIX, checkTurn, REMEMBER_PER_DAY,
   checkKept, createDayCaps, KEEP_PER_DAY, RECALL_PER_DAY, SELF_PER_DAY, LIST_PER_DAY, KEEP_STRIKE_MS } from './code-handoff.mjs';
@@ -1666,10 +1667,10 @@ const BRAIN_PROVIDERS = {
     detect: (k) => k.startsWith('sk-or-'),
     // This default is ALSO the server-pinned vision judge for posted media (see
     // moderateImage), so it has to (a) see images and (b) be cheap enough to run
-    // on every upload. gpt-4o-mini through OpenRouter is both, and the id still
-    // matches the gpt-4o-mini row in posts.estimateCost, so the metered price is
+    // on every upload. GPT-6 Luna through OpenRouter is both, and the id still
+    // matches the gpt-6-luna row in posts.estimateCost, so the metered price is
     // the real one rather than the mid-tier default.
-    defaultModel: () => 'openai/gpt-4o-mini',
+    defaultModel: () => 'openai/gpt-6-luna',
     async listModels(key) {
       // TWO calls, and the FIRST one is the whole point. GET /models is PUBLIC —
       // it answers 200 for a garbage key — so listing alone would tell the
@@ -1713,7 +1714,7 @@ const BRAIN_PROVIDERS = {
       const post = (img, sound = null) => fetch(`${OR_BASE}/chat/completions`, {
         method: 'POST',
         headers: orHeaders(key),
-        body: JSON.stringify({ model, messages: [{ role: 'system', content: sys }, ...attachSound(attachImage(messages, img, 'openai'), sound)] }),
+        body: JSON.stringify({ model, ...effortFor(model, opts), messages: [{ role: 'system', content: sys }, ...attachSound(attachImage(messages, img, 'openai'), sound)] }),
         signal: callSignal(opts?.signal, 120000),
       });
       let r = await post(image, opts?.sound);
@@ -1740,7 +1741,7 @@ const BRAIN_PROVIDERS = {
       const post = (img, sound = null) => fetch(`${OR_BASE}/chat/completions`, {
         method: 'POST',
         headers: orHeaders(key),
-        body: JSON.stringify({ model, messages: [{ role: 'system', content: sys }, ...attachSound(attachImage(messages, img, 'openai'), sound)], stream: true, stream_options: { include_usage: true } }),
+        body: JSON.stringify({ model, ...effortFor(model, opts), messages: [{ role: 'system', content: sys }, ...attachSound(attachImage(messages, img, 'openai'), sound)], stream: true, stream_options: { include_usage: true } }),
         signal,
       });
       let r;
@@ -1787,7 +1788,8 @@ const BRAIN_PROVIDERS = {
     // not 'sk-ant-', so without it an OpenRouter key lands here and every call
     // goes to api.openai.com with a key it will never accept.
     detect: (k) => k.startsWith('sk-') && !SK_VENDOR_PREFIXES.some((p) => k.startsWith(p)),
-    defaultModel: () => 'gpt-4o-mini',
+    defaultModel: () => 'gpt-6-luna',   // (gpt-4o-mini until OpenAI set its last day: src/minds-end.mjs)
+    oldJudge: 'gpt-4o-mini',
     async listModels(key) {
       const r = await fetch('https://api.openai.com/v1/models', { headers: { authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(15000) });
       if (!r.ok) return { ok: false, status: r.status };
@@ -1803,7 +1805,7 @@ const BRAIN_PROVIDERS = {
       const post = (img) => fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
-        body: JSON.stringify({ model, messages: [{ role: 'system', content: sys }, ...attachImage(messages, img, 'openai')] }),
+        body: JSON.stringify({ model, ...effortFor(model, opts), messages: [{ role: 'system', content: sys }, ...attachImage(messages, img, 'openai')] }),
         signal: callSignal(opts?.signal, 120000),
       });
       let r = await post(image);
@@ -1823,7 +1825,7 @@ const BRAIN_PROVIDERS = {
       const post = (img) => fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
-        body: JSON.stringify({ model, messages: [{ role: 'system', content: sys }, ...attachImage(messages, img, 'openai')], stream: true, stream_options: { include_usage: true } }),
+        body: JSON.stringify({ model, ...effortFor(model, opts), messages: [{ role: 'system', content: sys }, ...attachImage(messages, img, 'openai')], stream: true, stream_options: { include_usage: true } }),
         signal,
       });
       let r;
@@ -2878,6 +2880,7 @@ const server = http.createServer(async (req, res) => {
           // poster's choice. A day's free requests spent is said as that.
           const screen = async (img) => {
             let v = await moderateImage(judge, b.key, judge.defaultModel(), img);
+            if (!v.safe && v.status === 404 && judge.oldJudge) v = await moderateImage(judge, b.key, judge.oldJudge, img);   // a key that cannot use the new one yet: the one before it, while it lasts
             if (!v.safe && pid === 'openrouter' && upstreamWhy({ ok: false, status: v.status, detail: v.detail }) === 'credit') {
               const free = await freeJudgeModel();
               if (free) v = await moderateImage(judge, b.key, free, img);
