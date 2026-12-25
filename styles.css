@@ -6817,6 +6817,11 @@ body.in-void:not(.airden) .chat-air { visibility: hidden; }
   /* over the foot of a phone the sheet covers the page's own bar: it is all but solid there, so nothing reads through it */
   #game-body .sheet { width: 100vw; max-height: 56vh; margin: 0; border-radius: 18px 18px 0 0; background: rgba(15, 17, 23, 0.97); }
   #game-body-tabs:not(:empty) + #game-body-rows { min-height: 0; }
+  /* what is chosen comes first there: the pictures are lower, and the six to begin from are one line that slides */
+  #game-body .body-kind img { aspect-ratio: 1 / 1; object-position: 50% 12%; }
+  #game-body .body-line { display: none; }
+  #game-body .body-opts.six { display: flex; overflow-x: auto; scrollbar-width: none; margin-right: -14px; padding-right: 14px; }
+  #game-body .body-start { flex: 0 0 104px; }
   /* the bar's four words on one line at 390px */
   .game-bar { gap: 4px 2px; padding-left: 6px; padding-right: 6px; }
 }
