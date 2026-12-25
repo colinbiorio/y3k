@@ -5,7 +5,13 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **Every test is run** (`package.json`, `test/test-part.test.mjs`). The tests of Tyre and of the sea road were written,
+- **2026-12-25** (latest) — **Many people at the door at once** (`delivery.mjs`, `server.mjs`; `test/delivery.test.mjs`). Two hundred
+  people arriving within five seconds, each making an account, waited some 19 seconds for the door on a test copy, and now wait
+  about 2. Every file used to ask the disk whether it had changed, and those questions stood in one queue with the hashing of
+  passwords. A file asked for by the name of what is in it now goes out again from memory before anything else about the
+  request is looked at; what the disk said of any other file holds for a minute on the live server; and small pictures and
+  typefaces are kept in memory beside the compressed files, under the same cap of 32 MB. What is refused is still refused.
+- **2026-12-25** — **Every test is run** (`package.json`, `test/test-part.test.mjs`). The tests of Tyre and of the sea road were written,
   and passed when somebody ran them by hand, but no run included them. Both are in it now, and a test file that is in no step fails the run.
 - **2026-12-25** — **Water makes a farm grow** (`src/game/things/field.js`, `field-art.js`; GAME.md "Water on the ground, and farms").
   Water that lands on the ground used to vanish. Now it runs downhill and the ground drinks it. Ask for a ditch, or for a farm that waters itself: a
