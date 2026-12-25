@@ -39,9 +39,9 @@ const gzip = promisify(zlib.gzip);
 
 // --- which files, which encoding --------------------------------------------
 
-// Text only. Everything else the site serves (png, jpg, webp, gif, ico, woff2)
-// is a compressed format already; squeezing it again costs CPU for nothing.
-export const COMPRESSIBLE = new Set(['.js', '.mjs', '.css', '.html', '.json', '.svg', '.txt', '.md', '.webmanifest', '.wasm']);
+// Text, and what is laid out to be squeezed here (.pack: src/game/city/pack.js). Everything else the site serves (png, jpg,
+// webp, gif, ico, woff2) is a compressed format already; squeezing it again costs CPU for nothing.
+export const COMPRESSIBLE = new Set(['.js', '.mjs', '.css', '.html', '.json', '.svg', '.txt', '.md', '.webmanifest', '.wasm', '.pack']);
 // Below this the encoding's own framing eats the saving (and a 304 is smaller
 // still), so tiny files go as they are.
 export const MIN_COMPRESS_BYTES = 1024;
