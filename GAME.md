@@ -354,6 +354,21 @@ and never pushes, and is solved with the touches, so whatever it is made fast to
 
 `rope-art.js` draws them: slack hangs, a kite has its tail. A cloth laid on a slope lies along it.
 
+### What turns raises water (25 December 2026)
+
+A pump (`things/stream.js`, the `pump` line of a design) is worked by whatever turns nearest it in the same thing: a mill, a
+water wheel, a wheel a person turns.
+
+- **Nothing for nothing.** A turn brings up so many litres, and is as hard to make as lifting them is work, with a third of it
+  lost on the way. The lift is from where water stands: the sea, or in the ground, lower than the ground and higher than the sea.
+- Whoever set the pump up fits its stroke to what drives it, so a light wind works it slowly and does not stand still before it.
+- **What it falls into fills**, by the litre, as rain fills it (`rain.js`), shows its water, weighs more, and is kept.
+- **What it falls on is watered**: within five metres, land too dry to grow on is wet enough when something is sown.
+- **By hand.** The board key takes a wheel that works a pump and is in reach; ahead and back turn it, as hard as a person can
+  push at its rim. The same key sits a person on a swing from beside it.
+- What is put up is braced to bear twice its own weight at its joints where it only just bore it (`physics.js`), so that a hand laid
+  on it, or a slope under it, does not bring it down later.
+
 ### What turns, bends and burns (25 December 2026)
 
 - **What turns** (`things/hinge.js`): a wheel about its own line; a door, a seesaw, a mill's sails about a line its AI names
