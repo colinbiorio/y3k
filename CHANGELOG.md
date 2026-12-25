@@ -5,7 +5,11 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **The key takes a boat's paddle and its helm again** (`src/game/view.js` boardOrLeave). Since boats could be sailed the key
+- **2026-12-25** (latest) — **Kites, swings, moorings and guy ropes** (`src/game/things/rope.js`, `rope-art.js`; GAME.md "What is tied"). Ask your AI for one.
+  A design has a new line, `cord`, that ties two places, or one place to a stake or to your hand. The board key sits you on a swing and lets go of a
+  kite; ahead swings you higher. A cloth on sloping ground lies along it, where a tent's ground sheet used to be made into a block of over a tonne.
+  A real Claude was asked for eight such things and all eight were built and held. Not tried on a phone. Test: `test/rope.test.mjs`.
+- **2026-12-25** — **The key takes a boat's paddle and its helm again** (`src/game/view.js` boardOrLeave). Since boats could be sailed the key
   failed with an error on any boat, so nobody could paddle or steer one: it asked for the eye by a name that only a frame knows. The sailing had
   been tried by calling the helm directly, never by the key. Now it has been tried by the key. Test: `test/sail.test.mjs`.
 - **2026-12-25** — **A performance once more, and as a video** (`src/holo-again.js`, `src/holo-tape.mjs`; `test/holo-again.test.mjs`).
