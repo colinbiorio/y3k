@@ -20,7 +20,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createOrb, SELF_TOOLS, SELF_TOOL_IDS } from '../y3k-code/orb.mjs';
 import { createStore } from '../y3k-code/store.mjs';
-import { createEngine, selfBlock, cleanSelf, SELF_MAX_CHARS, ownerHash } from '../y3k-code/engine.mjs';
+import { createEngine, selfBlock, cleanSelf, SELF_MAX_CHARS, ownerHash, NO_MEMORY } from '../y3k-code/engine.mjs';
 import { createPairing } from '../y3k-code/pair.mjs';
 import { createHttp, SITE_ORIGINS } from '../y3k-code/http.mjs';
 import { denyRules, buildArgs, OPTIONAL_FLAGS } from '../y3k-code/adapters/claude.mjs';
@@ -514,12 +514,36 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
     later.subscribe((e) => {
       late.push(e); allow(later)(e);
       if (e.type === 'self.want' && !late.said) { late.said = true; later.handle({ cmd: 'self.give', ask: e.id, self: SELF('v4dddddd', 'Back, after a while without.'), owner: A }); }
-      if (e.type === 'session.started' && e.prior === b2.sid) { toolsLate = names(later, e.sid); later.handle({ cmd: 'keep.set', on: false, owner: A }); }
+      if (e.type === 'session.started' && e.prior === b2.sid) toolsLate = names(later, e.sid);
+      if (e.type === 'message.user' && e.auto === 'keep') later.handle({ cmd: 'keep.set', on: false, owner: A });
     });
     const b3 = await wait(() => late.find((e) => e.type === 'session.started' && e.prior === b2.sid), 'picked up, with it again');
     assert.deepEqual(await toolsLate, WITH, 'the one that had lost it has its tools again');
     assert.equal(readIndex(createStore(dir)).find((x) => x.sid === b3.sid)?.selfV, 'v4dddddd');
-    await later.handle({ cmd: 'session.stop', sid: b3.sid, owner: A });
+    assert.ok(![...live, ...lone, ...late].some((e) => e.type === 'notice' && e.code === 'no-memory'), 'given, or told there is none: nothing is said');
+    await wait(() => late.some((e) => e.type === 'message.user' && e.auto === 'keep' && e.sid === b3.sid) && !later.hello().sessions.some((x) => x.sid === b3.sid), 'it had its turn and ended');
+
+    // (0.3.69) and with no page at all to answer: it goes on without, and the conversation says so, once
+    const on4 = await later.handle({ cmd: 'keep.set', on: true, sid: b3.sid, owner: A });
+    assert.equal(on4.ok, true, on4.error);
+    later.shutdown();
+    await new Promise((r) => setTimeout(r, 300));
+    const quiet = up(createEngine({ store: createStore(dir), consent: fixedConsent(true), env: envB, bins: { claude: FAKE }, openUrl: async () => ({ ok: true }), keep: clocks, selfWantMs: 500 }));
+    const still = [];
+    let toolsQuiet = null;
+    quiet.subscribe((e) => {
+      still.push(e); allow(quiet)(e);
+      if (e.type === 'session.started' && e.prior === b3.sid) toolsQuiet = names(quiet, e.sid);
+      if (e.type === 'message.user' && e.auto === 'keep') quiet.handle({ cmd: 'keep.set', on: false, owner: A });
+    });
+    const b4 = await wait(() => still.find((e) => e.type === 'session.started' && e.prior === b3.sid), 'picked up with nobody to ask');
+    assert.deepEqual(await toolsQuiet, ['orb', 'earlier', 'show']);
+    await wait(() => still.some((e) => e.type === 'notice' && e.code === 'no-memory' && e.sid === b4.sid), 'it says so');
+    const said = still.filter((e) => e.type === 'notice' && e.code === 'no-memory');
+    assert.equal(said.length, 1, 'once');
+    assert.equal(said[0].text, NO_MEMORY);
+    assert.match(NO_MEMORY, /^Picked up without its memory .*no y3k page was open/);
+    await wait(() => still.some((e) => e.type === 'message.user' && e.auto === 'keep' && e.sid === b4.sid) && !quiet.hello().sessions.some((x) => x.sid === b4.sid), 'the last one had its turn and ended');
     } finally { for (const en of made) { try { en.shutdown(); } catch { /* down already */ } } await new Promise((r) => setTimeout(r, 300)); }
   });
 

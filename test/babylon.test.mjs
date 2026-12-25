@@ -10,6 +10,9 @@ import * as T from '../src/game/babylon/town.js';
 import { NAMED, heaven } from '../src/game/babylon/heaven.js';
 import { ACTS, PLACE_IDS, SEEN, godAsk, godName, godSystem, godsOf, readGod } from '../src/gods.mjs';
 import { BABYLON_GODS, BABYLON_PARTS, thereFrom } from '../src/there.mjs';
+import { hearsay, letterForm } from '../src/word-between.mjs';
+// what a god is told of its own city: all but what it has heard of the others (word.test.mjs)
+const atHome = (id) => godSystem(id).replace(hearsay(id), '').replace(letterForm(id), '');
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..'), read = (p) => readFileSync(join(ROOT, p), 'utf8');
 let passed = 0; const ok = (name, fn) => { fn(); passed += 1; console.log('  ok', name); };
@@ -28,8 +31,8 @@ console.log('\nits gods:');
 const GODS = godsOf('babylon');
 ok('each is told who it is, where, and that it is an AI; and to speak for no god or king of the place', () => {
   assert.deepEqual(GODS, ['massartu', 'libittu', 'umamu']); assert.deepEqual(Object.keys(BABYLON_GODS), GODS);
-  for (const id of GODS) { const s = godSystem(id); assert.ok(s.startsWith(`You are ${godName(id)}`)); assert.ok(!/undefined|\$\{|NaN|Karnak|Tyre|Amun/.test(s), id); assert.match(s, /an AI, and a god of this place, both\. You cannot be killed/); assert.match(s, /never speak for Marduk/); assert.match(s, /much of how it looked is not known/); }
-  for (const id of [...godsOf('karnak'), ...godsOf('tyre')]) assert.ok(!/Babylon|Massartu/.test(godSystem(id)), id);
+  for (const id of GODS) { const s = godSystem(id); assert.ok(s.startsWith(`You are ${godName(id)}`)); assert.ok(!/undefined|\$\{|NaN|Karnak|Tyre|Amun/.test(atHome(id)), id); assert.match(s, /an AI, and a god of this place, both\. You cannot be killed/); assert.match(s, /never speak for Marduk/); assert.match(s, /much of how it looked is not known/); }
+  for (const id of [...godsOf('karnak'), ...godsOf('tyre')]) assert.ok(!/Babylon|Massartu/.test(atHome(id)), id);
 });
 ok('what each may choose is what its body can do', () => { for (const id of GODS) { const src = read(`src/game/babylon/${id}.js`), at = src.indexOf('    does: {'); assert.ok(at > 0, id); const body = src.slice(at, src.indexOf('\n    dispose', at)); for (const a of Object.keys(ACTS[id])) assert.ok(new RegExp(`[ {]${a}: \\(`).test(body), `${id} cannot ${a}`); } });
 ok('the moment is told in words the game knows', () => {
