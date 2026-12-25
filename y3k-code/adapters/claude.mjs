@@ -1500,6 +1500,7 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     caps: CAPS, start, send, interrupt, stop, setMode, setModel, setEffort, setFast, setUltracode, answerPermission, answerQuestion,
     contextUsage, limits, mcpToggle, mcpReconnect, up, carriesSystem, setSystemAppend,
     get state() { return state; }, get providerSessionId() { return sessionId; },
+    get background() { return bgCalls.size; },   // (0.3.52) commands and helpers still working in the background: the computer stays awake for them
     currentModel: () => model,   // the model it is on, as Claude Code last named it (its start's resolved name, or as set)
     chosenModel: () => chosen,   // (0.3.34) the model chosen for it, as chosen (null: the default): keep going's step-down
   };

@@ -58,6 +58,8 @@ export const EVENTS = [
   'wake.changed',
   // the room (0.3.28): how full a conversation gets before it makes room, as the person chose it
   'compact.changed',
+  // staying awake while there is work (0.3.52, awake.mjs): the switch, and what the computer is held awake for now
+  'awake.changed',
   // the vendor's own event, for the debug drawer only
   'raw',
 ];
@@ -107,6 +109,8 @@ export const COMMANDS = {
   'wake.cancel': { sid: S(64) },
   // the room (0.3.28): tokens, 100,000 or more; 0 leaves it to Claude Code
   'compact.set': { window: N(true) },
+  // staying awake while there is work (0.3.52): the person's switch, for this computer
+  'awake.set': { on: B(true) },
   'burn.set': { on: B(true) },
   'burn.status': {},
   'agents.list': {},

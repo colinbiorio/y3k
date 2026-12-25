@@ -268,6 +268,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (r.epoch && transport?.epoch && r.epoch !== transport.epoch) transport.resync?.(r.epoch);
     if (r.keep) S.keep = r.keep;   // the switch (keep going), as the engine has it
     S.compact = r.compact && Array.isArray(r.compact.choices) ? r.compact : null;   // the room (y3kode 0.3.28; an older engine has none)
+    S.awake = r.awake?.able ? r.awake : null;   // staying awake while there is work (y3kode 0.3.52; an older engine, or one that cannot, has none)
     if (r.burn) S.burn = r.burn;   // the burn switch (0.3.16), as the engine has it
     if (r.wake) readWake();        // after a limit (0.3.27): what waits for a reset in this account's conversations
     offerUpdate(r);
@@ -1131,12 +1132,20 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     const limits = s.usage.limits || lastLimits();
     const busy = s.state === 'running';
     // everything it draws; the minute too, for "Resets in N min"
-    const key = JSON.stringify([s.sid, panel.details, busy, plan, s.usage.context, limits?.windows || null, S.compact, Math.floor(Date.now() / 60000)]);
+    const key = JSON.stringify([s.sid, panel.details, busy, plan, s.usage.context, limits?.windows || null, S.compact, S.awake, Math.floor(Date.now() / 60000)]);
     if (key === panel.key) return;
     panel.key = key;
     const el = contextPanel({
       // (the room is Claude Code's: another coder's conversation is offered no choice that would do nothing)
       ctx: s.usage.context, limits, plan, open: panel.details, busy, room: s.provider === 'claude' ? S.compact : null,
+      // staying awake while there is work (y3kode 0.3.52): the engine keeps the switch, and says it back to every page
+      awake: S.awake,
+      onAwake: async (on) => {
+        const r = await cmd({ cmd: 'awake.set', on });
+        if (!r?.ok) { toast(r?.error || 'could not change it'); return; }
+        // (its answer says how it now stands; so does awake.changed, to this page and every other)
+        if (r.able) { S.awake = { able: true, on: !!r.on, held: r.held || null, why: r.why || null, plugged: r.plugged ?? null }; renderPanel(); }
+      },
       onToggle: () => { panel.details = !panel.details; renderPanel(); },
       // the room: the engine keeps it, and says it back (compact.changed) to every page
       onRoom: async (window) => {
@@ -1489,7 +1498,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (S.keep?.on) {
       const off = h('button.cv-link', { type: 'button' }, 'switch off');
       off.addEventListener('click', () => toggleKeep());
-      banners.push(h('div.cv-note.cv-keepnote', keepLine(S.keep), ' · ', off));
+      banners.push(h('div.cv-note.cv-keepnote', keepLine(S.keep) + keepAwake(S.keep), ' · ', off));
     }
     swap(ui.banner, banners);
     ui.banner.hidden = !banners.length;
@@ -1509,14 +1518,18 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   // own words (consent.js: always · just this time · cancel); off is one press.
   const KEEP_ENGINE = '0.3.11';
   const KEEP_TITLE = {
-    off: 'Keep going: when your plan\'s limit lifts, y3kode goes on by itself; with nothing left to do, it chooses what to work on',
-    on: 'Keeping going — y3kode goes on by itself when the limit lifts, and chooses when nothing is asked. Press to switch off',
+    off: 'Keep going: when your plan\'s limit lifts, y3kode goes on by itself; with nothing asked, it takes the next thing on your checklist',
+    on: 'Keeping going — y3kode goes on by itself when the limit lifts, and takes the next thing on your checklist when nothing is asked. Press to switch off',
   };
   const KEEP_NOTE = 'While this is on, y3kode on this computer keeps this conversation going by itself, spending your plan: when your '
     + 'plan\'s limit lifts it tells the coder to go on from where it stopped; when a turn has ended and you have asked nothing for '
-    + 'five minutes, it tells the coder it has free reign — to choose what is worth doing next and do it — and after y3kode restarts '
+    + 'five minutes, it tells the coder to take the next thing on your checklist, or, with nothing on it, that it has free reign — to choose '
+    + 'what is worth doing next and do it; when a dropped connection cuts a turn off, it tells the coder to go on, and tries again until '
+    + 'a turn gets through; and after y3kode restarts '
     + 'it picks the conversation up. When one model\'s own limit is reached (Fable\'s, say), it moves the conversation to the next model '
-    + 'down until that limit resets, and says so. Every line it sends is shown here as its own. It works with this page closed, in the mode chosen '
+    + 'down until that limit resets, and says so. Every line it sends is shown here as its own. While it is due to go on and this computer is '
+    + 'plugged in, y3kode keeps the computer from going to sleep (the screen still sleeps; the switch is in the context panel). '
+    + 'It works with this page closed, in the mode chosen '
     + 'here: in ask or plan it waits for you at the first question. One press switches it off.';
   const at = (ms) => { try { return new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); } catch { return ''; } };
   // (0.3.34) keep going's step-down: the models in Claude Code's own short names, said as the picker says them
@@ -1536,9 +1549,18 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (w?.reason === 'limit' && KEEP_MODELS[w.fam]) return w.known ? `Keeping going · ${keepModel(w.fam)}'s own limit resets at ${at(w.until)}; it goes on then${on}` : `Keeping going · ${keepModel(w.fam)}'s own limit was reached; it tries again at ${at(w.until)}${on}`;
     if (w?.reason === 'limit') return `Keeping going · your plan's limit lifts at ${at(w.until)}; it goes on then${on}`;
     if (w?.reason === 'idle') return `Keeping going · nothing is waiting; it chooses what to do next at ${at(w.until)}${on}`;
+    if (w?.reason === 'net') return `Keeping going · the connection dropped; it tries again at ${at(w.until)}${on}`;   // (y3kode 0.3.52)
     if (w?.reason === 'restart') return `Keeping going · y3kode restarted; it picks the conversation up at ${at(w.until)}${on}`;
     if (w?.reason === 'busy') return `Keeping going · a turn is on; it looks again when that ends${on}`;
     return `Keeping going${on}`;
+  }
+  // (y3kode 0.3.52) keep going is due to go on by itself, and this computer would be asleep by then: said beside it
+  function keepAwake(k) {
+    const a = S.awake;
+    if (!a || !k?.on || k.paused || !k.waiting) return '';
+    if (!a.on) return ' · this computer may be asleep by then: staying awake is switched off';
+    if (a.held === 'wait' && a.plugged === false) return ' · on battery this computer sleeps when it is idle: plug it in to keep going';
+    return '';
   }
   // AFTER A LIMIT, GO ON BY ITSELF (y3kode 0.3.27, wake.mjs). Colin, 7 Dec 2026: "we need a way to automatically keep
   // u going when the rate resets". Narrower than keep going: when the plan's limit stops a conversation, one line in
