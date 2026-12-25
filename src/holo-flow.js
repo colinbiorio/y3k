@@ -130,13 +130,13 @@ export function createHoloFlow({ stage, fields, said, note, consent, here, enter
     sound.away(doc.hidden);
     if (!here()) { stop(); return; }
     if ((now() - r.stirred) / 1000 > REST_S) { stop('It came to rest: nobody had stirred for five minutes. Ask, and it begins again.'); return; }
-    if (!guest) doc.body.classList.toggle('flowing-still', !!r.kept && now() - r.stirred > 3500);      // the page steps back until they stir
+    if (!guest) doc.body.classList.toggle('flowing-still', !!r.kept && (now() - r.stirred > 3500 || r.drew));      // the page steps back until they stir
     if (r.kept && stage.film !== r.kept && !r.busy) { stop(); return; }       // something else was put on the stage
     if (doc.hidden) { r.asking?.job.abort(); return; }                          // nobody is watching: nothing is written
     if (r.asking?.fresh && !r.asking.got && (r.asking.waited += 1) % 3 === 0) stage.hear?.(0.45);      // still thinking of what they said
     if (!r.asking && now() > r.again && left() < leadFor(r.first) && !(left() > 6 && duet()?.writing())) ask();      // one after the other, so that each has seen what the other wrote
   }
-  const stirred = () => { if (run) { run.stirred = now(); doc.body.classList.remove('flowing-still'); } };
+  const stirred = () => { if (run) { run.stirred = now(); run.drew = !!stage.feels?.pen; doc.body.classList.toggle('flowing-still', run.drew); } };      // …and it stays away over a line they draw, until the pointer moves again
   for (const type of ['pointermove', 'pointerdown', 'keydown']) doc.addEventListener?.(type, stirred, { passive: true, capture: true });
   // How much is still to be seen, in seconds.
   function left() {
@@ -252,6 +252,10 @@ export function createHoloFlow({ stage, fields, said, note, consent, here, enter
   }
   // What the next scene goes on from, when it takes the place of the one on the stage: that one, and what has changed round it since.
   const endNow = () => { const e = onStage()?.end; return e && run.turned ? { ...e, around: run.turned } : e; };
+  // Nobody would guess that it can be drawn on, so it is said, once ever on this device.
+  const DREW = 'y3k.flow.drew';
+  const knows = () => { try { if (localStorage.getItem(DREW)) return true; localStorage.setItem(DREW, '1'); } catch { return true; } return false; };
+  function hint() { if (knows()) return; note('Draw a line in the air, and the lights will follow it. Or hum one, with the microphone open.'); }
   function tick(v) {
     const r = run; if (!r || v.gone || v.leaving) return;
     const s = r.kept.holo.scenes[v.k]; if (!s) return;
@@ -259,8 +263,9 @@ export function createHoloFlow({ stage, fields, said, note, consent, here, enter
     stage.musicSeen = told.on || sound.quiet;
     if (r.last !== s) { told.scene({ seen: s.seen, sounds: s.sounds, who: guest ? guest.partner() : '' }); r.last = s; r.struck = 0; if (s.ending) r.ending = s.ending; r.tape.scene(s, clock() - (stage.time - stage.from)); enter(r.turned ? { room: null, around: r.turned } : s); }      // turned: what they asked for is not undone while its answer is written
     const next = s.strikes?.[r.struck]; if (next !== undefined && stage.time - stage.from >= next) { r.struck += 1; strike(); }
-    if (stage.touched) r.touched = true;
-    const f = stage.feels; if (f) r.tape.felt(clock(), f.near, f.nx, f.ny);
+    if (!guest && !sky && !r.hinted && clock() > 16) { r.hinted = true; hint(); }
+    if (stage.touched) r.touched = true; if (stage.feels?.pen && !r.drew) { stirred(); if (!sky) knows(); }
+    const f = stage.feels; if (f) r.tape.felt(clock(), f.near, f.pen?.[0] ?? f.nx, f.pen?.[1] ?? f.ny, f.pen ? 1 : 0);
     // the sound knows a scene by its number since the beginning: the film it is in changes under it
     sound.at({ holo: { scenes: { [s.n]: s }, sounds: [] }, k: s.n, t: stage.time - stage.from + stage.held, T: stage.time + stage.slack, playing: stage.playing, talking: talking(), music: music() });
   }
