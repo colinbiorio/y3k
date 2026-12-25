@@ -622,6 +622,10 @@ ok('where no lock is to be had a drag looks, measured by where the pointer went'
   wire.off();
 });
 
+ok('the map calls the ground of the Earth the Earth\'s, and no other world\'s', () => {
+  const menu = readFileSync(new URL('../src/game/menu.js', import.meta.url), 'utf8');
+  assert.match(menu, /line: spot\.body \? 'away' : 'earth'/); assert.match(menu, /PLACE_LINES\[p\.line \|\| p\.id\]/); assert.match(menu, /away: '[^']*another world/);
+});
 ok('a phone\'s first minutes: the fighting buttons come with a fight, the walking line goes once they have walked, and a spark says where the light is', () => {
   const view = readFileSync(new URL('../src/game/view.js', import.meta.url), 'utf8'), css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
   for (const l of ["root.classList.toggle('at-peace', !K.armed && !K.fightT)", 'K.armed = true; listWeapons(false)', "if (touch) return K.learned > THUMBED ? ''", 'class="game-way" data-to="0"', 'J.where(LAMPS[0])']) assert.ok(view.includes(l), 'view.js lacks ' + l);
