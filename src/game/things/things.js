@@ -13,7 +13,7 @@ import { afloatAt, hullOf, off, rigged, RUDDER } from './sail.js';
 import { voiceOf } from './voice.js';
 import { add, cross, dot, len, mul, mv, nearest, placed, qaxis, quatM as quatRow, ray, sub, tmv, touch } from './hull.js';
 
-export const PERSON = 75, SHOVE = 320, PADDLE = 260, PUMP = 70, CRANK = 170, HAND = 1.5;            // kg; N, with the whole body; N, with a paddle, hard
+export const PERSON = 75, SHOVE = 320, PADDLE = 260, PUMP = 70, CRANK = 90, HAND = 1.5;            // kg; N, with the whole body; N, with a paddle, hard
 export const MOST = 40, GROW = 0.9, REACH = 60;                 // things in a place; s it takes to be put together; m it looks for water
 export const SEAT = 0.6;                                         // how much of its stuff's rub a person sliding on it feels
 export const LIFT = 32, HAULS = 420, ARM = 1.05;                // kg a person carries before them; N they pull with; m they reach
