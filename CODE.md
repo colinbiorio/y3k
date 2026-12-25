@@ -440,6 +440,38 @@ the screen says so before the person agrees. A session that is mid-turn is not
 gone back from; it is stopped first. A session that continues another
 ("Continue it", or gone back) is drawn with that conversation above it.
 
+## a picture from the coder
+
+Colin, 23 Dec 2026, of the work done here: "it'd be nice to know how things
+look". The coder could only say where a picture was: one written in a reply is
+drawn as a link, and what a tool looked at is the coder's alone. So the coder
+has a second tool of y3k's own, `show` (y3kode 0.3.64, `y3k-code/show.mjs`): it
+names a picture file on the computer, with a line about it, and the
+conversation draws the picture where it was shown. A press opens it large; Esc
+puts it away and stops nothing.
+
+- **Only a picture.** png, jpg, gif or webp, told by its first bytes and never
+  by its name, 8 MB at most. An SVG is words and can carry a script: never.
+- **A copy is kept**, in y3kode's own folder (`pictures/`, for the person
+  alone), so that what was shown stays what was shown: a screenshot is written
+  over by the next one. Two hundred at most, 100 MB in all, a month each; the
+  oldest go first when a new one is kept.
+- **The page asks by the engine's own name for it** (`picture.get`), never by a
+  path, so a page can read nothing else on the disk this way. Only a page of
+  the account the conversation belongs to is given it.
+- **The coder is handed nothing of a file back.** Of a picture it is told its
+  size and measure. Of anything else it gets one answer, the same for a file
+  that is not there, a folder, a file it may not read and one that is no
+  picture: the tool is not a way to ask what is on a disk.
+- **Nothing leaves the computer** (line 2): the page draws it and sends it
+  nowhere. The audit keeps the call as it keeps every tool's, and that a
+  picture was kept, with its kind and size.
+- Claude Code is not asked about the tool: it only puts a picture in front of
+  the person who is reading. The presence's hands are never given it.
+
+With no y3k window open the picture is kept all the same, and the coder is told
+its person will see it when they next open the conversation.
+
 ## signing a tool in
 
 Each tool is signed in by its own command, typed in the person's terminal

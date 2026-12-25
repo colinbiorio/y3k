@@ -5,7 +5,16 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **The fields round the ancient city grow, and ripen as the year does** (`src/game/city/underfoot.js`, `noise.js`;
+- **2026-12-25** (latest) — **The coder can show you a picture** (y3kode 0.3.64). Until now the coder in kode could only
+  say where a picture was: one written in a reply is drawn as a link. It has a tool, `show`, that names a picture file
+  on the computer. y3kode checks that it is a picture (png, jpg, gif or webp, told by its first bytes; 8 MB at most),
+  keeps a copy in its own folder, and the conversation draws it where it was shown, with a line about it. A press opens
+  it large, and Esc puts it away without stopping the work. The copy is kept so that what was shown stays what was
+  shown (a screenshot is written over by the next one): two hundred at most, a month each. Only a page of the account
+  the conversation belongs to is given it, the coder is handed nothing of the file back, and nothing leaves the
+  computer. The presence's hands do not have it. It needs "update y3kode". `y3k-code/show.mjs`, `y3k-code/orb.mjs`,
+  `src/code/render/items.js`; `test/code-show.test.mjs`.
+- **2026-12-25** — **The fields round the ancient city grow, and ripen as the year does** (`src/game/city/underfoot.js`, `noise.js`;
   `src/game/city/CITY.md` "The year in the fields"). They were green paint on level ground. Now wheat, clover and flax stand in their own strips,
   blade by blade round whoever walks there: a hand high in December, gold in early April, cut by May. Reeds grow at the edge of the Nile, and the
   western hills have stones on them. Each blade is in the same strip that is seen from the air, and moves in the wind. Tests: `test/city.test.mjs`.
