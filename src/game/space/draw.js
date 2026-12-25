@@ -429,12 +429,12 @@ export function createSky3({ renderer, lite = false } = {}) {
     for (const b of sys.list) {
       const o = sub(b.at, at), d = len(o), rad = b.r / d, px = 2 * rad / pix, sun = b === sys.star, star = b.kind === 'star', r = sun ? 1 : len(b.at) || 1, a = star ? 0 : Math.acos(Math.max(-1, Math.min(1, dot(o, b.at) / (d * r))));   // a: the Sun, the body, the eye
       if (b.dark) { V.set(o[0], o[1], o[2]).applyMatrix3(EYE); rows.push({ b, o, d, px, a: 0, E: 0, W: null, v: [V.x, V.y, V.z] }); continue; }
-      const E = star ? 1 : (dSun / r) ** 2 * b.sun, row = { b, o, d, px, a, E, W: null }; rows.push(row);
+      const new9 = sys.dawn ? Math.max(1e-6, sys.dawn.of(b)) : 1, E = star ? 1 : (dSun / r) ** 2 * b.sun * new9, row = { b, o, d, px, a, E, W: null }; rows.push(row);
       V.set(o[0], o[1], o[2]).applyMatrix3(EYE); row.v = [V.x, V.y, V.z]; read.shown.push(row);
       if (px > 2.2 || (sun && !(bent && sys.hole))) { row.W = world(b); if (px > 5) pictures(row.W); }
       if (star && !sun && px < 5 && np < N) { pp.set([o[0] / d, o[1] / d, o[2] / d], 3 * np); pm[np] = Math.max(-7, b.M + 5 * Math.log10(d / PC) - 5) + Math.max(0, px - 2.2) * 2.5; pc.set(starColour(b.bv), 3 * np); np += 1; }
       if (!star && px < 5 && np < N && !hidden(sys, at, b, o, d)) {
-        const lit = (Math.sin(a) + (Math.PI - a) * Math.cos(a)) / Math.PI, al = Math.max(1e-6, lit * b.albedo * b.sun);
+        const lit = (Math.sin(a) + (Math.PI - a) * Math.cos(a)) / Math.PI, al = Math.max(1e-6, lit * b.albedo * b.sun) * new9 * (sys.dawn?.swell(b) || 1);          // (a world the first light has not reached yet: ../stars/dawn.mjs)
         pp.set([o[0] / d, o[1] / d, o[2] / d], 3 * np); pm[np] = -26.74 - 2.5 * Math.log10((S0.L ?? 1) * al * (b.r / d) ** 2 * (AU / r) ** 2) + Math.max(0, px - 2.2) * 2.5 - (glass === null ? 0 : 11);          // (its mirror gathers what an eye cannot)
         const c = b.look ? null : BODIES[b.id]?.color ?? 0x8f8880; pc.set(c ? rgb(c) : b.look ? tone(row.W?.mean || faces.get(b.id)?.mean || lookOf(b).mean) : [1, 1, 1], 3 * np); np += 1;
       }
@@ -446,7 +446,7 @@ export function createSky3({ renderer, lite = false } = {}) {
     // the eye: what it looks at most comes out in the middle of what it can see; stars fade beside a bright world
     const s = rows.find((x) => x.b === sys.star), fall = glass === null ? deep.over(sys, at) : (deep.over(sys, at), deep.read.k = 0, deep.read), clear = fall.id ? fall.sun * (fall.k > 0 ? 1 : 1) : sys.sunSeen(at, null), inSight = s.v[2] < 0 && !sys.star.dark ? Math.max(0, -s.v[2] / s.d) ** 6 : 0;
     const wantGain = weigh > 0.004 ? (glass ? 0.5 : 0.62) / Math.pow(Math.max(glass ? 1e-5 : 0.05, bright / weigh), glass ? 0.96 : 0.72) : 1.7, wantStar = (1 - 0.72 * Math.min(1, most * 2.2)) * (1 - (bent ? 0 : 0.45) * inSight * clear * faint), k = dt > 0 ? 1 - Math.exp(-2.5 * dt) : 1;
-    if (!used) { gain = wantGain; starK = wantStar; used = 1; } gain += (wantGain - gain) * k; starK += (wantStar - starK) * k;
+    if (!used) { gain = wantGain; starK = wantStar; used = 1; } const wide = sys.dawn?.dark || 0; gain += (wantGain * (1 + 5 * wide) - gain) * k; starK += (wantStar * (1 + 1.2 * wide) - starK) * k;
     eyeU.uGain.value = 3.0 * starK * (glass === null ? 1 : 100); skyU.uK.value = 0.11 * starK; skyU.uLight.value = light;
     if (way) { V.set(...way).applyMatrix3(EYE); skyU.uWay.value.copy(V).normalize(); dustU.uWay.value.set(...way); const side = unit([way[2] || 1e-6, 0, -way[0]]); dustU.uSide.value.set(...side); dustU.uTop.value.set(way[1] * side[2] - way[2] * side[1], way[2] * side[0] - way[0] * side[2], way[0] * side[1] - way[1] * side[0]); }
     dustU.uRun.value = (dustU.uRun.value + dt * (20 + 260 * light)) % 3000; dustU.uLen.value = 2 + 26 * light; dustU.uAmt.value = 0.42 * light; dust.visible = light > 0.01;
@@ -465,7 +465,7 @@ export function createSky3({ renderer, lite = false } = {}) {
         const deg = row.a * 180 / Math.PI, ph = !b.look && GLOBE_MAPS[b.id] ? Math.sqrt(Math.max(0.05, phi(b.id, deg))) : 1; u.uE.value = row.E * gain * ph * share;
         if (u.uRinged.value) u.uRingK.value = ringKappa(deg);
         // a moon's night is lit by its planet's day, and a planet's a little by nothing
-        const p = sys.by[b.parent]; if (p && p !== sys.star) { const c = sub(p.at, b.at), pd = len(c), pl = (1 - dot(unit(c), unit(b.at).map((x) => -x))) / 2, m = world(p).mean, f = 0.67 * (p.r / pd) ** 2 * pl * 3; u.uShine.value.set(m[0] * f, m[1] * f, m[2] * f); u.uShineTo.value.set(...[0, 1, 2].map((q) => (F[3 * q] * c[0] + F[3 * q + 1] * c[1] + F[3 * q + 2] * c[2]) / pd)); }
+        const p = sys.by[b.parent]; if (p && p !== sys.star) { const c = sub(p.at, b.at), pd = len(c), pl = (1 - dot(unit(c), unit(b.at).map((x) => -x))) / 2, m = world(p).mean, f = (sys.dawn ? sys.dawn.of(p) : 1) * 0.67 * (p.r / pd) ** 2 * pl * 3; u.uShine.value.set(m[0] * f, m[1] * f, m[2] * f); u.uShineTo.value.set(...[0, 1, 2].map((q) => (F[3 * q] * c[0] + F[3 * q + 1] * c[1] + F[3 * q + 2] * c[2]) / pd)); }
       }
       if (W.pics && !W.b.look && row.px > 60) lie(W); if (W.pics?.length ? W.pics.every((x) => x.ready) : W.lie) { if (W.pics[0]) u.uMap.value = W.pics[0].t; if (W.pics[1]) u.uMap2.value = W.pics[1].t; if (W.lie) { u.uMap2.value = W.lie.t; W.lie.used = ++turns; u.uLie.value = Math.min(1, u.uLie.value + (dt > 0 ? dt / 0.8 : 1)); } if (W.pics.length) u.uMapIn.value = Math.min(1, u.uMapIn.value + (dt > 0 ? dt / 0.6 : 1)); }
     });
