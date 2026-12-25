@@ -5,6 +5,7 @@ import { LIGHT_NAMES } from './lights.js';
 import { FIRST_KIND, cleanKind, cleanLooks } from './kinds.js';
 import { cleanBuilding } from './world.js';
 import { cleanWeapon } from './combat.js';
+import { cleanSpot } from './earth/door.js';
 
 export const STATE_KEY = 'y3k.game.state';
 export const MODES = ['survival', 'creative'];
@@ -16,9 +17,10 @@ export const ZOOM = { min: 2, max: 12, start: 5.5 };
 export const cleanLevel = (n) => (Number.isInteger(n) && n >= 1 && n <= 5 ? n : 1);
 // where the body is: the void, or the first place of the map, Lord Howe Island (the map tab, menu.js)
 // (and the town a life has lived in, town.js, where there is one)
-export const PLACES = ['void', 'island', 'town'];
+// (and anywhere else on the Earth, earth/: `spot` says where)
+export const PLACES = ['void', 'island', 'town', 'earth'];
 export const cleanPlace = (p) => (PLACES.includes(p) ? p : 'void');
-export const freshState = () => ({ mode: 'survival', light: 'pale', zoom: ZOOM.start, kind: FIRST_KIND, looks: cleanLooks(null), building: 'shelter', level: 1, place: 'void', weapon: 'ring', bodyMet: false, beside: true, lit: [] });
+export const freshState = () => ({ mode: 'survival', light: 'pale', zoom: ZOOM.start, kind: FIRST_KIND, looks: cleanLooks(null), building: 'shelter', level: 1, place: 'void', spot: null, weapon: 'ring', bodyMet: false, beside: true, lit: [] });
 
 export function loadState(storage) {
   const s = freshState();
@@ -34,6 +36,7 @@ export function loadState(storage) {
   s.level = cleanLevel(kept.level);
   s.place = cleanPlace(kept.place);
   s.weapon = cleanWeapon(kept.weapon);
+  s.spot = cleanSpot(kept.spot); if (s.place === 'earth' && !s.spot) s.place = 'void';
   s.beside = kept.beside !== false;             // does the person's own AI walk with them (beside.js)
   s.lit = cleanLit(kept.lit);                   // the journey's lights already woken (journey.js)
   // found: said so, or (kept from before this was kept) a body of another kind than the first was chosen
@@ -41,7 +44,7 @@ export function loadState(storage) {
   return s;
 }
 export function saveState(storage, s) {
-  try { storage?.setItem?.(STATE_KEY, JSON.stringify({ mode: s.mode, light: s.light, zoom: Math.round(s.zoom * 100) / 100, kind: cleanKind(s.kind), looks: cleanLooks(s.looks), building: cleanBuilding(s.building), level: cleanLevel(s.level), place: cleanPlace(s.place), weapon: cleanWeapon(s.weapon), bodyMet: !!s.bodyMet, beside: s.beside !== false, lit: cleanLit(s.lit) })); return true; } catch { return false; }
+  try { storage?.setItem?.(STATE_KEY, JSON.stringify({ mode: s.mode, light: s.light, zoom: Math.round(s.zoom * 100) / 100, kind: cleanKind(s.kind), looks: cleanLooks(s.looks), building: cleanBuilding(s.building), level: cleanLevel(s.level), place: cleanPlace(s.place), spot: cleanSpot(s.spot), weapon: cleanWeapon(s.weapon), bodyMet: !!s.bodyMet, beside: s.beside !== false, lit: cleanLit(s.lit) })); return true; } catch { return false; }
 }
 
 // (which of the tab's two worlds it opens on is which.js's: the page asks that before any of the game is fetched)

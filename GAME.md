@@ -2229,6 +2229,26 @@ A ship that climbs past 2.4 km leaves the air and flies among the Sun, the plane
 3,000 years ago; 1 to 9 set the throttle, R lists where to, 0 goes there at the speed of light (real time, also while away),
 back comes out of it, and "home, the island" brings it down. How it is made, and what is not made yet: `src/game/space/README.md`.
 
+### First light on the Earth (25 December 2026, `src/game/earth/`)
+
+Colin, 25 December: "the same logic can be used for the rest of earth ... built only when you generate it? i don't want the
+cities." A ship that comes down through the air anywhere but by the island is let into the ground there, and it is wild ground:
+true land and heights, no city, road or field of today, in the same year as the sky (`solar/clock.js`).
+
+- **Lit once, for everyone**: a country does not exist until somebody comes. Then the server makes its squares from the open
+  Terrain Tiles (NOTICE.md), keeps them, and they are the same for all who come after. It remembers the day, never who.
+  150 MB are kept, and never into the disk's last 300 MB, which are people's; past that the longest unvisited are let go of, and come out the same when made again.
+- **The same numbers for everyone** (`lay.mjs`): the Earth is cut into anchors half a degree apart (`sol/earth/46,7.92`), each
+  laid flat about its middle, x east and z south in metres. What is built there is kept under that name. Past 44 km from
+  one, the next is made ready while the ship flies, and it goes over with its way and its speed.
+- **Drawn** (`land.js`, `rings.js`, `trees.js`): ten rings of ground round the eye, the nearest every 4 m, out to 260 km,
+  over the Earth's own curve, worked out off the page's thread by the same numbers the foot stands on. What lies there is
+  asked of the picture of the Earth, the warmth and the slope: sand, grass, forest floor, rock, snow; spruce, broad trees,
+  palms, thorn trees, ferns and grass, each tree in its own place for everyone. A landed ship stands in a clearing.
+- **Places made by hand keep their ground**: a line in `door.js` OWN, and a ship that comes near goes there instead.
+- **Not yet**: rivers are only as wide as the surveys show them, a lake is walked on, there are no animals and no weather, and the
+  ground of other worlds is unlit.
+
 ## What is next
 
 Each stage ends the way the first two did: playable, looked at in a browser,
