@@ -15,6 +15,8 @@ import { howOn, setHow, HOW_SAID, soundOn, setSound, SOUND_SAID } from './sound.
 import { consent } from './consent.js';
 import { livedOn, setLived, LIVED_SAID } from './lived.mjs';
 import { onOwnPlan, getBrainConfig, setBrainConfig, keyFor, forgetKey, checkOwnBrain, forgetAccount, signOut, keyFields } from './brain.js';
+import { wayBack } from './way-back.js';
+import { myCopy } from './my-copy.js';
 import { askWho, SOMEONE, NOBODY, NO_ANSWER } from './door.js';
 import { pickFreeModel, isFreeModel } from './openrouter.js';
 import { ownChoice, setOwnChoice, ownState, ownLive, claudeCodeStatus, installClaudeCode, updateY3kode, waitForVersion, siteSetup, lookAgain, roomPick, roomChosen, setRoomModel, SAME_AS_KODE, SAME_AS_KODE_LABEL, sameAsKodeLine, heardModels, engineCmd } from './own-brain.js';
@@ -624,6 +626,8 @@ function kommandPane() {
             '<button id="auth-signout" class="btn small">Sign out</button></div><div id="auth-msg" class="muted" role="status"></div></div>' +
           '<div id="auth-none"><div class="auth-row"><span id="auth-none-line" class="muted">You are not signed in. Sign in to post, keep a presence and see your API usage.</span>' +
             '<button id="auth-signin" class="btn small">Sign in</button></div></div>' +
+          '<div id="way-back" hidden></div>' +   // changing a password, and a way back in (way-back.js)
+          '<div id="my-copy"></div>' +   // everything held about them, in one file (my-copy.js)
           // WHO YOU HAVE SILENCED. A block is the reader's, so it is listed
           // where the reader's own things are, and undone in one tap.
           '<div id="acct-blocks-wrap" hidden><h4>Blocked</h4>' +
@@ -1062,6 +1066,7 @@ function kommandPane() {
       // only a signed-in person has one to close, and the founder's is never
       // closed from here (the server refuses it)
       $('acct-close-wrap').hidden = !!u.founder;
+      wayBack($('way-back'), u); myCopy($('my-copy'), u);
       // an account opened through Google or Apple has no password here: it
       // confirms with its username (auth.mjs confirmIdentity)
       if (u.hasPassword === false) {
