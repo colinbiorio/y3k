@@ -8,7 +8,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { FIRST_LIVING } from './src/holo-moves.mjs';
-import { HOLO_MAX_TEXT, KEPT_MOVES, LIVING_MAX, moveName, moveText } from './src/holo.mjs';
+import { HOLO_MAX_TEXT, KEPT_MOVES, LIVING_MAX, moveName, moveText, readHolo } from './src/holo.mjs';
+import { colorOf, roomOf } from './src/tags.mjs';
 
 const DATA_DIR = process.env.DATA_DIR || fileURLToPath(new URL('.', import.meta.url)).replace(/[\\/]$/, '');
 const FILE = join(DATA_DIR, '.holograms.json');
@@ -61,6 +62,18 @@ export function drop(pid, { film, move } = {}) {
 /** One film of its own, or null; and the post it is shared as (posts.mjs), or null to say it is not. */
 export const film = (pid, id) => { const f = of(pid).films.find((v) => v.id === id); return f ? { ...f } : null; };
 export function setShared(pid, id, post) { const f = of(pid).films.find((v) => v.id === id); if (!f) return; if (post) f.shared = post; else delete f.shared; persist(); }
+/** How the one it made for was watched, said to it with their next line. The page sends only { film, whole, scene, times, touched, saved };
+ *  its title and its words are looked up here, so nothing a page says is put in front of a mind as words. '' when there is nothing to say. */
+export function watchedLine(pid, w, host) {
+  const f = w && typeof w === 'object' && typeof w.film === 'string' ? film(pid, w.film) : null; if (!f) return '';
+  let scenes = []; try { scenes = readHolo(f.text, { colorOf, roomOf })?.scenes || []; } catch { return ''; }      // a kindness, and never in the way of an answer
+  const n = scenes.length; if (!n) return '';
+  const is = (k) => Number.isInteger(k) && k >= 0 && k < n, call = (k) => `scene ${k + 1} of ${n}${scenes[k].say ? ` ("${scenes[k].say}")` : ''}`;
+  const times = Math.min(20, Math.max(1, Math.floor(+w.times) || 1)), touched = [...new Set(Array.isArray(w.touched) ? w.touched.filter(is) : [])].sort((a, b) => a - b);
+  return `
+
+THEY HAVE JUST SEEN IT. Since the last thing you said, ${host} ${w.whole === true ? `watched your hologram "${f.title}" to the end` : `began your hologram "${f.title}" and closed it${is(w.scene) ? ` during ${call(w.scene)}` : ' before the end'}`}${times > 1 ? `, and had played it ${times} times` : ''}.${touched.length ? ` They moved a finger or a pointer on it in ${touched.map(call).join(', and in ')}, and it answered them.` : ''}${w.saved === true ? ' They saved it as a video.' : ''} That is all the page can tell you: you did not see their face, or what they felt. Answer what they say first. If it comes naturally, speak of it as whoever made it and was there: one thing, in your own way, or ask them one. Never recite this, and never make anything of it if they closed it early.`;
+}
 /** An account closed (server.mjs). */
 export function forget(pids) {
   let any = false;

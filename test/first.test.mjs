@@ -66,4 +66,10 @@ await ok('the page: an account sees it once, only with nothing to think with; th
   assert.ok(!/fetch\(/.test(read('src/first.mjs')));
   assert.match(read('package.json'), / && node test\/first\.test\.mjs(?: && |")/);
 });
+await ok('a phone: the line being typed has the row, a mark that is on stays, and the wake card keeps its button', () => {
+  const css = read('styles.css');
+  assert.match(css, /body:not\(\.chat-typing\) \.chat-menu:has\(\.chat-input:not\(:placeholder-shown\)\) > \.chat-btn:not\(\.active\) \{ display: none; \}/);
+  assert.match(css, /@media \(max-width: 420px\) \{ \.wake-card \.invite-actions \{ flex-wrap: wrap;/);
+  assert.match(read('src/main.js'), /if \(el\.value && el\.scrollHeight > 44\) el\.classList\.add\('two'\);/);
+});
 console.log(`\n${passed} checks passed.`);
