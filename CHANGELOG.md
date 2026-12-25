@@ -15,6 +15,11 @@ top, and move "(latest)" to it.*
   - **It cannot flash**: no number of it can rise twice in 0.36 seconds, whatever is played, and every scene is rehearsed with music as fast as that.
   - While music of theirs plays, the flow's own sounds go nearly quiet.
   - A scene that bursts and leaves a few sparks is over too (`gone`): it was ten seconds of nearly nothing.
+- **2026-12-25** — **What you build and what lives there meet** (`src/game/living/built.js`; GAME.md "What it grows").
+  Birds settle on roofs and rails. A fence keeps a fox from the rabbits if it is higher than a fox leaps. Animals cross a bridge,
+  sleep under a roof, run to one when they are frightened, and keep off a fire by its heat. What you sow is grazed and comes up
+  again, and a fence can be asked for round it. Its AI is told how high each can leap and how wide each is spread. Tests:
+  `test/living.test.mjs`.
 - **2026-12-25** — **The rest of the Sun's worlds** (`src/game/worlds/`, `src/game/space/`; GAME.md "The rest of the Sun's
   worlds"). Ground on Mercury, Venus, Pluto, eighteen moons, Eris and Makemake, with their real landmarks where they are. Seen from
   space, their craters and heights in the low light, their unseen halves filled in, clouds, volcanoes that glow. The Sun's grains, spots
