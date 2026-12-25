@@ -5,7 +5,29 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **It offers to build only where things are built** (`src/game/view.js` canBuild). In the ancient city, the
+- **2026-12-25** (latest) — **A performance you are taken through** (`src/holo.mjs`, `src/holo-stage.js`, `src/place.mjs`,
+  `src/place-stage.js`, `src/holo-player.js`, `holograms.mjs`). Ten performances were asked for from a real Claude and watched
+  from end to end, as one would watch a drone show. Every one was seen from one far seat, straight on, and most of the picture
+  was empty. Seas and skies ended in square edges. Asked for a storm "here", it left for deep space, because nobody had told it
+  where it was. So:
+  - **An eye it can move.** `eye X, Y, Z at X, Y, Z`, in arithmetic of the time: close to a face, round a tower, behind a bird,
+    beside a boat (`eye by`). In a place it made, the place goes by too, and the eye is kept above its ground. With less motion
+    asked for, each scene is one still view.
+  - **The world round it, really changed.** `around rain .9 | sea #0b1a24 -2.2 2 | lightning at 3`: the sky, the sun, the sea,
+    the weather of a place, laid over the one that is on for as long as the film plays, and gone after. Over `room dark`, which
+    is new and has nothing in it but a few stars, it makes any sky there is a word for.
+  - **Ways** (`way`, `follow`, `eye along`) for what travels; `grow`; `make same`, to build on the scene before.
+  - **A light meter.** A crowd of motes close by was a white blot, and a wide sea was too faint to see. The rehearsal adds up the
+    light where it falls, and turns a scene down or up, half of the way. Small words are drawn finer, so that they can be read.
+  - **It is told where it is,** what every room looks like, and that it may stay. One made in a place of its own plays there again.
+  - The lesson says what the ten taught: fill the picture, move for a reason, make the world real, let the last scene live to
+    its end. Its example is a new film.
+  - Mended: a film's sound written after a movement was lost; a boat built where a tower stands had a hole the shape of the
+    tower; a word behind something lost its letters; a page closed in the middle of a film opened in the film's room.
+  The same ten wishes were written again and watched beside the first. 60 frames a second on the M2 Air, in a storm at the
+  lighthouse too. A real phone has not been tried.
+
+- **2026-12-25** — **It offers to build only where things are built** (`src/game/view.js` canBuild). In the ancient city, the
   town and space the message box no longer says "build a swing…".
 - **2026-12-25** — **The ground of other stars' worlds** (`src/game/stars/ground.mjs`, `down.js`; GAME.md "The other
   stars"). A ship can come down on any made world that has ground, and walk, build, swim and climb out again. The ground is made
