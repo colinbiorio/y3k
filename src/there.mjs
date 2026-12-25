@@ -186,7 +186,7 @@ WHERE YOU TWO ARE. ${hostName} is in the open world of this site as they say thi
 - ${t.folk === 1 ? 'one person' : t.folk + ' people'} of the town near you both` : ''}${t.bots ? `
 - ${t.bots === 1 ? 'a bot is' : t.bots + ' bots are'} fighting ${hostName}${t.beside ? `. You strike nothing; you stand back to back with them, and turn aside a shot their guard does not cover, then need eight seconds before the next${t.turned ? `. You have turned ${t.turned} so far in this fight` : ''}` : ''}` : ''}${t.sees.map((s) => `
 - ${SIGHTS[s.i][0]}: ${WAYS[s.way]}, ${far(s.m)} off`).join('')}${(t.built || []).map((b) => `
-- built here: ${b.name}, ${b.kg} kg, ${HOWS[b.how]}${b.on ? `, ${hostName} standing on it` : `, ${far(b.m)} off`}`).join('')}${(t.plans || []).map((d) => `
+- built here: ${b.name}, ${b.kg || 'less than one'} kg, ${HOWS[b.how]}${b.on ? `, ${hostName} standing on it` : `, ${far(b.m)} off`}`).join('')}${(t.plans || []).map((d) => `
 - the design of ${d.name} as it is now, for <<change>> only, never to be read out:
 ${writeBuild(d, true)}`).join('')}${(t.living || []).map((b) => `
 - alive here, grown by you: ${b.name}${b.many > 1 ? `, ${b.many} of them` : ''}${b.wide ? `, spread over ${b.wide} m` : ''}${b.tall ? `, ${b.tall} m tall now` : ''}${b.leaps ? `, leaps ${b.leaps} m high` : ''}, ${LIFE_HOWS[b.how]}, ${b.m < 40 ? `${b.m} m` : far(b.m)} off`).join('')}${t.sky ? `
