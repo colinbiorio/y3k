@@ -5,10 +5,11 @@
 import * as THREE from 'three';
 import { DROPS, createDrops } from '../rings.js';
 import { clock, ERA } from '../solar/clock.js';
-import { CITY, AXIS, RIVER, HALL, columns, kings, fires, toCity, toWorld, underRoof, lineTo } from './plan.js';
+import { CITY, AXIS, RIVER, LAKE, HALL, columns, kings, fires, toCity, toWorld, underRoof, lineTo } from './plan.js';
 import { build, columnKit, kingBase } from './stone.js';
 import { createStatues } from './statues.js';
-import { houses, palmKit, palms, boatKit, staffs, hills, ground, NOISE_GLSL } from './around.js';
+import { town, storehouses, palmKit, figKit, boatKit, staffs, hills, ground, NOISE_GLSL } from './around.js';
+import { palms, figs, GARDENS } from './town.js';
 import { adopt, createShades, createFill, rest, SHARED, LAYER, STEPS } from './light.js';
 import { loadSheets, blankSheets, loadLight } from './maps.js';
 import { createGods } from './gods.js';
@@ -27,6 +28,18 @@ vec4 cityStars( vec2 p ) {
   float arm = r * sin( k ) - 0.085 * ( 1.0 - r / 0.44 ), in5 = ( 1.0 - smoothstep( - w * 0.5, w * 0.5, arm ) ) * ( 1.0 - smoothstep( 0.44 - w, 0.44, r ) ), dot5 = 1.0 - smoothstep( 0.06 - w * 0.5, 0.06 + w * 0.5, r );
   in5 = mix( in5, 0.17, smoothstep( 0.35, 1.1, w ) );
   vec3 c = mix( vec3( 0.022, 0.075, 0.26 ) * ( 0.8 + 0.4 * cN( p * 1.3 ) ), vec3( 0.62, 0.38, 0.06 ), in5 ); return vec4( mix( c, vec3( 0.35, 0.06, 0.03 ), dot5 * ( 1.0 - smoothstep( 0.2, 0.5, w ) ) ), 1.0 );
+}
+// mud brick, as houses and the great wall are built of it: a coat of mud and chopped straw, stained by rain and by hands, dark
+// with damp at the foot, and where the coat has come away the bricks in their courses. p: metres along and up the wall; bare:
+// how much of it has none; out w: how deep a place lies, for its shading
+uniform float uLamp;
+vec4 cityMud( vec2 p, vec3 at, vec3 tone, float bare, float px ) {
+  vec2 q = at.xz + at.y * vec2( 0.73, 1.19 ); float big = cF( q * 0.17 ), mid = cN( vec2( ( at.x + at.z ) * 2.3, at.y * 0.4 ) ), fine = cN( q * 11.0 ) - 0.5, seen = 1.0 - smoothstep( 0.03, 0.09, px );
+  vec3 c = tone * ( 0.74 + 0.46 * big + 0.12 * ( mid - 0.5 ) + 0.14 * fine * ( 1.0 - smoothstep( 0.02, 0.12, px ) ) );
+  float off = smoothstep( 0.0, 0.05, cF( q * 0.6 + 3.1 ) - bare ); vec2 b = p / vec2( 0.40, 0.145 ); float row = floor( b.y ); b.x += 0.5 * mod( row, 2.0 ); vec2 f = abs( fract( b ) - 0.5 ), id = vec2( floor( b.x ), row );
+  float seam = max( smoothstep( 0.455, 0.49, f.x ), smoothstep( 0.40, 0.46, f.y ) ) * seen; vec3 brick = vec3( 0.335, 0.232, 0.143 ) * ( 0.8 + 0.4 * mix( 0.5, cH( id ), seen ) ) * ( 0.82 + 0.3 * big ) * ( 1.0 - 0.42 * seam );
+  c = mix( c, brick, off ); c *= mix( vec3( 0.70, 0.66, 0.62 ), vec3( 1.0 ), smoothstep( -0.1, 1.1, at.y + 0.7 * ( mid - 0.5 ) ) );
+  return vec4( c, off * ( 0.35 + 0.65 * seam ) );
 }`;
 function paintMaterial(U) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -39,46 +52,71 @@ function paintMaterial(U) {
       #endif`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + PAINT_PARS)
       .replace('#include <color_fragment>', `
-      vec3 sheet3 = vec3( vPaint, vSheet + 0.001 ), paint3 = texture( uSheets, sheet3 ).rgb; float cut0 = texture( uRelief, sheet3 ).r;
-      vec4 star4 = cityStars( vCityAt.xz );
-      diffuseColor.rgb = vColor.r < -0.5 ? star4.rgb : paint3 * vColor.rgb * ( 0.93 + 0.14 * cN( vCityAt.xz * 0.23 + vCityAt.y * 0.31 ) ) * mix( 0.62, 1.0, smoothstep( 0.35, 0.78, cut0 ) );`)
+      vec3 sheet3 = vec3( vPaint, vSheet + 0.001 ), paint3 = texture( uSheets, sheet3 ).rgb; float cut0 = texture( uRelief, sheet3 ).r, px3 = max( length( dFdx( vCityAt ) ), length( dFdy( vCityAt ) ) ), deep3 = 0.0;
+      vec4 star4 = cityStars( vCityAt.xz ); vec2 grain2 = vCityAt.xz + vCityAt.y * vec2( 0.73, 1.19 );
+      // (close to, the stone's own grain, finer than the sheets can hold)
+      float grain3 = ( cN( grain2 * 31.0 ) - 0.5 ) * ( 1.0 - smoothstep( 0.006, 0.022, px3 ) ) + ( cN( grain2 * 97.0 ) - 0.5 ) * ( 1.0 - smoothstep( 0.002, 0.008, px3 ) );
+      if ( vSheet > 11.5 && vSheet < 12.5 ) {          // a window: a grille of clay, dark by day, and at night a lamp behind it
+        float bars = smoothstep( 0.012, 0.03, abs( fract( vPaint.x / 0.14 ) - 0.5 ) * 0.14 ); diffuseColor.rgb = vec3( 0.05, 0.037, 0.028 ) + vec3( 0.12, 0.085, 0.05 ) * ( 1.0 - bars ); totalEmissiveRadiance += vec3( 1.0, 0.43, 0.13 ) * uLamp * bars;
+      } else if ( vSheet > 13.5 ) {   // sandstone under a white wash: its courses just seen, rain down it, the wash gone here and there
+        vec2 wb = vPaint / vec2( 1.9, 0.95 ); wb.x += 0.5 * mod( floor( wb.y ), 2.0 ); vec2 wf = ( 0.5 - abs( fract( wb ) - 0.5 ) ) * vec2( 1.9, 0.95 ); float joint = ( 1.0 - smoothstep( 0.006, 0.014 + px3, min( wf.x, wf.y ) ) ) * ( 1.0 - smoothstep( 0.02, 0.09, px3 ) ), run = cN( vec2( ( vCityAt.x + vCityAt.z ) * 1.7, vCityAt.y * 0.11 ) ), old = cF( grain2 * 0.42 + 6.0 ), gone = smoothstep( 0.0, 0.035, old + 0.10 * ( cF( grain2 * 3.1 ) - 0.47 ) - 0.665 );
+        diffuseColor.rgb = mix( vColor.rgb * ( 0.86 + 0.20 * run ) * ( 0.94 + 0.12 * old ), vec3( 0.60, 0.43, 0.26 ) * ( 0.9 + 0.2 * run ), gone ) * ( 1.0 - 0.3 * joint ) * ( 1.0 + 0.14 * grain3 ) * mix( vec3( 0.80, 0.74, 0.66 ), vec3( 1.0 ), smoothstep( 0.0, 1.6, vCityAt.y + run ) ); deep3 = 0.5 * joint + 0.3 * gone;
+      } else if ( vSheet > 12.5 ) {   // leaves: light and dark among them, down to where one leaf is a dot
+        float l1 = cN( grain2 * 5.3 ), l2 = mix( 0.5, cN( grain2 * 17.0 + 3.0 ), 1.0 - smoothstep( 0.025, 0.08, px3 ) ); diffuseColor.rgb = vColor.rgb * ( 0.36 + 0.72 * l1 + 0.86 * l2 * l2 );
+      } else if ( vSheet > 9.5 ) { vec4 mud4 = cityMud( vPaint, vCityAt, vColor.rgb, vSheet > 10.5 ? 0.46 : 0.60, px3 ); diffuseColor.rgb = mud4.rgb * ( 1.0 + 0.2 * grain3 ); deep3 = mud4.a; }
+      else diffuseColor.rgb = vColor.r < -0.5 ? star4.rgb : paint3 * vColor.rgb * ( 0.93 + 0.14 * cN( vCityAt.xz * 0.23 + vCityAt.y * 0.31 ) ) * mix( 0.62, 1.0, smoothstep( 0.35, 0.78, cut0 ) ) * ( 1.0 + 0.17 * grain3 );`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-      if ( vColor.r > -0.5 ) {
+      if ( vColor.r > -0.5 && vSheet < 9.5 ) {
         vec2 px = dFdx( vPaint ), py = dFdy( vPaint ); float hx = texture( uRelief, vec3( vPaint + px, sheet3.z ) ).r - cut0, hy = texture( uRelief, vec3( vPaint + py, sheet3.z ) ).r - cut0;
         vec3 sx = dFdx( - vViewPosition ), sy = dFdy( - vViewPosition ), r1 = cross( sy, normal ), r2 = cross( normal, sx ); float det = dot( sx, r1 ) * faceDirection;
         vec3 grad = sign( det ) * ( hx * r1 + hy * r2 ) * 0.05; normal = normalize( abs( det ) * normal - grad );
+      } else if ( ( vSheet > 13.5 || vSheet > 9.5 && vSheet < 11.5 ) && px3 < 0.05 ) {
+        vec3 sx = dFdx( - vViewPosition ), sy = dFdy( - vViewPosition ), r1 = cross( sy, normal ), r2 = cross( normal, sx ); float det = dot( sx, r1 ) * faceDirection; float hx = - dFdx( deep3 ), hy = - dFdy( deep3 );
+        normal = normalize( abs( det ) * normal - sign( det ) * ( hx * r1 + hy * r2 ) * 0.02 * ( 1.0 - smoothstep( 0.01, 0.05, px3 ) ) );
       }`);
-    if (!s.vertexShader.includes('uv')) s.vertexShader = s.vertexShader;
   };
   m.defines = { USE_UV: '' };
   m.customProgramCacheKey = () => 'city-paint';
-  adopt(m, 'nonPerturbedNormal');
+  adopt(m, 'nonPerturbedNormal', true);
   return m;
 }
 function groundMaterial() {
   const m = new THREE.MeshLambertMaterial({ color: 0xffffff });
   m.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCityAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCityAt = position;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCityAt;\n' + NOISE_GLSL).replace('#include <color_fragment>', `
-      vec2 g = vCityAt.xz; float n0 = cF( g * 0.05 ), n1 = cF( g * 0.9 ), n2 = cN( g * 9.0 );
-      vec3 dust = mix( vec3( 0.47, 0.355, 0.225 ), vec3( 0.60, 0.48, 0.32 ), n0 + 0.35 * n1 ) * ( 0.88 + 0.16 * n2 );
-      // fields: strips of green wheat and turned earth, their ditches between
-      vec2 f = vec2( g.x * 0.94 - g.y * 0.34, g.x * 0.34 + g.y * 0.94 ) / vec2( 74.0, 31.0 ), id = floor( f + vec2( 0.0, 0.37 * floor( f.x ) ) ), in2 = abs( fract( f + vec2( 0.0, 0.37 * floor( f.x ) ) ) - 0.5 );
-      float kind = cH( id + 3.7 ); vec3 crop = kind < 0.62 ? mix( vec3( 0.075, 0.155, 0.03 ), vec3( 0.13, 0.22, 0.05 ), cH( id ) ) : kind < 0.82 ? vec3( 0.16, 0.10, 0.06 ) : vec3( 0.20, 0.23, 0.08 );
-      crop *= 0.8 + 0.5 * n1; crop = mix( crop, vec3( 0.24, 0.18, 0.11 ), smoothstep( 0.470, 0.488, max( in2.x, in2.y ) ) );
-      float town = max( smoothstep( 330.0, 260.0, abs( g.y ) ) * smoothstep( 520.0, 420.0, g.x ) * step( -400.0, g.x ), 0.0 ) , w = clamp( town + ( n0 - 0.45 ) * 0.4 * step( 0.02, town ), 0.0, 1.0 );
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCityAt;\n' + NOISE_GLSL + `#define CITY_GARDENS ${GARDENS.length}\nconst vec4 cityGardens[ CITY_GARDENS ] = vec4[ CITY_GARDENS ]( ${GARDENS.map((g) => `vec4( ${g.map((v) => v.toFixed(2)).join(', ')} )`).join(', ')} );\n`).replace('#include <color_fragment>', `
+      vec2 g = vCityAt.xz; float px = max( length( dFdx( g ) ), length( dFdy( g ) ) ), n0 = cF( g * 0.05 ), n1 = cF( g * 0.9 ), n2 = mix( 0.5, cN( g * 9.0 ), 1.0 - smoothstep( 0.05, 0.16, px ) ), n3 = mix( 0.5, cN( g * 61.0 ), 1.0 - smoothstep( 0.005, 0.02, px ) );
+      vec3 dust = mix( vec3( 0.43, 0.315, 0.195 ), vec3( 0.575, 0.445, 0.29 ), n0 + 0.35 * n1 ) * ( 0.88 + 0.16 * n2 ) * ( 0.9 + 0.2 * n3 );
+      // the land behind the flood: basins held in by dikes, each ploughed its own way in long narrow strips, one crop beside another
+      vec2 wv = g + 34.0 * ( vec2( cN( g * 0.0052 ), cN( g * 0.0052 + 19.0 ) ) - 0.5 ) + 9.0 * ( vec2( cN( g * 0.021 + 5.0 ), cN( g * 0.021 + 41.0 ) ) - 0.5 );
+      vec2 bs = vec2( 330.0, 210.0 ), bi = floor( wv / bs ); vec2 bq = wv / bs + vec2( 0.0, 0.43 * mod( bi.x, 2.0 ) ); bi = floor( bq ); vec2 bf = ( fract( bq ) - 0.5 ) * bs; float turn = ( cH( bi + 1.3 ) - 0.5 ) * 0.9 + ( cH( bi + 8.1 ) > 0.62 ? 1.5708 : 0.0 ), ct = cos( turn ), st = sin( turn );
+      vec2 e = vec2( ct * bf.x - st * bf.y, st * bf.x + ct * bf.y ), wide = vec2( 118.0 + 60.0 * cH( bi + 2.9 ), 13.0 + 13.0 * cH( bi + 4.4 ) ); vec2 fi = floor( e / wide + vec2( 0.37 * floor( e.y / wide.y ), 0.0 ) ), ff = fract( e / wide + vec2( 0.37 * floor( e.y / wide.y ), 0.0 ) ), ed = min( ff, 1.0 - ff ) * wide;
+      float kind = cH( fi + bi * 7.13 + 3.7 ), shade = cH( fi * 1.7 + bi ); vec3 crop = kind < 0.46 ? mix( vec3( 0.082, 0.118, 0.034 ), vec3( 0.128, 0.160, 0.050 ), shade ) : kind < 0.66 ? mix( vec3( 0.052, 0.088, 0.027 ), vec3( 0.075, 0.115, 0.036 ), shade ) : kind < 0.80 ? vec3( 0.165, 0.172, 0.062 ) : kind < 0.93 ? vec3( 0.150, 0.102, 0.062 ) : vec3( 0.235, 0.190, 0.105 );
+      float rows = mix( 0.5, cN( vec2( e.x * 0.35, e.y * 4.2 ) ), 1.0 - smoothstep( 0.08, 0.3, px ) ); crop *= ( 0.72 + 0.34 * n0 + 0.34 * n1 ) * ( 0.8 + 0.4 * rows ) * ( 0.86 + 0.28 * n3 );
+      float wideDot = smoothstep( 4.0, 22.0, px ); crop = mix( crop, vec3( 0.19, 0.145, 0.085 ), mix( ( 1.0 - smoothstep( 0.25, 0.75 + min( px, 4.0 ), min( ed.x, ed.y ) ) ) * 0.75, 0.07, wideDot ) );
+      vec2 dk = 0.5 * bs - abs( bf ); float dike = min( dk.x, dk.y ); crop = mix( crop, vec3( 0.060, 0.074, 0.050 ), mix( ( 1.0 - smoothstep( 1.0, 1.6 + min( px, 5.0 ), abs( dike - 5.0 ) ) ) * 0.85, 0.03, wideDot ) ); crop = mix( crop, dust * vec3( 0.72, 0.69, 0.64 ), mix( 1.0 - smoothstep( 1.9, 2.7 + min( px, 6.0 ), dike ), 0.05, wideDot ) );
+      // the town and the temple's ground: trodden earth; gardens by the lake and here and there inside the wall
+      vec2 tc = vec2( ( g.x - 118.0 ) / 300.0, ( g.y - 78.0 ) / 400.0 ); float town = g.x > -400.0 ? 1.0 - smoothstep( 0.93, 1.03, length( max( abs( tc ) - 0.42, 0.0 ) ) / 0.58 + ( n0 - 0.47 ) * 0.42 ) : 0.0;
+      float garden = 0.0; for ( int i = 0; i < CITY_GARDENS; i ++ ) { vec2 gm = max( cityGardens[ i ].xz - g, g - cityGardens[ i ].yw ); garden = max( garden, 1.0 - smoothstep( -0.3, 0.3 + px, max( gm.x, gm.y ) + 2.2 * ( n1 - 0.47 ) ) ); }
+      vec2 pg = g / vec2( 7.1, 4.6 ), pi2 = floor( pg ), pl = ( 0.5 - abs( fract( pg ) - 0.5 ) ) * vec2( 7.1, 4.6 ); float sort = cH( pi2 + 2.2 ), furrow = mix( 0.5, cN( vec2( g.x * 0.8, g.y * 7.5 ) ), 1.0 - smoothstep( 0.04, 0.16, px ) );
+      vec3 bed3 = ( sort < 0.55 ? mix( vec3( 0.105, 0.150, 0.045 ), vec3( 0.160, 0.200, 0.068 ), cH( pi2 * 1.9 ) ) : sort < 0.8 ? vec3( 0.075, 0.115, 0.040 ) : vec3( 0.185, 0.128, 0.078 ) ) * ( 0.62 + 0.4 * n1 + 0.5 * furrow ) * ( 0.8 + 0.4 * n3 );
+      dust = mix( dust, mix( vec3( 0.255, 0.180, 0.110 ) * ( 0.85 + 0.3 * n2 ), bed3, mix( smoothstep( 0.22, 0.46 + min( px, 0.6 ), min( pl.x, pl.y ) + 0.3 * ( n1 - 0.47 ) ), 0.82, smoothstep( 0.8, 3.0, px ) ) ), garden );
       vec3 mud = vec3( 0.13, 0.09, 0.055 ) * ( 0.8 + 0.4 * n1 );
-      vec3 c3 = mix( crop, dust, smoothstep( 0.35, 0.65, w ) ); c3 = mix( c3, mud, smoothstep( -0.3, -2.4, vCityAt.y ) );
-      c3 = mix( c3, vec3( 0.52, 0.41, 0.28 ), smoothstep( -3000.0, -3700.0, g.x ) );
+      vec3 c3 = mix( crop, dust, town ); c3 = mix( c3, mix( mud, dust * 0.7, 0.35 ), smoothstep( -176.0, -184.0, g.x ) * step( -400.0, g.x ) * 0.8 ); c3 = mix( c3, mud, smoothstep( -0.3, -2.4, vCityAt.y ) );
+      // the western bank: reeds and mud at the water, and the desert where the flood stops, short of the hills
+      c3 = mix( c3, mix( mud, vec3( 0.10, 0.125, 0.045 ), n1 ), smoothstep( -668.0, -646.0, g.x ) * step( g.x, -560.0 ) ); float sand = length( vec2( g.x, g.y ) ) + 420.0 * ( n0 - 0.5 ) - 260.0 * ( cN( g * 0.0016 ) - 0.5 );
+      c3 = mix( c3, vec3( 0.50, 0.365, 0.225 ) * ( 0.86 + 0.28 * n0 ), smoothstep( 4080.0, 4210.0, sand ) * step( g.x, -600.0 ) );
+      c3 = mix( c3, vec3( 0.50, 0.375, 0.240 ) * ( 0.86 + 0.28 * n0 ), smoothstep( 3300.0, 3480.0, g.x + 900.0 * ( cN( g * 0.0009 + 4.0 ) - 0.5 ) + 160.0 * ( n0 - 0.5 ) ) );
       diffuseColor.rgb = c3;`);
   };
-  m.customProgramCacheKey = () => 'city-ground'; adopt(m); return m;
+  m.customProgramCacheKey = () => 'city-ground'; adopt(m, 'geometryNormal', true); return m;
 }
+// the hills: what each part of them is made of is in the mesh (around.js); here only what is smaller than its cells, let go of
+// where a dot of the picture is broader than it (their bright cliffs glittered, before)
 function hillMaterial() {
-  const m = new THREE.MeshLambertMaterial({ color: 0xffffff }); m.onBeforeCompile = (s) => {
+  const m = new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true }); m.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vHill;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHill = position;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vHill;\n' + NOISE_GLSL).replace('#include <color_fragment>', 'float hb = cN( vec2( vHill.y * 0.055 + 0.6 * cN( vHill.xz * 0.004 ), 3.0 ) ), hg = cF( vHill.xz * 0.012 + vHill.y * 0.02 ); diffuseColor.rgb = mix( vec3( 0.42, 0.30, 0.19 ), vec3( 0.62, 0.48, 0.33 ), 0.55 * hb + 0.6 * hg );')
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nfloat gu = cF( vHill.xz * 0.011 + 3.0 ) * 190.0; vec3 hx3 = dFdx( - vViewPosition ), hy3 = dFdy( - vViewPosition ), hr1 = cross( hy3, normal ), hr2 = cross( normal, hx3 ); float hd = dot( hx3, hr1 ); normal = normalize( abs( hd ) * normal - sign( hd ) * ( dFdx( gu ) * hr1 + dFdy( gu ) * hr2 ) * 0.7 );');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vHill;\n' + NOISE_GLSL).replace('#include <color_fragment>', '#include <color_fragment>\nfloat hp = max( length( dFdx( vHill ) ), length( dFdy( vHill ) ) ), hb = cN( vec2( vHill.y * 0.16 + 1.5 * cN( vHill.xz * 0.006 ), 3.0 ) ), hg = cN( vHill.xz * 0.045 + vHill.y * 0.03 ), hs = cN( vec2( dot( vHill.xz, vec2( 0.09, 0.07 ) ), vHill.y * 0.012 ) ); diffuseColor.rgb *= 1.0 + 0.22 * ( hb - 0.5 ) * ( 1.0 - smoothstep( 2.0, 7.0, hp ) ) + 0.26 * ( hg - 0.5 ) * ( 1.0 - smoothstep( 8.0, 24.0, hp ) ) + 0.22 * ( hs - 0.5 ) * ( 1.0 - smoothstep( 4.0, 12.0, hp ) );');
   }; m.customProgramCacheKey = () => 'city-hill'; adopt(m); return m;
 }
 function riverMaterial(time) {
@@ -128,16 +166,19 @@ export async function createCity({ renderer, lite = false, light = 'pale', own =
   scene.fog = air ? air.fog : new THREE.FogExp2(0xe8d8bc, 5e-5); if (air) scene.add(air.dome); else scene.background = new THREE.Color(0x9dbcd6);
   const sun = { uSun: { value: new THREE.Vector3(0.4, 0.5, 0.3) }, uSeaE: { value: new THREE.Vector3() }, uSeaLight: { value: new THREE.Vector4() } };
   // ---- the stone
-  let sheets = blankSheets(10), painted = false; const U = { uSheets: { value: sheets[0] }, uRelief: { value: sheets[1] } }, paint = paintMaterial(U); mats.push(paint);
+  let sheets = blankSheets(10), painted = false; const U = { uSheets: { value: sheets[0] }, uRelief: { value: sheets[1] }, uLamp: { value: 0 } }, paint = paintMaterial(U); mats.push(paint);
   const mesh = (g, m, still = true) => { geos.push(g); const o = new THREE.Mesh(g, m); if (still) o.layers.enable(LAYER.still); o.userData.city = true; root.add(o); return o; }, many = (g, list, m, place) => { geos.push(g); const o = new THREE.InstancedMesh(g, m, list.length), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3(), S = new THREE.Vector3(); list.forEach((it, i) => { const [x, y, z, yaw, k = 1, ky = k] = place(it, i); o.setMatrixAt(i, M.compose(P.set(x, y, z), Q.setFromAxisAngle(UP, yaw), S.set(k, ky, k))); }); o.instanceMatrix.needsUpdate = true; o.computeBoundingSphere(); o.layers.enable(LAYER.still); o.userData.city = true; root.add(o); return o; };
   const stone = build(), parts = { front: mesh(stone.front.geometry(), paint), inside: mesh(stone.inside.geometry(), paint), back: mesh(stone.back.geometry(), paint) };
   const turn = (c) => ((Math.abs(c.i * 7 + c.row * 5) % 8) / 8) * Math.PI * 2 + (c.great ? 0.4 : 0.2);
   parts.great = many(columnKit('great').geometry(), columns.filter((c) => c.great), paint, (c) => [c.a, 0, c.c, 0]); parts.north = many(columnKit('north').geometry(), columns.filter((c) => !c.great && c.c < 0), paint, (c) => [c.a, 0, c.c, 0]); parts.south = many(columnKit('south').geometry(), columns.filter((c) => !c.great && c.c > 0), paint, (c) => [c.a, 0, c.c, 0]); void turn;
   const statues = createStatues({ root, lite }); parts.bases = many(kingBase().geometry(), kings, paint, (k) => [k.a, 0, k.c, k.turn ? Math.PI / 2 : Math.PI, k.tall / 11]);
   const st = staffs(); parts.staffs = mesh(st.K.geometry(), paint); const cloth = clothMaterial(time); mats.push(cloth); parts.cloth = mesh(banners(st.at), cloth, false);
-  parts.houses = mesh(houses().geometry(), paint); parts.palms = many(palmKit().geometry(), palms(), paint, (p) => [p.a, p.a < -600 ? 0.4 : 0, p.c, p.yaw, p.k]); parts.boats = many(boatKit().geometry(), [0, 1, 2], paint, (i) => [[-197, -203, -199][i], RIVER.level - 0.25, [-21, 24, 52][i], [1.62, 1.5, 1.7][i], [1, 1.25, 0.85][i]]);
+  town(lite).forEach((K, i) => { parts['town' + i] = mesh(K.geometry(), paint); }); parts.stores = mesh(storehouses().geometry(), paint);
+  for (const lod of [0, 1, 2]) { const at = (p) => [p.a, p.a < -600 ? 0.4 : 0, p.c, p.yaw, p.k], P = palms.filter((p) => p.lod === lod), F = figs.filter((p) => p.lod === lod); parts['palms' + lod] = many(palmKit(lite ? Math.max(1, lod) : lod).geometry(), P, paint, at); if (F.length) parts['figs' + lod] = many(figKit(lite || lod > 1).geometry(), F, paint, at); }
+  parts.boats = many(boatKit().geometry(), [0, 1, 2], paint, (i) => [[-197, -203, -199][i], RIVER.level - 0.25, [-21, 24, 52][i], [1.62, 1.5, 1.7][i], [1, 1.25, 0.85][i]]);
   const gm = groundMaterial(), hm = hillMaterial(), rm = riverMaterial(time); mats.push(gm, hm, rm); parts.ground = mesh(ground(), gm); parts.hills = mesh(hills(), hm, false); parts.hills.rotation.y = AXIS;
   { const g = new THREE.PlaneGeometry(470, 9000, 1, 1); g.rotateX(-Math.PI / 2); g.translate(RIVER.shore + 4 - 235, RIVER.level, 0); parts.river = mesh(g, rm, false); parts.river.userData.water = true; }
+  { const L = LAKE, g = new THREE.PlaneGeometry(L.a1 - L.a0, L.c1 - L.c0, 1, 1); g.rotateX(-Math.PI / 2); g.translate((L.a0 + L.a1) / 2, L.level, (L.c0 + L.c1) / 2); parts.lake = mesh(g, rm, false); parts.lake.userData.water = true; }
   const glow = { value: 0 }; parts.flames = flames(time, glow); geos.push(parts.flames.geometry); mats.push(parts.flames.material); root.add(parts.flames);
   for (const o of root.children) { o.updateMatrixWorld(true); o.matrixAutoUpdate = false; }
   loadSheets(renderer, lite).then((maps) => { if (gone) { for (const t of maps) t.dispose(); return; } for (const t of sheets) t.dispose(); sheets = maps; painted = true; U.uSheets.value = maps[0]; U.uRelief.value = maps[1]; gods?.M.sheets(maps); }, (e) => console.error('[city] the painted walls could not be fetched', e));
@@ -165,7 +206,7 @@ export async function createCity({ renderer, lite = false, light = 'pale', own =
       if (!air) sun.uSun.value.set(...toWorldDir(name)); const dir = sun.uSun.value;
       key.target.position.copy(camera.position); key.position.copy(dir).multiplyScalar(400).add(camera.position); key.target.updateMatrixWorld(); key.updateMatrixWorld();
       const S3 = L ? L.fill.map((v) => v * x) : [0.6, 0.7, 0.9], K3 = L ? L.key.direct.map((v) => v * x) : [2.4, 2.1, 1.7], alt = L ? (Math.asin(Math.max(-1, Math.min(1, dir.y))) * 180) / Math.PI : 30, night = air ? air.state.night : name === 'night' ? 1 : 0; dark = night; seer = camera;
-      const flick = 0.92 + 0.08 * Math.sin(t * 7.3) * Math.sin(t * 3.1 + 1), burn = night > 0.05 ? night * FIRE * x * flick : 0, F3 = [burn, burn * 0.55, burn * 0.21]; glow.value = night > 0.05 ? night * 14000 * x : 0; parts.flames.visible = glow.value > 0;
+      const flick = 0.92 + 0.08 * Math.sin(t * 7.3) * Math.sin(t * 3.1 + 1), burn = night > 0.05 ? night * FIRE * x * flick : 0, F3 = [burn, burn * 0.55, burn * 0.21]; glow.value = night > 0.05 ? night * 14000 * x : 0; U.uLamp.value = night * 900 * x; parts.flames.visible = glow.value > 0;
       // which way the Sun stood when its light off the stone was reckoned: the nearer of the two
       const part = alt > 12 ? 'pale' : 'dusk', sig = [...S3, ...K3, ...F3].map((v) => v.toPrecision(3)).join() + part;
       if (sig !== mixed && t - mixAt > (burn ? 0.09 : 0.25)) { light3.mix({ sky: S3, [part]: K3, fire: F3 }); mixed = sig; mixAt = t; }

@@ -29,7 +29,13 @@ export const QUAY = { a0: -186, a1: -170, c: 8, top: 0.9 };
 export const AVENUE = { a0: -166, a1: -10, c: 9, step: 4.3, long: 4.4, wide: 1.5, plinth: 1.35 };
 export const SETI = { a0: -72, a1: -51, c0: -40.5, c1: -24, tall: 7.1 };
 export const RAMESSES = { a0: -38, a1: -10.5, c0: 24, c1: 84.5, tall: 14 };
-export const TOWN = { a0: -128, a1: 150, c0: -150, c1: 170, tall: 11, thick: 7 };        // the temple's own great wall of brick
+export const TOWN = { a0: -128, a1: 286, c0: -150, c1: 303, tall: 11, thick: 7 };        // the temple's own great wall of brick
+// what stood behind and beside, as near as we could place it (known: that each was there, their order, the lake's size; likely:
+// just where): the four gates of the way that goes south to Mut's temple, one behind another; the lake; Khonsu's temple, new then
+export const SOUTH = [{ a: 96, c: 92, wide: 63, thick: 10, tall: 24 }, { a: 99, c: 152, wide: 48, thick: 9, tall: 25 }, { a: 104, c: 226, wide: 64, thick: 10, tall: 27 }, { a: 110, c: 306, wide: 60, thick: 10, tall: 26 }];
+export const LAKE = { a0: 146, a1: 270, c0: 74, c1: 154, level: -1.5, bed: -4.2, steps: 6 };
+export const KHONSU = { a0: -77, a1: -47, c0: 214, c1: 286, tall: 9.5, gate: { half: 17.2, thick: 7, tall: 18 } };
+export const GIRDLE = { a0: 112, a1: 262, c: 45, thick: 2.4, tall: 9 };                     // Thutmose III's wall of stone round the back of the temple
 
 export const columns = (() => {
   const out = [];
@@ -72,10 +78,19 @@ for (let i = 1; i < 3; i++) B.push(box(QUAY.a1, QUAY.a1 + i * 0.9, -3, 3, 0, QUA
 for (const s of [-1, 1]) B.push(box(QUAY.a1 - 3.2, QUAY.a1 - 1.8, s * 6 - 0.7, s * 6 + 0.7, QUAY.top, QUAY.top + 4.2, 'needle'));
 for (let i = 0; i < 16; i++) B.push(box(RIVER.shore - 0.45 * (i + 1), RIVER.shore - 0.45 * i, QUAY.c, QUAY.c + 5, RIVER.bed, -0.33 * (i + 1), 'stair'));
 // the temple's own wall
-{ const T = TOWN, h = T.tall, t = T.thick; B.push(box(T.a0, T.a1, T.c0 - t, T.c0, 0, h, 'brick'), box(T.a0, T.a1, T.c1, T.c1 + t, 0, h, 'brick'), box(T.a1, T.a1 + t, T.c0 - t, T.c1 + t, 0, h, 'brick'), box(T.a0 - t, T.a0, T.c0 - t, -16, 0, h, 'brick'), box(T.a0 - t, T.a0, 16, T.c1 + t, 0, h, 'brick'), box(T.a0 - t - 2, T.a0 + 1.5, -27, -15, 0, h + 3.2, 'brick'), box(T.a0 - t - 2, T.a0 + 1.5, 15, 27, 0, h + 3.2, 'brick')); }
+{ const T = TOWN, h = T.tall, t = T.thick; const S = SOUTH[3], out = 1.7; B.push(box(T.a0, T.a1, T.c0 - t, T.c0, 0, h, 'brick'), box(T.a0, S.a - S.wide / 2 + 1, T.c1, T.c1 + t, 0, h, 'brick'), box(S.a + S.wide / 2 - 1, T.a1, T.c1, T.c1 + t, 0, h, 'brick'), box(T.a1, T.a1 + t, T.c0 - t, T.c1 + t, 0, h, 'brick'), box(T.a0 - t, T.a0, T.c0 - t, -16, 0, h, 'brick'), box(T.a0 - t, T.a0, 16, T.c1 + t, 0, h, 'brick'), box(T.a0 - t - 2, T.a0 + 1.5, -27, -15, 0, h + 3.2, 'brick'), box(T.a0 - t - 2, T.a0 + 1.5, 15, 27, 0, h + 3.2, 'brick'));
+  // (its outer face went in and out: broad piers of brick, a stone's throw apart)
+  for (let c = T.c0 + 6; c < T.c1 - 6; c += 23) { if (Math.abs(c + 4) > 34) B.push(box(T.a0 - t - out, T.a0 - t + 1, c, c + 8, 0, h, 'pier')); B.push(box(T.a1 + t - 1, T.a1 + t + out, c, c + 8, 0, h, 'pier')); }
+  for (let a = T.a0 + 8; a < T.a1 - 8; a += 23) { B.push(box(a, a + 8, T.c0 - t - out, T.c0 - t + 1, 0, h, 'pier')); if (Math.abs(a + 4 - S.a) > S.wide / 2 + 6) B.push(box(a, a + 8, T.c1 + t - 1, T.c1 + t + out, 0, h, 'pier')); } }
 // what is past the hall: seen from the air and over the walls, never walked into
 export const BEYOND = [box(92, 108, -36, 36, 0, 24, 'east'), box(118, 128, -30, 30, 0, 20, 'east'), box(128, 176, -26, 26, 0, 11, 'inner'), box(200, 240, -22, 22, 0, 9, 'inner')];
 export const NEEDLES = [{ a: 85.5, c: -8, tall: 19.5, w: 1.9 }, { a: 85.5, c: 8, tall: 19.5, w: 1.9 }, { a: 113, c: -8.5, tall: 29.6, w: 2.4 }, { a: 113, c: 8.5, tall: 29.6, w: 2.4 }];
+// the way south: at each gate two towers and the lintel between them
+for (const g of SOUTH) { const z0 = g.c - g.thick / 2, z1 = g.c + g.thick / 2; for (const s of [-1, 1]) B.push(box(Math.min(g.a + s * 3, g.a + s * g.wide / 2), Math.max(g.a + s * 3, g.a + s * g.wide / 2), z0, z1, 0, g.tall, 'south')); B.push(box(g.a - 3, g.a + 3, z0 + 1, z1 - 1, g.tall * 0.52, g.tall * 0.72, 'lintel')); }
+{ const G = GIRDLE, k = KHONSU, m = (k.a0 + k.a1) / 2; B.push(box(G.a0, G.a1, -G.c - G.thick, -G.c, 0, G.tall, 'girdle'), box(G.a0, G.a1, G.c, G.c + G.thick, 0, G.tall, 'girdle'), box(G.a1 - G.thick, G.a1, -G.c, G.c, 0, G.tall, 'girdle'));
+  B.push(box(k.a0, k.a1, k.c0, k.c1, 0, k.tall, 'khonsu')); for (const s of [-1, 1]) B.push(box(Math.min(m + s * 2.2, m + s * k.gate.half), Math.max(m + s * 2.2, m + s * k.gate.half), k.c1, k.c1 + k.gate.thick, 0, k.gate.tall, 'khonsu')); }
+// the lake: walls of stone down to the water, and steps all along its near side
+for (let i = 0; i < LAKE.steps; i++) B.push(box(LAKE.a0, LAKE.a1, LAKE.c0 + i * 0.6, LAKE.c0 + (i + 1) * 0.6, LAKE.bed, -0.32 * (i + 1), 'lake'));
 for (const b of BEYOND) B.push(b); for (const n of NEEDLES) B.push(box(n.a - n.w / 2, n.a + n.w / 2, n.c - n.w / 2, n.c + n.w / 2, 0, n.tall, 'needle'));
 export const boxes = B;
 
@@ -84,17 +99,21 @@ const CELL = 8, grid = new Map(), cellOf = (a, c) => Math.floor(a / CELL) * 4096
 const into = (list, x0, x1, z0, z1, it) => { for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i++) for (let j = Math.floor(z0 / CELL); j <= Math.floor(z1 / CELL); j++) { const k = i * 4096 + j; let g = grid.get(k); if (!g) grid.set(k, (g = { boxes: [], round: [] })); g[list].push(it); } };
 for (const b of B) into('boxes', b.x0 - 1, b.x1 + 1, b.z0 - 1, b.z1 + 1, b);
 for (const q of columns) { const r = (q.great ? GREAT.foot : SMALL.foot) + 1; into('round', q.a - r, q.a + r, q.c - r, q.c + r, q); }
+/** More to stand in the way (town.js: the houses). They stop a body, a shot and the eye; the hall's light is reckoned without them. */
+export const stand = (list) => { for (const b of list) into('boxes', b.x0 - 1, b.x1 + 1, b.z0 - 1, b.z1 + 1, b); };
 const NONE = { boxes: [], round: [] };
 export const near = (a, c) => grid.get(cellOf(a, c)) || NONE;
 
-// the land itself: level ground, the bank, the river's bed
-export function landAt(a) { return a > RIVER.shore ? 0 : a > RIVER.shore - 9 ? Math.max(RIVER.bed, ((a - RIVER.shore) / 9) * -RIVER.bed) : RIVER.bed; }
+// the land itself: level ground, the bank, the river's bed, the lake's; and how high the water stands where there is any
+export const inLake = (a, c) => a > LAKE.a0 && a < LAKE.a1 && c > LAKE.c0 && c < LAKE.c1;
+export const waterAt = (a, c = 0) => (inLake(a, c) ? LAKE.level : RIVER.level);
+export function landAt(a, c = 0) { return inLake(a, c) ? LAKE.bed : a > RIVER.shore ? 0 : a > RIVER.shore - 9 ? Math.max(RIVER.bed, ((a - RIVER.shore) / 9) * -RIVER.bed) : RIVER.bed; }
 // how far a tower's face has leaned back at a height
 export const lean = (y) => PYLON.batter * Math.max(0, Math.min(PYLON.tall, y));
 
 // ---- a body in it (world.js `solve`): out of what it stands in, and what it stands on
 export function solveCity(s) {
-  let [a, c] = toCity(s.p[0], s.p[2]); const y = s.p[1], was = s.was ? s.was[1] : y, G = near(a, c); let floor = landAt(a), ceiling = Infinity;
+  let [a, c] = toCity(s.p[0], s.p[2]); const y = s.p[1], was = s.was ? s.was[1] : y, G = near(a, c); let floor = landAt(a, c), ceiling = Infinity;
   for (let k = 0; k < 2; k++) {
     const r = solveBoxes(G.boxes, a, c, y, was, BODY.rad, BODY.tall, STEP_UP); a = r.lx; c = r.lz; floor = Math.max(floor, r.floor); ceiling = Math.min(ceiling, r.ceiling);
     for (const q of G.round) {
@@ -124,10 +143,10 @@ export function lineTo(o, d, far, { soft = 0 } = {}) {
       const h = (-H - Math.sqrt(k)) / A; if (h >= 0 && h < best) { const y = o[1] + u[1] * h; if (y >= 0 && y <= D.abacus) best = h; }
     }
   }
-  if (u[1] < 0) { const h = (landAt(o[0]) + soft - o[1]) / u[1]; if (h >= 0 && h < best) best = h; }
+  if (u[1] < 0) { const h = (landAt(o[0], o[2]) + soft - o[1]) / u[1]; if (h >= 0 && h < best) best = h; }
   return best;
 }
-export const inRock = (a, y, c, m = 0) => { const G = near(a, c); if (y < landAt(a)) return true; for (const b of G.boxes) if (inBox(b, a, y, c, m)) return true; for (const q of G.round) { const D = q.great ? GREAT : SMALL; if (y < D.abacus && Math.hypot(a - q.a, c - q.c) < D.r + m) return true; } return false; };
+export const inRock = (a, y, c, m = 0) => { const G = near(a, c); if (y < landAt(a, c)) return true; for (const b of G.boxes) if (inBox(b, a, y, c, m)) return true; for (const q of G.round) { const D = q.great ? GREAT : SMALL; if (y < D.abacus && Math.hypot(a - q.a, c - q.c) < D.r + m) return true; } return false; };
 // under the hall's roof: 1 well inside, 0 out in the open, eased through the gate
 export function underRoof(a, y, c) { if (y > GREAT.roof) return 0; const s = Math.min((a - 3) / 9, (HALL.a1 - a) / 0.5, (HALL.c + 1 - Math.abs(c)) / 1.5); return Math.max(0, Math.min(1, s)); }
 

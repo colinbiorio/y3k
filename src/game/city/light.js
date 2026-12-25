@@ -11,7 +11,7 @@ const V3 = (...a) => new THREE.Vector3(...a);
 export const LAYER = { still: 2, moving: 3 };                                // which shadow map a thing is drawn into
 export const SHARED = {
   uCityOn: { value: 0 }, uCityV2W: { value: new THREE.Matrix4() }, uCityTurn: { value: new THREE.Vector2(Math.cos(AXIS), Math.sin(AXIS)) },
-  uCityShade0: { value: null }, uCityShade1: { value: null }, uCityShade2: { value: null }, uCityShadeM: { value: [new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4()] }, uCityShadeT: { value: V3() }, uCityShadeO: { value: V3() }, uCityShadeZ: { value: V3() },
+  uCityShade0: { value: null }, uCityShade1: { value: null }, uCityShade2: { value: null }, uCityShade3: { value: null }, uCityFar: { value: 0 }, uCityShadeM: { value: [0, 1, 2, 3].map(() => new THREE.Matrix4()) }, uCityShadeT: { value: new THREE.Vector4() }, uCityShadeO: { value: new THREE.Vector4() }, uCityShadeZ: { value: new THREE.Vector4() },
   uCityInE: { value: null }, uCityInD: { value: null }, uCityOutE: { value: null }, uCityOutD: { value: null }, uCityInO: { value: V3() }, uCityInS: { value: V3(1, 1, 1) }, uCityOutO: { value: V3() }, uCityOutS: { value: V3(1, 1, 1) },
   uCityOpen: { value: 1 }, uCityUnder: { value: 0 }, uCityOutside: { value: 1 }, uCityShaft: { value: null }, uCitySun: { value: V3(0, 1, 0) }, uCityDust: { value: new THREE.Vector3() }, uCityEye: { value: V3() },
 };
@@ -20,7 +20,10 @@ export const LIGHT_GLSL = `
 float cityAo = 1.0;          // how much of the light from every way a stuff says its own folds leave it (figure.js)
 uniform float uCityOn; uniform highp mat4 uCityV2W; uniform highp vec2 uCityTurn; uniform float uCityOpen;
 uniform highp sampler2DShadow uCityShade0; uniform highp sampler2DShadow uCityShade1; uniform highp sampler2DShadow uCityShade2;
-uniform mat4 uCityShadeM[ 3 ]; uniform vec3 uCityShadeT; uniform vec3 uCityShadeO; uniform vec3 uCityShadeZ;
+uniform mat4 uCityShadeM[ 4 ]; uniform vec4 uCityShadeT; uniform vec4 uCityShadeO; uniform vec4 uCityShadeZ;
+#ifdef CITY_FAR
+uniform highp sampler2DShadow uCityShade3; uniform float uCityFar;
+#endif
 uniform highp sampler3D uCityInE; uniform highp sampler3D uCityInD; uniform highp sampler3D uCityOutE; uniform highp sampler3D uCityOutD;
 uniform vec3 uCityDust; uniform vec3 uCityEye; uniform float uCityOutside; uniform float uCityUnder; uniform vec3 uCityInO; uniform vec3 uCityInS; uniform vec3 uCityOutO; uniform vec3 uCityOutS;
 vec3 cityOf( vec3 w ) { return vec3( w.x * uCityTurn.x + w.z * uCityTurn.y, w.y, - w.x * uCityTurn.y + w.z * uCityTurn.x ); }
@@ -43,6 +46,10 @@ float cityKey( vec3 w, vec3 n ) {
   if ( uCityOn < 0.5 ) return 1.0;
   vec3 q = cityOf( w );
   bool hall = q.x > 1.0 && q.x < 68.0 && abs( q.z ) < 54.0 && q.y < 24.5;
+#ifdef CITY_FAR
+  // the ground and what is built of brick or stone also take the shadows of the whole town, from a coarser map
+  if ( q.x < -192.0 || q.x > 84.0 || q.z < -58.0 || q.z > 88.0 ) { float far = uCityFar > 0.5 ? cityTap( uCityShade3, uCityShadeM[ 3 ], w + n * uCityShadeO.w, uCityShadeT.w, uCityShadeZ.w, 0.8 ) : 1.0; return far > 0.0 ? far * cityTap( uCityShade2, uCityShadeM[ 2 ], w + n * uCityShadeO.z, uCityShadeT.z, uCityShadeZ.z, 1.2 ) : far; }
+#endif
   float s = hall ? cityTap( uCityShade0, uCityShadeM[ 0 ], w + n * uCityShadeO.x, uCityShadeT.x, uCityShadeZ.x, 1.5 ) : cityTap( uCityShade1, uCityShadeM[ 1 ], w + n * uCityShadeO.y, uCityShadeT.y, uCityShadeZ.y, 0.9 );
   if ( s > 0.0 ) s *= cityTap( uCityShade2, uCityShadeM[ 2 ], w + n * uCityShadeO.z, uCityShadeT.z, uCityShadeZ.z, 1.2 );
   return s;
@@ -115,7 +122,7 @@ export const FILL_ENV = `#include <lights_fragment_maps>
 export const STEPS = { n: 20 };          // how many places along a line of sight the dust is looked at (fewer where the picture is plain)
 const ADOPTED = new WeakSet();
 // make a lit material take the city's light (its own onBeforeCompile runs first; sky.js may wrap this again)
-export function adopt(material, face = 'geometryNormal') {
+export function adopt(material, face = 'geometryNormal', far = false) {
   if (!material || ADOPTED.has(material) || !(material.isMeshStandardMaterial || material.isMeshLambertMaterial || material.isMeshPhongMaterial || material.isMeshToonMaterial)) return false;
   ADOPTED.add(material);
   if (!LIT) { console.warn('[city] three.js\'s light loop is not the one this was written for: no shadows'); return false; }
@@ -124,28 +131,28 @@ export function adopt(material, face = 'geometryNormal') {
     before.call(this, shader, renderer);
     if (!shader.fragmentShader.includes('#include <lights_fragment_begin>')) return;
     Object.assign(shader.uniforms, SHARED);
-    shader.fragmentShader = `#define CITY_FACE ${face}\n#define CITY_STEPS ${STEPS.n.toFixed(1)}\n` + shader.fragmentShader.replace('#include <common>', '#include <common>\n' + LIGHT_GLSL + DUST_GLSL).replace('#include <lights_fragment_begin>', LIT).replace('#include <lights_fragment_maps>', FILL_ENV).replace('#include <opaque_fragment>', 'if ( uCityOn > 0.5 ) { vec3 cw = ( uCityV2W * vec4( - vViewPosition, 1.0 ) ).xyz; if ( uCityUnder > 0.0 ) outgoingLight *= mix( 1.0, uCityOutside + ( 1.0 - uCityOutside ) * cityNear( cityOf( cw ) ), uCityUnder ); outgoingLight += cityDust( cw ); }\n#include <opaque_fragment>');
+    shader.fragmentShader = `${far ? '#define CITY_FAR\n' : ''}#define CITY_FACE ${face}\n#define CITY_STEPS ${STEPS.n.toFixed(1)}\n` + shader.fragmentShader.replace('#include <common>', '#include <common>\n' + LIGHT_GLSL + DUST_GLSL).replace('#include <lights_fragment_begin>', LIT).replace('#include <lights_fragment_maps>', FILL_ENV).replace('#include <opaque_fragment>', 'if ( uCityOn > 0.5 ) { vec3 cw = ( uCityV2W * vec4( - vViewPosition, 1.0 ) ).xyz; if ( uCityUnder > 0.0 ) outgoingLight *= mix( 1.0, uCityOutside + ( 1.0 - uCityOutside ) * cityNear( cityOf( cw ) ), uCityUnder ); outgoingLight += cityDust( cw ); }\n#include <opaque_fragment>');
     if (shader.vertexShader.includes('#include <fog_vertex>')) shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform highp mat4 uCityV2W; uniform highp vec2 uCityTurn; uniform float uCityUnder; uniform float uCityOutside;').replace('#include <fog_vertex>', '#include <fog_vertex>' + CLEAR_VERT);
   };
-  material.customProgramCacheKey = () => keyOf() + '|city' + face;
+  material.customProgramCacheKey = () => keyOf() + '|city' + face + (far ? 'far' : '');
   material.needsUpdate = true; return true;
 }
 
-// ---- the shadow maps: the hall's (fine), the rest of the temple's, and a small one that follows the body
+// ---- the shadow maps: the hall's (fine), the rest of the temple's, a small one that follows the body, and the town's (coarse)
 export function createShades({ renderer, scene, lite = false }) {
   const depthMat = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide }); depthMat.colorWrite = false;
   const make = (size, layer) => { const depth = new THREE.DepthTexture(size, size, THREE.UnsignedShortType); depth.compareFunction = THREE.LessEqualCompare; depth.minFilter = depth.magFilter = THREE.LinearFilter; const target = new THREE.WebGLRenderTarget(size, size, { depthTexture: depth, depthBuffer: true, stencilBuffer: false, format: THREE.RedFormat, type: THREE.UnsignedByteType, generateMipmaps: false }), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 1000); cam.layers.set(layer); return { size, target, depth, cam, due: true }; };
-  const maps = [make(lite ? 2048 : 4096, LAYER.still), make(lite ? 2048 : 4096, LAYER.still), make(lite ? 512 : 1024, LAYER.moving)], C = Math.cos(AXIS), S = Math.sin(AXIS);
+  const maps = [make(lite ? 2048 : 4096, LAYER.still), make(lite ? 2048 : 4096, LAYER.still), make(lite ? 512 : 1024, LAYER.moving), make(lite ? 1 : 4096, LAYER.still)], STILL = lite ? [0, 1] : [0, 1, 3], C = Math.cos(AXIS), S = Math.sin(AXIS);
   maps.forEach((m, i) => { SHARED['uCityShade' + i].value = m.depth; });
   // the corners each still map must hold, in the world: the hall, and everything from the landing to the third gate
   const corners = (a0, a1, c0, c1, y1) => { const out = []; for (const a of [a0, a1]) for (const c of [c0, c1]) for (const y of [0, y1]) out.push(V3(a * C - c * S, y, a * S + c * C)); return out; };
-  const held = [corners(0, 68, -54, 54, 24.5), corners(-192, 84, -58, 88, 40)], last = V3(), Z = V3(), X = V3(), Y = V3(), UP = V3(0, 1, 0);
+  const held = [corners(0, 68, -54, 54, 24.5), corners(-192, 84, -58, 88, 40), null, corners(-200, 430, -340, 510, 34)], last = V3(), Z = V3(), X = V3(), Y = V3(), UP = V3(0, 1, 0);
   const aim = (m, i, pts, dir, back) => {
     Z.copy(dir).normalize(); X.crossVectors(Math.abs(Z.y) > 0.995 ? V3(0, 0, 1) : UP, Z).normalize(); Y.crossVectors(Z, X);
     let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9; for (const p of pts) { const x = p.dot(X), y = p.dot(Y), z = p.dot(Z); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
     const cam = m.cam, w = x1 - x0, h = y1 - y0, texel = Math.max(w, h) / m.size; if (back.snap) { x0 = Math.floor(x0 / texel) * texel; x1 = x0 + w; y0 = Math.floor(y0 / texel) * texel; y1 = y0 + h; }
     cam.up.copy(Y); cam.position.set(0, 0, 0).addScaledVector(X, (x0 + x1) / 2).addScaledVector(Y, (y0 + y1) / 2).addScaledVector(Z, z1 + back.m); cam.lookAt(cam.position.clone().sub(Z)); cam.left = -w / 2; cam.right = w / 2; cam.top = h / 2; cam.bottom = -h / 2; cam.near = 0.1; cam.far = z1 - z0 + back.m + 2; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
-    SHARED.uCityShadeM.value[i].multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); SHARED.uCityShadeT.value.setComponent(i, 1 / m.size); SHARED.uCityShadeO.value.setComponent(i, 1.8 * texel); SHARED.uCityShadeZ.value.setComponent(i, (i === 2 ? 0.01 : 0.02 + texel * 0.4) / cam.far);
+    SHARED.uCityShadeM.value[i].multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); SHARED.uCityShadeT.value.setComponent(i, 1 / m.size); SHARED.uCityShadeO.value.setComponent(i, 1.8 * texel); SHARED.uCityShadeZ.value.setComponent(i, (i === 2 ? 0.01 : 0.02 + texel * 0.4) / cam.far); if (i === 3) SHARED.uCityFar.value = 1;
   };
   const draw = (m) => {
     const was = renderer.getRenderTarget(), over = scene.overrideMaterial, bg = scene.background, env = scene.environment, auto = renderer.autoClear, sh = renderer.shadowMap.autoUpdate;
@@ -164,13 +171,13 @@ export function createShades({ renderer, scene, lite = false }) {
   return {
     maps,
     update(dir, body) {
-      // the temple stands still: its two maps are drawn again only when the light has moved a quarter of a degree, one a frame
-      if (last.angleTo(dir) > 0.0045 || last.lengthSq() < 0.5) { last.copy(dir).normalize(); maps[0].due = maps[1].due = true; if (!maps[0].once) { for (const i of [0, 1]) { aim(maps[i], i, held[i], last, { m: 190 }); draw(maps[i]); maps[i].due = false; } maps[0].once = true; if (!lite) { airAt = 0; fillAir(999); } } }
-      for (const i of [0, 1]) if (maps[i].due) { aim(maps[i], i, held[i], last, { m: 190 }); draw(maps[i]); maps[i].due = false; if (!i && !lite) airAt = 0; break; }
+      // the temple and the town stand still: their maps are drawn again only when the light has moved a quarter of a degree, one a frame
+      if (last.angleTo(dir) > 0.0045 || last.lengthSq() < 0.5) { last.copy(dir).normalize(); for (const i of STILL) maps[i].due = true; if (!maps[0].once) { for (const i of STILL) { aim(maps[i], i, held[i], last, { m: 190 }); draw(maps[i]); maps[i].due = false; } maps[0].once = true; if (!lite) { airAt = 0; fillAir(999); } } }
+      for (const i of STILL) if (maps[i].due) { aim(maps[i], i, held[i], last, { m: 190 }); draw(maps[i]); maps[i].due = false; if (!i && !lite) airAt = 0; break; }
       if (airAt < SHAFT.n[2]) fillAir(26);
       const R = 9; near.forEach((v, k) => v.set(body[0] + (k & 1 ? R : -R), body[1] + (k & 2 ? 5 : -2), body[2] + (k & 4 ? R : -R))); aim(maps[2], 2, near, dir, { m: 14, snap: true }); draw(maps[2]);
     },
-    again() { maps[0].due = maps[1].due = true; },
+    again() { for (const i of STILL) maps[i].due = true; },
     dispose() { for (const m of maps) { m.target.dispose(); m.depth.dispose(); } depthMat.dispose(); air.dispose(); airM.dispose(); airQ.geometry.dispose(); },
   };
 }
@@ -179,7 +186,7 @@ const spare = {};
 export function rest(renderer) {
   if (!spare.target) { const d = new THREE.DepthTexture(1, 1); d.compareFunction = THREE.LessEqualCompare; spare.target = new THREE.WebGLRenderTarget(1, 1, { depthTexture: d, depthBuffer: true, stencilBuffer: false, format: THREE.RedFormat, type: THREE.UnsignedByteType, generateMipmaps: false }); }
   const was = renderer.getRenderTarget(); renderer.setRenderTarget(spare.target); renderer.clear(false, true, false); renderer.setRenderTarget(was);
-  for (const i of [0, 1, 2]) SHARED['uCityShade' + i].value = spare.target.depthTexture; SHARED.uCityOn.value = 0;
+  for (const i of [0, 1, 2, 3]) SHARED['uCityShade' + i].value = spare.target.depthTexture; SHARED.uCityOn.value = SHARED.uCityFar.value = 0;
 }
 
 // ---- the two boxes of light, mixed anew as the light changes: the open sky's, the Sun's come back off the stone, the fires'
