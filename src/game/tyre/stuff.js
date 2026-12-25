@@ -12,7 +12,7 @@ export function createStuff({ time, lite = false }) {
 uniform float uTime, uLamp, uGlow; uniform vec4 uFire[ ${NEAR_FIRES} ]; uniform vec3 uFireCol; varying vec2 vUv3; flat varying float vKind; varying vec3 vAt; varying vec3 vUp;
 ${NOISE_GLSL}${BUMP_GLSL}`;
   // `add`: more for the vertex (gods.js bends its cloth with it), after `transformed` is known
-  function dress(m, { key = 'tyre', head = '', add = '', local = false } = {}) {
+  function dress(m, { key = 'tyre', head = '', add = '', frag = '', local = false } = {}) {
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, U, m.userData.uniforms || {});
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute float aSheet; uniform float uTime; uniform vec3 uEye3, uFrom; varying vec2 vUv3; flat varying float vKind; varying vec3 vAt; varying vec3 vUp;\n${head}`)
@@ -57,7 +57,8 @@ ${NOISE_GLSL}${BUMP_GLSL}`;
           vec3 earth = mix( vec3( 0.36, 0.285, 0.20 ), vec3( 0.50, 0.42, 0.31 ), big * 0.7 + 0.5 * n1 ) * ( 0.80 + 0.22 * n2 + 0.2 * n3 ); earth = mix( earth, vec3( 0.72, 0.66, 0.58 ), 0.7 * chips );
           vec2 b = vAt.xz / vec2( 1.5, 0.95 ); b.x += 0.5 * mod( floor( b.y ), 2.0 ) + 0.2 * cH( floor( b.yy ) ); vec2 f = ( 0.5 - abs( fract( b ) - 0.5 ) ) * vec2( 1.5, 0.95 ); float joint = ( 1.0 - smoothstep( 0.012, 0.035 + px3, min( f.x, f.y ) ) ) * ( 1.0 - smoothstep( 0.05, 0.2, px3 ) ); vec3 pave = vec3( 0.52, 0.465, 0.365 ) * ( 0.76 + 0.34 * mix( 0.5, cH( floor( b ) ), 1.0 - smoothstep( 0.2, 0.8, px3 ) ) ) * ( 0.85 + 0.3 * n1 ) * ( 1.0 - 0.45 * joint ) * ( 0.92 + 0.16 * n3 );
           diffuseColor.rgb = mix( earth, pave, quay ) * tone; diffuseColor.rgb *= mix( 0.45, 1.0, smoothstep( 0.1, 1.1, vAt.y ) ); deep3 = - 0.5 * n1 - 0.2 * n2 + joint * quay;
-        }`)
+        }
+        ${frag}`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${lite ? '' : 'if ( px3 < 0.09 ) normal = normalize( cityBump( - vViewPosition, normal, - deep3 * 0.012 * ( 1.0 - smoothstep( 0.02, 0.09, px3 ) ) ) );'}`)
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         { vec3 n = normalize( ( vec4( normal, 0.0 ) * viewMatrix ).xyz ), sum = glow3; if ( uGlow > 0.001 ) { float f3 = 0.0; for ( int i = 0; i < ${NEAR_FIRES}; i ++ ) { vec3 d = uFire[ i ].xyz + vec3( 0.0, 0.45, 0.0 ) - vAt; float r2 = dot( d, d ); if ( r2 > 1600.0 ) continue; f3 += uFire[ i ].w * max( 0.0, 0.25 + 0.75 * dot( n, d / sqrt( r2 ) ) ) / ( 1.2 + r2 ) * ( 1.0 - r2 / 1600.0 ) * ( 0.9 + 0.1 * sin( uTime * 7.0 + float( i ) * 2.0 ) ); } sum += diffuseColor.rgb * uFireCol * f3 * uGlow; } totalEmissiveRadiance += sum; }`).replace('uniform float uTime, uLamp', 'uniform vec3 uFrom; uniform float uTime, uLamp').replace(/uFrom3/g, 'uFrom');

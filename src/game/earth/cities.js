@@ -3,26 +3,37 @@
 // where the ground says that there is a city; every hook of the city hangs on the land's own object, so nothing else need know.
 import { solveBoxes, inBox, rayBox } from '../solids.js';
 import { BODY } from '../world.js';
-import { inBoxed, inRock, into, near } from '../tyre/plan.js';
+import { inBoxed, inRock, into, near, partOf } from '../tyre/plan.js';
 
+// what somebody does with what is in their hand (../combat.js events)
+const LINES = { tyre: 'Tyre, 974 BC · an island in the sea · its gods are about, and one of them is a ship' };
+const HANDS = new Set(['cast', 'recall', 'whirl', 'dive', 'slam', 'guard', 'nock', 'loose', 'volley', 'toll', 'circle', 'lash', 'line', 'throw', 'flame', 'jet', 'bind', 'bind-miss']);
 const COME = 6500, GONE = 9000, WAIT = 2600, NIGHT = { dusk: 0.55, night: 1 };
 const own = (b) => (b.own ||= { x0: -b.hx, x1: b.hx, z0: -b.hz, z1: b.hz, y0: b.y0, y1: b.y1 }), out = (b, u, v) => { const c = Math.cos(b.yaw), s = Math.sin(b.yaw); return [b.x + u * c + v * s, b.z - u * s + v * c]; };
 
 /** E: a country lit (door.js), with a city in it → the same, its land and its world to be told of the city */
-export async function settled(E, { renderer, lite, light }) {
+export async function settled(E, { renderer, lite, page = null }) {
   const T = E.ground.town; if (!T || E.settled) return E; E.settled = true;
-  let stage = null, coming = null, gone = false, land = null, folk = null;
+  let stage = null, coming = null, land = null, gods = null, talk = null, heard = null, body = null, night = 0;
+  const at = [T.x, T.z], leave = () => { talk?.dispose(); gods?.dispose(); stage?.dispose(); talk = gods = stage = heard = null; };
   const far = (p) => Math.hypot(p.x - T.x, p.z - T.z);
   // the picture: begun when somebody is near enough to make it out, let go when they are far away again
   function come(L, o) {
     if (stage || coming) return coming; const mine = L;
-    return coming = (async () => { try { const { createStage } = await import('../tyre/stage.js'); const s = await createStage({ scene: mine.scene, renderer: o.renderer, at: [T.x, T.z], lite: o.lite, alive: () => !gone && land === mine }); if (!s) return; if (gone || land !== mine) { s.dispose(); return; } stage = s; } catch (e) { console.error('[tyre] the city could not be drawn', e); await new Promise((r) => setTimeout(r, 8000)); } finally { coming = null; } })();
+    return coming = (async () => { try { const { createStage } = await import('../tyre/stage.js'); const s = await createStage({ scene: mine.scene, renderer: o.renderer, at: [T.x, T.z], lite: o.lite, alive: () => land === mine }); if (!s) return; if (land !== mine) { s.dispose(); return; } stage = s;
+      const { createGods } = await import('../tyre/gods.js'); if (land !== mine || stage !== s) return; gods = createGods({ root: s.root, S: s.S, lite: o.lite, at }); if (!page) return;
+      const [K, W, H] = await Promise.all([import('../city/speak.js'), import('../tyre/talk.js'), import('../tyre/sounds.js')]); if (land !== mine || stage !== s) return; talk = K.createTalk({ ...page, gods, light: () => mine.light, city: W.talkOf({ gods, at }) }); heard = H.createVoices(page.play, at, s.gulls.homes); } catch (e) { console.error('[tyre] the city could not be drawn', e); await new Promise((r) => setTimeout(r, 8000)); } finally { coming = null; } })();
   }
   function decorate(L, o) {
-    land = L; stage = null; const { update, dispose } = L;
-    L.city = { id: T.id, name: T.name, x: T.x, z: T.z, get stage() { return stage; } };
-    L.update = (t, camera) => { update(t, camera); const d = far(camera.position); if (!stage && !coming && d < COME) come(L, o); else if (stage && d > GONE) { stage.dispose(); stage = null; } stage?.update(t, camera, NIGHT[L.light] || 0); };
-    L.dispose = () => { stage?.dispose(); stage = null; if (land === L) land = null; dispose(); };
+    leave(); land = L; const { update, dispose, live } = L;
+    L.city = { id: T.id, name: T.name, x: T.x, z: T.z, get stage() { return stage; }, get gods() { return gods; }, line: LINES[T.id], near: (p) => far({ x: p[0], z: p[2] }) < 1200 };
+    // its gods, as ../city/stage.js gives Karnak's to the game: lived, struck, spoken to, told of
+    L.live = (dt, t, b, w) => { live(dt, t, b, w); body = b; if (!gods) return; const e = gods.update(dt, t, b, night); talk?.step(dt, e, page.can?.() ?? true); heard?.step(dt, e, gods, b, page.yaw?.() ?? 0, night); };
+    Object.defineProperty(L, 'gods', { get: () => gods, configurable: true }); Object.defineProperty(L, 'talk', { get: () => talk, configurable: true });
+    L.speak = () => !!talk?.open(); L.talking = () => !!talk?.on(); L.busy = () => !!talk?.busy(); L.fought = (c, evs, b, aim) => { if (talk && evs.some((e) => HANDS.has(e.type))) talk.hands(); gods?.fought(c, evs, b, aim); };
+    L.tell = (p) => (gods && far({ x: p[0], z: p[2] }) < 1500 ? { town: T.id, at: partOf(p[0] - T.x, p[1], p[2] - T.z), gods: gods.places() } : null);
+    L.update = (t, camera) => { update(t, camera); const d = far(camera.position); if (!stage && !coming && d < COME) come(L, o); else if (stage && d > GONE) leave(); night = NIGHT[L.light] || 0; stage?.update(t, camera, night); };
+    L.dispose = () => { if (land === L) { leave(); land = null; } dispose(); };
     return L;
   }
   const make = E.make; E.make = (o) => decorate(make(o), o); decorate(E.land, { renderer, lite });
@@ -52,5 +63,5 @@ export async function settled(E, { renderer, lite, light }) {
   };
   /** somebody set down here: on the quay or the mole that is there, not in the water under it */
   E.stand = (p) => { for (const b of near(p[0] - T.x, p[2] - T.z)) if (b.y1 < 4 && b.y1 > p[1] && inBoxed(b, p[0] - T.x, p[2] - T.z)) p[1] = b.y1; };
-  void folk; void light; void gone; return E;
+  void body; return E;
 }

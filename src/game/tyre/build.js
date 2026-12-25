@@ -108,10 +108,10 @@ export function lived(lite) {
 }
 
 // ---- ships. A hull along +z, its bow there: broad and round for cargo; the stem and the stern stand up at both ends
-export function hull(K, { L = 15, B = 2.3, deep = 1.25, side: s0 = 1.35, rise = 2.1, tint = [0.105, 0.062, 0.036], band = [0.42, 0.08, 0.035], n = 18, m = 12 } = {}) {
+export function hull(K, { L = 15, B = 2.3, deep = 1.25, side: s0 = 1.35, rise = 2.1, tint = [0.105, 0.062, 0.036], band = [0.42, 0.08, 0.035], n = 18, m = 12, deck = 0.62 } = {}) {
   const at3 = (i, j) => { const s = -1 + 2 * i / n, a = Math.abs(s), b = B * Math.max(0, 1 - a ** 2.7) ** 0.62 + 0.06, k = -deep + (deep + s0 * 0.6) * a ** 4.5, top = s0 + rise * a ** 3.4, t = (j / m) * 2 - 1, c = Math.cos(t * Math.PI / 2); return [Math.sign(t) * b * Math.abs(Math.sin(t * Math.PI / 2)) ** 0.75, k + (top - k) * (1 - c ** 0.8), s * L / 2 + Math.sign(s) * a ** 8 * 0.5]; };
   for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const p = [at3(i, j), at3(i + 1, j), at3(i + 1, j + 1), at3(i, j + 1)], c = j === 0 || j === m - 1 ? band : tint; K.quad(p, p.map((q) => [q[2], q[1] + Math.abs(q[0])]), { s: 'plank', tint: c }); K.quad([p[1], p[0], p[3], p[2]], [1, 0, 3, 2].map((e) => [p[e][2], p[e][1]]), { s: 'plank', tint: WOOD }); }
-  for (let i = 1; i < n - 1; i++) { const w = (q) => at3(q, m)[0] * 0.95, z = (q) => at3(q, 0)[2], y = s0 * 0.62; K.quad([[-w(i), y, z(i)], [-w(i + 1), y, z(i + 1)], [w(i + 1), y, z(i + 1)], [w(i), y, z(i)]], [[z(i), -w(i)], [z(i + 1), -w(i + 1)], [z(i + 1), w(i + 1)], [z(i), w(i)]], { s: 'plank', tint: [0.36, 0.24, 0.13] }); }
+  for (let i = 1; i < n - 1; i++) { const w = (q) => at3(q, m)[0] * 0.95, z = (q) => at3(q, 0)[2], y = s0 * deck; K.quad([[-w(i), y, z(i)], [-w(i + 1), y, z(i + 1)], [w(i + 1), y, z(i + 1)], [w(i), y, z(i)]], [[z(i), -w(i)], [z(i + 1), -w(i + 1)], [z(i + 1), w(i + 1)], [z(i), w(i)]], { s: 'plank', tint: [0.36, 0.24, 0.13] }); }
   return K;
 }
 /** a round ship at her mooring: mast, the sail gathered to its yard, jars, two oars to steer by. k: which */

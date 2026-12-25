@@ -24,10 +24,13 @@ export const inland = (x, z) => edgeAt(Math.atan2(z, x)) - Math.hypot(x, z);
 
 // the slips, where ships are drawn up and a swimmer walks out: [way, half its width (m)]
 export const SLIPS = [[-74 * D, 7], [72 * D, 6]];
+// the scribes' court is cut level into the hill: [its middle, its turn, half its size, its height, how far the cut runs out]
+const COURT = { x: 40, z: -78, yaw: -0.05, hx: 13.5, hz: 12.5, y: 4.45, out: 9 };
+function cutAt(x, z, h) { const c = Math.cos(COURT.yaw), s = Math.sin(COURT.yaw), dx = x - COURT.x, dz = z - COURT.z, d = Math.hypot(Math.max(0, Math.abs(dx * c - dz * s) - COURT.hx), Math.max(0, Math.abs(dx * s + dz * c) - COURT.hz)); return d >= COURT.out ? h : COURT.y + (h - COURT.y) * ss(0, COURT.out, d); }
 /** the ground of the island: a low hill, down to the quays */
 export function landAt(x, z) {
   const t = Math.atan2(z, x), r = Math.hypot(x, z), d = edgeAt(t) - r, edge = 3.1 - 1.45 * bite(t);
-  if (d >= 0) return edge + (8.2 - edge) * ss(4, 150, d) ;
+  if (d >= 0) return cutAt(x, z, edge + (8.2 - edge) * ss(4, 150, d));
   for (const [s, w] of SLIPS) if (Math.abs(wrap(t - s)) * r < w && d > -13) return edge + d * 0.27;
   return -5;
 }
@@ -115,6 +118,8 @@ export const solids = [...walls, ...towers, ...moles, ...temple, ...palace, ...s
   ...PILLARS.map((p) => box(p.x, p.z, T.yaw, p.r * 0.9, p.r * 0.9, p.y, p.y + p.h, 'pillar')), ...VATS.map((v) => round2(v, v.h)), round2({ ...HEAP, r: 5 }, 1.5), ...STALLS.map((s) => box(s.x, s.z, s.yaw, 1.5, 0.55, s.y - 1, s.y + 0.85, 'stall'))];
 const CELL = 14, cells = new Map(); { for (const b of solids) { const r = Math.hypot(b.hx, b.hz) + 1.2; for (let i = Math.floor((b.x - r) / CELL); i <= Math.floor((b.x + r) / CELL); i++) for (let j = Math.floor((b.z - r) / CELL); j <= Math.floor((b.z + r) / CELL); j++) { const k = i * 4096 + j; (cells.get(k) || cells.set(k, []).get(k)).push(b); } } }
 const NONE = [];
+/** where a foot stands there: the ground, or a terrace, step or quay it comes on at height `y` */
+export const footAt = (x, z, y = 99) => { let f = landAt(x, z); for (const b of near(x, z)) if (b.y1 > f && b.y1 < Math.max(f, y) + 0.55 && inBoxed(b, x, z)) f = b.y1; return f; };
 export const near = (x, z) => cells.get(Math.floor(x / CELL) * 4096 + Math.floor(z / CELL)) || NONE;
 export const inRock = (x, y, z, m = 0) => near(x, z).some((b) => y > b.y0 && y < b.y1 + m && inBoxed(b, x, z, m));
 

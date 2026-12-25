@@ -23,7 +23,7 @@ export async function createStage({ scene, renderer, at, lite = false, alive = (
   const gulls = createGulls({ root, time, lite }); scene.add(root);
   const eye = new THREE.Vector3(), order = FIRES.map((f) => ({ f, d: 0 })); let turn = 0;
   return {
-    root, parts, S, time, glow, place: root.position,
+    root, parts, S, gulls, time, glow, place: root.position,
     /** `night`: 0 by day, 1 at night (dusk between) */
     update(t, camera, night) {
       time.value = t; S.U.uEye3.value.copy(camera.position); S.U.uLamp.value = night * 0.95; S.U.uGlow.value = night; glow.value = night * 2.4; fire.visible = night > 0.01; rock(t); eye.copy(camera.position).sub(root.position); gulls.update(t, eye, night);
