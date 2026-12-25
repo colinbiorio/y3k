@@ -115,7 +115,7 @@ export function createCutIn({ listen, forIt, shown = () => {} }) {
     const cut = (line) => { end(); reply.cut(line); };
     me.ear = listen({
       onLevel(db) {
-        if (on !== me || me.held || me.over || !reply.aloud?.() || me.wrong >= FALSE_HOLDS + 1) return;
+        if (on !== me || me.held || me.over || reply.firm || !reply.aloud?.() || me.wrong >= FALSE_HOLDS + 1) return;
         if (!me.startle.feel(db)) return;
         me.held = true; reply.hold();
         me.wait = setTimeout(() => { if (on === me && me.held && !me.theirs) { me.wrong += 1; me.startle.wrong(); go(); } }, LISTENS_MS);
@@ -125,6 +125,7 @@ export function createCutIn({ listen, forIt, shown = () => {} }) {
         const said = notItsOwn(text, reply.saying());
         if (!said || nods(said)) return false;
         me.theirs = said;
+        if (reply.firm && !hushes(said)) return true;   // it broke in on them (mayi.mjs) and says its one sentence; what they say meanwhile is heard
         // (with only its last few words left it finishes them, as anyone would, and they are heard to their end: over)
         if (!me.held && !me.over && me.wrong < FALSE_HOLDS && (hushes(said) || (wordsOf(said).length >= 2 && !reply.nearlyDone?.()))) { me.held = true; reply.hold(); }
         if (me.held || me.over) shown(said);
@@ -136,6 +137,7 @@ export function createCutIn({ listen, forIt, shown = () => {} }) {
         if (over) { end(); over(said && !nods(said) ? said : ''); return; }   // the reply ended while they were speaking: an ordinary line
         if (!said || nods(said)) { go(); return; }
         if (hushes(said)) { cut(''); return; }
+        if (reply.firm) { me.theirs = ''; if (forIt(said)) reply.later(said); return; }
         if (forIt(said)) { cut(said); return; }
         me.wrong += me.held ? 1 : 0; go();
       },

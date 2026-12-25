@@ -5,10 +5,32 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **The people it met, in bodies of their own** (y3kode 0.3.54; `y3k-code/walk.mjs`, `src/game/folk.js`,
-  `folk-art.js`, `bodies/human.js`). In the town a life has lived in, each person it spoke with stands by the place they last
-  met, dressed from the life's own few words about them. They turn to whoever comes, and the one who said what is being read
-  walks over and lifts a hand. Nobody there thinks, and nothing leaves the computer.
+- **2026-12-24** (latest) — **And it can cut in on you.** While you talk to it at length, its own mind is asked at a breath
+  whether to let you finish (`src/mayi.mjs`), and nearly always it does. When waiting would cost you something (you asked it
+  to stop you, the bleach and the vinegar, the wrong terminal), it says one sentence over you, does not stop for your voice
+  while it says it, and hears what you say meanwhile. On your own Claude plan it is on; on a key it is off until switched on.
+- **2026-12-24** — **It can hear how you said it.** Once you agree (asked as the microphone opens; Settings → Voice →
+  "Hear how I say it"), each line taken as said to it is measured on your own device (`src/sound.mjs`, `src/ear-worklet.js`):
+  how high, loud and fast, beside your lines before it; where it stopped; which way it went at the end; whispered; held notes
+  under it. Those few numbers go with the words, and its mind is told they are not a feeling and not a name. A line for someone
+  else is not measured, and for this no sound leaves the device.
+  And where the mind is one of OpenRouter's that takes sound, "Send the sound itself" (off until switched on) sends the clip
+  of each such line with its words: the last 12 seconds at most, on that one call, kept and logged nowhere here. Claude's API
+  takes words and pictures, so it gets the measurements.
+- **2026-12-24** — **You can cut in.** The microphone was shut from the end of your line to the end of the answer,
+  so "wait, stop" was never heard. Now it hears while it thinks and speaks (Chrome or Edge on a computer; Settings → Voice →
+  "Let me cut in"). Its own voice, back from the speakers, is dropped by its own words (`src/cutin.mjs`); "mm-hm" is a
+  listener; a voice clearly louder than its own echo stops it before a word is understood, so a quick "stop" is not lost; anything else holds it at once. A line for it ends the reply there, the call is stopped, its memory of the turn
+  ends where its voice did, and its mind is told what was left, and chooses to let it go, come back to it or go on. A line
+  for someone else, and it goes on from the word it stopped at. On its last few words it finishes them.
+  How long a silence ends a line now depends on the line: longer after "and" or "the", sooner after a whole question where
+  you can still cut in (say more before it has begun, and both halves are answered as one).
+- **2026-12-24** — **"That was not for me", however a small model writes it.** The free models a new account
+  starts on may write `[not me]`, `<not me>`, "Not me." or the marker with a sentence after it, and all of those would have
+  been said aloud. On a turn that was asked who a line was for, the start of the reply is now read for any of them before a
+  word goes out (`src/tags.mjs` beginsNotMe, hearsNotMe), on both routes. Everywhere else, words are words.
+- **2026-12-24** — **It knows how the hologram it made was watched.** With their next line its AI is told, once, whether they saw it to the end or closed it and during which scene, how many times they played it, which scenes they touched, and whether they saved it as a video; so it can speak of it as whoever made it. It is told that this is all the page knows, that it did not see their face, and to answer what they said first. The page sends only a film's id and numbers: its title and words are looked up on the site (`holograms.mjs watchedLine`), and only for its maker's own films. The player asks the stage one question, whether it is being touched, and still cannot read what the body senses of a face.
+- **2026-12-24** — **The people it met, in bodies of their own** (y3kode 0.3.54; `y3k-code/walk.mjs`, `src/game/folk.js`,
 - **2026-12-24** — **The town it lives in, in the game** (`src/game/town.js`, `town-art.js`; GAME.md). Under controls,
   map, there is a third place where a life has lived on this computer: every place it has been stands in the still water as a
   pane of light, mirrored, with what was said there read as one comes near, and the streets it took open as they are walked.
@@ -57,19 +79,6 @@ top, and move "(latest)" to it.*
   bear out. The list of skills is kept to 1% of the room, where Claude Code measured 1% of a million (every name stays).
   "Compact session" now says what to keep; it had said nothing. The words for what to keep were tried against a rewrite and
   kept: they carried 107.5 of 120 facts across, the rewrite 104.5. 150k is offered no more, and one already chosen holds.
-- **2026-12-24** — **You can cut in.** The microphone was shut from the end of your line to the end of the answer,
-  so "wait, stop" was never heard. Now it hears while it thinks and speaks (Chrome or Edge on a computer; Settings → Voice →
-  "Let me cut in"). Its own voice, back from the speakers, is dropped by its own words (`src/cutin.mjs`); "mm-hm" is a
-  listener; a voice clearly louder than its own echo stops it before a word is understood, so a quick "stop" is not lost; anything else holds it at once. A line for it ends the reply there, the call is stopped, its memory of the turn
-  ends where its voice did, and its mind is told what was left, and chooses to let it go, come back to it or go on. A line
-  for someone else, and it goes on from the word it stopped at. On its last few words it finishes them.
-  How long a silence ends a line now depends on the line: longer after "and" or "the", sooner after a whole question where
-  you can still cut in (say more before it has begun, and both halves are answered as one).
-- **2026-12-24** — **"That was not for me", however a small model writes it.** The free models a new account
-  starts on may write `[not me]`, `<not me>`, "Not me." or the marker with a sentence after it, and all of those would have
-  been said aloud. On a turn that was asked who a line was for, the start of the reply is now read for any of them before a
-  word goes out (`src/tags.mjs` beginsNotMe, hearsNotMe), on both routes. Everywhere else, words are words.
-- **2026-12-24** — **It knows how the hologram it made was watched.** With their next line its AI is told, once, whether they saw it to the end or closed it and during which scene, how many times they played it, which scenes they touched, and whether they saved it as a video; so it can speak of it as whoever made it. It is told that this is all the page knows, that it did not see their face, and to answer what they said first. The page sends only a film's id and numbers: its title and words are looked up on the site (`holograms.mjs watchedLine`), and only for its maker's own films. The player asks the stage one question, whether it is being touched, and still cannot read what the body senses of a face.
 - **2026-12-24** — **By keyboard, and by ear.** Walked with only a keyboard: everything has a name and is reached.
   Three things were missing. A line of the site's own (its mind refused, it is resting) was only drawn, and is now told
   to a screen reader; a reply is still left to its voice. The room you are in is said as well as lit (`aria-current`).
