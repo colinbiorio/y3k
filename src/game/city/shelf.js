@@ -25,12 +25,14 @@ function thing(from, x, y, z, turn) {
 /** `at`: [x, y, z, yaw] in the frame of `root`; `material`: what the city's other things are made of; `post`: the letters (post.mjs) */
 export function createShelf({ root, at, home, post, material = null, again = () => {} }) {
   const mat = material || new THREE.MeshLambertMaterial({ vertexColors: true }); let mesh = null, had = '', t = 0;
+  const clear = () => { if (!mesh) return; root.remove(mesh); mesh.traverse((o) => o.geometry?.dispose()); mesh = null; };
   function build() {
-    const l = post.left(home).slice(-MANY), key = l.map((x) => `${x.from}>${x.to}${x.at}`).join(); if (key === had) return; had = key; if (mesh) { root.remove(mesh); mesh.geometry.dispose(); mesh = null; } if (!l.length) return;
+    const l = post.left(home).slice(-MANY), key = l.map((x) => `${x.from}>${x.to}${x.at}`).join(); if (key === had) return; had = key; clear(); if (!l.length) return;
     const b = BENCH[home], h = 0.5, list = [[new THREE.BoxGeometry(2.3, 0.1, 0.72), M(0, h - 0.05, 0), b], [new THREE.BoxGeometry(0.34, h + 0.2, 0.56), M(-0.8, h / 2 - 0.2, 0), dim(b, 0.88)], [new THREE.BoxGeometry(0.34, h + 0.2, 0.56), M(0.8, h / 2 - 0.2, 0), dim(b, 0.88)], [new THREE.BoxGeometry(2.06, 0.012, 0.6), M(0, h + 0.006, 0, 0.012), [0.50, 0.40, 0.23]]];
-    l.forEach((x, i) => list.push(...thing(x.from, -0.84 + (i % 5) * 0.42, h + 0.012, i < 5 ? 0.13 : -0.16, ((i * 2.399) % 0.7) - 0.35)));
-    mesh = new THREE.Mesh(join(list), mat); mesh.position.set(at[0], at[1], at[2]); mesh.rotation.y = at[3] || 0; mesh.castShadow = mesh.receiveShadow = true; mesh.name = 'letters'; root.add(mesh); again();
+    const lie = []; l.forEach((x, i) => lie.push(...thing(x.from, -0.84 + (i % 5) * 0.42, h + 0.012, i < 5 ? 0.13 : -0.16, ((i * 2.399) % 0.7) - 0.35)));
+    mesh = new THREE.Mesh(join(list), mat); const small = new THREE.Mesh(join(lie), mat); small.castShadow = true; mesh.add(small);          // (too small for the shadows' grain: they throw one and take none)
+    mesh.position.set(at[0], at[1], at[2]); mesh.rotation.y = at[3] || 0; mesh.castShadow = mesh.receiveShadow = true; mesh.name = 'letters'; root.add(mesh); again();
   }
   build();
-  return { step(dt) { if ((t += dt) > 0.5) { t = 0; build(); } }, get mesh() { return mesh; }, at, dispose() { if (mesh) { root.remove(mesh); mesh.geometry.dispose(); } if (!material) mat.dispose(); } };
+  return { step(dt) { if ((t += dt) > 0.5) { t = 0; build(); } }, get mesh() { return mesh; }, at, dispose() { clear(); if (!material) mat.dispose(); } };
 }
