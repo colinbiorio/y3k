@@ -10,6 +10,11 @@ top, and move "(latest)" to it.*
   (`/src/main.js?v=1a2b3c4d`), in its tags and through its importmap for every import early or late, and a file asked for by the name of what
   it is now may be kept for good. The source is written as it was. Asked for by an old name, or by none (a worker, a browser without
   importmaps), a file is sent as it always was and asked about each time. Test: `test/delivery.test.mjs`.
+- **2026-12-25** — **The great sights between the stars** (`src/game/sights/`; GAME.md "The great sights"). Five real places a ship can fly
+  to, each where the real one is: the nearest black hole known, which bends the sky and shows its star twice; the great one at the middle of the
+  Galaxy, with its gas; the first pulsar ever found, turning at its true pace; two dead stars that circle each other in seven minutes; and the
+  Orion Nebula, to fly into and about in. All drawn by code, no new art files, nothing on the server. What is coloured in or made up is
+  said to be, and the person's AI is told which. Not tried on a real phone. Test: `test/sights.test.mjs`.
 - **2026-12-25** — **A turn in kode says how much it read again** (`src/code/state.js`, `src/code/render/items.js`). Under
   each turn, beside its tokens, kode now says what the coder read again from the cache ("2.2M re-read"). Every step of
   a turn reads the whole conversation again, and in a long conversation that is most of what the turn weighs against
