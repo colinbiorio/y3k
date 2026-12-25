@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest]
         part: [1, 2, 3, 4]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
@@ -31,5 +31,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
-      - run: node scripts/test-part.mjs ${{ matrix.part }} 4
+          node-version: 24.14.0
+      - env:
+          BASH_ENV: ''     # the Mac machines' own set-up line speaks into every shell a test starts
+        run: node scripts/test-part.mjs ${{ matrix.part }} 4
