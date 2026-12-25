@@ -60,7 +60,6 @@ import { createHoloPlayer } from './holo-player.js';
 import { askedStill } from './motion.js';
 import { createQuietLife } from './quiet-life.mjs';
 import { asksForSky, createHoloFlow } from './holo-flow.js';
-import { createDuet } from './duet.js';
 import { createBegins, saysStop } from './begin.mjs';
 import { readySound } from './sound-ready.js';
 import { createPlaces } from './places.js';
@@ -3110,12 +3109,13 @@ const flowGive = {
 const homeFlow = createHoloFlow({ stage: body.stage, ...flowGive });
 // …and in the game it goes up into the sky there (game/drones.js): the same mind and the same words, on a stage the game draws
 let skyFlow = null;
-// …and with somebody: one of the city's gods beside it, writing her own part (src/duet.js)
+// …and with somebody: one of the city's gods beside it, writing her own part (src/duet.js). Fetched when it is asked for:
+// what the front door imports, every newcomer asks for (test/delivery.test.mjs holds the number).
 let duet_ = null;
-const duet = () => (duet_ ||= createDuet({ stage: body.stage, second: body.second, held: askedStill, note: (t) => toast(t, 7000), whose: flowGive.whose, makeFlow: (stage, more) => createHoloFlow({ ...flowGive, ...more, stage }),
+const duet = async () => { const { createDuet } = await import('./duet.js'); return (duet_ ||= createDuet({ stage: body.stage, second: body.second, held: askedStill, note: (t) => toast(t, 7000), whose: flowGive.whose, makeFlow: (stage, more) => createHoloFlow({ ...flowGive, ...more, stage }),
   // asked by itself, though they said “do not ask again” to the flow: there are two minds here, and it spends more
   consent: (name) => consent({ kind: 'duet', terms: 'terms-flow', title: `Let ${presenceName()} dance with ${name}?`, once: 'begin', always: 'begin, and do not ask again',
-    note: `${name} is one of the gods of the ancient city. The two of them perform for you, each with a whole body of light, and each writes the next few seconds while you watch the last. Talk to ${presenceName()}, and both answer.\n\nBoth think the whole time it is on, with your own key or plan: together roughly half as much again as when ${presenceName()} flows alone, so 8 to 15 cents a minute with Claude Opus and 2 cents with Claude Haiku, or that much of a plan. ${name} is not told what you say. It stops when you press ✕, leave, or have not stirred for five minutes.` }) }));
+    note: `${name} is one of the gods of the ancient city. The two of them perform for you, each with a whole body of light, and each writes the next few seconds while you watch the last. Talk to ${presenceName()}, and both answer.\n\nBoth think the whole time it is on, with your own key or plan: together roughly half as much again as when ${presenceName()} flows alone, so 8 to 15 cents a minute with Claude Opus and 2 cents with Claude Haiku, or that much of a plan. ${name} is not told what you say. It stops when you press ✕, leave, or have not stirred for five minutes.` }) })); };
 const flow = {
   get now() { return duet_?.on ? duet_ : skyFlow?.it.on ? skyFlow.it : homeFlow; }, get on() { return this.now.on; },
   start() {
@@ -3128,7 +3128,7 @@ const flow = {
     skyFlow.it.start();
   },
   /** /duet, or /duet and a name: only at home. */
-  two(words) { if (this.on) { this.now.stop(); return; } if (social.inGame()) { toast('A duet is danced at home. Here it can go up into the sky: /flow.', 6000); return; } homeFlow.again.hide(); duet().start(words); },
+  two(words) { if (this.on) { this.now.stop(); return; } if (social.inGame()) { toast('A duet is danced at home. Here it can go up into the sky: /flow.', 6000); return; } duet().then((d) => { if (this.on || social.inGame()) return; homeFlow.again.hide(); d.start(words); }, () => toast('That did not load. Reload the page and try again.', 6000)); },
   stop() { duet_?.stop(); duet_?.again.hide(); for (const f of [homeFlow, skyFlow?.it]) { f?.stop(); f?.again.hide(); } },
   /** The last performance, once more. */
   again() {

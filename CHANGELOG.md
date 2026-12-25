@@ -11,6 +11,22 @@ top, and move "(latest)" to it.*
   and cannot be killed. Massartu is the night watch, a robe with tonight's true sky inside it, and draws the old star figures over the real stars. Libittu is the bricks: they stand
   about as people, and all together lay themselves over the river for whoever waits at the water, or become a lion or a tower. Umamu is the animal nobody sees
   come in; look away and it is another, somewhere else. They think with the visitor's own AI when spoken to. What is known and what is made up are told apart.
+- **2026-12-25** — **The front door asks for fewer files** (`src/main.js`, `test/delivery.test.mjs`). Each script the front page imports is one more
+  request from every newcomer. The duet had brought a whole ancient city along with it: 24 files of 180. The names of the gods now stand by
+  themselves ("Just ask", below), and the duet itself is fetched when somebody asks for it: 158 files, and an eighth less to download. In a rush of 200
+  people on a test copy the wait did not measurably change; that is set by the server's work for each person, not by these. A test now holds the
+  number, so that one import cannot bring a city again unseen.
+- **2026-12-25** — **A conversation that had lost its memory gets it back** (y3kode 0.3.68; `y3k-code/engine.mjs`).
+  0.3.67 asks the page for the memory when y3kode picks a conversation up after a restart, but only where the picked-up
+  conversation itself was recorded as carrying it. One that had already been picked up without it, before that update,
+  was never asked for. Now the ask goes out when any conversation it continues carried the memory, so a long
+  conversation under keep going has its journal and checklist again after the next restart. The switch in the coding
+  tools drawer still decides. Needs "update y3kode". Tests: `test/code-self-engine.test.mjs`.
+- **2026-12-25** — **The moment of first light** (`src/game/stars/dawn.mjs`; GAME.md). Whoever comes to a star before anybody else now
+  arrives in the dark, behind its first world. The light finds its worlds one after another, the near ones first, each with a soft note, and then the
+  star rises as the ship is carried round to the day. A hand on the stick takes the ship at any time. A star says the day it was first lit; which
+  ones were lit from this browser is kept in this browser. Also mended: a line of the ship's words could stay on the screen after its time. Not tried on a
+  real phone. Test: `test/dawn.test.mjs`.
 - **2026-12-25** — **A home you can live in** (`src/game/things/home.js`, `room-light.js`; GAME.md "A home").
   Ask your AI for a home and its door opens and shuts by the board key, you can lie on the bed and sit on the chair, and what you carry is set down
   on a shelf. A room is as light as its windows and door let it be; lamps and the hearth light it at night. Your AI chooses a place of its own there
