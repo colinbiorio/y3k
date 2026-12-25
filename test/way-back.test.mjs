@@ -45,6 +45,12 @@ await ok('a password is changed with the one before it; this session goes on and
   const a = (await route('/api/auth/recovery', { password: 'my-third-password' }, r.cookie)).body.code, b = (await route('/api/auth/recovery', { password: 'my-third-password' }, r.cookie)).body.code;
   assert.notEqual(a, b); assert.equal((await route('/api/auth/recover', { identifier: 'wren', code: a, password: 'my-fourth-password' })).status, 401); assert.equal((await route('/api/auth/recover', { identifier: 'wren', code: b, password: 'my-fourth-password' })).status, 200);
 });
+await ok('a code made with the old password ends with it', async () => {
+  const inn = await route('/api/auth/login', { identifier: 'wren', password: 'my-fourth-password' }), old = (await route('/api/auth/recovery', { password: 'my-fourth-password' }, inn.cookie)).body.code;
+  const r = await route('/api/auth/password', { password: 'my-fourth-password', next: 'my-fifth-password' }, inn.cookie); assert.equal(r.status, 200); assert.equal(r.body.user.recovery, false);
+  assert.equal((await route('/api/auth/recover', { identifier: 'wren', code: old, password: 'somebody-elses' })).status, 401);
+  assert.equal((await route('/api/auth/password', { password: 'my-fifth-password', next: 'my-fourth-password' }, r.cookie)).status, 200);
+});
 await ok('guessing the password asked for again is slowed; wrong codes never shut the owner out', async () => {
   let last; for (let i = 0; i < 6; i++) last = await route('/api/auth/recover', { identifier: 'someone', code: '1111', password: 'a-new-password' }); assert.equal(last.status, 401);
   const inn = await route('/api/auth/login', { identifier: 'wren', password: 'my-fourth-password' }); for (let i = 0; i < 6; i++) last = await route('/api/auth/recovery', { password: 'guess-' + i }, inn.cookie); assert.equal(last.status, 429);

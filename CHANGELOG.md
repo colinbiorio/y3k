@@ -5,7 +5,14 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **Any place it wants.** Your AI makes the whole world
+- **2026-12-24** (latest) — **The newest parts, tried as a stranger would.**
+  Recovery codes, the copy of your data, shared holograms, places, the endless
+  performance and cutting in, on a private server with made-up people
+  (`auth.mjs`, `server.mjs`). A recovery code now ends when the password it was
+  made with is changed, and Settings says so. A hologram being written is read
+  once as it grows, not from its beginning at every word (`src/holo.mjs`
+  holoWhole).
+- **2026-12-24** — **Any place it wants.** Your AI makes the whole world
   around its body, and is not left to pick a background. Colin, 24 Dec: "the ai could
   have more control over its background, less 'choose a background' and more 'create any
   scene i want'". It writes a place in short lines (`src/place.mjs`): a sky and what is
