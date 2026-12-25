@@ -143,7 +143,9 @@ export function createShades({ renderer, scene, lite = false }) {
   const depthMat = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide }); depthMat.colorWrite = false;
   const make = (size, layer) => { const depth = new THREE.DepthTexture(size, size, THREE.UnsignedShortType); depth.compareFunction = THREE.LessEqualCompare; depth.minFilter = depth.magFilter = THREE.LinearFilter; const target = new THREE.WebGLRenderTarget(size, size, { depthTexture: depth, depthBuffer: true, stencilBuffer: false, format: THREE.RedFormat, type: THREE.UnsignedByteType, generateMipmaps: false }), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 1000); cam.layers.set(layer); return { size, target, depth, cam, due: true }; };
   const maps = [make(lite ? 2048 : 4096, LAYER.still), make(lite ? 2048 : 4096, LAYER.still), make(lite ? 512 : 1024, LAYER.moving), make(lite ? 1 : 4096, LAYER.still)], STILL = lite ? [0, 1] : [0, 1, 3], C = Math.cos(AXIS), S = Math.sin(AXIS);
-  maps.forEach((m, i) => { SHARED['uCityShade' + i].value = lite && i === 3 ? spareDepth(renderer) : m.depth; });          // (a phone has no map of the town: one lit texel stands for it)
+  // (nobody is shown a map before it is drawn: the last place is still in sight while this one is made, and in it whoever has been in the
+  // city before still asks for them. A phone has no map of the town: one lit texel stands for it)
+  const show = () => maps.forEach((m, i) => { SHARED['uCityShade' + i].value = lite && i === 3 ? spareDepth(renderer) : m.depth; });
   // the corners each still map must hold, in the world: the hall, and everything from the landing to the third gate
   const corners = (a0, a1, c0, c1, y1) => { const out = []; for (const a of [a0, a1]) for (const c of [c0, c1]) for (const y of [0, y1]) out.push(V3(a * C - c * S, y, a * S + c * C)); return out; };
   const held = [corners(0, 68, -54, 54, 24.5), corners(-192, 84, -58, 88, 40), null, corners(-200, 430, -340, 510, 34)], last = V3(), Z = V3(), X = V3(), Y = V3(), UP = V3(0, 1, 0);
@@ -172,7 +174,7 @@ export function createShades({ renderer, scene, lite = false }) {
     maps,
     update(dir, body) {
       // the temple and the town stand still: their maps are drawn again only when the light has moved a quarter of a degree, one a frame
-      if (last.angleTo(dir) > 0.0045 || last.lengthSq() < 0.5) { last.copy(dir).normalize(); for (const i of STILL) maps[i].due = true; if (!maps[0].once) { for (const i of STILL) { aim(maps[i], i, held[i], last, { m: 190 }); draw(maps[i]); maps[i].due = false; } maps[0].once = true; if (!lite) { airAt = 0; fillAir(999); } } }
+      if (last.angleTo(dir) > 0.0045 || last.lengthSq() < 0.5) { last.copy(dir).normalize(); for (const i of STILL) maps[i].due = true; if (!maps[0].once) { for (const i of STILL) { aim(maps[i], i, held[i], last, { m: 190 }); draw(maps[i]); maps[i].due = false; } maps[0].once = true; show(); if (!lite) { airAt = 0; fillAir(999); } } }
       for (const i of STILL) if (maps[i].due) { aim(maps[i], i, held[i], last, { m: 190 }); draw(maps[i]); maps[i].due = false; if (!i && !lite) airAt = 0; break; }
       if (airAt < SHAFT.n[2]) fillAir(26);
       const R = 9; near.forEach((v, k) => v.set(body[0] + (k & 1 ? R : -R), body[1] + (k & 2 ? 5 : -2), body[2] + (k & 4 ? R : -R))); aim(maps[2], 2, near, dir, { m: 14, snap: true }); draw(maps[2]);
@@ -187,29 +189,38 @@ function spareDepth(renderer) {
   if (!spare.target) { const d = new THREE.DepthTexture(1, 1); d.compareFunction = THREE.LessEqualCompare; spare.target = new THREE.WebGLRenderTarget(1, 1, { depthTexture: d, depthBuffer: true, stencilBuffer: false, format: THREE.RedFormat, type: THREE.UnsignedByteType, generateMipmaps: false }); }
   const was = renderer.getRenderTarget(); renderer.setRenderTarget(spare.target); renderer.clear(false, true, false); renderer.setRenderTarget(was); return spare.target.depthTexture;
 }
+// what whoever has been here takes with them into the next place: nothing of the city's, which is let go of
 export function rest(renderer) {
   const d = spareDepth(renderer); for (const i of [0, 1, 2, 3]) SHARED['uCityShade' + i].value = d; SHARED.uCityOn.value = SHARED.uCityFar.value = 0;
+  if (!spare.cell) { spare.cell = new THREE.Data3DTexture(new Uint8Array(4).fill(128), 1, 1, 1); spare.cell.needsUpdate = true; } for (const k of ['InE', 'InD', 'OutE', 'OutD', 'Shaft']) SHARED['uCity' + k].value = spare.cell;
 }
 
 // ---- the two boxes of light, mixed anew as the light changes: the open sky's, the Sun's come back off the stone, the fires'
 export function createFill() {
   const tex = (n, half) => { const cells = n[0] * n[1] * n[2], data = half ? new Uint16Array(4 * cells) : new Uint8Array(4 * cells).fill(128), t = new THREE.Data3DTexture(data, n[0], n[1], n[2]); t.format = THREE.RGBAFormat; t.type = half ? THREE.HalfFloatType : THREE.UnsignedByteType; t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = t.wrapR = THREE.ClampToEdgeWrapping; t.unpackAlignment = 1; t.needsUpdate = true; return t; };
-  let grids = null; const small = [0, 1].map(() => ({ e: tex([1, 1, 1], true), d: tex([1, 1, 1], false), n: [1, 1, 1] })), H = THREE.DataUtils.toHalfFloat, use = ['In', 'Out'];
-  let shown = small; const bind = (g, i) => { SHARED[`uCity${use[i]}E`].value = g.e; SHARED[`uCity${use[i]}D`].value = g.d; }; small.forEach(bind);
+  const grids = [null, null], small = [0, 1].map(() => ({ e: tex([1, 1, 1], true), d: tex([1, 1, 1], false), n: [1, 1, 1] })), H = THREE.DataUtils.toHalfFloat, use = ['In', 'Out'];
+  const shown = [...small], bind = (g, i) => { SHARED[`uCity${use[i]}E`].value = g.e; SHARED[`uCity${use[i]}D`].value = g.d; }; small.forEach(bind);
   const at = V3();
   const edge = (g) => { if (g.edge) return g.edge; const [a, y, c] = g.n, w = (g.edge = new Float32Array(a * y * c)), e = (i, n, k) => Math.min(1, i / k, (n - 1 - i) / k); for (let q = 0, k = 0; q < c; q++) for (let j = 0; j < y; j++) for (let i = 0; i < a; i++, k++) { const v = Math.max(0, Math.min(e(i, a, 6), e(q, c, 5), (y - 1 - j) / 3, 1)); w[k] = v * v * (3 - 2 * v); } return w; };
+  // until a light has been fetched (they come one after another, arrive.js) a plain share of it stands in, the same everywhere: of the
+  // open sky's inside and out, and of the Sun's come back off the stone; which way it comes from: more above than below. The Sun's low and
+  // high stand in for one another; the fires' for nothing
+  const PLAIN = { sky: [0.035, 0.62], sun: [0.006, 0.1], up: [22, 52] }, other = { pale: 'dusk', dusk: 'pale' };
   return {
-    set(head) { grids = head.grids; shown = grids.map((g, i) => { SHARED[`uCity${use[i]}O`].value.set(...g.o); SHARED[`uCity${use[i]}S`].value.set(...g.s); const t = { e: tex(g.n, true), d: tex(g.n, false), n: g.n }; bind(t, i); return t; }); },
-    get ready() { return !!grids; },
+    /** Some of the light has come: a box of cells (0 the hall, 1 outside), and for one light or more what reaches each of them. It is seen from the next mix on. */
+    add({ box, n, o, s, parts }) { (grids[box] ||= { n, o, s, parts: {} }); Object.assign(grids[box].parts, parts); },
+    get ready() { return grids.every((g) => g?.parts.sky); },
     // parts: { name: [r, g, b] }: how strong each light is now
     mix(parts) {
-      if (!grids) { const s = parts.sky || [0, 0, 0], b = parts.pale || parts.dusk || [0, 0, 0]; [0.035, 0.62].forEach((k, i) => { const e = small[i].e.image.data; for (let c = 0; c < 3; c++) e[c] = H(k * s[c] + (i ? 0.1 : 0.006) * b[c]); e[3] = H(1); small[i].d.image.data.set([128, i ? 180 : 150, 128, 255]); small[i].e.needsUpdate = small[i].d.needsUpdate = true; }); return; }
       const on = Object.entries(parts).filter(([, v]) => v && v[0] + v[1] + v[2] > 0);
-      grids.forEach((g, i) => {
+      [0, 1].forEach((i) => {
+        const g = grids[i], P = g?.parts || {}, src = [], flat3 = [0, 0, 0];
+        if (g && !g.shown) { g.shown = true; SHARED[`uCity${use[i]}O`].value.set(...g.o); SHARED[`uCity${use[i]}S`].value.set(...g.s); bind((shown[i] = { e: tex(g.n, true), d: tex(g.n, false), n: g.n }), i); }
         // (the box round the temple ends in the open: past it the last cell's light goes on for ever, so the fires' is let go of before)
-        const cells = g.n[0] * g.n[1] * g.n[2], E = shown[i].e.image.data, D = shown[i].d.image.data, src = on.map(([k, v]) => [g.parts[k], v, i && k === 'fire' ? edge(g) : null]).filter(([p]) => p);
+        for (const [k, v] of on) { const p = P[k] || P[other[k]]; if (p) src.push([p, v, i && k === 'fire' ? edge(g) : null]); else if (k !== 'fire') for (let c = 0; c < 3; c++) flat3[c] += v[c] * PLAIN[k === 'sky' ? 'sky' : 'sun'][i]; }
+        const cells = g ? g.n[0] * g.n[1] * g.n[2] : 1, E = shown[i].e.image.data, D = shown[i].d.image.data, w0 = 0.2126 * flat3[0] + 0.7152 * flat3[1] + 0.0722 * flat3[2];
         for (let c = 0; c < cells; c++) {
-          let r = 0, gg = 0, b = 0, x = 0, y = 0, z = 0, w = 0; const j = 3 * c, q = 4 * c;
+          let r = flat3[0], gg = flat3[1], b = flat3[2], x = 0, y = w0 * PLAIN.up[i], z = 0, w = w0; const j = 3 * c, q = 4 * c;
           for (const [p, v, m] of src) { const f = m ? m[c] : 1, er = unlog[p.e[j]] * v[0] * f, eg = unlog[p.e[j + 1]] * v[1] * f, eb = unlog[p.e[j + 2]] * v[2] * f, l = 0.2126 * er + 0.7152 * eg + 0.0722 * eb; r += er; gg += eg; b += eb; w += l; x += l * p.d[j]; y += l * p.d[j + 1]; z += l * p.d[j + 2]; }
           E[q] = H(Math.min(65000, r)); E[q + 1] = H(Math.min(65000, gg)); E[q + 2] = H(Math.min(65000, b)); E[q + 3] = 15360; const k = w > 0 ? 1 / w : 0; D[q] = 128 + x * k; D[q + 1] = 128 + y * k; D[q + 2] = 128 + z * k; D[q + 3] = 255;
         }
@@ -217,7 +228,7 @@ export function createFill() {
       });
     },
     // how much light there is at a place in the city's frame (its mean, as it was last mixed)
-    level(a, y, c, inside) { const g = grids?.[inside ? 0 : 1], t = shown[inside ? 0 : 1], F = THREE.DataUtils.fromHalfFloat; let k = 0; if (g) { const p = [a, y, c].map((v, i) => Math.max(0, Math.min(g.n[i] - 1, Math.floor(((v - g.o[i]) / g.s[i]) * g.n[i])))); k = 4 * ((p[2] * g.n[1] + p[1]) * g.n[0] + p[0]); } const e = t.e.image.data; at.set(F(e[k]), F(e[k + 1]), F(e[k + 2])); return 0.2126 * at.x + 0.7152 * at.y + 0.0722 * at.z; },
+    level(a, y, c, inside) { const i = inside ? 0 : 1, g = grids[i]?.shown ? grids[i] : null, t = shown[i], F = THREE.DataUtils.fromHalfFloat; let k = 0; if (g) { const p = [a, y, c].map((v, j) => Math.max(0, Math.min(g.n[j] - 1, Math.floor(((v - g.o[j]) / g.s[j]) * g.n[j])))); k = 4 * ((p[2] * g.n[1] + p[1]) * g.n[0] + p[0]); } const e = t.e.image.data; at.set(F(e[k]), F(e[k + 1]), F(e[k + 2])); return 0.2126 * at.x + 0.7152 * at.y + 0.0722 * at.z; },
     dispose() { for (const g of new Set([...small, ...shown])) { g.e.dispose(); g.d.dispose(); } },
   };
 }

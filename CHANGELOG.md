@@ -10,6 +10,12 @@ top, and move "(latest)" to it.*
   fail, and what is caught lies down as if asleep. Numbers find their own balance. Each has a voice that comes from its size and
   shape. Birds come down to land instead of dropping, and a herd that is kept remembers which are its young. Tests:
   `test/living.test.mjs`.
+- **2026-12-25** — **The ancient city opens in half the time over a slow connection** (`src/game/city/arrive.js`, `pack.js`;
+  `src/game/city/CITY.md` "How it comes"). Everything was asked for at once, the largest pictures with the rest, and the gate stood bare for
+  most of a minute. Now what the eye is on comes first, by the hour and by where one stands. The first picture has the painted walls, the
+  rams and the light, by night the fires', after some 5 seconds where it took 9. The gods' bodies, the statues and the light are packed to a third. The Milky Way and the
+  Moon's face wait for the night, and nothing freezes while the rest comes. Once it is all in it looks as it did. Tests:
+  `test/city.test.mjs`.
 - **2026-12-25** — **A great tree is in full leaf** (`src/game/living/plant-shape.js`). A real Claude asked for an old
   oak wrote "900 leaves", and nine hundred leaves of 11 cm on a tree of 14 m cannot be seen: it stood bare. Hundreds on a
   tree now mean at least as many as its wood would carry; a few are still a few.
