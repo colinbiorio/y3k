@@ -73,6 +73,7 @@ import { createTown, townThere } from './town.js';
 import { createTownArt } from './town-art.js';
 import { createFolkArt } from './folk-art.js';
 import { createBeside } from './beside.js';
+import { createGameSound, weatherOf, shoreAt, MOVES } from './sound.js';
 import { createBesideArt } from './beside-art.js';
 const NO_BLOCKS = Object.freeze([]);
 import { SHAPE } from './island/lordhowe-shape.js';
@@ -607,6 +608,14 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     K.besideArt.update(B, h, dt, LIGHTS[V.light].env, !(LIGHTS[V.light].stars > 0));
   }
 
+  // ---- what is heard (sound.js): the weather of where the body stands, low while the person or their AI speaks
+  const sound = createGameSound(); let shore = 0, shoreT = 0;
+  function hear(now, paused, pos) {
+    if (now > shoreT) { shoreT = now + 400; shore = K.place === 'island' ? shoreAt((x, z) => K.world.wet(x, z), pos[0], pos[2]) : 0; }
+    const v = K.aboard?.v || K.body.v, h = heart?.(), g = K.world.ground;
+    sound.step(weatherOf({ place: K.place, shore, high: pos[1] - (g ? Math.max(0, g.height(pos[0], pos[2])) : 0), speed: K.body.light || !Array.isArray(v) ? 0 : Math.hypot(...v), night: LIGHTS[K.void.light].stars >= 1, talking: !!h && (h.speaking || h.mood === 'listening') }), paused);
+  }
+
   // ---- the fight. The bar's bots list: the five levels (the one last chosen marked), and a line to clear them
   function listBots(show) {
     const el = $('#game-bot-list'), btn = $('#game-bots'); if (!el || !btn) return;
@@ -905,6 +914,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
       for (const e of body.events.splice(0)) {
         const at = e.at || body.p;
         const wet = K.world.wet(at[0], at[2]) && at[1] < 0.05;
+        if (MOVES[e.type]) sound.play(wet && e.type === 'land' ? 'splash' : MOVES[e.type], null, e.type === 'land' ? clamp((e.speed || 0) / 8, 0.25, 1.3) : 1);
         if (e.type === 'jump') { if (wet) V.drop(at[0], at[2], 0.2); }
         else if (e.type === 'land') { figure.land(e.speed); if (wet) { V.drop(at[0], at[2], clamp(0.12 + 0.045 * e.speed, 0.12, 0.6)); if (e.speed > 5) V.drop(at[0] + 0.05, at[2] - 0.03, 0.25); } }
         else if (e.type === 'dash') wake = 0;
@@ -917,7 +927,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
         hands: down || K.aboard || body.light || K.place === 'town' ? {} : { attack: inp.attack, attackPressed: inp.attackPressed, guard: inp.guard, guardPressed: inp.guardPressed, sweep: inp.whirl, bind: inp.bind, bindPressed: inp.bindPressed },
         creative: body.mode === 'creative', world: K.world, friend: !!K.beside?.p && Math.hypot(K.beside.p[0] - body.p[0], K.beside.p[2] - body.p[2]) < 9 });
       const evs = C.events.splice(0);
-      K.fight.events(evs);
+      K.fight.events(evs); sound.fight(evs, body.p, eye.yaw + Math.PI);
       for (const e of evs) fought(e);
       if (C.face > 0 && !body.flying) body.yaw = turnTo(body.yaw, C.faceYaw, 16 * dt);
       // something fast and low drags a wake: a dash along the water, a flier skimming it
@@ -931,7 +941,11 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     if (posing) { let by = eye.yaw + turned - body.yaw; by -= 2 * Math.PI * Math.round(by / (2 * Math.PI)); body.yaw += by * ease(6, dt); }
     shown(body, pos);
     if (!paused && figure.hold) figure.hold(holding(dt));
-    for (const [x, z] of figure.update(body, paused ? 0 : dt, pos)) if (pos[1] < 0.05 && K.world.wet(x, z)) V.drop(x, z, 0.1 + 0.012 * Math.hypot(body.v[0], body.v[2]));
+    for (const [x, z] of figure.update(body, paused ? 0 : dt, pos)) {
+      const wet = K.world.wet(x, z), hv = Math.hypot(body.v[0], body.v[2]);
+      if (pos[1] < 0.05 && wet) V.drop(x, z, 0.1 + 0.012 * hv);
+      if (!paused && body.grounded) sound.play(wet ? 'water' : K.world.ground && Math.abs(pos[1] - K.world.ground.floor(x, z)) < 0.35 ? 'sand' : 'hard', null, clamp(0.4 + hv / 9, 0.4, 1.2));
+    }
     // struck down: the body goes over backward where it stood, and comes up again
     K.fallen += ((K.combat.player.down > 0 ? 1 : 0) - K.fallen) * ease(K.combat.player.down > 0 ? 7 : 4, dt);
     // along a wall the body leans into it (its right side toward a wall on its right)
@@ -1007,6 +1021,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     ships(paused ? 0 : dt);
     town(paused ? 0 : dt);
     beside(paused ? 0 : dt);
+    hear(now, paused, pos);
     if (V.live && !paused) V.live(dt, K.clock, body, K.world);   // the island's palms, birds, woodhens and turtles
     // the fist, from the body's own bones: what is in hand is drawn in it, and leaves from it (combat.js handOf)
     let fist = null;
@@ -1096,12 +1111,15 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     if (K.worn !== worn(st)) dress();                   // chosen somewhere else since it was last here
 
     menu = createMenu({ input, storage, getMode: () => K.body.mode, setMode: (m) => modeTo(m, false), getLight: () => st.light, setLight: lightTo,
-      getPlace: () => K.place, setPlace: (p) => { placeTo(p); }, hasTown: () => townThere(cmd), getBeside: heart ? () => st.beside : null, setBeside: (on) => { st.beside = on; save(); still = 0; }, where: () => (K.place === 'island' ? { p: [...K.body.p], yaw: K.body.yaw } : null),
+      getPlace: () => K.place, setPlace: (p) => { placeTo(p); }, hasTown: () => townThere(cmd), getSound: () => st.sound, setSound: (v) => { st.sound = v; sound.on = v; save(); still = 0; }, getBeside: heart ? () => st.beside : null, setBeside: (on) => { st.beside = on; save(); still = 0; }, where: () => (K.place === 'island' ? { p: [...K.body.p], yaw: K.body.yaw } : null),
       onClose: () => { menuShut = performance.now(); input.clear(); standing = ''; } });
     chooser = createChooser({ get: () => ({ kind: st.kind, look: st.looks[st.kind] }), set: wear, turn: (by) => { turned += by; },
       onClose: () => { menuShut = performance.now(); input.clear(); standing = ''; } });
     wire = wireInput(input, { el: holder, paused: () => !root || root.inert || menu.isOpen(), onLock: (on) => { locked = on; root?.classList.toggle('locked', on); standing = ''; } });
     const on = (t, ev, fn, opt) => { t.addEventListener(ev, fn, opt); offs.push(() => t.removeEventListener(ev, fn, opt)); };
+    // it is heard from the press that opened it, or the next one where a browser asks for its own; out of sight, it is silent
+    sound.on = st.sound; for (const ev of ['pointerdown', 'keydown']) on(root, ev, () => { if (sound.read().state !== 'running') sound.start(); });
+    on(document, 'visibilitychange', () => { if (document.hidden) sound.stop(); else sound.start(); });
     // the throttle's gauge, dragged (a mouse with the pointer free, or a finger): its height is the throttle, its top the light
     { const g = $('.game-throttle'); let dragT = false;
       const at = (e) => { const r = g.querySelector('.game-throttle-track').getBoundingClientRect(), u = clamp((r.bottom - e.clientY) / (r.height || 1), 0, 1); throttleTo = u > 0.96 ? 10 : Math.round(u * 10 * 2) / 2; };
@@ -1230,6 +1248,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
 
   function close() {
     if (!root) return;
+    sound.stop();
     cancelAnimationFrame(raf); raf = 0;
     ro?.disconnect(); ro = null;
     wire?.release(); wire?.off(); wire = null;

@@ -5,7 +5,11 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **It is at your back in a fight** (`src/game/combat.js` WARD, `src/game/beside.js`; GAME.md). With
+- **2026-12-24** (latest) — **The game is heard** (`src/game/sound.js`; GAME.md). The sea, louder the nearer it is; the wind,
+  with height and speed; steps on sand, floor and water; crickets on the island at night; and every weapon and bot. A shot
+  comes from its own side, and duller from behind. All of it is made in the browser, goes low while the person or their
+  AI speaks, and has a switch under the game's controls. Tests: `test/game-sound.test.mjs`.
+- **2026-12-24** — **It is at your back in a fight** (`src/game/combat.js` WARD, `src/game/beside.js`; GAME.md). With
   bots about, the one who walks with you stands back to back with you, and steps in front of a bolt that comes from
   outside what your own guard covers: one, and then eight seconds while its light gathers. It strikes nothing, so the
   fight is still yours to win. Its mind is told of it with a line said there. Tests: `test/beside.test.mjs`.

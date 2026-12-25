@@ -191,6 +191,24 @@ pale, or it could not be seen).
   it is back from wherever it had gone, nobody is at your back. No mind is asked for any of it; said a line there, its mind is told how many it has turned.
 - **What it wants to become**: it calls you to something it found.
 
+### It is heard (24 December 2026)
+
+The world had been silent since it began. [`src/game/sound.js`](src/game/sound.js), `test/game-sound.test.mjs`.
+
+- **The weather**: the sea in two slow swells, one to each side, louder the nearer the water is (looked for in eight
+  directions out to 90 m, about twice a second); wind, with height and with speed; crickets on the island at night, away
+  from the shore. The void's water is an inch deep, and only just heard. With height the air thins, and past it nothing is.
+- **The body**: a step sounds of sand, of a floor or of water; so do a jump, a landing by how hard it is, a dash.
+- **The fight**: every event of `combat.js` has its sound in `FIGHT` or is silent on purpose, and a test holds the two lists
+  together. A shot is heard from the side it is fired on, and duller from behind. What walks with you rings three notes
+  when it turns one.
+- **Made in the browser**: a few waves and one stretch of noise; nothing is downloaded. At most 24 parts at once.
+- **It gives way**: down to under a third while the person or their AI speaks; none while a sheet is open over the game,
+  the page is out of sight, or the game is closed. On and off are under the controls (M), and kept.
+- **Measured, not listened to**: each sound was rendered alone and its loudness, side and pitch read (the beach about
+  -30 dBFS, a step's peak -18, the loudest blast -11). Nobody has yet heard it with their ears; that is for Colin.
+- Not yet: the birds; ships' engines; the voice of a place's own light; echoes indoors; tried beside an open microphone.
+
 ### The island's rocks, and what the sea leaves on its beaches (28 November 2026)
 
 The last of the four parts the island is being brought to standard in (the ground and its light; the sea and the
@@ -1432,7 +1450,7 @@ are machines, never a presence's people.
   is kept, and N, or the pad's d-pad right, calls another of it), and cleared
   from the same list. Bolts and the ring stop at walls; the bots stay out of
   them.
-- Not yet: sounds; the other four weapons; bots that walk or fly differently
+- Not yet (sound came on 24 December, `sound.js`): the other four weapons; bots that walk or fly differently
   from these; a bot that knows the
   buildings are there (they go round nothing yet); the bar wraps onto two
   lines on a phone.
@@ -2199,6 +2217,7 @@ suite runs them; those that draw are read as text and looked at.
 | `tower.js` | the tower as numbers: worked round its axis; the stair's ramp, its turns and rails, the landings, the gallery and the ledge, the dome, the eye, the sun through its windows and dome, how it goes up and comes down |
 | `hall.js` | the hall as numbers: the terraces, stairs and beds, the hangar and its arched mouth, the hall's walls, roof, columns and things, the eye, the sun through its glass band, door and mouth, how it goes up and comes down |
 | `solids.js` | a body (an upright cylinder) against boxes: floors, ceilings, walls; a ray out of a box |
+| `sound.js` | what is heard: the weather of where the body stands, from which side a shot comes, each sound's parts; and the player |
 | `combat.js` | the fight as numbers: the ring's five ways, the bow's four, the bell's four, the weapons and changing them, the binding (pulls, holds, lets go, joins), the bots' five levels and their minds, bolts, the body hurt and mended; swept tests in sixtieths of a second |
 | `fight.js` | the ring, its trail and shield, the bow, its string and arrows, the bell and its rings, the binding's thread and halo, the bots, bolts, sparks, debris and the slam's wave (draws) |
 | `island/ground.js` | the island's ground as numbers: the file read, the height on the drawn triangles, slopes, water, cliffs, the eye's line |
@@ -2336,7 +2355,7 @@ All eleven are in `src/game/art/v2/`, 293 kilobytes together (the bronze and the
 they were made from are kept outside the repository.
 
 A 3D model, music and sound cannot be had from it without spending, so the
-bodies are arithmetic, and sound, when it comes, will be made in the browser.
+bodies are arithmetic, and sound is made in the browser ("It is heard", above).
 The one exception came from elsewhere, free: the human's face, hands and hair
 are MakeHuman's base mesh and default skeleton (released CC0 1.0 by their
 makers in September 2020), a neutral adult, shaped and posed by
