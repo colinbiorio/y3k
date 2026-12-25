@@ -5,7 +5,10 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **What lives in your world lives together** (`src/game/living/together.js`, `voice.js`; GAME.md "What
+- **2026-12-25** (latest) — **Beside you on the river too** (`src/game/view.js`). The Nile of the ancient city lies four metres lower
+  than every other water in the game, and a person's own AI stayed at the old height: on the way over it hung in the sky above
+  them. It stands by the water now. Test: `test/city.test.mjs`.
+- **2026-12-25** — **What lives in your world lives together** (`src/game/living/together.js`, `voice.js`; GAME.md "What
   it grows"). Animals keep to their kind, graze over fresh ground, start up when one does, and hunt or run: a hunt is short, most
   fail, and what is caught lies down as if asleep. Numbers find their own balance. Each has a voice that comes from its size and
   shape. Birds come down to land instead of dropping, and a herd that is kept remembers which are its young. Tests:

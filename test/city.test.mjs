@@ -8,6 +8,7 @@ import { ARRIVE, AVENUE, CITY, DOORS, GREAT, HALL, KHONSU, LAKE, PYLON, QUAY, RI
 import { bend, hillAt, hillTable, seasonOf, westOf } from '../src/game/city/land.js';
 import { GARDENS, figs, lots, palms, stores } from '../src/game/city/town.js';
 import { createCityWorld } from '../src/game/city/world.js';
+import { createBeside } from '../src/game/beside.js';
 import { CITY_AT, CODE, FIRST, LEAVE, cityEdge } from '../src/game/city/door.js';
 import { OWN, ownAt } from '../src/game/earth/door.js';
 import { CITY_PARTS, THERE_HINT, thereOf } from '../src/there.mjs';
@@ -169,6 +170,13 @@ ok('what the eye is on comes first: by the hour, and by where one stands', () =>
 }
 ok('the walls come as fine as the line and the screen can take', () => {
   const S = (o) => sizes({ quick: false, lite: false, hand: false, save: false, ...o }).map(([k, t]) => k + t).join(' '), plain = 'colour-lite relief-lite'; assert.equal(S({ quick: true }), 'colour relief'); assert.equal(S({}), plain + ' colour relief'); assert.equal(S({ hand: true }), plain); assert.equal(S({ hand: true, quick: true }), 'colour relief-lite'); assert.equal(S({ lite: true, quick: true }), plain); assert.equal(S({ save: true, quick: true }), plain);
+});
+ok('its own AI stands by the river\'s water, not in the air over it: the Nile lies lower than every other water here', () => {
+  const m = read('src/game/view.js').match(/B\.step\(dt, K\.body, \{ floor: (.*?), speaking: h\.speaking/), world = createCityWorld(), floor = new Function('K', `return ${m[1]};`)({ world });
+  const [x, z] = toWorld(-300, 0), low = floor(x, z), b = createBeside(); assert.ok(low < -3, `the river lies at ${low}`);
+  for (let i = 0; i < 120; i++) b.step(1 / 60, { p: [x, low, z], v: [0, 0, 0], yaw: 0, grounded: true, flying: false }, { floor });
+  assert.ok(Math.abs(b.p[1] - low) < 0.1, `it is at ${b.p[1]}, they are at ${low}`);
+  const sea = new Function('K', `return ${m[1]};`)({ world: { ground: { floor: () => -9 } } }); assert.equal(sea(0, 0), 0, 'and by every other water, on top of it');
 });
 ok('all its code is asked for together, and nothing that is not its code', () => {
   const graph = (f, seen = new Set()) => { f = resolve(f); if (seen.has(f)) return seen; seen.add(f); for (const m of readFileSync(f, 'utf8').matchAll(/^\s*(?:import|export)\s[^'"]*?from\s*['"](\.[^'"]+)['"]|^\s*import\s*['"](\.[^'"]+)['"]/gm)) graph(resolve(dirname(f), m[1] || m[2]), seen); return seen; };
