@@ -154,6 +154,7 @@ up, and performs in the air ahead: 24,000 of them (13,000 on a small device), 12
 
 - **It is the flow** (`src/holo-flow.js`, `flow.mjs`), with the same mind, sheet and terms, and its own stage (`src/holo-stage.js`)
   run on the game's renderer: the game's picture reads where each mote is. The mind is told the place and the light, in the game's own words.
+- **Once more.** When it is over it can be played again up there, or saved as a video with the land in it (`src/holo-again.js`).
 - **It adds no lamp.** A light put into the scene makes every material be built again. The sky's own fill light is tinted for the
   picture and put back after it, so the ground, the trees and the person take its colour. The sea has a second draw of the same motes,
   glittering at the water line.
@@ -318,6 +319,25 @@ thought to repeat, so a change is a small answer of its own.
 - **Tried** with a real Claude, eight asks: all eight changed what stood there, and stood or floated after.
 - `test/build-change.test.mjs`; `Y3K.game.make({ change })` in a page does it without a mind.
 - **Left:** a change is not undone by a word yet, and people or animals aboard are not asked to step aside.
+
+### A boat goes where it is pointed (25 December 2026)
+
+Until now a sail only pushed a raft downwind. Two things make a boat of it, and both are asked of the shape that was built, not
+of its name (`things/sail.js`).
+
+- **The hull.** Seen from the side it is cut in eight, and each cut under the water pushes back by its depth when the boat slides
+  sideways. A long hull holds, a round tub does not, and a board let down under the middle holds most. End on, a slim hull
+  slips where a raft shoves.
+- **The sail** is pressed square to its face by how squarely the wind meets it. Drawn fixed, it is hung as a sail is: it turns
+  about its mast with its yards (`rigged`), the mast stands in a block, and a foot that would foul a rail is cut short.
+- **The helm** is the paddle's key, aboard a boat that has a sail. The person steers; the sail is set for the best drive ahead
+  (`trim`), let out as she leans, and less of it is up in a hard wind. They lean out to the side that lifts. Pressed back, the
+  sail flies loose, as it does with nobody at the helm. Straight into the wind nothing drives it, and the line says so.
+- **Truer besides:** a thing "on water" is set down where the water bears it (`afloatAt`), and canvas, drawn no thinner than two
+  centimetres, weighs what a cloth of three millimetres weighs. It weighed as much as planks before.
+- **Tried:** a real Claude asked for a boat four ways made two sloops, a catamaran and a two-masted ship of 7.5 tonnes. All four
+  sail with the wind (0.9 to 1.3 m/s in a wind of 6 m/s) and across it, and 50 degrees off it. `test/sail.test.mjs`.
+- **Left:** a mooring rope; waves do not lift a hull yet; no real phone tried.
 
 ### What turns, bends and burns (25 December 2026)
 
@@ -2535,6 +2555,16 @@ a known planet. `where to` lists the nearest and finds the rest by name, and a s
   there weighs what it would, and nothing burns. The server keeps only the day a country was first lit.
 - **Not yet**: nobody can name these worlds (a name is words a stranger reads). No weather, rivers or clouds are on them; the
   lava does not burn.
+
+### The voyage (25 December 2026, `src/game/space/voyage.mjs`, `ashore.mjs`)
+
+A journey takes as long as light does, and goes on by the real clock while its person is away. Nothing is made up to fill it: all that is told is reckoned from the way (`space/voyage.mjs`).
+
+- **The telescope** (F, or its button; A and D to the next world, the wheel closer). It sees by light, so a far world stands as it was when its light set out; home stands still for whoever flies from it at that speed. What is behind another world is said to be. Its picture is 0.02 of a degree tall at the strongest.
+- **The log** (G). On a journey: what was passed, what is next and when. Otherwise: the last twelve ways, kept in this browser (`y3k.voyages`).
+- **On the way** each thing is said as it is come to. Whoever comes back is told how long it flew without them, and what it passed.
+- **Arriving while elsewhere on the site** is one line, or the tab's name while nobody looks (`space/ashore.mjs`). With the site closed nothing is sent.
+- **Their AI** is told what they have come to, what is next, what the telescope is turned to and that its person was away (`there.mjs`).
 
 ### What a world has of its own (25 December 2026, `src/game/stars/own.mjs`, `own-art.js`)
 

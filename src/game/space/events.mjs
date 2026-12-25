@@ -36,6 +36,9 @@ export function moonIn(ms) {
   const off = Math.acos(clamp(k, -1, 1)) / D, R = 6378.14, pm = 1.01 * Math.asin(R / m) / D, ps = Math.asin(R / e) / D, s = Math.asin(SUN_R / e) / D, r = Math.asin(1737.4 / m) / D;
   return { off, r, dark: Math.max(0, (pm + ps - s + r - off) / (2 * r)), pale: Math.max(0, (pm + ps + s + r - off) / (2 * r)), umbra: pm + ps - s };
 }
+/** what the Earth's shadow leaves of the Moon: `light`, of all it sends (a deep one leaves a ten-thousandth), and `face`, of its plain bright disc, which a
+ *  darkened one is drawn over (heavens.js) */
+export function shadeOf(ms) { const I = moonIn(ms), p = Math.min(1, I.pale), f = Math.min(1, p / 0.2); return { light: I.pale > 0 ? Math.max(1e-4, (1 - 0.5 * p) * (1 - Math.min(1, I.dark)) ** 1.3) : 1, face: 1 - f * f * (3 - 2 * f) }; }
 /** where the Sun stands among the stars (degrees of ecliptic longitude, J2000): what a shower keeps time by */
 export function sunAlong(ms) { position('earth', ms, E0); return ((Math.atan2(-E0[1], -E0[0]) / D) + 360) % 360; }
 

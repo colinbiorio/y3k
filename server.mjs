@@ -6001,7 +6001,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       if (answering.has(user.id)) return json(200, { available: false, why: 'busy' });
       answering.add(user.id);
       try {
-        const ask = godAsk(b.god, { host: user.username, say, why, place: line(b.place, 12), year: /^\d{1,4} (BC|AD)$/.test(b.year) ? b.year : '', light: line(b.light, 40), done: rows(b.done, 24), seen: rows(b.seen, 6),
+        const ask = godAsk(b.god, { host: user.username, say, why, place: line(b.place, 12), year: /^\d{1,4} (BC|AD)$/.test(b.year) ? b.year : '', light: line(b.light, 40), done: rows(b.done, 24), seen: rows(b.seen, 6), sky: rows(b.sky, 9),
           past: rows(b.past, PAST_MAX).map((p) => ({ you: line(p?.you, GOD_SAY_MAX), her: line(p?.her, 460) })).filter((p) => p.her), notes: rows(b.notes, NOTES_MAX).map((n) => line(n, 160)).filter(Boolean),
           visits: b.visits, last: Number(b.last) || 0, still: b.still, companion: b.beside === true ? line(presences.presenceOfOwner(user.id)?.name, 40) : '' });
         const out = await own.p.chat(own.key, own.model, [{ role: 'user', content: ask }], null, false,

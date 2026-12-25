@@ -6533,6 +6533,7 @@ body.showing > *:not(#stage, .holo, .modal.open) { opacity: 0 !important; pointe
 body.flowing > *:not(#stage) { transition: opacity 0.9s ease; }
 body.flowing-still > *:not(#stage, .game-root, .chat, #chat-history, .holo, .modal.open, .toast, :focus-within) { opacity: 0 !important; pointer-events: none !important; }
 body.flowing-still > :is(.chat, .holo):not(:focus-within) { opacity: 0.35; }
+body.flowing-still > .holo[data-state="again"]:not(:has(:focus-visible)) { opacity: 0.12; }      /* it is only being watched, and was pressed to begin it */
 body.flowing-still.in-void > #home-panel { opacity: 1 !important; pointer-events: auto !important; }      /* it is the game that is watched there (game/drones.js) */
 body.flowing-still.in-void :is(.game-bar, .game-hint) { opacity: 0.12; transition: opacity 0.9s ease; }      /* on a phone they stand over the show */
 @media (prefers-reduced-motion: reduce) { .holo-pill, .holo-words.in { animation: none; } }
@@ -7085,6 +7086,25 @@ body:has(#game-yard:not([hidden])) :is(.game-touch, .game-bar, .game-hint, .game
   .in-space .space-open:not(.game-seat) { top: calc(var(--hole-t, 0px) + (100% - var(--hole-t, 0px) - var(--hole-b, 0px)) * 0.3 - 46px); padding: 10px 14px; }
   .in-space .game-light { top: calc(var(--hole-t, 0px) + 86px); max-width: calc(100% - var(--hole-l, 0px) - var(--hole-r, 0px) - 16px); box-sizing: border-box; white-space: normal; text-align: center; }
 }
+/* the telescope and the log (space/voyage.mjs), under the seat's button */
+.space-to-glass { top: calc(var(--hole-t, 0px) + 136px); } .space-to-book { top: calc(var(--hole-t, 0px) + 174px); }
+@media (pointer: coarse) {
+  .in-space .space-to-glass:not(.game-seat) { top: calc(var(--hole-t, 0px) + (100% - var(--hole-t, 0px) - var(--hole-b, 0px)) * 0.3 + 46px); }
+  .in-space .space-to-book:not(.game-seat) { top: calc(var(--hole-t, 0px) + (100% - var(--hole-t, 0px) - var(--hole-b, 0px)) * 0.3 + 92px); }
+  .in-glass :is(.game-touch, .game-throttle, .space-open, .game-hint) { visibility: hidden; } .in-glass .space-glass .space-seen { bottom: 26px; }
+}
+.space-glass { position: absolute; inset: var(--hole-t, 0px) var(--hole-r, 0px) var(--hole-b, 0px) var(--hole-l, 0px); z-index: 2; pointer-events: none; }
+.space-glass[hidden] { display: none; }
+.space-rim { position: absolute; left: 50%; top: 50%; width: min(100cqw, 100%); height: 100%; translate: -50% -50%; background: radial-gradient(circle closest-side at 50% 50%, transparent 0 95%, rgba(150, 175, 230, 0.35) 96.5%, rgba(3, 4, 9, 0.94) 98%); }
+.space-seen { position: absolute; left: 50%; bottom: 100px; translate: -50% 0; width: min(620px, 100% - 24px); display: grid; justify-items: center; gap: 8px; color: #eef1ff; font-size: 0.78rem; text-align: center; text-shadow: 0 1px 6px #000; }
+.space-seen p { margin: 0; padding: 3px 12px; border-radius: 12px; background: rgba(6, 9, 20, 0.6); } .space-seen p:empty { visibility: hidden; } .space-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; } .space-near { display: flex; gap: 6px; }
+.space-seen button { pointer-events: auto; min-height: 32px; min-width: 36px; padding: 4px 12px; border: 0; border-radius: 12px; color: inherit; background: rgba(12, 16, 32, 0.72); box-shadow: 0 0 0 1px rgba(180, 200, 255, 0.25); font: inherit; font-size: 0.74rem; cursor: pointer; }
+.space-seen button[aria-pressed=true] { background: rgba(74, 90, 140, 0.9); } .space-seen button:focus-visible { outline: 2px solid #b0d4ff; outline-offset: 1px; }
+.in-glass .game-hint { z-index: 3; } .in-glass :is(.game-light, .game-throttle, .game-seat) { visibility: hidden; } .space-to-glass[aria-pressed=true] { background: rgba(170, 195, 255, 0.26); }
+.space-way { list-style: none; margin: 0; padding: 0 6px; } .space-way li { position: relative; display: flex; justify-content: space-between; gap: 12px; padding: 7px 0 7px 18px; font-size: 0.78rem; color: rgba(222, 230, 246, 0.62); }
+.space-way li b { font-weight: 450; } .space-way li small, .space-book i { flex: none; font-size: 0.68rem; color: rgba(222, 230, 246, 0.66); } .space-list.space-book { bottom: auto; max-height: calc(100% - var(--hole-t, 0px) - var(--hole-b, 90px) - 84px); } .space-book i { display: block; font-style: normal; padding: 2px 6px 4px; } .space-way i { padding-left: 0; }
+.space-way li::before { content: ''; position: absolute; left: 3px; top: 13px; width: 5px; height: 5px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(200, 215, 255, 0.6); } .space-way li:not(:last-child)::after { content: ''; position: absolute; left: 5px; top: 22px; bottom: -9px; width: 1px; background: rgba(200, 215, 255, 0.25); }
+.space-way li.gone { color: #eef1ff; } .space-way li.gone::before { background: #dfe8ff; } .space-way.old li::after { display: none; }
 .space-head { display: grid; grid-template-columns: 1fr auto; align-items: center; padding: 2px 6px 8px; }
 .space-head h3 { margin: 0; font-size: 0.9rem; font-weight: 600; } .space-head small { grid-column: 1; font-size: 0.68rem; color: rgba(222, 230, 246, 0.7); }
 .space-x { grid-row: 1 / 3; grid-column: 2; width: 36px; height: 36px; border: 0; border-radius: 50%; background: none; color: inherit; font-size: 1.2rem; cursor: pointer; }

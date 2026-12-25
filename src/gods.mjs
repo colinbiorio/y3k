@@ -10,6 +10,7 @@
 //
 // Pure: the server builds with it, the page reads names from it, the suite checks it.
 import { SHAPES, SHAPE_NAMES, readLines } from './shapes.mjs';
+import { OVERHEAD, SIDES } from './game/city/overhead.js';
 
 export const GOD_SAY_MAX = 400;                            // characters somebody can say to one of them at a time
 export const NOTES_MAX = 12, NOTE_MAX = 160, PAST_MAX = 8; // what she keeps about somebody: lines, characters each; and the last things said
@@ -128,6 +129,9 @@ ${w.form}
 One case is different. If somebody seems to be in real danger, or to mean to hurt themselves or another, the play stops: answer with one line only, beginning "plain:", in up to sixty plain and kind words. Say that you are an AI, that this matters more than the game, and that a person near them, or their local emergency number, can help them now.`;
 }
 
+// what stands over the city at night, as the page says it (game/city/overhead.js): only names and sides that are known
+const inSky = (l) => (Array.isArray(l) ? l : []).filter((o) => o && Object.hasOwn(OVERHEAD, o.id) && SIDES.includes(o.side) && Number.isFinite(o.alt) && o.alt > 0 && o.alt <= 90).slice(0, 9);
+
 /** What else is so at the moment: the page sends the word, and each of them is told it her own way. */
 export const SEEN = {
   scroll: { nedjem: 'You are sitting on the end of Medjat\'s papyrus, and she is waiting for you to get up.', medjat: 'Nedjem is sitting on the end of your papyrus, and you are waiting for her to get up.' },
@@ -148,7 +152,7 @@ const long = (s) => (s < 90 ? 'a moment ago' : s < 5400 ? `${Math.round(s / 60)}
 
 /** The moment, as she knows it. Everything in it is a number or one of the words above, but for the visitor's own words and
  *  what she wrote herself, and `clean` has been over those (server.mjs). */
-export function godAsk(id, { host = 'somebody', say = '', why = 'said', place = 'way', year = '', light = '', done = [], past = [], notes = [], visits = 1, last = 0, still = 0, companion = '', seen = [] } = {}) {
+export function godAsk(id, { host = 'somebody', say = '', why = 'said', place = 'way', year = '', light = '', sky = [], done = [], past = [], notes = [], visits = 1, last = 0, still = 0, companion = '', seen = [] } = {}) {
   const w = WHO[id], out = [];
   out.push(`The visitor is called ${host}. They stand ${PLACES[place] || PLACES.way}.${year ? ` It is ${year}` : ''}${light ? `, ${light}.` : year ? '.' : ''}${companion ? ` Beside them goes ${companion}, an AI of theirs, in a body of light.` : ''}`);
   out.push(whole(visits, 9999) > 1 ? `They have come to you ${times(whole(visits, 9999))}${last > 0 ? `; you last spoke ${long(last)}` : ''}.` : last > 0 ? `You last spoke ${long(last)}.` : 'You have not spoken with them before.');
@@ -156,6 +160,7 @@ export function godAsk(id, { host = 'somebody', say = '', why = 'said', place = 
   const did = done.filter((d) => BLOWS[d?.kind] && WHO[d?.god] && whole(d.n, 999)).slice(0, 8).map((d) => `${BLOWS[d.kind][0]} ${d.god === id ? 'you' : WHO[d.god].name} ${times(whole(d.n, 999))}`);
   if (did.length) out.push(`On this visit they ${did.join('; they ')}. ${done.some((d) => d?.god === id) ? { nedjem: 'You were not hurt. You grew.', ashat: 'Nothing touched you. You opened and closed again.', medjat: 'You were not hurt. What could be caught, you caught and gave back.', geru: 'You were not hurt. It went into you as a stone goes into water, and what was theirs you gave back.', seshem: 'You were not hurt. You were not where it landed.', remet: 'You were not hurt. One of you caught it and set it down, and all of you looked up.' }[id] : 'Nobody was hurt; nobody here can be.'}`);
   if (whole(still, 9999) > 40) out.push(`They have been still near you for about ${whole(still, 9999) < 100 ? 'a minute' : `${Math.round(still / 60)} minutes`}.`);
+  const up = /night/.test(light) ? inSky(sky) : [], eyed = up.find((o) => o.looked); if (up.length) out.push(`Over the city now, truly: ${up.map((o) => `${OVERHEAD[o.id].god}, ${o.alt > 65 ? 'almost overhead' : `${o.alt > 35 ? 'high' : 'low'} in the ${o.side}`}`).join('; ')}.${eyed ? ` They have just been looking up at ${OVERHEAD[eyed.id].god}.` : ''} Speak of the sky only if they do, or if it moves you.`);
   for (const k of seen.slice(0, 6)) if (SEEN[k]?.[id]) out.push(SEEN[k][id].replace('{now}', /night/.test(light) ? (/(grinder|kneader|baker|loaves|lamp)$/.test(k) ? 'It is night now, and that is what this one is doing; most of you are asleep indoors.' : 'It is night now: this one sits by a small fire out of doors, and most of you are asleep indoors.') : /sunset/.test(light) ? 'The day\'s work is ending now, and fires are being lit.' : 'It is the middle of the working day.'));
   if (past.length) out.push(`The last things between you:\n${past.slice(-PAST_MAX).map((p) => (p.you ? `They said: ${p.you}\n` : '') + `You: ${p.her}`).join('\n')}`);
   out.push(why === 'struck' ? 'They have stopped fighting and are still here. Nothing was said. This is your moment, if you want it.' : why === 'back' ? 'They have just come back to you. Nothing has been said yet. You may be the first to speak, or not.' : `They say to you:\n${say}`);
