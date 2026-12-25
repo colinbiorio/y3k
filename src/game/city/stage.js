@@ -253,7 +253,7 @@ export async function createCity({ renderer, lite = false, light = 'pale', own =
     },
     live(dt, t, body) { bodyAt = body.p; if (!gods) return; const e = gods.update(dt, t, body, seer, dark, now); talk?.step(dt, e, page.can?.() ?? true); heard?.step(dt, e, gods, body, page.yaw?.() ?? 0); },
     /** Somebody asks to speak to whoever is near: true when there is one, and the field is open. */
-    speak: () => !!talk?.open(), talking: () => !!talk?.on(), get talk() { return talk; },
+    speak: () => !!talk?.open(), talking: () => !!talk?.on(), busy: () => !!talk?.busy(), get talk() { return talk; },
     /** For the one who walks beside them (view.js there): which part of the city p is in, and where each god near is on the ground. */
     tell(p) { const [a, c] = toCity(p[0], p[2]), G = gods; return { at: partOf(a, p[1], c), gods: G ? [['nedjem', G.N.S.p], ['medjat', G.M.S.p], ['ashat', G.A.centre], ['geru', G.C.S.p], ['seshem', G.H.S.p], ...(G.folk() || [])].filter(([, q]) => Math.hypot(q.x - a, q.z - c) < 70).map(([id, q]) => ({ id, at: toWorld(q.x, q.z) })) : [] }; },
     // what the fight did this frame, before it is drawn: what comes at a god, and what she makes of it (view.js)

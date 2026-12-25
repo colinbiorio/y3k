@@ -417,7 +417,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
   // one that cannot be made leaves what was.
   function plain() {
     if (K.space || placing) return;               // SPACE: it is the place under it that would be made plainer
-    if (K.place === 'city') { if (!K.lite) { K.lite = true; K.place = ''; placeTo('city', false); } return; }          // CITY: it is made again, plainer, as it was opened
+    if (K.place === 'city') { if (K.lite) return; K.later = !!K.void.busy?.(); if (K.later) return; K.at.city = { p: [...K.body.p], yaw: K.body.yaw }; K.lite = true; K.place = ''; placeTo('city', false); return; }          // CITY: it is made again, plainer, where they stand; not while one of its gods is answering them
     let v = null, made = null;
     try { v = K.place === 'island' ? createIsland({ renderer: K.renderer, lite: true, light: st.light, ground: K.island.ground, shape: SHAPE, sky: SKY }) : K.place === 'earth' ? K.earth.again({ renderer: K.renderer, lite: true, light: st.light }) : createVoid({ renderer: K.renderer, lite: true, light: st.light }); made = createFigure({ kind: st.kind, look: st.looks[st.kind], lite: true }); } catch (e) { console.error('[void] the plain picture could not be made', e); v?.dispose(); return; }
     K.figure.dispose(); K.fight.dispose(); K.void.dispose();
@@ -1193,7 +1193,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     // how fine it is drawn (fine.js). The watch is told how long the frames are; what it changes, it changes
     // before this frame is drawn
     if (!since) { if (rest(K.fine) === 'ratio') size(); }
-    else if (!paused && K.rs) { const did = watch(K.fine, since, K.rs); if (did === 'ratio') size(); else if (did === 'plain' && !K.lite) plain(); }
+    else if (!paused && K.rs) { const did = watch(K.fine, since, K.rs); if (did === 'ratio') size(); else if (did === 'plain' && !K.lite) plain(); if (K.later && !K.lite) plain(); }          // CITY: later, once nobody is being answered
     if (K.figure.soon && !K.space && bodies() && !dress()) K.figure.soon = false;       // the body is here (figure-soon.js): it takes the place of the light that stood for it
     if (K.worn !== worn(st, airless())) dress();
     const { body, eye, camera, figure } = K, V = K.void;

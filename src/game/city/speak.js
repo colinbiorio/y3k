@@ -142,6 +142,8 @@ export function createTalk({ root, gods, say = () => {}, key = () => 'R', touch 
     open: () => (isOpen() ? false : open()), isOpen, speak, kept: () => kept,
     /** Somebody is speaking with one of them: what they carry is put by meanwhile (view.js), until they use it. */
     on: () => (isOpen() || !!busy || !!up) && clock - handsAt > 5, hands() { handsAt = clock; },
+    /** Words are being written, waited for or read: not the moment to take the page's city down. */
+    busy: () => isOpen() || !!busy || !!up,
     /** Every frame. `events`: what the gods did (gods.js). */
     step(dt, events = [], can = true) {
       clock += dt; for (const e of events) {
