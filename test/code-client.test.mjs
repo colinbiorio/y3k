@@ -877,7 +877,7 @@ await ok('the context panel: Claude\'s popover in y3k glass — the window by pa
   const opts = Array.from(roomy.querySelectorAll('button.cx-roomopt'));
   assert.deepEqual(opts.map((b) => [b.textContent, b.getAttribute('aria-pressed')]), [['150k', 'false'], ['200k', 'true'], ['300k', 'false'], ['500k', 'false'], ['whole window', 'false']]);
   assert.match(roomy.textContent, /Makes room at/);
-  assert.match(roomy.textContent, /a smaller room spends your plan slower, and forgets detail sooner\. It holds from the next time a conversation starts\./);
+  assert.match(roomy.textContent, /Long, busy work spends least at 300k\. It holds from the next time a conversation starts\./);
   opts[1].click();
   assert.equal(chose, null, 'the one already chosen asks nothing');
   opts[2].click();
@@ -2725,6 +2725,12 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
       assert.equal(ring.getAttribute('aria-expanded'), 'false');
       assert.equal(document.activeElement, ring);
       assert.equal(asked('permission.answer').length, 0, 'Escape there closed only the panel');
+      // "Compact session" says what to keep, as the page does when it asks by itself (it went bare until 24 Dec 2026)
+      press(ring, 'Enter');
+      $('div.cv-meters').dispatch('keydown', { key: 'Enter', target: ring });
+      Array.from($('div.cx-panel').querySelectorAll('button.cx-btn')).find((b) => b.textContent === 'Compact session').click();
+      await settle();
+      assert.deepEqual(asked('session.send').map((o) => o.text.slice(0, 40)), ['/compact Keep what matters to continuing']);
       cv.close();
     } finally {
       Date.now = realNow;
