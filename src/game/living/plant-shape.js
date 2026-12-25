@@ -41,7 +41,9 @@ export function plantShape(d, { seed = 1, lite = false, share = 1 } = {}) {
   // ---- the leaves
   const L = d.leaves; if (L) {
     const c = linear(L.color), most = Math.round((lite ? MOST.lite : MOST.leaves) * share), homes = B ? (twigs.length ? [...twigs, ...alongs] : alongs) : alongs, wood = homes.reduce((n, a) => n + length(a.pts), 0);
-    let want = L.n || (B ? Math.round(wood / Math.max(0.003, L.long * (T > 1 ? 0.42 : 0.15))) : L.shape === 'frond' ? 14 : L.shape === 'blade' ? Math.max(5, T * 4) : clamp(Math.round(H / Math.max(0.01, L.long * 0.45)), 4, 60)); if (d.many > 20) want = Math.min(want, 60);
+    // a mind says "nine hundred" of an oak and means a full crown: hundreds on a tree are never fewer than its wood would carry. A few are a few.
+    const bears = B ? Math.round(wood / Math.max(0.003, L.long * (T > 1 ? 0.42 : 0.15))) : 0;
+    let want = (B && L.n >= 100 ? Math.max(L.n, bears) : L.n) || (B ? bears : L.shape === 'frond' ? 14 : L.shape === 'blade' ? Math.max(5, T * 4) : clamp(Math.round(H / Math.max(0.01, L.long * 0.45)), 4, 60)); if (d.many > 20) want = Math.min(want, 60);
     // a tree has more leaves than can be drawn one by one: past that, each card is a spray of them, as big as it must be to carry as much leaf
     const kind0 = KINDS[L.shape], few = Math.min(want, most, d.many > 6 ? Math.max(8, Math.round(9000 / d.many)) : most), spray = B && want > few && L.long < 0.3 && L.shape !== 'frond', k = spray ? Math.sqrt(want / few) : 1, long = spray ? clamp(L.long * Math.max(4.8, k * 1.5), Math.max(L.long * 4.8, B.long * (L.shape === 'needle' ? 0.16 : 0.1)), Math.max(0.3, B.long * 0.42)) : L.long * (want > few ? Math.min(1.6, Math.sqrt(want / few)) : 1), wide = spray ? long * (L.shape === 'needle' ? 0.6 : 0.95) : L.wide * long / L.long, kind = spray ? (L.shape === 'needle' ? KINDS.needles : KINDS.spray) : kind0;
     const crown = B ? centre(tips) : null, hang = B?.crown === 'weeping' ? -0.8 : 0;

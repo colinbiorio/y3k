@@ -26,6 +26,11 @@ ok('what it was read as comes back the same when it is cleaned again, and number
   const big = readLive('x\nplant\nstem 99999 9999 #zzz\nleaves 1e9 1e9 #1 oval\nmany 99999 over 99999'); assert.ok(big.many <= MOST_PLANTS && big.stem.tall < 1000 && JSON.stringify(big).length < 2000);
   assert.ok(readLive(FOX + '\nmany 500').many <= MOST_BEASTS); assert.ok(readLive(FLOWER + '\nmany 60 over 40').over < 6, 'a field stands close');
 });
+ok('hundreds of leaves on a great tree is a full crown, and a few are a few', () => {
+  const crown = (n) => { const s = plantShape(readLive(OAK.replace('lobed', `lobed${n}`)), { seed: 7 }).leaf; let w = 0; for (let i = 0; i < s.pos.length; i += 3) w = Math.max(w, Math.hypot(s.pos[i] - s.pos[0], s.pos[i + 1] - s.pos[1], s.pos[i + 2] - s.pos[2]) * (i < 18 ? 1 : 0)); return { n: s.n, w }; };
+  const free = crown(''), said = crown(' times 900'), few = crown(' times 9');
+  assert.equal(said.n, free.n); assert.ok(said.w > 0.4, `a spray of leaves, not one of 12 cm: ${said.w}`); assert.ok(few.n < free.n / 50);
+});
 ok('a reply can grow, and can build a house and grow in it; the words are left clean', () => {
   const a = parseBuild(`Here.\n<<grow: ${FLOWER}\n>> Soon.`); assert.equal(a.grow.name, 'a poppy'); assert.ok(!a.build);
   const b = parseBuild(`<<build: ${HOUSE}\n>>\n<<grow: ${FLOWER}\n>>`); assert.ok(b.build && b.grow); const got = [], tell = buildBegun((n) => got.push(n)); for (const c of ['It will gr', 'ow: soon\n <<gr', 'ow: a tall ', 'birch\nplant']) tell(c); assert.deepEqual(got, ['a tall birch']);
