@@ -2,8 +2,8 @@
 // of the fires', reaches every place in the hall and round the temple, and from which way. Rays are sent out every way
 // from each cell of two boxes against the very walls a body walks between (src/game/city/plan.js), with the windows' stone
 // bars and the holes in the low roofs put in (stone.js says where); what they meet is lit in its turn by what was reckoned
-// the round before, three rounds. Written for src/game/city/maps.js (readLight) and light.js (cityBox).
-//   node scripts/city/light.mjs [--rays 256] [--quick]      about a minute on four threads; src/game/city/art/light.bin
+// the round before, three rounds. Written for src/game/city/maps.js (loadLight) and light.js (cityBox).
+//   node scripts/city/light.mjs [--rays 256] [--quick]      about a minute on four threads; src/game/city/art/light-<in|out>-<sky|pale|dusk|fire>.pack
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { writeFileSync } from 'node:fs';
 import { boxes, columns, HALL, GREAT, SMALL, PYLON, DOORS, RIVER, fires, toCity, landAt } from '../../src/game/city/plan.js';

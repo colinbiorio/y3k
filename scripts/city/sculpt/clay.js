@@ -3,6 +3,8 @@
 // skin, less than nothing inside), melted into one another; the skin is found on a grid, pulled tight to the true shape,
 // and made of as few triangles as keep it. Each corner keeps its colour, a second colour for stripes, where along the
 // stripes it is, how deep they are cut, how shut in it is (so the folds are dark), and which bones it follows.
+import { PLACE, packFigures } from '../../../src/game/city/pack.js';
+
 export const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], len = (a) => Math.hypot(a[0], a[1], a[2]), norm = (a) => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], mix = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), step01 = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const S = Math.sign, Q = Math.sqrt;
 
