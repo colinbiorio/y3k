@@ -13,6 +13,14 @@ top, and move "(latest)" to it.*
   stopped ends as it had written to (`ending` lines), or on its own theme, slowed, in eight seconds at the most, and is not cut off; the ending is in
   the replay and the video too. What holds a chord makes way for a tune. Made in the browser, as before: nothing is fetched or sent anywhere new. Measured,
   and not yet judged by anybody's ear.
+- **2026-12-25** — **Many people at the door at once** (`delivery.mjs`, `server.mjs`; `test/delivery.test.mjs`). Two hundred
+  people arriving within five seconds, each making an account, waited some 19 seconds for the door on a test copy, and now wait
+  about 2. Every file used to ask the disk whether it had changed, and those questions stood in one queue with the hashing of
+  passwords. A file asked for by the name of what is in it now goes out again from memory before anything else about the
+  request is looked at; what the disk said of any other file holds for a minute on the live server; and small pictures and
+  typefaces are kept in memory beside the compressed files, under the same cap of 32 MB. What is refused is still refused.
+- **2026-12-25** — **Every test is run** (`package.json`, `test/test-part.test.mjs`). The tests of Tyre and of the sea road were written,
+  and passed when somebody ran them by hand, but no run included them. Both are in it now, and a test file that is in no step fails the run.
 - **2026-12-25** — **Water makes a farm grow** (`src/game/things/field.js`, `field-art.js`; GAME.md "Water on the ground, and farms").
   Water that lands on the ground used to vanish. Now it runs downhill and the ground drinks it. Ask for a ditch, or for a farm that waters itself: a
   design has a new line, `ditch`, that finds its own way to the field. In dry land what is sown waits for water, comes up where it reaches, and

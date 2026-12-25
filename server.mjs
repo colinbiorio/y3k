@@ -103,7 +103,7 @@ import { crossSiteRefused, BASE_HEADERS, appShellCsp, inlineScriptHashes, noteCs
 import { HANDOFF_HINT, cleanNote, checkNote, createNoteCap, publicFace, NOTE_PREFIX, checkTurn, REMEMBER_PER_DAY,
   checkKept, createDayCaps, KEEP_PER_DAY, RECALL_PER_DAY, SELF_PER_DAY, LIST_PER_DAY, KEEP_STRIKE_MS } from './code-handoff.mjs';
 import { VOICE_MODEL, VOICE_MAX_IN, voicePrompt, faithful, rankOf, createVoiceCap, readVoiced } from './code-voice.mjs';
-import { COMPRESSIBLE, MIN_COMPRESS_BYTES, negotiate, notModified, describe, cached, encoded, appShell, byteRange, etagOf, light, byName } from './delivery.mjs';
+import { COMPRESSIBLE, MIN_COMPRESS_BYTES, negotiate, notModified, describe, cached, encoded, appShell, byteRange, etagOf, light, byName, again, sentAs, statOf, asItIs } from './delivery.mjs';
 import { POST_BODY_MAX, POST_TOO_LARGE, BRAIN_BODY_MAX, MAX_MEDIA } from './src/media-rules.mjs';
 import { appBuilds, createDownloadTokens, engineTarball } from './code-download.mjs';
 import * as lifePub from './life-publish.mjs';
@@ -2275,6 +2275,8 @@ function forgetEverything(uid, were = null) {
 
 const server = http.createServer(async (req, res) => {
   try {
+    // a file by its own name that has gone out before: from memory, at once (delivery.mjs, A RUSH)
+    { const out = again(req); if (out) return send(res, 200, out.buf, out.headers); }
     const reqPath = (req.url || '/').split('?')[0];
     bodyDeadline(req, req.method === 'POST' && reqPath === '/api/posts' ? POST_BODY_MS : BODY_MS);
     if (reqPath.startsWith('/api/') && reqPath !== '/api/health') {
@@ -6198,7 +6200,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
     // what makes it foreign; where it sits does not change that.
     if (rel.split(/[\\/]/).some((seg) => FOREIGN_DIRS.has(seg))) return send(res, 403, 'Forbidden');
     const ext = extname(filePath).toLowerCase();
-    const st = await stat(filePath); // ENOENT here → the outer catch returns 404
+    const st = await statOf(filePath); // ENOENT here → the outer catch returns 404
     if (!st.isFile()) return send(res, 404, 'Not found');
     let cache = cacheFor(ext, urlPath);
     // HOW IT TRAVELS (delivery.mjs). index.html goes out with the preload list
@@ -6232,10 +6234,10 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
     const ours = !rel.split(/[\\/]/).includes('vendor');   // (another's code goes as it came)
     // A compressed copy in memory means the disk is not read at all — except
     // for a page, whose inline scripts the policy header below is made from.
-    let out = enc && ext !== '.html' && !known.data ? cached(known.etag, enc) : null;
+    let out = ext !== '.html' && !known.data ? cached(known.etag, enc || 'raw') : null;
     const data = out ? null : known.data || await readFile(filePath);
-    if (!out) out = enc ? await encoded(ours && (ext === '.js' || ext === '.mjs' || ext === '.css') ? light(data, ext) : data, known.etag, enc) : { buf: data, tag: known.etag };
-    return send(res, 200, out.buf, {
+    if (!out) out = enc ? await encoded(ours && (ext === '.js' || ext === '.mjs' || ext === '.css') ? light(data, ext) : data, known.etag, enc) : ext === '.html' ? { buf: data, tag: known.etag } : asItIs(data, known.etag);
+    const headers = {
       // The app shell's content policy, enforced (security.mjs): the browser
       // refuses anything it does not list, and reports it.
       ...(ext === '.html' ? { 'content-security-policy': appShellCsp(inlineScriptHashes(data.toString('utf8')), { dev: CSP_DEV }) } : {}),
@@ -6246,7 +6248,9 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       ...(enc ? { 'Content-Encoding': enc } : {}),
       ...vary,
       'Content-Length': out.buf.length,
-    });
+    };
+    if (/immutable/.test(cache) && byName(req.url, base.etag)) sentAs(req, enc, known.etag, headers);
+    return send(res, 200, out.buf, headers);
   } catch (err) {
     if (res.headersSent) { try { res.end(); } catch { /* already closed */ } return; }
     if (err && err.code === 'ENOENT') return send(res, 404, 'Not found');
