@@ -7,7 +7,7 @@
 //
 // Its frame is the ship's: its middle at the origin, +Z ahead (the prow), +X its left.
 import * as THREE from 'three';
-import { DHOW as S, DHOW_HULL } from '../ships.js';
+import { DHOW as S, DHOW_HULL, DHOW_CARGO } from '../ships.js';
 import { jetPivot, aimJets } from './jets.js';
 import { createGear } from './gear.js';
 import { GEAR } from '../ships.js';
@@ -58,7 +58,7 @@ export function createDhowArt({ lite = false, look = null } = {}) {
   F.blade({ root: [[0, 2.85, 13.9], [0, 2.9, 12.3]], tip: [[0, 5.3, 15.9], [0, 5.2, 15.5]], thick: 0.34, tipThick: 0.03, side: [1, 0, 0], strips: 4, rise: 0.04, under: PLATE });
   // ---- the cargo, lashed down between the masts
   const crate = (x, z, w, h, d, st) => { const y = DECK(uAt(z)); F.box([x - w / 2, y + 0.05, z - d / 2], [x + w / 2, y + h, z + d / 2], { stuff: st, plated: true, rise: 0.05, skip: 'bottom' }); for (const s of [-0.28, 0.28]) F.box([x - w / 2 - 0.07, y, z + s * d - 0.05], [x + w / 2 + 0.07, y + h + 0.08, z + s * d + 0.05], { stuff: TRIM, skip: 'bottom' }); };
-  crate(-1.55, -1.6, 1.5, 1.1, 2.2, SECOND); crate(1.6, -2.3, 1.4, 0.95, 1.3, PLATE); crate(1.75, -0.6, 1.1, 0.8, 1.2, SECOND); crate(-1.5, 0.7, 1.0, 0.7, 1.0, PLATE);
+  DHOW_CARGO.forEach((c, i) => crate(...c, i % 2 ? PLATE : SECOND));
   F.tinted(CLAY, () => { for (const [x, z] of [[0.55, -2.9], [0.2, 1.3], [0.95, 1.7], [0.5, 2.0]]) { const g = new THREE.LatheGeometry([[0.001, 0], [0.16, 0.02], [0.3, 0.3], [0.32, 0.55], [0.2, 0.85], [0.1, 0.95], [0.13, 1.05], [0.001, 1.06]].map(([r, y]) => new THREE.Vector2(r, y)), lite ? 8 : 14); g.translate(x, DECK(uAt(z)), z); F.add(g, OWN); } });
   F.tinted(ROPE, () => { const g = new THREE.TorusGeometry(0.4, 0.11, 6, 18); g.rotateX(Math.PI / 2); g.translate(-0.5, DECK(uAt(6.2)) + 0.1, 6.2); F.add(g, OWN); });
   // ---- the stern cabin: a faceted house, its walls leaning in, its windows down in them
