@@ -5,7 +5,17 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **The flow, awake** (`flow.mjs`, `src/holo-flow.js`, `src/flow-reflex.mjs`, `src/holo-stage.js`,
+- **2026-12-25** (latest) — **Nothing is lost in a bright sky, and no sky is left empty** (`src/body.js`, `src/place-stage.js`,
+  `src/holo.mjs`, `src/holo-stage.js`, `src/holo-flow.js`). Two weak spots of the flow, seen while watching it, and two more found on the way:
+  - **Each mote looks at what is behind it.** A gold boat before a gold dawn was as bright as the dawn, so it could not be seen. The place is
+    drawn a second time, alone and 96 by 64, ten times a second, and only while a film plays before a bright sky (`behind`). Where a mote and what
+    is behind it are nearly as bright as each other, the mote goes up, or down to a deep ink of its own colour. The dark is as it was.
+  - The light meter turns a crowd down that would glow over. Before a bright sky nothing glows and it only went black, so there it is mostly left out (`dayOf`).
+  - **A scene ends when what it was about has flown away.** The rehearsal finds when the last of it leaves the picture or goes out (`gone`), and
+    the flow goes on to the next scene then. A hologram, which is timed to its words and music, is not cut.
+  - `color brown by basket` after `hue = …` took the hue from everything, baskets or not: forty balloons were white. Now the rest keep theirs.
+  - A sun said to be very large was duller than the sky it stood in. It is the brightest thing there.
+- **2026-12-25** — **The flow, awake** (`flow.mjs`, `src/holo-flow.js`, `src/flow-reflex.mjs`, `src/holo-stage.js`,
   `src/holo.mjs`, `/api/flow`). Several long flows were watched from end to end with a real Claude, while somebody talked to them and
   touched them. It took 17 to 21 seconds to begin, 7 to 18 to answer, and half of what it showed was loose dust, whatever it had been
   asked for ("faster! go wild" was more dust). So:
