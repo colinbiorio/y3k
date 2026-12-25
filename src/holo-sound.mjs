@@ -8,6 +8,8 @@
 //   sound pad C3 E3 G3 B3 | A2 C3 E3 G3        chords, one after another
 //   sound bell E5 - G5 C6 every .5 soft        one note, or a rest, at a time
 //   sound sea quiet                            weather
+//   sound flute D4*1.5 F4*.5 ~A4*3 - G4? every .6    a tune: notes of any length, soft and struck, one slid into
+//   sound silence from 6 to 8                  nothing new, and what was struck rings away
 //
 // Every sound is made in the browser out of a few waves: nothing is downloaded,
 // no service is asked, and it costs nothing. The first half of this file is
@@ -23,6 +25,7 @@ export const WEATHER = ['wind', 'sea', 'rain', 'fire', 'stream', 'birds', 'crick
 export const SOUNDS_MAX = 6;             // to a scene, and to the film
 const STEPS_MAX = 64;
 const SAME = { drip: 'glass', drop: 'glass', drops: 'glass', celesta: 'glass', gong: 'bell', marimba: 'pluck', kalimba: 'pluck', lute: 'pluck', koto: 'pluck', horn: 'strings', horns: 'strings', oboe: 'flute', whistle: 'flute', snare: 'tick', clap: 'tick', surf: 'sea', river: 'sea', rainfall: 'rain', flames: 'fire', chime: 'bell', chimes: 'bell', bells: 'bell', harp: 'pluck', guitar: 'pluck', piano: 'keys', kick: 'drum', drums: 'drum', thump: 'drum', heartbeat: 'heart', click: 'tick', hat: 'tick', violin: 'strings', cello: 'strings', string: 'strings', voices: 'choir', voice: 'choir', organ: 'pad', synth: 'pad', drone: 'hum', ocean: 'sea', waves: 'sea', water: 'sea', storm: 'wind', breeze: 'wind' };
+const FORCE = { '!': 1.35, '?': 0.55 };
 const LOUD = { quiet: 0.28, soft: 0.5, loud: 1 }, PLAIN = 0.75;
 const NOTE = /^([a-g])(#|♯|b|♭)?(-?\d)?$/i, SEMI = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 }, NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const r3 = (n) => Math.round(n * 1000) / 1000, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -36,22 +39,30 @@ function midiOf(w, inst) {
 /** What comes after the word "sound". → { inst, steps, every, from, to, vol, shape, once } or { odd: why } */
 export function readSound(line) {
   const T = String(line).replace(/[,;:]/g, ' ').replace(/\|/g, ' | ').trim().split(/\s+/), word = (T.shift() || '').toLowerCase(), inst = SAME[word] || word;
-  const kind = STRUCK.includes(inst) ? 'struck' : HELD.includes(inst) ? 'held' : WEATHER.includes(inst) ? 'weather' : null;
+  const kind = STRUCK.includes(inst) ? 'struck' : HELD.includes(inst) ? 'held' : WEATHER.includes(inst) ? 'weather' : inst === 'silence' ? 'silence' : null;
   if (!kind) return { odd: `there is no sound called ${word.slice(0, 24)}` };
   const o = { inst, steps: [], every: null, from: 0, to: null, vol: PLAIN, shape: null, once: false }; let bar = null, long = null;
+  // With a length, a slide or a mark on any of its notes it is a tune: one note at a time, whoever plays it, and + for together
+  const tune = kind !== 'weather' && T.some((w) => /^(?:~.|.+[*!?])/.test(w)), lens = [], force = [], slide = [];
   const toks = inst === 'drum' || inst === 'tick' || inst === 'heart';
   for (let i = 0; i < T.length; i++) {
     const w = T[i], l = w.toLowerCase(), secs = () => { const v = parseFloat(T[i + 1]); if (Number.isFinite(v)) i += 1; return Number.isFinite(v) ? v : null; };
     if (l in LOUD) o.vol = LOUD[l];
     else if (/^(swells?|fades?)$/.test(l)) o.shape = l.startsWith('sw') ? 'swell' : 'fade';
     else if (l === 'once') o.once = true;
+    else if (/^slow(?:ing|er|s|ly)?$/.test(l)) o.slowing = true;
     else if (l === 'every') { const v = secs(); if (v === null) return { odd: 'every how long?' }; o.every = clamp(v, 0.1, 30); }
     else if (l === 'from' || l === 'at') o.from = clamp(secs() ?? 0, 0, 60);
     else if (l === 'to' || l === 'until') o.to = clamp(secs() ?? 60, 0, 60);
     else if (l === 'for') long = secs();
     else if (/^(s|sec|seconds)$/.test(l)) continue;
-    else if (kind === 'weather') return { odd: `${inst} has no notes` };
+    else if (kind === 'weather' || kind === 'silence') return { odd: `${inst} has no notes` };
     else if (l === '|') bar = null;
+    else if (tune) {
+      const m = /^(~)?(.+?)([!?])?(?:\*(\d*\.?\d+))?([!?])?$/.exec(w), n = m?.[2] || '', rest = /^[-–—._]$/.test(n), notes = rest ? [] : toks && /^[xo*]$/i.test(n) ? [36] : n.split('+').map((v) => midiOf(v, inst));
+      if (!m || notes.includes(null)) return { odd: `${w.slice(0, 16)} is not a note` };
+      o.steps.push(notes.slice(0, 6)); lens.push(m[4] ? clamp(+m[4], 0.125, 32) : 1); force.push(FORCE[m[3] || m[5]] || 1); slide.push(!!m[1] && kind === 'held');
+    }
     else {
       const rest = /^[-–—._]$/.test(l), hit = toks && /^[xo*]$/.test(l) ? [36] : null, notes = rest ? [] : hit || w.split('+').map((n) => midiOf(n, inst));
       if (notes.includes(null)) return { odd: `${w.slice(0, 16)} is not a note` };
@@ -61,6 +72,8 @@ export function readSound(line) {
   }
   if (long !== null) o.to = o.from + long;
   if (o.steps.length > STEPS_MAX) o.steps.length = STEPS_MAX;
+  if (tune && o.steps.length) { o.lens = lens.slice(0, STEPS_MAX); if (force.some((v) => v !== 1)) o.force = force.slice(0, STEPS_MAX); if (slide.some(Boolean)) o.slide = slide.slice(0, STEPS_MAX); }
+  if (kind === 'silence') { o.steps = [[]]; o.every = 0; }
   if (!o.steps.length) { if (kind === 'weather' || toks) o.steps = [[36]]; else if (inst === 'hum') o.steps = [[36, 43]]; else return { odd: `which notes does the ${inst} play?` }; }
   if (kind === 'weather') o.every = 0;
   if (kind === 'struck') o.every ??= inst === 'heart' ? 1.1 : 0.5;
@@ -68,34 +81,52 @@ export function readSound(line) {
   return o;
 }
 /** Its steps given their length: a scene's chords share the scene, a film's change every six seconds. 0: it goes on. */
-export const settled = (s, seconds = null) => ({ ...s, every: s.every ?? (s.steps.length < 2 ? 0 : seconds ? r3(Math.max(0.5, (seconds - s.from) / s.steps.length)) : 6) });
+export const settled = (s, seconds = null) => ({ ...s, every: s.every ?? (s.steps.length < 2 ? 0 : s.lens ? r3(clamp(((s.to ?? seconds ?? 12) - s.from) / lapOf(s).at.at(-1), 0.1, 2)) : seconds ? r3(Math.max(0.5, (seconds - s.from) / s.steps.length)) : 6) });
+// When each of its steps begins, in steps, and last of all how long once round is. Slowing: the last of them take nearly twice as long.
+const laps = new WeakMap();
+function lapOf(s) {
+  let l = laps.get(s.steps); if (l && l.lens === s.lens && l.slowing === !!s.slowing) return l;
+  const n = s.steps.length, at = [0]; for (let i = 0; i < n; i++) at.push(at[i] + (s.lens?.[i] ?? 1) * (s.slowing && n > 1 ? 1 + 0.9 * (i / (n - 1)) ** 2 : 1));
+  l = { at, lens: s.lens, slowing: !!s.slowing }; laps.set(s.steps, l); return l;
+}
+/** When its nth step begins, going round and round. */
+const beginsAt = (s, n) => { const { at } = lapOf(s), N = s.steps.length; return s.from + s.every * (Math.floor(n / N) * at[N] + at[n % N]); };
+/** Which step is on at u; below 0 before the first. */
+function stepOn(s, u) {
+  const { at } = lapOf(s), N = s.steps.length, v = (u - s.from) / s.every + 1e-9; if (v < 0) return -1;
+  const lap = Math.floor(v / at[N]), rest = v - lap * at[N]; let i = 0; while (i < N - 1 && at[i + 1] <= rest) i += 1; return lap * N + i;
+}
 /** Written again from what was read of it. */
 export function soundText(s) {
   const name = (n) => (['drum', 'tick', 'heart'].includes(s.inst) ? 'x' : NAMES[n % 12] + (Math.floor(n / 12) - 1)), held = HELD.includes(s.inst);
-  const notes = WEATHER.includes(s.inst) ? '' : ' ' + s.steps.map((c) => (c.length ? c.map(name).join(held ? ' ' : '+') : '-')).join(held ? ' | ' : ' ');
+  const notes = WEATHER.includes(s.inst) || s.inst === 'silence' ? '' : s.lens ? ' ' + s.steps.map((c, i) => (s.slide?.[i] ? '~' : '') + (c.length ? c.map(name).join('+') : '-') + `*${s.lens[i]}` + (s.force?.[i] > 1 ? '!' : s.force?.[i] < 1 ? '?' : '')).join(' ') : ' ' + s.steps.map((c) => (c.length ? c.map(name).join(held ? ' ' : '+') : '-')).join(held ? ' | ' : ' ');
   const vol = Object.keys(LOUD).find((k) => LOUD[k] === s.vol);
-  return `sound ${s.inst}${notes}${s.every ? ` every ${s.every}` : ''}${s.from ? ` from ${s.from}` : ''}${s.to !== null ? ` to ${s.to}` : ''}${vol ? ' ' + vol : ''}${s.shape ? ' ' + s.shape : ''}${s.once ? ' once' : ''}`;
+  return `sound ${s.inst}${notes}${s.every ? ` every ${s.every}` : ''}${s.from ? ` from ${s.from}` : ''}${s.to !== null ? ` to ${s.to}` : ''}${vol ? ' ' + vol : ''}${s.shape ? ' ' + s.shape : ''}${s.once ? ' once' : ''}${s.slowing ? ' slowing' : ''}`;
 }
 
 // ---- when ------------------------------------------------------------------
 const stepAt = (s, n) => (n < 0 || (s.once && n >= s.steps.length) ? null : s.steps[n % s.steps.length]);
 /** The notes that begin in [a, b), u seconds into what it belongs to. → [{ u, notes, dur }] */
 export function notesIn(s, a, b) {
-  const out = [], end = Math.min(b, s.to ?? Infinity);
+  const out = [], end = Math.min(b, s.to ?? Infinity); if (s.inst === 'silence') return out;
   if (!s.every) { if (s.from >= a && s.from < end) out.push({ u: s.from, notes: s.steps[0], dur: (s.to ?? Infinity) - s.from }); return out; }
-  for (let n = Math.max(0, Math.ceil((a - s.from) / s.every - 1e-6)); out.length < 200; n++) {
-    const u = s.from + n * s.every, c = stepAt(s, n);
+  for (let n = Math.max(0, stepOn(s, a)), most = n + 4000; out.length < 200 && n < most; n++) {
+    const u = beginsAt(s, n), c = stepAt(s, n), i = n % s.steps.length;
     if (u >= end - 1e-9 || !c) break;
-    if (c.length) out.push({ u, notes: c, dur: Math.min(s.every, (s.to ?? Infinity) - u) });
+    if (u < a - 1e-6 * s.every || !c.length) continue;
+    const e = { u, notes: c, dur: Math.min(beginsAt(s, n + 1) - u, (s.to ?? Infinity) - u) };
+    if (s.force && s.force[i] !== 1) e.force = s.force[i];
+    if (s.slide?.[i] && n) { const was = stepAt(s, n - 1); if (was?.length) e.slide = was.at(-1); }
+    out.push(e);
   }
   return out;
 }
 /** A held note that was already sounding at u, as what is left of it: a film is let go of and taken up in the middle. */
 export function heldAt(s, u) {
-  if (STRUCK.includes(s.inst) || u < s.from || u >= (s.to ?? Infinity)) return null;
+  if (STRUCK.includes(s.inst) || s.inst === 'silence' || u < s.from || u >= (s.to ?? Infinity)) return null;
   if (!s.every) return { u, notes: s.steps[0], dur: (s.to ?? Infinity) - u };
-  const n = Math.floor((u - s.from) / s.every), c = stepAt(s, n);
-  return c?.length ? { u, notes: c, dur: Math.min(s.from + (n + 1) * s.every, s.to ?? Infinity) - u } : null;
+  const n = stepOn(s, u), c = stepAt(s, n);
+  return c?.length ? { u, notes: c, dur: Math.min(beginsAt(s, n + 1), s.to ?? Infinity) - u } : null;
 }
 /** How loud it is at u, by its swell or its fade over its length. */
 export function levelAt(s, u, seconds) {
@@ -105,16 +136,39 @@ export function levelAt(s, u, seconds) {
 }
 /** What the motes feel of it: 1 as a loud note is struck, dying away. */
 export function beatAt(s, u) {
-  if (!STRUCK.includes(s.inst) || u < s.from) return 0;
-  const last = Math.floor((u - s.from) / s.every + 1e-9);
+  if (!(STRUCK.includes(s.inst) || (s.lens && s.every)) || u < s.from) return 0;
+  const last = stepOn(s, u);
   for (let n = last; n >= 0 && n > last - 12; n--) {
-    const at = s.from + n * s.every, c = at < (s.to ?? Infinity) ? stepAt(s, n) : null;
-    if (c?.length) return s.vol * Math.exp(-5 * (u - at));
+    const at = beginsAt(s, n), c = at < (s.to ?? Infinity) ? stepAt(s, n) : null;
+    if (c?.length) return Math.min(1, s.vol * (s.force?.[n % s.steps.length] ?? 1)) * Math.exp(-5 * (u - at));
   }
   return 0;
 }
 /** All of it at once: a scene's own sounds t seconds in, and the film's, T seconds in. */
-export const beatIn = (holo, k, t, T) => Math.max(0, ...(holo.scenes[k]?.sounds || []).map((s) => beatAt(s, t)), ...(holo.sounds || []).map((s) => beatAt(s, T)));
+export const beatIn = (holo, k, t, T) => (silentIn(holo, k, t, T) ? 0 : Math.max(0, ...(holo.scenes[k]?.sounds || []).map((s) => beatAt(s, t)), ...(holo.sounds || []).map((s) => beatAt(s, T))));
+const inSilence = (s, u) => s.inst === 'silence' && u >= s.from && u < (s.to ?? Infinity);
+/** Has it asked for silence now? A scene's own is for everything, the film's sounds too. */
+export const silentIn = (holo, k, t, T) => (holo.scenes[k]?.sounds || []).some((s) => inSilence(s, t)) || (holo.sounds || []).some((s) => inSilence(s, T));
+// The tune is the line whose notes have lengths, or else the first that is struck one note at a time.
+const melodic = (s) => s.every > 0 && s.steps.some((c) => c.length) && !['drum', 'tick', 'heart'].includes(s.inst);
+export const tuneOf = (sounds) => (sounds || []).find((s) => s.lens && melodic(s)) || (sounds || []).find((s) => STRUCK.includes(s.inst) && melodic(s)) || null;
+/** How high its tune is at u, 0 (C3) to 1 (C6): the note that is on, or the last there was, come to quickly and never jumped to. */
+export function tuneAt(s, u) {
+  const high = (c) => clamp((c.at(-1) - 48) / 36, 0, 1), first = s.steps.find((c) => c.length); let n = stepOn(s, Math.min(u, (s.to ?? Infinity) - 1e-6)); if (n < 0) return high(first);
+  if (s.once) n = Math.min(n, s.steps.length - 1);
+  const back = (m) => { for (let k = m; k >= 0 && k > m - s.steps.length - 1; k--) if (stepAt(s, k)?.length) return k; return -1; }, a = back(n); if (a < 0) return high(first);
+  const b = back(a - 1), to = high(stepAt(s, a)); return b < 0 ? to : to + (high(stepAt(s, b)) - to) * Math.exp(-Math.max(0, u - beginsAt(s, a)) / 0.07);
+}
+/** …of a scene, t seconds in, or of the whole film. 0: there is none. */
+export function tuneIn(holo, k, t, T) { const own = tuneOf(holo.scenes[k]?.sounds); if (own) return tuneAt(own, t); const all = tuneOf(holo.sounds); return all ? tuneAt(all, T) : 0; }
+/** An ending for one that wrote none: its own theme begun once more, slower, and come home to its last note. text: the theme's line. */
+export function homeward(text) {
+  const s = readSound(String(text || '').replace(/^\s*sound\s+/i, '')), notes = s.odd ? [] : s.steps.filter((c) => c.length); if (notes.length < 4) return null;
+  return [{ ...settled(s), steps: [...notes.slice(0, 3), notes.at(-1)], lens: [1.5, 1, 1.5, 4], force: undefined, slide: undefined, every: 0.7, from: 0, to: null, vol: LOUD.soft, shape: null, once: true, slowing: true }];
+}
+/** How long an ending takes, in seconds: no more than eight. */
+export const ENDING_MOST = 8;
+export const lastsFor = (list) => Math.min(ENDING_MOST, Math.max(0, ...list.map((s) => (s.to ?? (s.every ? beginsAt(s, s.steps.length) : s.from + 3.5)) + 1.8)));      // and the last of it dies away in that
 
 // ---- the playing -----------------------------------------------------------
 const AHEAD = 0.18;                  // seconds put to the card before they are due
@@ -124,7 +178,7 @@ const RELEASE = { pad: 1.6, strings: 0.7, choir: 1.1, flute: 0.25, bass: 0.3, hu
 
 /** make(): the audio context, asked for at the press. level: how loud all of it is (a place is quieter than a film). */
 export function createHoloSound({ make = () => new (window.AudioContext || window.webkitAudioContext)(), level = 1, over = null } = {}) {      // over: another of these, whose limiter, switch and video this one plays through (a duet, duet.js)
-  let ctx = null, out = null, ear = null, taking = null, wet = null, noise = null, layers = new Map(), alive = 0, sleep = 0, quiet = false, last = null, wanted = false;
+  let ctx = null, out = null, ear = null, taking = null, wet = null, noise = null, layers = new Map(), alive = 0, sleep = 0, quiet = false, last = null, wanted = false, closing = 0;
   function open() {
     if (ctx) return ctx;
     ctx = over ? over.context : make(); if (!ctx) return null;
@@ -147,10 +201,10 @@ export function createHoloSound({ make = () => new (window.AudioContext || windo
   const track = (g, src) => { alive += 1; src.onended = () => { alive -= 1; try { g.disconnect(); } catch { /* gone */ } }; };
 
   // one that is struck: a few partials, each dying in its own time
-  function strike(l, notes, at) {
+  function strike(l, notes, at, force = 1) {
     for (const n of notes) {
       if (alive >= MOST) return;
-      const f = pitch(n), g = gain(TRIM[l.s.inst] / Math.sqrt(notes.length), l.g); let end = at;
+      const f = pitch(n), g = gain(TRIM[l.s.inst] * force / Math.sqrt(notes.length), l.g); let end = at;
       const part = (type, hz, v, dies, soft = 0.004) => { if (hz > ctx.sampleRate * 0.45) return null; const e = gain(0, g); e.gain.setValueAtTime(0.0001, at); e.gain.exponentialRampToValueAtTime(v, at + soft); e.gain.exponentialRampToValueAtTime(0.0001, at + dies); const o = wave(type, hz, at, at + dies + 0.02, e); if (at + dies > end) { end = at + dies; part.longest = o; } return o; };
       switch (l.s.inst) {
         case 'bell': part('sine', f, 1, 3.4); part('sine', f * 2.756, 0.45, 1.7); part('sine', f * 5.404, 0.2, 0.7); part('sine', f * 0.5, 0.25, 2.6, 0.02); break;
@@ -168,7 +222,7 @@ export function createHoloSound({ make = () => new (window.AudioContext || windo
   }
   // one that is held: it comes in, stays, and is let go
   function holds(l, e, at) {
-    const i = l.s.inst, off = Number.isFinite(e.dur) ? at + e.dur : Infinity, rel = RELEASE[i], end = off + rel + 0.05, g = gain(0, l.g), v = TRIM[i] / Math.sqrt(e.notes.length);
+    const i = l.s.inst, off = Number.isFinite(e.dur) ? at + e.dur : Infinity, rel = RELEASE[i], end = off + rel + 0.05, g = gain(0, l.g), v = TRIM[i] * (e.force || 1) / Math.sqrt(e.notes.length);
     if (alive >= MOST) return;
     g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(v, at + Math.min(ATTACK[i], Number.isFinite(e.dur) ? e.dur * 0.6 : 9));
     const src = [];
@@ -184,6 +238,8 @@ export function createHoloSound({ make = () => new (window.AudioContext || windo
       else if (i === 'bass') src.push(wave('triangle', f, at, end, to), wave('sine', f, at, end, to));
       else src.push(wave('sine', f, at, end, to, -3), wave('sine', f, at, end, to, 4), wave('sine', f * 2, at, end, gain(0.2, to)));
     }
+    // slid into: every wave of it begins where the last note was
+    if (e.slide) { const over = Math.min(0.22, e.dur * 0.5), by = 2 ** ((e.slide - e.notes.at(-1)) / 12); for (const o of src) if (o.frequency && o.frequency.value > 30) { const f = o.frequency.value; o.frequency.setValueAtTime(f * by, at); o.frequency.exponentialRampToValueAtTime(f, at + over); } }
     if (Number.isFinite(off)) { g.gain.setValueAtTime(v, Math.max(off, at + ATTACK[i])); g.gain.setTargetAtTime(0, off, rel / 4); }
     track(g, src[src.length - 1]); if (off === Infinity) l.on.push(...src); else l.due.push({ src, end });
   }
@@ -215,7 +271,7 @@ export function createHoloSound({ make = () => new (window.AudioContext || windo
     o.frequency.setValueAtTime(f, at); o.frequency.exponentialRampToValueAtTime(f * (1.25 + Math.random() * 0.5), at + long);
     g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(0.12 + Math.random() * 0.3, at + 0.006); g.gain.linearRampToValueAtTime(0, at + long); track(g, o);
   }
-  const begin = (l, e, at) => (STRUCK.includes(l.s.inst) ? strike(l, e.notes, at) : WEATHER.includes(l.s.inst) ? weather(l, e, at) : holds(l, e, at));
+  const begin = (l, e, at) => (STRUCK.includes(l.s.inst) ? strike(l, e.notes, at, e.force) : WEATHER.includes(l.s.inst) ? weather(l, e, at) : holds(l, e, at));
   function letGo(l, over) {
     const t = ctx.currentTime; l.g.gain.cancelScheduledValues(t); l.g.gain.setTargetAtTime(0, t, over / 4);
     for (const s of [...l.on, ...l.due.filter((d) => d.end > t + over).flatMap((d) => d.src)]) { try { s.stop(t + over + 0.1); } catch { /* over */ } }
@@ -240,10 +296,13 @@ export function createHoloSound({ make = () => new (window.AudioContext || windo
     (holo.scenes[k]?.sounds || []).forEach((s, i) => want.set(`${k}:${i}`, [s, t, holo.scenes[k].seconds]));
     (holo.sounds || []).forEach((s, i) => want.set(`all:${i}`, [s, T, holo.seconds]));
     for (const [id, l] of layers) if (!want.has(id)) { letGo(l, 1.2); layers.delete(id); }
+    // what holds a chord makes way for a tune: a low hum was louder than the flute above it
+    const lead = [...want.values()].map(([s]) => s).find((s) => s.lens && melodic(s)), part = (s) => (!lead ? 1 : s === lead ? 1.3 : HELD.includes(s.inst) && !s.lens ? 0.5 : 1);
     for (const [id, [s, u, seconds]] of want) {
       let l = layers.get(id); if (!l) { l = layer(s, u); layers.set(id, l); }
-      l.g.gain.setTargetAtTime(levelAt(s, u, seconds), now, 0.05);
-      if (u + AHEAD > l.upto) { for (const e of notesIn(s, l.upto, u + AHEAD)) begin(l, e, Math.max(now, now + e.u - u)); l.upto = u + AHEAD; }
+      // silence: what is held is let go of, and what was struck rings away
+      const still = silentIn(holo, k, t, T), rings = STRUCK.includes(s.inst); if (!(still && rings)) l.g.gain.setTargetAtTime(still ? 0 : levelAt(s, u, seconds) * part(s), now, still ? 0.12 : 0.05);
+      if (u + AHEAD > l.upto) { for (const e of notesIn(s, l.upto, u + AHEAD)) if (!silentIn(holo, k, t + e.u - u, T + e.u - u)) begin(l, e, Math.max(now, now + e.u - u)); l.upto = u + AHEAD; }
       if (l.crackle && Math.random() < 1 - Math.exp(-5.6 * lap)) { const c = l.crackle.gain; c.setValueAtTime(0.25 + Math.random(), now); c.setTargetAtTime(0, now + 0.004, 0.012); }
       if (l.sing && l.sing < now + AHEAD) l.sing = chirp(l, Math.max(now, l.sing)) + 0.5 + Math.random() * Math.random() * 7;
       while (l.wet && l.wet < now + AHEAD) { if (alive < MOST) bubble(l, Math.max(now, l.wet)); l.wet = Math.max(now, l.wet) + 0.015 - Math.log(1 - Math.random()) * 0.07; }
@@ -253,12 +312,21 @@ export function createHoloSound({ make = () => new (window.AudioContext || windo
   return {
     /** In the press that begins it: a browser lets a page be heard only from one. */
     start() {
-      clearTimeout(sleep); wanted = true; if (over) { open(); return; }
+      clearTimeout(sleep); clearTimeout(closing); wanted = true; if (over) { open(); return; }
       const w = !ctx && speakers(); if (w) { w.then(() => { if (wanted && !ctx) this.start(); }); return; }      // it goes on without a sound for a moment, and does not stop for one
       try { open(); const r = ctx.resume?.(); r?.catch?.(() => {}); } catch (e) { console.warn('[sound]', e); ctx = null; }
     },
     at,
-    stop() { wanted = false; if (!ctx) return; hush(1.2); clearTimeout(sleep); if (!over) sleep = setTimeout(() => { ctx?.suspend?.(); }, 5000); },
+    /** It is over, and it ends as it was written to (a scene's `ending` lines): what was on makes way, and these are played once. → how many seconds they take */
+    finish(list) {
+      if (!ctx || (quiet && !taking) || !list?.length || (!over && ctx.state !== 'running')) { this.stop(); return 0; }
+      hush(1.2); wanted = false; clearTimeout(sleep); const now = ctx.currentTime, long = lastsFor(list);
+      out.gain.setTargetAtTime(0.8, now, 0.1);
+      list.forEach((s, i) => { const l = layer(s, 0); l.g.gain.setValueAtTime(s.vol, now); for (const e of notesIn({ ...s, once: true }, 0, long - 1.5)) begin(l, { ...e, dur: Math.max(0.2, Math.min(e.dur, long - 1.8 - e.u)) }, now + 0.25 + e.u); layers.set(`end:${i}`, l); });
+      clearTimeout(closing); closing = setTimeout(() => hush(1), long * 1000); if (!over) sleep = setTimeout(() => { ctx?.suspend?.(); }, (long + 5) * 1000);
+      return long;
+    },
+    stop() { wanted = false; clearTimeout(closing); if (!ctx) return; hush(1.2); clearTimeout(sleep); if (!over) sleep = setTimeout(() => { ctx?.suspend?.(); }, 5000); },
     /** The page is not being looked at: no film goes on, so no chord does either. */
     away(on) { if (!ctx) return; if (over) { if (on) hush(0.1); return; } if (on) { hush(0.1); setTimeout(() => { if (document.hidden) ctx.suspend(); }, 300); } else { clearTimeout(sleep); ctx.resume(); } },
     set quiet(on) { quiet = !!on; if (!ctx) return; ear.gain.setTargetAtTime(quiet ? 0 : 1, ctx.currentTime, 0.04); if (quiet && !taking) hush(0.15); },

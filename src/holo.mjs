@@ -73,7 +73,7 @@ export const SENSES = ['voice', 'them', 'thinking', 'near', 'nx', 'ny', 'quiet',
 const LATER = ['mood', 'hour', 'back'];      // words that came after people's own ways of living were kept: a name of theirs by one of them stays theirs
 const LUCK = ['luck', 'luck2', 'luck3'];
 const CONST = { pi: Math.PI, tau: Math.PI * 2, true: 1, false: 0 };
-const GL = { beat: 'gBeat', x: 'P.x', y: 'P.y', z: 'P.z', red: 'C.x', green: 'C.y', blue: 'C.z', hue: 'H.x', sat: 'H.y', glow: 'E.x', size: 'E.y', show: 'E.z',
+const GL = { beat: 'gBeat', tune: 'gTune', x: 'P.x', y: 'P.y', z: 'P.z', red: 'C.x', green: 'C.y', blue: 'C.z', hue: 'H.x', sat: 'H.y', glow: 'E.x', size: 'E.y', show: 'E.z',
   t: 't', s: 's', i: 'uI', r: 'uR.x', q: 'uR.y', w: 'uR.z', part: 'B.w', x0: 'B.x', y0: 'B.y', z0: 'B.z', seconds: 'dur',
   voice: 'uSense.x', them: 'uSense.y', thinking: 'uSense.z', near: 'uSense.w', nx: 'uWhere.x', ny: 'uWhere.y', quiet: 'uWhere.z', nz: 'uWhere.z',
   loud: 'uMusic.x', low: 'uMusic.y', high: 'uMusic.z', hit: 'uMusic.w', face: 'uFace.x', smile: 'uFace.y', close: 'uFace.z', facex: 'uFaceAt.x', facey: 'uFaceAt.y', mood: 'uSelf.x', hour: 'uSelf.y', back: 'uSelf.z',
@@ -332,7 +332,7 @@ export function readHolo(text, { colorOf, kept = {}, roomOf = () => null, pieces
   let title = '', at = null, total = 0, work = 0, eased = false, last = after?.last || Object.create(null), before = after?.before || null;
   const lines = String(text || '').slice(0, HOLO_MAX_TEXT).split(/\r?\n/);
   const note = (why, line) => { if (odd.length < 24) odd.push(`${why}: ${words(line, 80)}`); };
-  const open = (kind, seconds, say) => ({ kind, seconds, say, pieces: [], around: [], strikes: [], make: null, stand: null, room: null, arrive: null, lines: [], sounds: [], ctx: { colorOf, vars: new Set(), cost: { nodes: 0, noise: 0, luck, names: Object.create(null), heard: kind === 'scene' }, scene: kind === 'scene', moves: all, dos: 0, same: Object.create(null), ways: kind === 'scene' ? { ...ways } : null }, made: 0 });
+  const open = (kind, seconds, say) => ({ kind, seconds, say, pieces: [], around: [], strikes: [], make: null, stand: null, room: null, arrive: null, lines: [], sounds: [], ending: [], ctx: { colorOf, vars: new Set(), cost: { nodes: 0, noise: 0, luck, names: Object.create(null), heard: kind === 'scene' }, scene: kind === 'scene', moves: all, dos: 0, same: Object.create(null), ways: kind === 'scene' ? { ...ways } : null }, made: 0 });
   const shut = () => {
     if (!at) return;
     const { kind, ctx, pieces: said, old, ...o } = at; at = null; o.named = ctx.cost.names; if (kind === 'scene') { last = ctx.cost.names; if (o.stand === 'same' && !o.make && before) { o.ways = before.ways; } before = { make: o.make || (o.stand === 'same' ? before?.make : null), parts: o.make ? o.parts : o.stand === 'same' ? before?.parts : null, pieces: o.make ? said : o.stand === 'same' ? before?.pieces || [] : [], ways: tubesOf(o, before), made: o.made || before?.made || 0 }; }
@@ -348,7 +348,7 @@ export function readHolo(text, { colorOf, kept = {}, roomOf = () => null, pieces
     const head = (l) => (/^(?:paint|light|lamp)\b/.test(l) ? l : l.split(' ')[0]), had = o.room ? [] : scenes.at(-1)?.around || (after?.around || []).filter((l) => !/^(?:paint|light|lamp)\b/.test(l));      // a tint on everything is for the stretch that asked for it: they add up, and in a flow nothing would ever end one
     const round = [...had.filter((l) => !o.around.some((n) => head(n) === head(l))), ...o.around].slice(-AROUND_MAX * 2);
     scenes.push({ seconds: r2(seconds), say: o.say, make: o.make, parts: o.parts || null, stand: o.make ? 'make' : o.stand || 'orb', room: o.room,
-      arrive: r2(clampN(o.arrive ?? 1.8, 0.4, Math.max(0.4, seconds - 0.2))), lines: o.lines, eye: o.eye || null, around: round, strikes: o.strikes.filter((v) => v < seconds - 0.3), sounds: o.sounds.map((s) => settled(s, seconds)) });
+      arrive: r2(clampN(o.arrive ?? 1.8, 0.4, Math.max(0.4, seconds - 0.2))), lines: o.lines, eye: o.eye || null, around: round, strikes: o.strikes.filter((v) => v < seconds - 0.3), sounds: o.sounds.map((s) => settled(s, seconds)), ...(o.ending.length ? { ending: o.ending } : {}) });
   };
   // a scene with an eye of its own may build as far away as it can go to look
   const eyed = new Set(); let block = 0, nth = 0; for (const raw of lines) { if (/^\W*scene\b/i.test(raw)) block += 1; else if (/^\W*eye\b/i.test(raw)) eyed.add(block); }
@@ -371,6 +371,11 @@ export function readHolo(text, { colorOf, kept = {}, roomOf = () => null, pieces
       }
       const s = readSound(m[1]), into = at ? at.sounds : sounds;
       if (s.odd) note(s.odd, line); else if (into.length >= SOUNDS_MAX) note('too many sounds', line); else into.push(at ? s : settled(s));
+      continue;
+    }
+    // how it would end, were it to end here (holo-flow.js): a performance with no end is stopped, and that was a door shut on it
+    if (at?.kind === 'scene' && (m = /^ending\s*[:=]?\s+(?:sound\s+)?(.+)$/i.exec(line))) {
+      const s = readSound(m[1]); if (s.odd) note(s.odd, line); else if (at.ending.length < 3) at.ending.push(settled({ ...s, once: true }, 5));
       continue;
     }
     if ((m = /^way\s+([a-z]\w{0,23})\s*[:=]?\s*((?:-?[\d.]+[\s,]*)+)$/i.exec(line))) {
@@ -536,7 +541,7 @@ export function readLiving(text, { colorOf, luck = null } = {}) {
 // What a film can read besides, when none of its own names is that word: its sound as it is struck (holo-sound.mjs), and a
 // finger or a pointer on it, and where.
 // And a voice, its own or theirs, while they talk over it. And music, or whatever else can be heard, as song.mjs has it.
-const HERE = ['beat', 'near', 'nx', 'ny', 'nz', 'voice', 'them', 'loud', 'low', 'high', 'hit', 'ox', 'oy', 'oz'];
+const HERE = ['beat', 'tune', 'near', 'nx', 'ny', 'nz', 'voice', 'them', 'loud', 'low', 'high', 'hit', 'ox', 'oy', 'oz'];
 /** Somebody touching a film, for its rehearsal. */
 export const touching = (t) => { const u = (t + 5) % 6; return { near: u < 4 ? Math.min(1, u * 3) : Math.max(0, 1 - (u - 4) * 3), nx: 5 * Math.sin(t * 1.7), ny: 4 * Math.cos(t * 1.1), nz: 0 }; };
 /** Is a rule's condition so, now? m: t and the senses. */
@@ -751,7 +756,7 @@ void do_${m.name}(float t, float uI, vec3 uR, float part, inout vec3 P0, inout v
   P0=mix(P0,P,e); C0=mix(C0,C,e); E0=mix(E0,E,e); H0=mix(H0,H,e); K0=max(K0,K*e);
 }`;
 export const LIB = /* glsl */`
-float gBeat = 0.0;
+float gBeat = 0.0, gTune = 0.0;
 float hSq(float a){return a*a;}
 float hDiv(float a,float b){return a/(abs(b)<1e-5?(b<0.0?-1e-5:1e-5):b);}
 float hMod(float a,float b){float d=abs(b)<1e-5?1e-5:b;return a-d*floor(a/d);}

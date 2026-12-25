@@ -9,6 +9,7 @@
 import { lasts } from './holo.mjs';
 import { createFilming, giving, kindOf } from './holo-video.mjs';
 import { roundAt, sceneAt, touchAt } from './holo-tape.mjs';
+import { lastsFor } from './holo-sound.mjs';
 
 export const VIDEO_MOST = 180, STANDS_S = 30;              // seconds a video may be: about 90 MB a minute · the card goes by itself after this
 const AHEAD = 20, STILL_MS = 3500;                          // seconds joined on before they are needed
@@ -55,7 +56,7 @@ export function createAgain({ stage, sound, shelf, note, here, whose = () => '',
     let kept = null; try { kept = await stage.load(film(list.slice(i, i + 2)), T.moves); } catch (e) { console.warn('[again]', e); }
     if (mine !== loading || !here() || tape() !== T) { kept?.free(); return false; }
     if (!kept) { note('This device cannot draw it.'); return false; }
-    if (!run) { if (!guest) before(); sound.start(); }
+    if (!run) { if (!guest) before(); } sound.start();
     const was = run; was?.side?.stop(); run = { T, list, kept, next: Math.min(list.length, i + 2), busy: false, t, k: -1, struck: 0, home: was ? was.home : room(), moved: !!was?.moved, round: was?.round, saving: null, saveFrom: t, drag: false };
     up = true; kept.open = true; stage.ghost = () => (run ? touchAt(T, run.t) : null);
     if (T.with) mate()?.look(true);
@@ -83,7 +84,8 @@ export function createAgain({ stage, sound, shelf, note, here, whose = () => '',
     if (r.k !== s.n) { r.k = s.n; r.strikes = [...(s.strikes || [])].sort((a, b) => a - b); r.struck = r.strikes.filter((x) => x < t - 0.1).length; pump(); }
     if (r.strikes[r.struck] <= t) { r.struck += 1; strike(); }
     const w = roundAt(r.T, r.t); if (w && w !== r.round) { r.round = w; const to = w.room || (r.moved ? r.home : null); if (to && to !== room()) { r.moved = true; enterRoom(to); } around(w.around); }
-    sound.at({ holo: { scenes: { [s.n]: s }, sounds: [] }, k: s.n, t, T: r.t, playing: stage.playing, talking: !r.saving && talking(), music: !r.saving && music() });
+    // its last seconds are the ending it had written
+    if (r.T.ending && r.t >= r.T.seconds - lastsFor(r.T.ending)) { if (!r.ended) { r.ended = true; sound.finish(r.T.ending); } } else sound.at({ holo: { scenes: { [s.n]: s }, sounds: [] }, k: s.n, t, T: r.t, playing: stage.playing, talking: !r.saving && talking(), music: !r.saving && music() });
     put(r.t / r.T.seconds); const at = clock(r.saving ? r.t - r.saveFrom : r.t); if (!r.drag && ui && ui.time.textContent !== at) ui.time.textContent = at;
     if (r.saving && r.t - r.saveFrom >= VIDEO_MOST) { note('A video is three minutes at the most, so it ends here.'); stop(true); return; }
     if (s.n === r.list.length - 1 && t >= lasts(s) - 0.02) stop(true);
