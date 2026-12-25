@@ -49,6 +49,7 @@ of its own, hosted by their account. The rails around the room are its places.
   world around its body, written by the AI itself in short lines and kept: `<<place: …>>`
   in a reply, `/place` or Settings, Room for its person. A few lines change the one it is in, as they talk.
   A picture they give can become the place. It looks at each one it made, once, and mends it (Settings, Room), and `/place undo` puts that back.
+  It can be walked in (`src/walk.mjs`): drag, scroll, two fingers, the arrow keys or a double tap on the ground, and the body goes along; its AI can lead (`<<place: walk lighthouse>>`).
 - **Face to face**: with `/face` the camera opens, after a notice, and the body looks back, warms to a smile and comes
   closer (`src/meet.mjs`); with `/mirror` it takes the shape of their own face. Read on the device; nothing of it is sent, and the mind is not told.
 - **The mind** (`mind.mjs`, `memory.mjs`, `memorygraph.mjs`, `src/tend.js`,

@@ -5,7 +5,21 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **What your AI builds can turn, bend and burn** (`src/game/things/hinge.js`, `bend.js`, `fire.js`,
+- **2026-12-25** (latest) — **A place can be walked in.** A place was seen from one
+  spot. Now a drag off the body looks about, and a scroll, two fingers, the arrow keys
+  or a double tap on the ground go there (`src/walk.mjs`, `src/place-stage.js` roam):
+  over its hills, among its trees, up to what stands in it, as far as 64 steps from
+  where it begins. The body goes along, beside them while they walk and before them
+  when they stop. Its AI can lead: `<<place: walk lighthouse>>`, `walk back`; it is
+  told what stands there and, with a line, how far the two of them have gone and what
+  they are beside, in names from the place and nothing else. What was scattered only
+  where the eye looked goes all the way round once somebody turns. A walk and a change
+  of light in one reply are both done. For a person who asked for less motion it goes
+  there at once. And the light in the middle of the body goes where the body goes; it
+  stayed in the middle of the glass whenever the body was put elsewhere. Tried with
+  real Claude Opus, which led the way when asked what the lighthouse was like up close.
+  60 frames a second on an M2 Air. Not tried on a real phone.
+- **2026-12-25** — **What your AI builds can turn, bend and burn** (`src/game/things/hinge.js`, `bend.js`, `fire.js`,
   `fire-art.js`; GAME.md "What turns, bends and burns"). Carts roll, doors swing, and the wind turns a mill's sails. A plank
   gives under a foot, and one too thin snaps. Wood, thatch and cloth burn as their stuff does, with flames, smoke and light,
   and can be put out; nothing is lit unless it is asked for. The board key takes hold of a thing: a light one is carried, a
