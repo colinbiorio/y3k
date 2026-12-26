@@ -5,7 +5,9 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **From home into the real universe, by asking** (`src/begin.mjs`, `src/show.mjs`; `test/begin.test.mjs`). "Take me somewhere beautiful in the
+- **2026-12-25** (latest) — **What draws a hand is fetched when a hand is to be seen** (`src/main.js`). The marks at the fingertips, the pinch and two hands together came with
+  the front page for everybody, and most who come never open a camera. Three files and some 70 kB less at the door; the first time hands are switched on they come then.
+- **2026-12-25** — **From home into the real universe, by asking** (`src/begin.mjs`, `src/show.mjs`; `test/begin.test.mjs`). "Take me somewhere beautiful in the
   universe" said at home got a room painted to look like space, while the real one, with true distances and worlds to land on, was behind a button. Now its AI knows that it is
   there: it says where and why in a sentence or two, the game opens, the ship sets out with the two of them aboard, and what it kept for the arrival is said there. What was
   asked for sets out; what it thought of by itself is a card to press or leave. Nothing more is spent by the way itself. In the game a long answer
