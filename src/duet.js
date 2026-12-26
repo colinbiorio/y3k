@@ -69,6 +69,6 @@ export function createDuet({ stage, second, makeFlow, consent, note = () => {}, 
       const yes = await me.start(); if (!yes) { on = null; look(false); }
       return yes;
     },
-    stop: () => me.stop(), said: (t) => me.said(t), again: me.again, get on() { return me.on; }, get with() { return on?.id || null; }, get flows() { return [me, her]; },
+    stop: () => me.stop(), said: (t) => me.said(t), again: me.again, mate, get on() { return me.on; }, get with() { return on?.id || null; }, get flows() { return [me, her]; },
   };
 }

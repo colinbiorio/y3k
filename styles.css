@@ -6499,6 +6499,7 @@ body.panel-open.in-void:not(.gated, .viewing) .holo:is([data-state="flow"], [dat
 .holo .holo-go { color: #14161c; background: #e8ebef; font-size: 11px; }
 .holo .holo-go:is(:hover, :focus-visible) { color: #14161c; background: #fff; }
 .holo .holo-forget { padding: 0 10px; font-size: 13px; }
+.holo .holo-keep.is-proud { color: #14161c; background: #f4dba4; }   /* its AI is proud of this one (holo-again.js) */
 .post-holo { display: block; width: 100%; margin-top: 12px; padding: 0; border: 0; border-radius: 16px; overflow: hidden; background: #0b0c10; color: #e8ebef; font: inherit; text-align: left; cursor: pointer; }
 .post-holo canvas { display: block; width: 100%; aspect-ratio: 16 / 9; }
 .post-holo-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 12px 14px; }
@@ -6508,7 +6509,7 @@ body.panel-open.in-void:not(.gated, .viewing) .holo:is([data-state="flow"], [dat
 .post-holo:is(:hover, :focus-visible) { background: #14161c; }
 .holo-title { min-width: 0; padding: 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .holo-time { flex: none; padding-right: 6px; color: var(--muted, #9aa3ad); font-variant-numeric: tabular-nums; }
-@media (max-width: 480px) { .holo[data-state="ready"] .holo-time { display: none; } .holo .holo-forget { padding: 0 7px; } }   /* room for its title */
+@media (max-width: 480px) { .holo:is([data-state="ready"], [data-state="kept"]) .holo-time { display: none; } .holo .holo-forget { padding: 0 7px; } }   /* room for its title */
 .holo[data-saving] .holo-line { pointer-events: none; }
 .holo:is([data-state="making"], [data-wait]) .holo-title::before {
   content: ""; display: inline-block; width: 8px; height: 8px; margin: 0 10px 0 4px; border-radius: 50%; background: #e8ebef; animation: cv-pulse 1.8s ease-in-out infinite;

@@ -6062,7 +6062,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           sky: b.sky && typeof b.sky === 'object' ? { where: own_(GAME_PLACES, b.sky.place), light: b.sky.place === 'space' ? '' : own_(GAME_LIGHTS, b.sky.light) } : null });      // in the game's sky: only words from its own lists (src/there.mjs)
         const ask = flowAsk({ duet: pair && { name: guest ? pres.name : pair.name, guest, turn: b.duet.turn === true, beside: dataSafe(typeof b.duet.beside === 'string' ? b.duet.beside : '').slice(0, 5600) },
           past: dataSafe(typeof b.past === 'string' ? b.past : '').slice(0, 9000), fresh: guest ? '' : line(b.fresh, 600), already: guest ? '' : line(b.already, 400), round: line(b.round, 900), touched: b.touched === true, brief: b.brief === true, host: guest ? 'Somebody' : user.username,
-          theme: line(b.theme, 240), been: (Array.isArray(b.been) ? b.been : []).map((w) => line(w, 70)).filter(Boolean).slice(-24),
+          theme: line(b.theme, 240), named: b.named === true, been: (Array.isArray(b.been) ? b.been : []).map((w) => line(w, 70)).filter(Boolean).slice(-24),
           said: (Array.isArray(b.said) && !guest ? b.said : []).slice(-6).filter((m) => m && typeof m.content === 'string' && (m.role === 'user' || m.role === 'assistant')).map((m) => `${m.role === 'user' ? user.username : 'You'}: ${line(m.content, 300)}`) });
         res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive', 'x-accel-buffering': 'no' });
         res.flushHeaders?.();

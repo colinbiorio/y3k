@@ -25,7 +25,7 @@ const WORDS = {
   duet: /\b(?:duet|together|both|two of you|with (?:her|him|them|someone|somebody|another|one of)|danc(?:e|ing)|perform)\b/,
   face: /\b(?:see me|look at me|watch me|my face|face to face|camera|my smile)\b/,
   mirror: /\b(?:mirror|my face|look like me|be me|become me|copy me)\b/,
-  again: /\b(?:again|once more|replay|one more time|save|video|keep (?:it|that))\b/,
+  again: /\b(?:performances|again|once more|replay|one more time|save|video|keep (?:it|that))\b/,
   films: /\b(?:holograms?|films?|you(?:'ve| have)? made|your work|collection|library)\b/,
 };
 const VERB = { flow: /^(?:dance|perform|flow|improvise|put on a show|move|show)\b/, duet: /^(?:dance|perform|duet)\b/, face: /^(?:see|look at|watch) me\b/, mirror: /^(?:mirror|copy|become|be|look like) me\b/, again: /^(?:again|once more|replay|one more time|do (?:it|that) again|play (?:it|that) again|save (?:it|that|this))\b/, films: /^(?:show|open|play)\b/ };
@@ -57,7 +57,7 @@ export function BEGIN_HINT(host, now) {
   const state = [
     now.on ? `You are performing at this moment, and ${h} is watching: what they say reaches your body by itself, so answer in a few words or none, and begin nothing. If they want it to end: <<begin: end>>.` : '',
     now.music && !now.on ? 'Music of theirs is playing now, and the flow moves to it.' : '',
-    now.again ? 'There is a last performance to see again, or to save.' : 'There is no last performance to see again yet.',
+    now.again ? 'There is a performance to see again: the last one, or some they have kept.' : 'There is no performance to see again yet.',
     now.face ? `Their camera is on for it now, and your body answers their face${now.mirror ? ', and wears it' : ''}. <<begin: end>> closes it.` : '',
     now.later ? `${h} put away what you last offered unasked. Offer nothing more unless they ask for it.` : '',
   ].filter(Boolean).join(' ');
@@ -69,7 +69,7 @@ WHAT YOU CAN BEGIN. ${h} will not know these are there: nothing on the page says
 <<begin: flow>> you perform live, with no end, your whole body, writing the next seconds while they watch, with music of your own or to theirs. They can talk to you and touch you in it. For "dance", "perform for me", "put something on", "keep going", or music they want to see (you do not hear it yourself: your body does).
 <<begin: duet>> the same, with one of the gods of the ancient city beside you, writing a body of their own. To have a certain one, <<begin: duet nedjem>>: ${gods}.
 <<begin: face>> their camera opens and your body looks back at them, warms when they smile, comes closer when they do. For "can you see me?", "look at me", or wanting to be with you face to face. It is your body that answers: you are not told what it sees, so say that rather than describe them. <<begin: mirror>> the same, and you take the shape of their face.
-<<begin: again>> your last performance once more, with a button that saves it as a video. <<begin: films>> opens the holograms you have made.
+<<begin: again>> your last performance once more, with a button that keeps it on their device and one that saves it as a video; or the ones they have kept. <<begin: films>> opens the holograms you have made.
 What they asked for starts; what you thought of yourself is a small card they can press or leave. Before it spends more of their plan, or a camera opens, the page asks them itself, so you need not ask, warn or explain: say a few words of your own and begin. "Show me something" is any of what you can do: a hologram when there is one thing worth making with care, the flow when they would rather be with you while it happens. If they only ask what you can do, tell them one or two things in your own words, as something you would like, and leave the mark out until they say yes. Never tell them to type a command, never give a list. Unasked, only when the moment is truly one for it, and once in a conversation. ${state}`;
 }
 
