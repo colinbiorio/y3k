@@ -5,7 +5,14 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **A conversation picked up without its memory says so** (y3kode 0.3.69; `y3k-code/engine.mjs`).
+- **2026-12-25** (latest) — **Draw a line in the air** (`src/drawn.mjs`; `test/drawn.test.mjs`). While its AI performs, whoever watches can draw on it with a finger or a pointer, and up to
+  three lights in ten leave what they are doing and fly to the line while the hand is still moving, as a swarm of drones would. Strokes made one after the other are one drawing. And the
+  line is a road: a scene can send what it is made of along it (`lx(u)`, `ly(u)`, `lz(u)`, and `drawn`), so the birds that were crossing the sky turn and fly where the hand went. Until there
+  is a line the road is a slow wave, and every scene is whole either way. A hum draws as well, with the microphone open for talking: a tune held on its notes is a line as high as it sounds;
+  talking is not. The mind that writes is told only what it was told before, that it is being touched, and never what was drawn or that anything was hummed: that stays on the page. A drawn
+  line is there again when the performance is played again; a hummed one is not kept. Dragging on a flow used to turn the body: with shift held it still does. For less motion the lights go
+  out and come on in the line. Tried with a real Claude, which sent sparrows along a heart. No real phone and no real voice in a real room yet; nothing is drawn by hand in the game's sky.
+- **2026-12-25** — **A conversation picked up without its memory says so** (y3kode 0.3.69; `y3k-code/engine.mjs`).
   When y3kode restarts with keep going on and no y3k page is open, the conversation comes back without its presence's
   memory, so the coder has no journal and no checklist. Nothing said why. Now the conversation has one line: "Picked up
   without its memory (its journal and the checklist): no y3k page was open to give it. With a page open, it comes back
