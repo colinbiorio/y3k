@@ -623,7 +623,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
         // coming down out of space, the ship flies on in the haze while the ground, and its ship there, are got ready
         if (K.space && at.kind && !at.ready && !E.ground.town) {
           const sky = K.space, kind = SHIP_ARTS[at.kind] ? at.kind : 'skiff', art = SHIP_ARTS[kind]({ lite: K.lite, look: looks[kind] }); E.land.scene.add(art.group);
-          await ready(K.renderer, E.land.scene, K.camera, { alive: () => !!root && K?.space === sky }); if (!root) { art.dispose(); E.land.dispose(); return; } shipReady = { kind, art };
+          await ready(K.renderer, E.land.scene, K.camera, { lights: [K.hearth, ...(K.lamps || [])], others: [K.figure.group], alive: () => !!root && K?.space === sky }); if (!root) { art.dispose(); E.land.dispose(); return; } shipReady = { kind, art };
         }
         if (K.space) endSpace();
       }

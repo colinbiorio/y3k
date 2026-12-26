@@ -10,11 +10,27 @@ export function picturesOf(scene) {
   return [...out];
 }
 
-/** scene: the new one (nothing that is still drawn somewhere else: its shaders would be waited for there, five seconds of it); most: ms after which it is opened as it is */
-export async function ready(renderer, scene, camera, { alive = () => true, most = 6000 } = {}) {
-  const t0 = performance.now(), late = () => !alive() || performance.now() - t0 > most;
+/** scene: the new one; lights: what will light it besides its own (their number is part of every program: without it all of
+ *  them would be made twice); others: what will come into it and is still drawn elsewhere; most: ms after which it is
+ *  opened as it is */
+export async function ready(renderer, scene, camera, { lights = [], others = [], alive = () => true, most = 6000 } = {}) {
+  const t0 = performance.now(), late = () => !alive() || performance.now() - t0 > most, stand = [];
   try {
     for (const t of picturesOf(scene)) { if (late()) return; if (t.image) renderer.initTexture(t); await next(); }
-    if (renderer.extensions.get('KHR_parallel_shader_compile')) await Promise.race([renderer.compileAsync(scene, camera), new Promise((r) => setTimeout(r, Math.max(0, most - (performance.now() - t0))))]);
+    if (!renderer.extensions.get('KHR_parallel_shader_compile')) return;
+    for (const l of lights) { const s = l.clone(false); s.intensity = 0; stand.push(s); } scene.add(...stand);
+    const casts = []; scene.traverse((o) => { if (o.isLight && o.castShadow) casts.push(o); });
+    // high over a ground nothing casts a shadow on it, and lower down it does: both, so that neither waits later
+    for (const on of casts.length ? [false, true] : [true]) {
+      for (const l of casts) l.castShadow = on;
+      // one thing after another, a few milliseconds of it in a frame
+      const seen = new Set(); let t1 = performance.now();
+      for (const o of [scene, ...others].flatMap((s) => { const l = []; s.traverse((x) => { if (x.material) l.push(x); }); return l; })) {
+        const key = [].concat(o.material).map((m) => m.uuid).join() + o.receiveShadow + !!o.isInstancedMesh + !!o.isSkinnedMesh; if (seen.has(key)) continue; seen.add(key);
+        renderer.compile(o, camera, scene); if (performance.now() - t1 > 6) { await next(); t1 = performance.now(); if (late()) return; }
+      }
+      while (!late() && !renderer.info.programs.every((p) => p.isReady())) await next();
+    }
   } catch (e) { console.warn('[ready]', e); }          // (then the first frame does it, as it used to)
+  finally { scene.remove(...stand); }
 }
