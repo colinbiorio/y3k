@@ -1,0 +1,2 @@
+// own.js — a dress of ./stuff.js with numbers of its own handed from the vertex to the colour: `vary` is declared to both.
+export function own(S, { vary = '', side, ...o }) { const m = S.dress(S.material(side ? { side } : {}), { ...o, head: `${o.head || ''} ${vary}` }), f = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { f(s, r); s.fragmentShader = s.fragmentShader.replace('varying vec3 vUp;', `varying vec3 vUp; ${vary}`); }; return m; }
