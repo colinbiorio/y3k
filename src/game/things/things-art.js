@@ -48,8 +48,9 @@ vec3 stuff(vec3 g, float s, float k, vec3 a, vec3 b, out float up, out float ro)
 #elif KIND == 4
   float w = tf(q * 2.3) * 5.0, v = pow(1.0 - abs(sin((q.x + q.y * 0.7 + q.z * 0.4) * 3.4 + w)), 9.0), v2 = pow(1.0 - abs(sin((q.x - q.z) * 7.0 + w * 1.7)), 16.0); return mix(a, b, v * 0.6 + v2 * 0.3) * (0.95 + 0.08 * tn(q * 9.0));
 #elif KIND == 5
-  vec3 n = abs(vNl); vec2 uv = n.y > 0.7 ? g.xz : vec2(n.x > n.z ? g.z : g.x, g.y); float row = floor(uv.y / 0.075); uv.x += mod(row, 2.0) * 0.1125; vec2 f = vec2(mod(uv.x, 0.225), mod(uv.y, 0.075)), e = min(f, vec2(0.225, 0.075) - f); float m = smoothstep(0.003, 0.008, min(e.x, e.y) + (tn(q * 90.0) - 0.5) * 0.004), id = th(vec3(floor(uv.x / 0.225), row, s));
-  up = m * 0.006 + tf(q * 60.0) * 0.003; return mix(vec3(0.42, 0.39, 0.34) * (0.8 + 0.3 * tn(q * 80.0)), mix(a, b, id * 0.8) * (0.75 + 0.45 * tf(q * 30.0)), m);
+  vec3 n = abs(vNl); vec2 uv = n.y > 0.7 ? g.xz : vec2(n.x > n.z ? g.z : g.x, g.y); float row = floor(uv.y / 0.075); uv.x += mod(row, 2.0) * 0.1125; vec2 f = vec2(mod(uv.x, 0.225), mod(uv.y, 0.075)), e = min(f, vec2(0.225, 0.075) - f); float pv = n.y > 0.7 ? fwidth(g.x) + fwidth(g.z) : fwidth(g.y), ph = fwidth(g.x) + fwidth(g.z), far = smoothstep(0.018, 0.045, pv), wob = (tn(q * 90.0) - 0.5) * 0.004, away = max(far, smoothstep(0.06, 0.14, ph));
+  float m = mix(smoothstep(0.003, 0.008 + pv, e.y + wob), 0.86, far) * mix(smoothstep(0.003, 0.008 + ph, e.x + wob), 0.95, smoothstep(0.06, 0.14, ph)), id = th(vec3(floor(uv.x / 0.225), row, s));
+  up = m * 0.006 + tf(q * 60.0) * 0.003; return mix(vec3(0.42, 0.39, 0.34) * (0.8 + 0.3 * tn(q * 80.0)), mix(a, b, mix(id, 0.5, away) * 0.8) * (0.75 + 0.45 * tf(q * 30.0)), m);
 #elif KIND == 6
   float w = tf(q * 6.0), old = smoothstep(0.5, 0.72, w) * RUST; up = tf(q * 40.0) * 0.0009 * (1.0 + 5.0 * RUST) + old * 0.0012 * tn(q * 160.0); ro = (w - 0.5) * 0.3 + old * 0.35; gMetal = 1.0 - old * 0.9; return mix(a * (0.88 + 0.2 * tn(q * 18.0)), b * (0.7 + 0.6 * tn(q * 70.0)), old);
 #elif KIND == 7
@@ -134,8 +135,8 @@ function shapeOf(x, seed) {
   if (h.ball) g = ballOf(h.r, rough);
   else if (x.form === 'pole') { const l = Math.hypot(x.d.n[3] - x.d.n[0], x.d.n[4] - x.d.n[1], x.d.n[5] - x.d.n[2]); g = poleOf(x.d.n[6], x.d.n[7], l, rough); const off = h.off?.[1] || 0; if (off) for (let i = 1; i < g.p.length; i += 3) g.p[i] -= off; }
   else g = flatOf(h, look === 'glass' ? 0.002 : stone || look === 'cork' ? Math.min(0.02, x.thin * 0.12) : Math.min(0.006, x.thin * 0.12), true);
-  // the grain goes the long way of it
-  const ext = [0, 1, 2].map((q) => { let a = Infinity, b = -Infinity; for (let i = q; i < g.p.length; i += 3) { a = Math.min(a, g.p[i]); b = Math.max(b, g.p[i]); } return b - a; }), long = x.form === 'pole' || h.ball ? 1 : ext.indexOf(Math.max(...ext));
+  // the grain goes the long way of it (bricks are laid flat, however the wall runs)
+  const ext = [0, 1, 2].map((q) => { let a = Infinity, b = -Infinity; for (let i = q; i < g.p.length; i += 3) { a = Math.min(a, g.p[i]); b = Math.max(b, g.p[i]); } return b - a; }), long = x.form === 'pole' || h.ball || look === 'brick' ? 1 : ext.indexOf(Math.max(...ext));
   const turn = (v) => (long === 1 ? v : long === 0 ? [v[1], v[0], v[2]] : [v[0], v[2], v[1]]);
   g.g = []; g.m = []; for (let i = 0; i < g.p.length; i += 3) { const n = turn(g.n.slice(i, i + 3)); g.g.push(...turn(g.p.slice(i, i + 3))); g.m.push(...n); if (x.form !== 'pole' && !h.ball) g.k[i / 3] = Math.abs(n[1]) > 0.9 ? 2 : 0; }
   return g;
@@ -155,10 +156,10 @@ export function createThingsArt(scene, { lite = false } = {}) {
     });
     for (const [of, t] of by) {
       const geo = new THREE.BufferGeometry(); for (const [k, a, n] of [['position', t.p, 3], ['normal', t.n, 3], ['aG', t.g, 3], ['aN', t.m, 3], ['aS', t.s, 2], ['aC', new Float32Array(t.p.length / 3 * 2), 2]]) geo.setAttribute(k, new THREE.Float32BufferAttribute(a, n)); geo.setIndex(t.idx);
-      const m = new THREE.Mesh(geo, matOf(of)); const pane = MATTER[of].look === 'glass'; m.castShadow = !lite && !pane; if (pane) m.userData.isleShadow = false; m.receiveShadow = true; m.userData.of = of; m.userData.steps = rows.filter((r) => r[0] === of).map((r) => r[1]); if (MATTER[of].look === 'glass') m.renderOrder = 4; group.add(m);
+      const m = new THREE.Mesh(geo, matOf(of)); const pane = MATTER[of].look === 'glass'; m.castShadow = !lite && !pane; if (pane) m.userData.isleShadow = false; m.receiveShadow = true; m.userData.of = of; m.userData.steps = rows.filter((r) => r[0] === of).map((r) => r[1]); if (MATTER[of].look === 'glass') m.renderOrder = 4; m.matrixAutoUpdate = false; group.add(m);
     }
     for (const p of spans) { p.m = group.children.find((m) => m.userData.of === p.of); p.base = p.m.geometry.attributes.position.array.slice(p.at * 3, p.to * 3); }
-    scene.add(group); return { group, spans, came: [...b.came] };
+    group.matrixAutoUpdate = false; scene.add(group); return { group, spans, came: [...b.came] };
   }
   // a piece that is bent, or burnt thinner, is drawn so: each corner moved, only while it changes
   function reshape(d, b) {
@@ -173,7 +174,7 @@ export function createThingsArt(scene, { lite = false } = {}) {
   }
   // ---- the house they are at: the light of the sky in it, worked out again when something of it has moved, a few thousandths of a second a frame
   const walls = (T, at) => {
-    let best = null, near = 14; for (const t of T.list) { if (t.t < GROW || t.design.pieces.length < 6) continue; const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity], bs = T.bodies(t); for (const b of bs) for (const o of b.at) for (let k = 0; k < 3; k++) { if (o.p[k] - o.r < lo[k] || o.p[k] + o.r > hi[k]) for (const v of o.v) { if (v[k] < lo[k]) lo[k] = v[k]; if (v[k] > hi[k]) hi[k] = v[k]; } }
+    let best = null, near = 14; for (const t of T.list) { if (t.t < GROW || t.design.pieces.length < 6) continue; const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity], bs = T.bodies(t); if (!bs.some((b) => Math.hypot(b.p[0] - at[0], b.p[2] - at[2]) < b.r + 14)) continue; for (const b of bs) for (const o of b.at) for (let k = 0; k < 3; k++) { if (o.p[k] - o.r < lo[k] || o.p[k] + o.r > hi[k]) for (const v of o.v) { if (v[k] < lo[k]) lo[k] = v[k]; if (v[k] > hi[k]) hi[k] = v[k]; } }
       if (hi[1] - lo[1] < 1.7 || Math.min(hi[0] - lo[0], hi[2] - lo[2]) < 1.2 || Math.max(hi[0] - lo[0], hi[2] - lo[2]) > 24) continue; const d = Math.hypot(Math.max(0, lo[0] - at[0], at[0] - hi[0]), Math.max(0, lo[2] - at[2], at[2] - hi[2])); if (d < near) { near = d; best = { t, bs, lo, hi }; } }
     return best;
   };
@@ -200,7 +201,9 @@ export function createThingsArt(scene, { lite = false } = {}) {
       for (const [b, d] of drawn) if (!live.has(b)) { drop(d); drawn.delete(b); }
       for (const b of live) {
         let d = drawn.get(b); if (!d) { d = make(b); drawn.set(b, d); }
-        reshape(d, b); d.group.position.set(...add(b.p, mv(b.R, sub(d.came, b.came)))); d.group.quaternion.set(...b.q);
+        // (what lies as it lay is drawn as it was)
+        const calm = b.asleep && !b.swings && d.whole && !b.parts.some((x) => x.lit || x.heat > 0); if (calm && d.calm && d.px === b.p[0] && d.pz === b.p[2] && d.py === b.p[1]) continue; d.calm = calm; [d.px, d.py, d.pz] = b.p;
+        reshape(d, b); d.group.position.set(...add(b.p, mv(b.R, sub(d.came, b.came)))); d.group.quaternion.set(...b.q); d.group.updateMatrix();
         // put together piece by piece, when it is new
         const t = T.at(b.thing)?.t ?? 9; if (t < GROW || !d.whole) { d.whole = t >= GROW; for (const m of d.group.children) { const s = m.userData.steps, k = Math.min(s.length, Math.ceil(t / GROW * s.length)); m.geometry.setDrawRange(0, d.whole ? Infinity : k ? s[k - 1] : 0); } }
       }
