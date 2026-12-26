@@ -60,5 +60,5 @@ const SLID = { karnak: (ms) => { const e = egyptian(ms), named = Math.floor((e.m
 /** what a god is told of the day: the date, the feast if there is one, and when the next will be */
 export function dayTold(home, ms) {
   if (!FEASTS[home] || !Number.isFinite(ms)) return ''; const f = feastAt(home, ms), n = nextFeast(home, ms), g = nextFeast(home, ms, true), soon = (x) => `${x.feast.name}, in ${x.days === 1 ? 'one day' : `${x.days} days`}`;
-  return `By the count of this city it is ${dayWords(home, ms)}.${SLID[home](ms)} ${f ? f.told : 'It is an ordinary day.'}${n ? ` Next comes ${soon(n)}${g && g.feast.id !== n.feast.id ? `; and ${soon(g)}` : ''}.` : ''}`;
+  return `By the count of this city it is ${dayWords(home, ms)}.${SLID[home](ms)} ${f ? f.told : 'It is an ordinary day.'}${n ? ` The next feast after today is ${soon(n)}.${g && g.feast.id !== n.feast.id ? ` The next great one is ${soon(g)}.` : ''}` : ''}`;
 }
