@@ -3311,6 +3311,7 @@ export function createBody(container) {
     const eased = (at, mid, k) => { for (let i = 0; i < 3; i++) at[i] += (Math.max(-14, Math.min(14, mid?.[i] || 0)) - at[i]) * k; return at; };
     let a = null, b = null;
     const follows = (o, g, k) => { if (!g) return; eased(o.at, g.mid, k); o.wide += (Math.min(9, g.wide || 0) - o.wide) * k; };
+    if (share < 1) it.few(chosen, drawnNow());
     pair = { stage: it, motes, seen, step(dt) {
       const slow = 1 - Math.exp(-dt / 1.5); if (stage.on && it.lens) { if ((next -= dt) <= 0) { next = 0.2; a = stage.glimpse(24); b = it.on ? it.glimpse(24) : null; } follows(seen.a, a, slow); follows(seen.b, b, slow); }
       it.step(dt); motes.visible = it.on; if (!it.on) { if (pair.was) stage.other = [0, 0, 0]; pair.was = false; return; }
@@ -3357,6 +3358,26 @@ export function createBody(container) {
     core.position.set(g.x, g.y, 0).multiplyScalar(0.42 * R * Math.min(1, g.care * 1.4)).add(offWorld).applyQuaternion(_turn);   // where the body is: it stayed in the middle of the glass when the body went elsewhere
   }
 
+  // FEWER LIGHTS, for a machine whose graphics chip cannot move them all (gfx.js, the last of Smooth's ladder; 25 December 2026).
+  // A random share of them (aRank's own order, so no shape loses a limb), each a little larger, so that what they make still
+  // reads. The rest are not hidden but left out of both passes: nothing is worked out for them. A light that a memory has
+  // claimed is always among those that stay (choose() is asked again when the claim is done).
+  let fewer = 1, share = 1, chosen = null;
+  const drawnNow = () => Math.ceil(COUNT * share);
+  function choose() {
+    if (share < 1) {
+      chosen ||= new THREE.BufferAttribute(new Uint16Array(COUNT), 1); let n = 0;
+      for (const m of order) if (haloAttr[m] === 1) chosen.array[n++] = m;
+      for (const m of order) if (haloAttr[m] !== 1) chosen.array[n++] = m;
+      chosen.needsUpdate = true;
+    }
+    const index = share < 1 ? chosen : null; geo.setIndex(index); geo.setDrawRange(0, index ? drawnNow() : Infinity);
+    stage.few(index, drawnNow()); pair?.stage.few(index, drawnNow());
+  }
+  function lights(f) {
+    f = Math.max(0.2, Math.min(1, +f || 1)); if (f === share) return;
+    share = f; fewer = Math.pow(f, -0.5); choose(); pointScale();
+  }
   // Pull the camera back so the whole sphere fits whichever FOV axis is tighter
   // (portrait phones are limited by horizontal FOV). setLength keeps the current
   // orbit direction, so this is safe to call on every resize.
@@ -3373,7 +3394,7 @@ export function createBody(container) {
     const bufH = renderer.getDrawingBufferSize(_bufSize).y || ((renderer.domElement.clientHeight || 600) * renderer.getPixelRatio());
     const frameH = bufH * Math.max(0.02, framing.y1 - framing.y0);
     const diam = (1.6 / win.halfH) * frameH;
-    uniforms.uPointK.value = 10 * (diam / 1390);
+    uniforms.uPointK.value = 10 * (diam / 1390) * fewer;
     trailUniforms.uPointK.value = uniforms.uPointK.value * TRAIL_SCALE;
   }
   function fitCamera() {
@@ -3754,6 +3775,7 @@ export function createBody(container) {
     geo.attributes.aHalo.needsUpdate = true;
     memTex.needsUpdate = true;
     memJob = null;
+    if (share < 1) choose();
   }
 
   // WHERE A TAP LANDS ON THE BODY, and which memory is nearest it.
@@ -5270,6 +5292,7 @@ export function createBody(container) {
       if (maxDpr > 0) quality.maxDpr = maxDpr;
       const scale = Number(p.scale);
       if (scale > 0) quality.scale = Math.min(1, scale);
+      lights(p.lights || 1);
       const lite = p.detail === 'lite';
       if (lite !== quality.lite) {
         quality.lite = lite;
@@ -5285,7 +5308,7 @@ export function createBody(container) {
       const h = container.clientHeight || window.innerHeight || 600;
       if (prChanged(targetPixelRatio(w, h))) resize();
     },
-    quality() { return { ...quality, bloom: bloomOn, pixelRatio: renderer.getPixelRatio() }; },
+    lights, quality() { return { ...quality, lights: share, bloom: bloomOn, pixelRatio: renderer.getPixelRatio() }; },
 
     handTouch(n) {
       if (halted) return;
