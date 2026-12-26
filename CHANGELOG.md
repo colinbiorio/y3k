@@ -5,7 +5,11 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **On a phone, a long answer is read from its beginning** (`src/history.js`; `test/lanes.test.mjs`). The lane above the body
+- **2026-12-25** (latest) — **Word between the cities** (`src/word-between.mjs`, `src/game/city/post.mjs`, `shelf.js`; CITY.md "Word between the cities").
+  The gods of Karnak, Tyre and Babylon have heard of one another, as one hears of a place weeks away. Offer to carry word and one may give you a letter for a god elsewhere,
+  on what they write on: papyrus, sewn purple cloth, a clay tablet, a chip of cedar. Hand it over in the other city and it is read and answered there. It can be opened
+  on the way, and then they are told. What was brought lies on a bench in that city from then on. Letters stay on the visitor's own device. Test: `test/word.test.mjs`.
+- **2026-12-25** — **On a phone, a long answer is read from its beginning** (`src/history.js`; `test/lanes.test.mjs`). The lane above the body
   is three to five rows tall there, and an AI writes a long answer in two seconds: its beginning had gone by before anybody could read it, and only its last rows
   stayed. Now the first rows are what is seen, and it moves on a row at a time, at about the pace of somebody reading (16 letters a second, which is also about
   the pace of a voice), until it rests on its end as before. A finger or a wheel on the words takes over where they stand. Beside the body, on a wide window, nothing

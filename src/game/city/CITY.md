@@ -111,6 +111,14 @@ the account when they sign out, and "forget me" empties it. The site keeps none 
 
 She speaks first only to somebody she has spoken with before: when they come back, and when they have stopped fighting.
 
+**Word between the cities** (`../../word-between.mjs`, `post.mjs`, `letter-pictures.js`, `shelf.js`). Each god has heard something of those of the other two cities, and is
+told that it is hearsay. Ten of the twelve can write (Ashat and Sefer have no words, and are only written to): a `send:` line in an answer becomes a letter that the visitor carries,
+three at most, on what that god writes on. It is handed over with a button in the field, or by saying so. Whoever it is for is told who wrote it, what it says and whether it
+was opened on the way, and may write back. Then it lies on a bench: by the great gate here, in the scribes' court at Tyre, near the scribes in Babylon. The letters are
+in `y3k.gods.post` on that person's device, go with the asks they belong to, and leave with the account; "forget me" takes those to and from that god. Of a visit elsewhere a god is told
+only whom somebody has spoken with, never what was said. Known: the kings of Egypt, Babylon and Tyre did send one another letters on clay, some four centuries earlier (found at Amarna).
+Made up: that these gods do.
+
 If somebody seems to be in danger the play stops, and she says as an AI, in plain words, who can help.
 
 ## Coming and going
