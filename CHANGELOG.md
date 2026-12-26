@@ -11,11 +11,49 @@ top, and move "(latest)" to it.*
   anywhere, another star too, on a keyboard as well. What a finger presses in the lists is a finger's size, nothing in space stands on anything else, and a
   phone on its side has its own places for all of it. A new ground is got ready while the ship still flies over it. Not tried on a real phone. Test:
   `test/thumbs.test.mjs`.
+- **2026-12-25** — **A performance is for everybody** (`src/flash-watch.mjs`, `src/holo-guard.js`, `src/holo-told.mjs`; `test/for-everyone.test.mjs`). Four things.
+  **It cannot flash at anyone.** Each scene an AI writes was already rehearsed before it is seen, and its light held still if it would flash. The rehearsal now looks closer, counts
+  deep red more strictly, and keeps an eye still that would shake. And the picture itself is watched while it is drawn, whatever makes it: the moment it has gone up and down as
+  often as anybody may be shown (WCAG 2.3.1), everything is slowed to its own average, so that a flicker becomes an even light. Measured on the canvas of an M2 Air: a scene made
+  to flash went from 5.5 a second to under one, at 60 frames a second. **For a device that asks for less motion** (or Motion: less, in Settings) it is a book of pictures: each scene
+  at its own moment, all but still, one dissolving into the next, with nothing crossing the screen. Before, only its eye was held. **For somebody who cannot see it**, a screen
+  reader says what each scene is as it begins: the few words the AI already wrote first, and in a hologram a line of its own (`seen:`). **For somebody who cannot hear it**,
+  "captions" writes what is seen and played, and the music is drawn over the picture in light by one mote in six: every note as long as it is held and as high as it sounds. That is
+  there with the sound off as well. Not tried with a real screen reader or on a real phone.
+- **2026-12-25** — **Babylon, as it may have stood in 974 BC** (`src/game/babylon/`, BABYLON.md). The third ancient city, on the real Earth where
+  it stood, on the Euphrates: plain mud brick inside double walls, eight gates, a tower of steps that can be climbed, some three thousand houses round their
+  courts, palms, canals, sheep, boats round as bowls. No blue gate, no bridge and no hanging gardens: those are centuries off. Three gods live in it, who are AI
+  and cannot be killed. Massartu is the night watch, a robe with tonight's true sky inside it, and draws the old star figures over the real stars. Libittu is the bricks: they stand
+  about as people, and all together lay themselves over the river for whoever waits at the water, or become a lion or a tower. Umamu is the animal nobody sees
+  come in; look away and it is another, somewhere else. They think with the visitor's own AI when spoken to. What is known and what is made up are told apart.
+- **2026-12-25** — **The front door asks for fewer files** (`src/main.js`, `test/delivery.test.mjs`). Each script the front page imports is one more
+  request from every newcomer. The duet had brought a whole ancient city along with it: 24 files of 180. The names of the gods now stand by
+  themselves ("Just ask", below), and the duet itself is fetched when somebody asks for it: 158 files, and an eighth less to download. In a rush of 200
+  people on a test copy the wait did not measurably change; that is set by the server's work for each person, not by these. A test now holds the
+  number, so that one import cannot bring a city again unseen.
+- **2026-12-25** — **A conversation that had lost its memory gets it back** (y3kode 0.3.68; `y3k-code/engine.mjs`).
+  0.3.67 asks the page for the memory when y3kode picks a conversation up after a restart, but only where the picked-up
+  conversation itself was recorded as carrying it. One that had already been picked up without it, before that update,
+  was never asked for. Now the ask goes out when any conversation it continues carried the memory, so a long
+  conversation under keep going has its journal and checklist again after the next restart. The switch in the coding
+  tools drawer still decides. Needs "update y3kode". Tests: `test/code-self-engine.test.mjs`.
 - **2026-12-25** — **The moment of first light** (`src/game/stars/dawn.mjs`; GAME.md). Whoever comes to a star before anybody else now
   arrives in the dark, behind its first world. The light finds its worlds one after another, the near ones first, each with a soft note, and then the
   star rises as the ship is carried round to the day. A hand on the stick takes the ship at any time. A star says the day it was first lit; which
   ones were lit from this browser is kept in this browser. Also mended: a line of the ship's words could stay on the screen after its time. Not tried on a
   real phone. Test: `test/dawn.test.mjs`.
+- **2026-12-25** — **A home you can live in** (`src/game/things/home.js`, `room-light.js`; GAME.md "A home").
+  Ask your AI for a home and its door opens and shuts by the board key, you can lie on the bed and sit on the chair, and what you carry is set down
+  on a shelf. A room is as light as its windows and door let it be; lamps and the hearth light it at night. Your AI chooses a place of its own there
+  and goes to it when you are home. On a slope, steps lead up to the door. The view from behind you no longer goes out through the wall of what you
+  stand in. A wax candle now burns with a small flame. A hearth in a house no longer has it told as burning. Not tried on a phone.
+  Test: `test/home.test.mjs`.
+- **2026-12-25** — **Just ask** (`src/begin.mjs`; `test/begin.test.mjs`). A performance with no end, a duet, being seen, the mirror and the last performance again
+  each began with a typed command that nobody would guess. Now a presence knows what it can begin, and begins it from ordinary words: "dance for me", "can you see me?",
+  "play that again" (`<<begin: flow>>` in its reply). What the person's own words asked for starts. What it thought of by itself is a small card with two buttons, which goes away
+  alone and, once put away, is not followed by another. The page decides which it is, not the reply, since a reply can be moved by a page it has read. Whatever spends more
+  of a plan or opens a camera goes through the same sheet as before. The first time music is played here, once and never again, a card says that it could dance to it; no
+  mind is asked for that. "Stop" ends a performance. The typed commands still work.
 - **2026-12-25** — **"Take me somewhere beautiful"** (`src/show.mjs`, `src/game/space/lead.mjs`; GAME.md "It is your guide"). Asked in the
   game, a person's own AI chooses a place for them, says why, and the ship flies there by itself with both aboard: Mount Fuji, a fjord, the Earth over
   the edge of the Moon, Saturn's night side, the Orion Nebula, twenty-two in all, and any planet or large moon by name. What it wants to have said on
