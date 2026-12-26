@@ -309,7 +309,7 @@ export function createPhysics({ floor = () => 0, sea = null, rub = 0.75, most = 
     for (const c of list) if (c.b) of.set(root(c.a), root(c.b)); for (const k of hung) of.set(root(k.A), root(k.B)); for (const k of P.cords) if (k.B && k.A && of.has(k.A) && of.has(k.B)) of.set(root(k.A), root(k.B));
     const least = new Map(); for (const b of P.bodies) { if (b.asleep) continue; b.still = len(b.v) < SLEEP.v && len(b.w) < SLEEP.w ? b.still + h : 0; const r = root(b); least.set(r, Math.min(least.get(r) ?? Infinity, b.still)); }
     const sails = new Set(hung.filter((k) => k.want === undefined).flatMap((k) => [k.A, k.B]).filter((b) => b && (b.poured = Math.max(0, (b.poured || 0) - h)) > 0 || b && ((P.wind[0] || P.wind[2]) && (b.parts.some((x) => x.broad) || (b.m < LIGHT && light(b))))).map(root));      // (a mill is slow to start; a door on its latch is not waited for)
-    for (const b of P.bodies) if (!b.asleep && least.get(root(b)) > (sails.has(root(b)) || b.wetness > 0 ? 8 : SLEEP.t) && (b.wetness === 0 || (b.feet?.length && b.wetness * b.vol * 1025 < b.m * 0.5))) {          // (a house or a pier that stands in the sea rests as well, when the ground bears most of it)
+    for (const b of P.bodies) if (!b.asleep && least.get(root(b)) > (sails.has(root(b)) || b.wetness > 0 ? 8 : SLEEP.t) && (b.wetness === 0 || (b.feet?.length && b.wetness * b.vol * 1025 < b.m * 0.85))) {          // (a house or a pier that stands in the sea rests as well, when the ground bears most of it)
       b.asleep = true; b.K = null; b.v = [0, 0, 0]; b.w = [0, 0, 0]; }
   }
   // pieces of one thing that were drawn into one another, as builders' notches are, and are not joined (any more): they are let

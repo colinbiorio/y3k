@@ -53,5 +53,5 @@ ok('its AI is told how, how many things stand here, and which way the water lies
   const h = BUILD_HINT('Ann'); for (const w of ['MORE THAN ONE BUILDING', 'stand 9 -20 90', 'toward the water', 'all cottages']) assert.ok(h.includes(w), w);
   const t = thereFrom(thereOf({ place: 'island', p: [0, 0, 0], yaw: 0, stands: 31, shore: { m: 44, way: 1 } })), said = THERE_HINT('Ann', t); assert.ok(said.includes('31 things are built here')); assert.ok(said.includes('to the left, 44 m off')); assert.equal(thereFrom({ place: 'island', stands: 'x', shore: { m: 'x', way: 'constructor' } }).shore, undefined);
 });
-ok('the page puts them up one after another, and says when it cannot keep them', () => { const v = readFileSync(new URL('../src/game/view.js', import.meta.url), 'utf8'); assert.ok(v.includes('laying(dt);')); assert.ok(v.includes('no room left to keep')); });
+ok('the page puts them up one after another, and says when it cannot keep them', () => { const v = readFileSync(new URL('../src/game/view.js', import.meta.url), 'utf8'); assert.ok(v.includes('laying(dt);')); assert.ok(v.includes('no room left to keep')); assert.ok(v.includes("on(window, 'pagehide', away)")); });
 console.log(`big: ${passed} passed`);

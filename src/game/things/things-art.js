@@ -48,8 +48,9 @@ vec3 stuff(vec3 g, float s, float k, vec3 a, vec3 b, out float up, out float ro)
 #elif KIND == 4
   float w = tf(q * 2.3) * 5.0, v = pow(1.0 - abs(sin((q.x + q.y * 0.7 + q.z * 0.4) * 3.4 + w)), 9.0), v2 = pow(1.0 - abs(sin((q.x - q.z) * 7.0 + w * 1.7)), 16.0); return mix(a, b, v * 0.6 + v2 * 0.3) * (0.95 + 0.08 * tn(q * 9.0));
 #elif KIND == 5
-  vec3 n = abs(vNl); vec2 uv = n.y > 0.7 ? g.xz : vec2(n.x > n.z ? g.z : g.x, g.y); float row = floor(uv.y / 0.075); uv.x += mod(row, 2.0) * 0.1125; vec2 f = vec2(mod(uv.x, 0.225), mod(uv.y, 0.075)), e = min(f, vec2(0.225, 0.075) - f); float m = smoothstep(0.003, 0.008, min(e.x, e.y) + (tn(q * 90.0) - 0.5) * 0.004), id = th(vec3(floor(uv.x / 0.225), row, s));
-  up = m * 0.006 + tf(q * 60.0) * 0.003; return mix(vec3(0.42, 0.39, 0.34) * (0.8 + 0.3 * tn(q * 80.0)), mix(a, b, id * 0.8) * (0.75 + 0.45 * tf(q * 30.0)), m);
+  vec3 n = abs(vNl); vec2 uv = n.y > 0.7 ? g.xz : vec2(n.x > n.z ? g.z : g.x, g.y); float row = floor(uv.y / 0.075); uv.x += mod(row, 2.0) * 0.1125; vec2 f = vec2(mod(uv.x, 0.225), mod(uv.y, 0.075)), e = min(f, vec2(0.225, 0.075) - f); float pv = n.y > 0.7 ? fwidth(g.x) + fwidth(g.z) : fwidth(g.y), ph = fwidth(g.x) + fwidth(g.z), far = smoothstep(0.018, 0.045, pv), wob = (tn(q * 90.0) - 0.5) * 0.004, away = max(far, smoothstep(0.06, 0.14, ph));
+  float m = mix(smoothstep(0.003, 0.008 + pv, e.y + wob), 0.86, far) * mix(smoothstep(0.003, 0.008 + ph, e.x + wob), 0.95, smoothstep(0.06, 0.14, ph)), id = th(vec3(floor(uv.x / 0.225), row, s));
+  up = m * 0.006 + tf(q * 60.0) * 0.003; return mix(vec3(0.42, 0.39, 0.34) * (0.8 + 0.3 * tn(q * 80.0)), mix(a, b, mix(id, 0.5, away) * 0.8) * (0.75 + 0.45 * tf(q * 30.0)), m);
 #elif KIND == 6
   float w = tf(q * 6.0), old = smoothstep(0.5, 0.72, w) * RUST; up = tf(q * 40.0) * 0.0009 * (1.0 + 5.0 * RUST) + old * 0.0012 * tn(q * 160.0); ro = (w - 0.5) * 0.3 + old * 0.35; gMetal = 1.0 - old * 0.9; return mix(a * (0.88 + 0.2 * tn(q * 18.0)), b * (0.7 + 0.6 * tn(q * 70.0)), old);
 #elif KIND == 7
@@ -134,8 +135,8 @@ function shapeOf(x, seed) {
   if (h.ball) g = ballOf(h.r, rough);
   else if (x.form === 'pole') { const l = Math.hypot(x.d.n[3] - x.d.n[0], x.d.n[4] - x.d.n[1], x.d.n[5] - x.d.n[2]); g = poleOf(x.d.n[6], x.d.n[7], l, rough); const off = h.off?.[1] || 0; if (off) for (let i = 1; i < g.p.length; i += 3) g.p[i] -= off; }
   else g = flatOf(h, look === 'glass' ? 0.002 : stone || look === 'cork' ? Math.min(0.02, x.thin * 0.12) : Math.min(0.006, x.thin * 0.12), true);
-  // the grain goes the long way of it
-  const ext = [0, 1, 2].map((q) => { let a = Infinity, b = -Infinity; for (let i = q; i < g.p.length; i += 3) { a = Math.min(a, g.p[i]); b = Math.max(b, g.p[i]); } return b - a; }), long = x.form === 'pole' || h.ball ? 1 : ext.indexOf(Math.max(...ext));
+  // the grain goes the long way of it (bricks are laid flat, however the wall runs)
+  const ext = [0, 1, 2].map((q) => { let a = Infinity, b = -Infinity; for (let i = q; i < g.p.length; i += 3) { a = Math.min(a, g.p[i]); b = Math.max(b, g.p[i]); } return b - a; }), long = x.form === 'pole' || h.ball || look === 'brick' ? 1 : ext.indexOf(Math.max(...ext));
   const turn = (v) => (long === 1 ? v : long === 0 ? [v[1], v[0], v[2]] : [v[0], v[2], v[1]]);
   g.g = []; g.m = []; for (let i = 0; i < g.p.length; i += 3) { const n = turn(g.n.slice(i, i + 3)); g.g.push(...turn(g.p.slice(i, i + 3))); g.m.push(...n); if (x.form !== 'pole' && !h.ball) g.k[i / 3] = Math.abs(n[1]) > 0.9 ? 2 : 0; }
   return g;

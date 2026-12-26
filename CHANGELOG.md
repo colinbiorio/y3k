@@ -5,7 +5,14 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **A performance is for everybody** (`src/flash-watch.mjs`, `src/holo-guard.js`, `src/holo-told.mjs`; `test/for-everyone.test.mjs`). Four things.
+- **2026-12-25** (latest) — **Building big** (`src/build.mjs`, `src/game/things/things.js` `lay`; GAME.md "Building big").
+  Ask your AI for a street down to the water, a harbour, a castle or a village and it goes up building by building, each on its own ground, piers
+  from the sand into the water. Five times as much can stand (half that on a light device), and what stands at rest no longer slows the game: fire, settling, rain and drawing
+  looked at every house in every picture. "Take down all the cottages" works. What was built in the last seconds before the page was closed was lost, and is
+  kept now; a full browser says so instead of failing silently, and what cannot be read is laid aside, not written over. A box may be 40 m long (it was cut to 20
+  without a word). Bricks on long walls lie flat, and no longer shimmer from afar. Not tried on a real phone.
+
+- **2026-12-25** — **A performance is for everybody** (`src/flash-watch.mjs`, `src/holo-guard.js`, `src/holo-told.mjs`; `test/for-everyone.test.mjs`). Four things.
   **It cannot flash at anyone.** Each scene an AI writes was already rehearsed before it is seen, and its light held still if it would flash. The rehearsal now looks closer, counts
   deep red more strictly, and keeps an eye still that would shake. And the picture itself is watched while it is drawn, whatever makes it: the moment it has gone up and down as
   often as anybody may be shown (WCAG 2.3.1), everything is slowed to its own average, so that a flicker becomes an even light. Measured on the canvas of an M2 Air: a scene made

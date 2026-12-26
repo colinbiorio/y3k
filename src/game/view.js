@@ -1645,6 +1645,8 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     // (one switch with the places it lives in, ../heard.mjs: read as the world opens)
     sound.on = worldHeard(); for (const ev of ['pointerdown', 'keydown']) on(root, ev, () => { if (sound.read().state !== 'running') sound.start(); });
     on(document, 'visibilitychange', () => { if (document.hidden) sound.stop(); else sound.start(); });
+    // what was built a moment ago is written down when the page is put away or closed, and what is still to go up goes up first
+    const away = () => { if (!K || !(thingsT || lay)) return; laid(); keepThings(); }; on(document, 'visibilitychange', () => { if (document.hidden) away(); }); on(window, 'pagehide', away);
     // the throttle's gauge, dragged (a mouse with the pointer free, or a finger): its height is the throttle, its top the light
     { const g = $('.game-throttle'); let dragT = false;
       const at = (e) => { const r = g.querySelector('.game-throttle-track').getBoundingClientRect(), u = clamp((r.bottom - e.clientY) / (r.height || 1), 0, 1); throttleTo = u > 0.96 ? 10 : Math.round(u * 10 * 2) / 2; };
@@ -1813,7 +1815,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
   function skyAt() { if (K.space) return null; if (K.place === 'island') return { body: 'earth', lat: SHAPE.lat, lon: SHAPE.lon }; if (K.place === 'city') return { body: 'earth', lat: CITY_AT.lat, lon: CITY_AT.lon }; if (K.place !== 'earth') return null; const s = spotNow(), b = s?.body || K.earth?.body || 'earth'; return s && (b === 'earth' || Object.hasOwn(WORLD_GROUND, b)) ? { body: b, lat: s.lat, lon: s.lon } : null; }
   // WHERE THE TWO OF THEM ARE, for a line said here (../there.mjs), and what its answer asks of the body beside them
   // the nearest water one could float a boat on, and which way: told to who is asked to build toward it
-  const shoreOf = (p) => { const s = K.world.things.shore(p); return s && { shore: { m: Math.round(s.m), way: bearing(K.body.yaw, Math.sin(s.yaw), Math.cos(s.yaw)) } }; };
+  const shoreOf = (p) => { const s = K.world.things.shore(p); return s && { shore: { m: Math.round(s.m), deep: s.deep, way: bearing(K.body.yaw, Math.sin(s.yaw), Math.cos(s.yaw)) } }; };
   const there = () => { const t = whereNow(); if (t) t.show = showTold(); return t; };
   function whereNow() {
     if (!root || !K || !heart) return null;
