@@ -8,6 +8,27 @@ top, and move "(latest)" to it.*
 - **2026-12-25** (latest) — **Machines that do a job** (`src/build.mjs`, `src/game/things/gear.js`, `rope.js`; GAME.md "Machines that do a job").
   Ask your AI for a clock, a crane, a mill, a well or a catapult and it works from its own parts: gears with teeth, cords over pulleys, a windlass
   with a catch, a pin to pull, a gate that opens by a rope. A clock keeps time by its pendulum and is set to the hour as it goes up. Not tried on a real phone.
+- **2026-12-25** — **The map comes first** (`src/game/menu.js`, `glyphs.js`). Everywhere there is to go is on the map in the game, and it was two presses deep, the
+  second tab behind a button called "controls". That button is a folded map now, called "map and controls", and the sheet opens on the map. The controls are the other tab.
+- **2026-12-25** — **The sound of the universe** (`src/game/ear.mjs`, `src/game/heard.js`; GAME.md). Every world is heard through its own air.
+  On the Moon, which had been given wind and still water, there is nothing but the suit: breath, a small fan, steps through the boots. Mars has a thin dull
+  wind and dust on the helmet, Titan and Venus a slow deep one. Io rumbles underfoot, and Europa's ice groans. In space the ship hums, and at the first
+  pulsar its turns are heard at their true rate. A made world sounds of its own air, and no longer of crickets. All of it is made in the browser and
+  fetched when somebody leaves the Earth. Test: `test/heard-there.test.mjs`.
+- **2026-12-25** — **The view turns to what is being built** (`src/game/view.js`). A newcomer asked for a harbour, and all nineteen parts of it went up where the
+  nearest water was: behind them, where they saw none of it rise. When several things are built at once the view now goes round to them, gently, and stops at the first
+  touch of the view or the first step. Whoever asked their device for less motion gets the words alone, as before ("behind you").
+- **2026-12-25** — **The performances worth keeping** (`src/repertoire.js`, `src/holo-again.js`; `test/repertoire.test.mjs`). A performance went when the page did. Now the card it
+  leaves has a "keep" on it, and one that is kept stays on that device by its name, to be seen again any day exactly as it was, with its music, its places and whoever danced beside it.
+  `/performances` (or asking to see them) opens the newest, two arrows go through them, and there is room for twenty-four. Its AI may be proud of one: once it has been going for a good while it
+  may write its name, and then the card says so, and stands longer. Whether it stays is the person's to say; nothing is kept by itself, and forgetting asks for a second press. They are in this
+  browser's own database under the account that kept them, another account on the same browser is not shown them, and nothing of them is sent. The shelf is fetched when a card first stands: nothing more at the door.
+  Mended on the way: a duet that was seen again was an error in every frame of the second dancer.
+- **2026-12-26** — **Feast days in the three old cities** (`src/feasts.mjs`, `src/game/city/feast.js`, `feast-day.js`; CITY.md "The day, and the feasts"). Karnak, Tyre
+  and Babylon each keep their own calendar of 974 BC, reckoned from the real sky and Egypt's unbroken count of days, and their gods know what day it is in it. On a feast the city
+  is dressed: at Karnak's two great ones a veiled boat-shrine is carried from the hall to the river and home; Babylon's great street is hung for the new year; Tyre lights its
+  quays, and a great fire once a year. The map says what is kept today, or how many days there are to the next. Also, from walking all three on a phone's screen: a long answer no longer
+  covers the face of whoever gives it, a god who is brought a letter with a question in it writes back, and letters on the bench are clean. Test: `test/feasts.test.mjs`.
 - **2026-12-25** — **Building big** (`src/build.mjs`, `src/game/things/things.js` `lay`; GAME.md "Building big").
   Ask your AI for a street down to the water, a harbour, a castle or a village and it goes up building by building, each on its own ground, piers
   from the sand into the water. Five times as much can stand (half that on a light device), and what stands at rest no longer slows the game: fire, settling, rain and drawing
@@ -15,6 +36,29 @@ top, and move "(latest)" to it.*
   kept now; a full browser says so instead of failing silently, and what cannot be read is laid aside, not written over. A box may be 40 m long (it was cut to 20
   without a word). Bricks on long walls lie flat, and no longer shimmer from afar. Not tried on a real phone.
 
+- **2026-12-25** — **The first card says three cities** (`src/main.js`). Babylon stands beside Karnak and Tyre now, and the card a newcomer without a mind gets still
+  counted two.
+- **2026-12-25** — **The whole universe by thumb** (`src/game/thumbs.mjs`; GAME.md). On a phone one wide button now says the next thing there
+  is to do, and does it: board the skiff, up to space, go to the Moon, land on it, down to the ground, stop, call the skiff. In a ship the round ones are
+  rise and sink. A ship climbs out of the air by itself, and comes down by itself, till a thumb takes it back. "Home, the island" is one choice from
+  anywhere, another star too, on a keyboard as well. What a finger presses in the lists is a finger's size, nothing in space stands on anything else, and a
+  phone on its side has its own places for all of it. A new ground is got ready while the ship still flies over it. Not tried on a real phone. Test:
+  `test/thumbs.test.mjs`.
+- **2026-12-25** — **What draws a hand is fetched when a hand is to be seen** (`src/main.js`). The marks at the fingertips, the pinch and two hands together came with
+  the front page for everybody, and most who come never open a camera. Three files and some 70 kB less at the door; the first time hands are switched on they come then.
+- **2026-12-25** — **Draw a line in the air** (`src/drawn.mjs`; `test/drawn.test.mjs`). While its AI performs, whoever watches can draw on it with a finger or a pointer, and up to
+  three lights in ten leave what they are doing and fly to the line while the hand is still moving, as a swarm of drones would. Strokes made one after the other are one drawing. And the
+  line is a road: a scene can send what it is made of along it (`lx(u)`, `ly(u)`, `lz(u)`, and `drawn`), so the birds that were crossing the sky turn and fly where the hand went. Until there
+  is a line the road is a slow wave, and every scene is whole either way. A hum draws as well, with the microphone open for talking: a tune held on its notes is a line as high as it sounds;
+  talking is not. The mind that writes is told only what it was told before, that it is being touched, and never what was drawn or that anything was hummed: that stays on the page. A drawn
+  line is there again when the performance is played again; a hummed one is not kept. Dragging on a flow used to turn the body: with shift held it still does. For less motion the lights go
+  out and come on in the line. Tried with a real Claude, which sent sparrows along a heart. No real phone and no real voice in a real room yet; nothing is drawn by hand in the game's sky.
+- **2026-12-25** — **A conversation picked up without its memory says so** (y3kode 0.3.69; `y3k-code/engine.mjs`).
+  When y3kode restarts with keep going on and no y3k page is open, the conversation comes back without its presence's
+  memory, so the coder has no journal and no checklist. Nothing said why. Now the conversation has one line: "Picked up
+  without its memory (its journal and the checklist): no y3k page was open to give it. With a page open, it comes back
+  the next time y3kode restarts; a new conversation has it at once." Not said where the memory is switched off.
+  Needs "update y3kode". Tests: `test/code-self-engine.test.mjs`.
 - **2026-12-25** — **From home into the real universe, by asking** (`src/begin.mjs`, `src/show.mjs`; `test/begin.test.mjs`). "Take me somewhere beautiful in the
   universe" said at home got a room painted to look like space, while the real one, with true distances and worlds to land on, was behind a button. Now its AI knows that it is
   there: it says where and why in a sentence or two, the game opens, the ship sets out with the two of them aboard, and what it kept for the arrival is said there. What was

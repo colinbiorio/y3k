@@ -6,6 +6,7 @@
 //  - It goes low while the person or their AI is speaking, and stops while the game waits, is closed, or is out of sight.
 //  - The first half is numbers (the suite runs it); the second plays them, on any audio context (a test can give its own).
 import { WARD } from './combat.js';
+import { through } from './ear.mjs';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), dist = (a, b) => Math.hypot(a[0] - b[0], (a[1] || 0) - (b[1] || 0), a[2] - b[2]);
 
@@ -80,11 +81,11 @@ export const GATHERED = WARD.every;
 const TOP = 0.6, MOST = 24;                    // how loud all of it may be; parts sounding at once
 /** make(): the audio context, asked for at the press that opens the world. */
 export function createGameSound({ make = () => new (window.AudioContext || window.webkitAudioContext)() } = {}) {
-  let ctx = null, out = null, noise = null, air = null, alive = 0, on = true, asleep = null; const last = {};
+  let ctx = null, out = null, noise = null, air = null, ear = null, far = null, asked = false, alive = 0, on = true, asleep = null; const last = {};
   const gain = (v, to) => { const g = ctx.createGain(); g.gain.value = v; if (to) g.connect(to); return g; };
   const band = (type, f, q, to) => { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; b.connect(to); return b; };
   const hiss = (to) => { const s = ctx.createBufferSource(); s.buffer = noise; s.loop = true; s.connect(to); s.start(0, Math.random() * 2.5); return s; };
-  const slow = (hz, depth, param) => { const o = ctx.createOscillator(), g = gain(depth); o.frequency.value = hz; o.connect(g); g.connect(param); o.start(); };
+  const slow = (hz, depth, param) => { const o = ctx.createOscillator(), g = gain(depth); o.frequency.value = hz; o.connect(g); g.connect(param); o.start(); return g.gain; };
   function open() {
     if (ctx) return;
     ctx = make();
@@ -92,19 +93,21 @@ export function createGameSound({ make = () => new (window.AudioContext || windo
     out = gain(0, hold); hold.connect(gain(TOP, ctx.destination));
     const m = Math.floor(ctx.sampleRate * 3); noise = ctx.createBuffer(1, m, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < m; i++) d[i] = Math.random() * 2 - 1;
     // the weather, always going, each let up or down (step): the sea in two slow swells that never quite meet, the wind, the crickets
-    air = { sea: gain(0, out), wind: gain(0, out), night: gain(0, out), rain: gain(0, out) };
+    const all = Math.min(20000, ctx.sampleRate * 0.45), tone = band('lowpass', all, 0.1, out);          // how high a sound still comes through the air there (ear.mjs)
+    const shore = band('lowpass', all, 0.2, tone); air = { all, tone: tone.frequency, surf: shore.frequency, sea: gain(0, shore), wind: gain(0, tone), night: gain(0, out), rain: gain(0, out) };
     // rain: a wide hiss, and under it the drumming on whatever is near; under a roof the hiss is shut out and the drumming is left
     { const h = gain(0.16, air.rain), b = band('bandpass', 3400, 0.35, h); hiss(b); const d = gain(0.3, air.rain), l = band('lowpass', 620, 0.4, d); slow(0.7, 0.05, d.gain); hiss(l); air.hiss = h.gain; }
     for (const [hz, f, v, side] of [[0.11, 520, 0.24, -0.55], [0.073, 900, 0.12, 0.6]]) { const wide = ctx.createStereoPanner(); wide.pan.value = side; wide.connect(air.sea); const g = gain(v, wide), b = band('lowpass', f, 0.3, g); slow(hz, v * 0.7, g.gain); slow(hz, f * 0.45, b.frequency); hiss(b); }
-    const w = band('bandpass', 380, 1.1, gain(0.42, air.wind)); slow(0.13, 150, w.frequency); slow(0.31, 60, w.frequency); hiss(w); air.pitch = w.frequency;
+    const lid = band('lowpass', all, 0.2, air.wind), w = band('bandpass', 380, 1.1, gain(0.42, lid)); air.sway = [slow(0.13, 150, w.frequency), slow(0.31, 60, w.frequency)]; hiss(w); air.pitch = w.frequency; air.lid = lid.frequency;
     for (const [hz, beat] of [[4150, 17], [4620, 21.5]]) { const g = gain(0.006, air.night), o = ctx.createOscillator(); o.frequency.value = hz; o.connect(g); slow(beat, 0.006, g.gain); slow(0.21, 0.003, g.gain); o.start(); }
   }
   /** one sound, now: `where` as heardFrom gives it, or nothing for the person's own */
   function play(name, where = null, loud = 1, parts = S[name]) {
     if (!ctx || !on || !parts || ctx.state === 'suspended' || alive + parts.length > MOST) return false;
     const t = ctx.currentTime; if (t - (last[name] ?? -9) < 0.045) return false;      // a dozen at once are one
-    last[name] = t;
-    const pan = ctx.createStereoPanner(); pan.pan.value = where?.pan || 0; pan.connect(out);
+    const E = ear && parts === S[name] ? through(ear, where ? (1 / Math.max(0.02, where.near) - 1) * 9 : 0) : null; if (E && !E.v) return false;          // no air, no sound; what the body does itself is felt
+    last[name] = t; if (E) loud *= E.v;
+    const pan = ctx.createStereoPanner(); pan.pan.value = where?.pan || 0; pan.connect(E?.top ? band('lowpass', E.top, 0.3, out) : out);
     const to = where?.dull > 0.05 ? band('lowpass', 5200 - 4300 * where.dull, 0.4, pan) : pan; let left = parts.length;
     for (const [wave, from, end, secs, v, after = 0, q = 1, sung = false] of parts) {
       const at = t + after, g = gain(0, to), stop = at + secs + 0.03; let src;
@@ -126,7 +129,13 @@ export function createGameSound({ make = () => new (window.AudioContext || windo
       out.gain.setTargetAtTime(on && !waits ? w.all : 0, t, waits ? 0.08 : 0.2);
       for (const k of ['sea', 'wind', 'night', 'rain']) air[k].gain.setTargetAtTime(w[k] || 0, t, 0.5);
       air.hiss.setTargetAtTime(w.roofed ? 0.045 : 0.16, t, 0.3);
-      air.pitch.setTargetAtTime(300 + 700 * w.wind, t, 0.4);
+      air.pitch.setTargetAtTime(w.hz || 300 + 700 * w.wind, t, 0.4); air.surf.setTargetAtTime(w.surf || air.all, t, 0.4); air.lid.setTargetAtTime(w.hz ? w.hz * 2.4 : air.all, t, 0.4); air.sway[0].setTargetAtTime(w.hz ? w.hz * 0.3 : 150, t, 0.4); air.sway[1].setTargetAtTime(w.hz ? w.hz * 0.13 : 60, t, 0.4); air.tone.setTargetAtTime(ear?.top || air.all, t, 0.3);
+    },
+    /** how it is heard there (ear.mjs earAt; null: at home), and what only the universe has (heard.js): fetched once it is wanted. Gives back how the wind blows just now */
+    there(E, dt = 0, o = null) {
+      ear = E; if (!ctx) return 1; if (!o) { if (far) { far.quiet(); } return 1; }
+      if (!far) { if (!asked) { asked = true; import('./heard.js').then((m) => { far = m.createHeard({ ctx, out, noise, play }); }).catch(() => { asked = false; }); } return 1; }
+      return far.step(dt, o);
     },
     play,
     /** what happened in the fight this frame, heard from the body at `p`, looking `yaw` */
@@ -134,6 +143,6 @@ export function createGameSound({ make = () => new (window.AudioContext || windo
     /** the world is closed: it dies away, and then costs nothing */
     stop() { if (!ctx) return; out.gain.setTargetAtTime(0, ctx.currentTime, 0.1); clearTimeout(asleep); asleep = setTimeout(() => ctx?.suspend?.(), 900); },
     set on(v) { on = !!v; if (on) this.start(); else this.stop(); }, get on() { return on; },
-    read: () => ({ on, open: !!ctx, state: ctx?.state || null, alive, level: out ? out.gain.value : 0, sea: air ? air.sea.gain.value : 0 }),
+    read: () => ({ on, open: !!ctx, state: ctx?.state || null, alive, level: out ? out.gain.value : 0, sea: air ? air.sea.gain.value : 0, wind: air ? air.wind.gain.value : 0, far: !!far }),
   };
 }

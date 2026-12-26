@@ -1557,10 +1557,10 @@ ok('the bar is glyphs, each word its name and shown on hover, focus or a long pr
   const view = read('src/game/view.js'), css = read('styles.css');
   assert.ok(view.includes("import { glyphSvg, BAR } from './glyphs.js';"));
   // each of the bar's eight words is a glyph, and still the button's name
-  const words = { 'game-body-open': 'body', 'game-build': 'build', 'game-weapons': 'weapons', 'game-bots': 'bots', 'game-ships': 'ships', 'game-controls': 'controls', 'game-societies': 'the societies' };
+  const words = { 'game-body-open': 'body', 'game-build': 'build', 'game-weapons': 'weapons', 'game-bots': 'bots', 'game-ships': 'ships', 'game-controls': 'map and controls', 'game-societies': 'the societies' };
   for (const [id, word] of Object.entries(words)) assert.match(view, new RegExp(`id="${id}" class="login-alt game-barb"[^>]*aria-label="${word}"[^>]*>\\$\\{barFace\\(BAR\\.`), id);
   assert.match(view, /id="game-mode" class="login-alt game-barb game-mode" aria-pressed="false" aria-label="\$\{BAR\.mode\(st\.mode\)\}"/);
-  for (const g of ['survival', 'creative', 'body', 'build', 'spawn', 'board', 'menu', 'societies']) assert.ok(GLYPHS[g], 'drawn: ' + g);
+  for (const g of ['survival', 'creative', 'body', 'build', 'spawn', 'board', 'menu', 'map', 'societies']) assert.ok(GLYPHS[g], 'drawn: ' + g);
   assert.equal(BAR.mode('creative'), 'creative'); assert.equal(BAR.mode('survival'), 'survival'); assert.equal(BAR.mode('junk'), 'survival');
   for (const w of ['ring', 'bow', 'bell', 'thread', 'torch']) assert.equal(BAR.weapons(w), 'take_' + w, 'the weapon in hand, drawn');
   assert.equal(BAR.weapons('nothing'), 'take_ring');

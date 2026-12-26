@@ -2694,6 +2694,38 @@ a known planet. `where to` lists the nearest and finds the rest by name, and a s
 - **Not yet**: nobody can name these worlds (a name is words a stranger reads). No weather, rivers or clouds are on them; the
   lava does not burn.
 
+### The sound of the universe (25 December 2026, `src/game/ear.mjs`, `src/game/heard.js`)
+
+- **`ear.mjs` is the numbers**: how much of a sound an air carries, from its weight and how fast sound goes in it (`siteOf` now says `sound`, m/s, and
+  `co2`). On Mars that gives a hundredth of the power, 20 dB, as Perseverance's microphones found (Maurice and others, Nature 2022); on Titan more than
+  at home. Where the air is thinner than two ten-thousandths of a kilo a cubic metre there is none to speak of.
+- **Everything the game plays goes through it** (`sound.js`, `there`): a shot across the Moon is not heard; a step of one's own is felt.
+- **`heard.js` is what only the universe has**, fetched when somebody first leaves the Earth: the suit, the ship's hum, gusts and grains, the ground, a pulsar.
+- **What is not measured, and is ours**: the suit's ear is turned up on Mars (9 dB down, not 20), or it could hardly be heard; how fast the high
+  notes are lost with the metres; Io's rumble and the ice's groans, reasoned from what those worlds do; the ship's hum.
+- **Nothing sounds in space.** The pulsar is its radio made into sound, at its true 1.337 s, in step with the beams that are drawn.
+- Its AI is told what is heard there (`there.mjs`, `heardThere`). To listen: `.scratch/worldsound/listen.mjs outdir [names]` writes each as a WAV.
+
+### The whole universe by thumb (25 December 2026, `src/game/thumbs.mjs`)
+
+Everything out there could be done with keys. On a phone some of it could not be done at all (a ship had no way to sink), and some was a word in a list.
+
+- **One wide button says the next thing there is to do**, and does it. On foot: board the ship that stands near, or call the one left behind. In a
+  ship: up to space when it is low, down to the ground when it is high. Among the worlds: go to what was chosen, stop, turn round, land on the world it is
+  by, into a giant's clouds, home. `thumbs.mjs` decides (pure, tested), `view.js` (`thumbing`, `deed`) draws and does it, `space.js` answers for space
+  (`deed`, `act`).
+- **By itself, till a thumb takes it back.** Up: the nose lifts, the throttle opens, and it goes faster the longer it climbs. Down: over the place first,
+  then down, never through a hill; off the island it comes to the beach. A push of the stick, rise or sink takes the ship at any moment.
+- **Home is one choice** from anywhere: from another star to the solar system, to the Earth, and down. A stop on the way, or another choice, ends it.
+- Landing on a world picks the nearest ground in daylight to where the ship is.
+- **Sizes and places** (`styles.css`, UNDER THE THUMB): 44 px for what is pressed (the bar over the picture is 31 wide on a small phone, so that all of it
+  fits); nothing on anything else; on a phone on its side the small buttons stand beside the bar. While first light comes, nothing stands before it.
+- **A new ground is got ready while the ship still flies in the haze over it** (`ready.js`): its pictures sent one a frame, its shaders compiled beside
+  the page, its ship made. The number of lights is part of a program: ready.js is told the lights the view will bring, or all of it is made twice. A ship made again
+  finds how its corners see the sky already worked out (`forge.js`). With the processor slowed four times the longest stop while the Moon's ground opens went
+  from 1.7 or 1.8 seconds to about half a second.
+- Known: the thumb's words are short, so the numbers a keyboard's line has are fewer there. The way up is not offered in the town.
+
 ### The moment of first light (25 December 2026, `src/game/stars/dawn.mjs`)
 
 Coming to a star before anybody else used to end like any other arrival, with a line of words. Now it is a moment of its own.

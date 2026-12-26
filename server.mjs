@@ -6027,7 +6027,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       if (answering.has(user.id)) return json(200, { available: false, why: 'busy' });
       answering.add(user.id);
       try {
-        const ask = godAsk(b.god, { host: user.username, say, why, place: line(b.place, 12), year: /^\d{1,4} (BC|AD)$/.test(b.year) ? b.year : '', light: line(b.light, 40), done: rows(b.done, 24), seen: rows(b.seen, 6), sky: rows(b.sky, 9),
+        const ask = godAsk(b.god, { host: user.username, say, why, place: line(b.place, 12), year: /^\d{1,4} (BC|AD)$/.test(b.year) ? b.year : '', at: gameWhen(), light: line(b.light, 40), done: rows(b.done, 24), seen: rows(b.seen, 6), sky: rows(b.sky, 9),
           past: rows(b.past, PAST_MAX).map((p) => ({ you: line(p?.you, GOD_SAY_MAX), her: line(p?.her, 460) })).filter((p) => p.her), notes: rows(b.notes, NOTES_MAX).map((n) => line(n, 160)).filter(Boolean),
           letter: why === 'letter' ? { from: line(b.letter.from, 12), text: line(b.letter.text, LETTER_MAX), opened: b.letter.opened === true } : null, out: rows(b.out, 3).map((l) => ({ to: line(l?.to, 12), text: line(l?.text, LETTER_MAX), there: l?.there === true })), met: rows(b.met, 12), waiting: rows(b.waiting, 3),
           visits: b.visits, last: Number(b.last) || 0, still: b.still, companion: b.beside === true ? line(presences.presenceOfOwner(user.id)?.name, 40) : '' });
@@ -6066,7 +6066,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           sky: b.sky && typeof b.sky === 'object' ? { where: own_(GAME_PLACES, b.sky.place), light: b.sky.place === 'space' ? '' : own_(GAME_LIGHTS, b.sky.light) } : null });      // in the game's sky: only words from its own lists (src/there.mjs)
         const ask = flowAsk({ duet: pair && { name: guest ? pres.name : pair.name, guest, turn: b.duet.turn === true, beside: dataSafe(typeof b.duet.beside === 'string' ? b.duet.beside : '').slice(0, 5600) },
           past: dataSafe(typeof b.past === 'string' ? b.past : '').slice(0, 9000), fresh: guest ? '' : line(b.fresh, 600), already: guest ? '' : line(b.already, 400), round: line(b.round, 900), touched: b.touched === true, brief: b.brief === true, host: guest ? 'Somebody' : user.username,
-          theme: line(b.theme, 240), been: (Array.isArray(b.been) ? b.been : []).map((w) => line(w, 70)).filter(Boolean).slice(-24),
+          theme: line(b.theme, 240), named: b.named === true, been: (Array.isArray(b.been) ? b.been : []).map((w) => line(w, 70)).filter(Boolean).slice(-24),
           said: (Array.isArray(b.said) && !guest ? b.said : []).slice(-6).filter((m) => m && typeof m.content === 'string' && (m.role === 'user' || m.role === 'assistant')).map((m) => `${m.role === 'user' ? user.username : 'You'}: ${line(m.content, 300)}`) });
         res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive', 'x-accel-buffering': 'no' });
         res.flushHeaders?.();

@@ -19,6 +19,7 @@ const src = (f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
   again.offer(); presses['holo-go'](); await settle(); assert.ok(stage.film, 'it plays'); assert.deepEqual(notes, []);
   again.stop?.(); presses['holo-save'](); await settle(); assert.ok(stage.film); assert.match(notes.join(), /cannot save it as a video/, 'it set about making one, and this make-believe browser cannot'); again.hide(); }
 assert.doesNotMatch(src('src/holo-again.js') + src('src/holo-tape.mjs'), /fetch\(|localStorage|indexedDB/, 'it is held in the page, and sent nowhere');
+assert.doesNotMatch(src('src/repertoire.js'), /fetch\(|XMLHttp|sendBeacon|WebSocket|^import/m, '…and what is kept is kept in this browser, and sent nowhere either');
 assert.match(src('src/holo-stage.js'), /if \(film\?\.holo\.again && !own\) \{ shared\.uSongOn\.value = 0/, 'nothing that is heard is in it');
 assert.match(src('src/holo-stage.js'), /film\?\.holo\.again \|\| !film\?\.holo\.flows \? null : hears\(\)/, 'not even while its own written music is shown (holo-told.mjs)');
 console.log('holo-again: ok'); process.exit(0);

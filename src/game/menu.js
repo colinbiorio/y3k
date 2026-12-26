@@ -3,7 +3,9 @@
 // options for both controller and keyboard/mouse, with a dedicated 'controls'
 // menu option from inside 'world' tab." And on 17 Nov: "add this island under
 // the world settings as a new tap called 'map'": the sheet has two tabs, the
-// controls and the map (where a body can be, and Lord Howe Island drawn).
+// controls and the map (where a body can be, and Lord Howe Island drawn). It
+// opens on the map (25 December 2026): a newcomer is told that everywhere is on
+// it, and behind a button called "controls" nobody found it.
 //
 // The sheet itself is in index.html (#game-menu), a .modal like the others,
 // so the page's keeper of sheets (inert-hidden.js) gives it what it gives
@@ -28,6 +30,8 @@ export const MODE_LINES = {
   creative: 'all of survival, and flight: the fly key, or a second jump in the air. jump climbs, sink comes down; on the water, sink lands.',
 };
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const FEAST = { city: 'karnak', tyre: 'tyre', babylon: 'babylon' };          // FEASTS: what is kept there today, or comes next (city/feast-day.js)
+const feasts = (el) => import('./city/feast-day.js').then((D) => { for (const i of el.querySelectorAll('[data-feast]')) { const l = D.feastLine(i.dataset.feast); if (l) i.textContent = ` · ${l}`; } }).catch(() => {});
 const SLOT_WORDS = { 0: 'first key', 1: 'second key', pad: 'controller button' };
 export const PLACE_LINES = {
   space: 'in a ship, among the Sun, the planets and their moons, where they stood 3,000 years ago',
@@ -62,7 +66,7 @@ export function createMenu({ doc = globalThis.document, win = globalThis.window,
   const offs = [];
   const on = (t, ev, fn, opt) => { t.addEventListener(ev, fn, opt); offs.push(() => t.removeEventListener(ev, fn, opt)); };
   let listening = null;                 // { action, slot } while a box waits for its key
-  let tab = 'controls';                 // the sheet's tab: the controls, or the map
+  let tab = 'map';                      // the sheet's tab: the map, or the controls
   let town = false;                     // is there a life whose town can be walked (town.js)? asked when the sheet opens
   const askTown = () => hasTown().then((yes) => { if (yes === town) return; town = yes; if (!sheet.hidden && tab === 'map') { const on = doc.activeElement?.dataset?.place; render(); if (on) bodyEl.querySelector(`[data-place="${on}"]`)?.focus?.(); } }).catch(() => {});
   let padRaf = 0, padWas = null, padId = '';
@@ -97,10 +101,10 @@ export function createMenu({ doc = globalThis.document, win = globalThis.window,
   }
   function unpour() { for (const { h } of poured.values()) { try { h.destroy(); } catch { /* gone */ } } poured.clear(); }
   function render() {
-    const tabs = `<div class="game-tabs" role="tablist" aria-label="The world's settings">${['controls', 'map'].map((t) =>
+    const tabs = `<div class="game-tabs" role="tablist" aria-label="The world's settings">${['map', 'controls'].map((t) =>
       `<button type="button" role="tab" class="game-tab${t === tab ? ' on' : ''}" data-tab="${t}" aria-selected="${t === tab}">${t}</button>`).join('')}</div>`;
     bodyEl.innerHTML = tabs + (tab === 'map' ? mapPane() : controlsPane());
-    if (tab === 'controls') { padLine(); pour(); }
+    if (tab === 'controls') { padLine(); pour(); } else feasts(bodyEl);
   }
   // the map: where a body can be (the void; the island), and the island drawn, with where the body is on it
   function mapPane() {
@@ -108,7 +112,7 @@ export function createMenu({ doc = globalThis.document, win = globalThis.window,
     const places = [{ id: 'void', name: 'the void' }, { id: 'island', name: SHAPE.name }, { id: 'city', name: 'Karnak' }, { id: 'tyre', name: 'Tyre' }, { id: 'babylon', name: 'Babylon' }, { id: 'space', name: 'space' }, ...(place === 'road' ? [{ id: 'road', name: 'the sea road' }] : []), ...(spot ? [{ id: 'earth', name: degrees(spot.lat, spot.lon, spot.body), line: spot.body ? 'away' : 'earth' }] : []), ...(town || place === 'town' ? [{ id: 'town', name: 'the town it lives in' }] : [])];
     return `
       <div class="sec"><h3>where you are</h3><div class="game-places" role="group" aria-label="Places">${places.map((p) =>
-        `<button type="button" class="game-place${p.id === place ? ' on' : ''}" data-place="${p.id}" aria-pressed="${p.id === place}"><b>${esc(p.name)}</b><small>${esc(PLACE_LINES[p.line || p.id])}</small></button>`).join('')}</div></div>
+        `<button type="button" class="game-place${p.id === place ? ' on' : ''}" data-place="${p.id}" aria-pressed="${p.id === place}"><b>${esc(p.name)}</b><small>${esc(PLACE_LINES[p.line || p.id])}${FEAST[p.id] ? `<i class="game-feast" data-feast="${FEAST[p.id]}"></i>` : ''}</small></button>`).join('')}</div></div>
       ${getLit ? `<div class="sec"><h3>the lights</h3><p class="muted game-line">${getLit() ? `${getLit()} of ${LAMPS.length} awake. ${getLit() < LAMPS.length ? 'the next one is waiting for the two of you.' : 'you two woke them all.'}` : 'a light stands far off in the void. it takes two to wake it: you, and your AI beside you.'}</p>${getLit() ? '<div class="game-seg"><button type="button" class="game-segb" id="game-lit-again">let them sleep, and begin again</button></div>' : ''}</div>` : ''}
       <div class="sec"><h3>${esc(SHAPE.name)}</h3><div class="game-map">${mapSvg(SHAPE, place === 'island' && w ? { at: [w.p[0], w.p[2]], facing: w.yaw } : {})}</div>
         <p class="muted game-line">${esc(ISLAND_NOTE)}</p>${spot && !spot.body ? `<p class="muted game-line">${esc(EARTH_NOTE)}</p>` : ''}</div>`;
@@ -233,7 +237,7 @@ export function createMenu({ doc = globalThis.document, win = globalThis.window,
   if (x) on(x, 'click', close);
   on(sheet, 'mousedown', (e) => { if (e.target === sheet && !listening) close(); });   // the dark round the sheet closes it, as on the other sheets
   return {
-    open(at = 'controls') { if (!sheet.hidden) return; listening = null; tab = at === 'map' ? 'map' : 'controls'; render(); sheet.hidden = false; askTown(); padWas = null; padRaf = win.requestAnimationFrame(padTick); },
+    open(at = 'map') { if (!sheet.hidden) return; listening = null; tab = at === 'controls' ? 'controls' : 'map'; render(); sheet.hidden = false; askTown(); padWas = null; padRaf = win.requestAnimationFrame(padTick); },
     close,
     isOpen: () => !sheet.hidden,
     render: () => { if (!sheet.hidden) render(); },

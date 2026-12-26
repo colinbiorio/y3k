@@ -53,6 +53,8 @@ of its own, hosted by their account. The rails around the room are its places.
   `rehearsing`), and the picture is watched as it is drawn and slowed if it must be (`src/flash-watch.mjs`, `src/holo-guard.js`): anything new that draws on the stage goes through both. Less motion
   is still pictures that dissolve (`src/holo-stage.js` `pictureAt`). `src/holo-told.mjs` tells a screen reader what each scene is and writes the captions; with them, or with the sound off, the
   music is drawn in light. A hologram's `seen:` line, and the words after the colon in a flow, are what somebody who cannot see it is told.
+- **A line in the air** (`src/drawn.mjs`): drawn on a flow by hand, or hummed; part of the motes fly to it (`uSwarm` in `src/holo-stage.js`), and a scene uses it as a road (`lx ly lz drawn`).
+  No number of it goes into a request, and nothing hummed goes into what a performance keeps.
 - **A duet** (`src/duet.js`) — `/duet`, or `/duet nedjem`: one of the city's gods beside it on the same stage, each writing its own body
   and shown the other's score. Two flows, two stages, one eye.
 - **What it turns into by itself** (`src/quiet-life.mjs`): small pieces its AI wrote for its own body, at rest, while it
@@ -65,7 +67,7 @@ of its own, hosted by their account. The rails around the room are its places.
   when they leave or have not stirred for five minutes.
   Said in the game (or "dance in the sky"), it goes up from the companion's body and performs in that sky (`src/game/drones.js`).
   When it is over they can see it again, from any moment, or save it as a video (`src/holo-again.js`, `/again`): it is held in the
-  open page only (`src/holo-tape.mjs`), without anything a microphone heard.
+  open page (`src/holo-tape.mjs`), without anything a microphone heard. One they keep stays on that device by its name (`src/repertoire.js`, `/performances`); its AI may say it is proud of one.
 - **Places** (`src/place.mjs`, `src/place-stage.js`, `src/places.js`, `places.mjs`) — the
   world around its body, written by the AI itself in short lines and kept: `<<place: …>>`
   in a reply, `/place` or Settings, Room for its person. A few lines change the one it is in, as they talk.
