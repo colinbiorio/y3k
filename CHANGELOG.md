@@ -5,7 +5,13 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **From home into the real universe, by asking** (`src/begin.mjs`, `src/show.mjs`; `test/begin.test.mjs`). "Take me somewhere beautiful in the
+- **2026-12-25** (latest) — **A conversation picked up without its memory says so** (y3kode 0.3.69; `y3k-code/engine.mjs`).
+  When y3kode restarts with keep going on and no y3k page is open, the conversation comes back without its presence's
+  memory, so the coder has no journal and no checklist. Nothing said why. Now the conversation has one line: "Picked up
+  without its memory (its journal and the checklist): no y3k page was open to give it. With a page open, it comes back
+  the next time y3kode restarts; a new conversation has it at once." Not said where the memory is switched off.
+  Needs "update y3kode". Tests: `test/code-self-engine.test.mjs`.
+- **2026-12-25** — **From home into the real universe, by asking** (`src/begin.mjs`, `src/show.mjs`; `test/begin.test.mjs`). "Take me somewhere beautiful in the
   universe" said at home got a room painted to look like space, while the real one, with true distances and worlds to land on, was behind a button. Now its AI knows that it is
   there: it says where and why in a sentence or two, the game opens, the ship sets out with the two of them aboard, and what it kept for the arrival is said there. What was
   asked for sets out; what it thought of by itself is a card to press or leave. Nothing more is spent by the way itself. In the game a long answer

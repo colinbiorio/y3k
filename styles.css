@@ -5252,6 +5252,8 @@ body.in-code .home-panel-head { display: none; }
 .it.as[hidden] { display: none; }
 .it.sys { align-self: center; font-size: 0.8rem; color: #8b93a1; display: inline-flex; gap: 6px; align-items: center; }
 .it.sys.lv-error, .it.sys.st-error { color: #ff8a80; }
+/* a notice of several lines: squarer corners and room at the sides, so no letter is cut by the pill's ends */
+.code-root .it.sys.cv-longnote { display: block; border-radius: 16px; padding: 10px 16px; text-align: left; line-height: 1.45; }
 .it.sys.lv-warn { color: #ffcf6e; }
 
 /* markdown */
