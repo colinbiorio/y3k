@@ -2227,7 +2227,7 @@ function showCaption(text, who) {
   if (who !== 'you' && !(replySpeaker && voice.ttsSupported)) $('told').textContent = String(text || '');
   clearTimeout(captionTimer);
   // Y3K's own lines linger; live transcripts get replaced as you speak.
-  if (who !== 'you') captionTimer = setTimeout(() => el.classList.remove('show'), 6000);
+  if (who !== 'you') captionTimer = setTimeout(() => el.classList.remove('show'), Math.max(6000, 3000 + 60 * el.textContent.length));      // as long as it takes to read: in the game a long answer was gone in six seconds
 }
 
 function escapeHtml(s) {
