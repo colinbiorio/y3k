@@ -16,6 +16,21 @@ top, and move "(latest)" to it.*
   anywhere, another star too, on a keyboard as well. What a finger presses in the lists is a finger's size, nothing in space stands on anything else, and a
   phone on its side has its own places for all of it. A new ground is got ready while the ship still flies over it. Not tried on a real phone. Test:
   `test/thumbs.test.mjs`.
+- **2026-12-25** — **What draws a hand is fetched when a hand is to be seen** (`src/main.js`). The marks at the fingertips, the pinch and two hands together came with
+  the front page for everybody, and most who come never open a camera. Three files and some 70 kB less at the door; the first time hands are switched on they come then.
+- **2026-12-25** — **Draw a line in the air** (`src/drawn.mjs`; `test/drawn.test.mjs`). While its AI performs, whoever watches can draw on it with a finger or a pointer, and up to
+  three lights in ten leave what they are doing and fly to the line while the hand is still moving, as a swarm of drones would. Strokes made one after the other are one drawing. And the
+  line is a road: a scene can send what it is made of along it (`lx(u)`, `ly(u)`, `lz(u)`, and `drawn`), so the birds that were crossing the sky turn and fly where the hand went. Until there
+  is a line the road is a slow wave, and every scene is whole either way. A hum draws as well, with the microphone open for talking: a tune held on its notes is a line as high as it sounds;
+  talking is not. The mind that writes is told only what it was told before, that it is being touched, and never what was drawn or that anything was hummed: that stays on the page. A drawn
+  line is there again when the performance is played again; a hummed one is not kept. Dragging on a flow used to turn the body: with shift held it still does. For less motion the lights go
+  out and come on in the line. Tried with a real Claude, which sent sparrows along a heart. No real phone and no real voice in a real room yet; nothing is drawn by hand in the game's sky.
+- **2026-12-25** — **A conversation picked up without its memory says so** (y3kode 0.3.69; `y3k-code/engine.mjs`).
+  When y3kode restarts with keep going on and no y3k page is open, the conversation comes back without its presence's
+  memory, so the coder has no journal and no checklist. Nothing said why. Now the conversation has one line: "Picked up
+  without its memory (its journal and the checklist): no y3k page was open to give it. With a page open, it comes back
+  the next time y3kode restarts; a new conversation has it at once." Not said where the memory is switched off.
+  Needs "update y3kode". Tests: `test/code-self-engine.test.mjs`.
 - **2026-12-25** — **From home into the real universe, by asking** (`src/begin.mjs`, `src/show.mjs`; `test/begin.test.mjs`). "Take me somewhere beautiful in the
   universe" said at home got a room painted to look like space, while the real one, with true distances and worlds to land on, was behind a button. Now its AI knows that it is
   there: it says where and why in a sentence or two, the game opens, the ship sets out with the two of them aboard, and what it kept for the arrival is said there. What was
