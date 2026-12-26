@@ -19,8 +19,8 @@ function sole() {
   const c = document.createElement('canvas'); c.width = 256; c.height = 512; const x = c.getContext('2d'); x.scale(4, 4); x.fillStyle = '#fff';
   // drawn off to the side, and only its soft shadow falls on the picture: an edge that has crumbled a little
   const soft = (k, f) => { x.save(); x.shadowColor = `rgba(255,255,255,${k})`; x.shadowBlur = 9; x.shadowOffsetX = 2000; x.translate(-500, 0); x.beginPath(); f(); x.fill(); x.restore(); };
-  soft(1, () => { x.moveTo(31, 120); x.bezierCurveTo(13, 120, 14, 97, 18, 82); x.bezierCurveTo(21, 66, 9, 56, 11, 42); x.bezierCurveTo(13, 29, 27, 27, 38, 27); x.bezierCurveTo(52, 26, 56, 37, 53, 49); x.bezierCurveTo(49, 64, 40, 72, 43, 88); x.bezierCurveTo(47, 106, 45, 120, 31, 120); });
-  for (const [a, b, r, q] of [[47, 14, 6.6, 8.6], [34.5, 13, 4.3, 5.8], [25, 16, 3.9, 5.2], [17, 21, 3.5, 4.6], [10.5, 28, 3.1, 4]]) soft(1, () => x.ellipse(a, b, r, q, 0, 0, 7));
+  soft(1, () => { x.moveTo(30, 120); x.bezierCurveTo(16, 120, 16, 97, 21, 82); x.bezierCurveTo(21, 66, 9, 56, 11, 42); x.bezierCurveTo(13, 29, 27, 27, 38, 27); x.bezierCurveTo(52, 26, 56, 37, 53, 49); x.bezierCurveTo(49, 64, 40, 72, 43, 88); x.bezierCurveTo(46, 106, 42, 120, 30, 120); });
+  for (const [a, b, r, q] of [[47, 11.5, 6.4, 8], [34.5, 9.5, 4.2, 5.4], [25, 12.5, 3.8, 4.8], [17, 17.5, 3.4, 4.3], [10.5, 24.5, 3, 3.8]]) soft(1, () => x.ellipse(a, b, r, q, 0, 0, 7));
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4; return t;
 }
 export function createJi({ root, S, lite, who, tell, rand }) {
@@ -54,7 +54,7 @@ export function createJi({ root, S, lite, who, tell, rand }) {
         else if (held && d < 6) q.yaw += Math.max(-2 * dt, Math.min(2 * dt, wrap(Math.atan2(who.p.x - q.x, who.p.z - q.z) - q.yaw)));
         q.y += (stand(q.x, q.z, q.y + 0.2) - q.y) * ease(dt, 0.12); const kind = night > 0.7 && q.job === 'walk' ? 5 : q.kind, H = THINGS[KINDS[kind]][1], work = q.job === 'work' && !held ? Math.sin(q.t * 4.2) : 0, offer = q === g.with && g.act === 'offer'; q.h += ((q.drop > 0 ? 0.24 : H + (offer ? 0.25 : 0)) - q.h) * ease(dt, q.drop > 0 ? 0.08 : 0.35); const out = offer ? 0.75 : 0.3, i = n[kind]++; E.set(kind === 6 ? -0.5 + 0.75 * work : 0, q.yaw, q.drop > 0 ? 1.2 : 0.05 * Math.sin(q.gone * 9)); shapes[kind].setMatrixAt(i, M.compose(V.set(q.x + Math.sin(q.yaw) * out + (kind === 8 ? 0.12 * work * Math.cos(q.yaw) : 0), q.y + q.h + (kind === 7 ? 0.2 * work : kind === 6 ? 0.14 * work : 0.025 * Math.sin(q.gone * 9.5)), q.z + Math.cos(q.yaw) * out - (kind === 8 ? 0.12 * work * Math.sin(q.yaw) : 0)), Q.setFromEuler(E), Z.setScalar(1)));
       } g.first = false; shapes.forEach((o, i) => { o.count = n[i]; o.instanceMatrix.needsUpdate = true; }); if (dirty) { prints.instanceMatrix.needsUpdate = ages.needsUpdate = true; dirty = false; }
-      if (great.visible) { greatT += dt; gm.opacity = 0.8 * Math.min(1, greatT * 9) * Math.max(0, 1 - Math.max(0, greatT - 22) / 8); if (greatT > 30) great.visible = false; }
+      if (great.visible) { greatT += dt; gm.opacity = 0.62 * Math.min(1, greatT * 9) * Math.max(0, 1 - Math.max(0, greatT - 22) / 8); if (greatT > 30) great.visible = false; }
     },
     marks(l) { for (const q of all) if (q.on && dist(q) < 40) { const m = (q.mark ||= { id: 'ji', r: 0.3, q }); m.a = [q.x, q.y + 0.4, q.z]; m.b = [q.x, q.y + 1.45, q.z]; l.push(m); } },
     // it goes through where somebody ought to be; what they held falls, and is picked up again

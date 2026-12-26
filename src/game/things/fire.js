@@ -28,11 +28,14 @@ export function burnt(bodies, near, dt, events, breath = true) {
   const hot = [], out = { less: new Set(), gone: [], kw: 0, lit: 0 };
   for (const b of bodies) b.parts.forEach((x, i) => { if (x.soaked > 0) x.soaked -= dt; if (!x.lit) return; const o = b.at[i], kw = poured(x), at = hearths(x).map((q) => add(o.p, mv(o.m, q))); out.kw += kw; out.lit += 1; hot.push({ x, of: b.thing, kw: kw / at.length, fl: flameOf(kw / Math.sqrt(at.length)), t: x.thin / 2 * (1 - x.burnt), at }); });
   if (!hot.length && !near.length) return out;
+  // (each body is asked only of the flames that could reach it: a village has a hundred hearths, and none warms the next house)
+  const spread = hot.map((h) => { const at = h.at[0]; return { h, at, r: h.fl + 1.2 + Math.max(0, ...h.at.map((p) => Math.hypot(p[0] - at[0], p[1] - at[1], p[2] - at[2]))) }; });
   for (const b of bodies) {
-    let low = Infinity; for (const h of hot) for (const p of h.at) low = Math.min(low, Math.hypot(p[0] - b.p[0], p[1] - b.p[1], p[2] - b.p[2]) - h.fl); for (const n of near) low = Math.min(low, Math.hypot(n.p[0] - b.p[0], n.p[1] - b.p[1], n.p[2] - b.p[2]) - n.r); if (low > b.r + 1) continue;
+    const by = []; for (const s of spread) { const x = s.at[0] - b.p[0], y = s.at[1] - b.p[1], z = s.at[2] - b.p[2], r = b.r + s.r; if (x * x + y * y + z * z < r * r) by.push(s.h); }
+    if (!by.length && !b.parts.some((x) => x.heat > 0 || x.lit) && !near.some((n) => Math.hypot(n.p[0] - b.p[0], n.p[1] - b.p[1], n.p[2] - b.p[2]) < b.r + n.r + 1)) continue;
     b.parts.forEach((x, i) => {
       const M = MATTER[x.of], B = M.burn; if (!B && !M.melts) return; const o = b.at[i]; let flux = 0;
-      for (const h of hot) {
+      for (const h of by) {
         if (h.x === x || (h.x.tame && h.of === b.thing && !x.lit && !x.loose)) continue; let most = 0;
         for (const p of h.at) {
           if (Math.hypot(p[0] - o.p[0], p[1] - o.p[1], p[2] - o.p[2]) > o.r + h.fl + 1.2) continue; const c = nearest(o, p), d = Math.max(0, c.d - h.t), dy = c.p[1] - p[1], dh = Math.hypot(c.p[0] - p[0], c.p[2] - p[2]);

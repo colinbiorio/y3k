@@ -5,7 +5,8 @@
 // A line goes to any moment of it, and a video begins where the line is and ends when they say so, or after three minutes.
 //
 // The video is made on this device and handed to the person (holo-video.mjs); it has the motes and their sound, and
-// nothing a microphone heard. The performance itself is held in the open page only: the video is what lasts.
+// nothing a microphone heard. The performance itself is held in the open page, unless they keep it: then it stays in this
+// browser under its name (repertoire.js, fetched when it is wanted), and the card goes from one kept one to the next.
 import { lasts } from './holo.mjs';
 import { createFilming, giving, kindOf } from './holo-video.mjs';
 import { roundAt, sceneAt, touchAt } from './holo-tape.mjs';
@@ -13,13 +14,17 @@ import { createTold } from './holo-told.mjs';
 import { lastsFor } from './holo-sound.mjs';
 
 export const VIDEO_MOST = 180, STANDS_S = 30;              // seconds a video may be: about 90 MB a minute · the card goes by itself after this
+const PROUD_S = 75;                                         // …and it stands longer when its AI is proud of it
 const AHEAD = 20, STILL_MS = 3500;                          // seconds joined on before they are needed
 const clock = (s) => { const n = Math.max(0, Math.round(s)); return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`; };
 
-/** shelf: { tape, of }, one for every stage of the page: the last performance there was. whose(): who is signed in now. */
-export function createAgain({ stage, sound, told, shelf, note, here, whose = () => '', enterRoom = () => {}, around = () => {}, strike = () => {}, room = () => null, sky = false, talking = () => false, music = () => false, before = () => {}, canvas = () => null, eachFrame = () => {}, mate = () => null, guest = false, doc = document, now = () => performance.now() }) {
-  let up = false, until = 0, ui = null, run = null, made = null, timer = 0, stir = 0, loading = 0;
+/** shelf: { tape, of, title, id, name }, one for every stage of the page: the last performance there was, or the kept one that was taken out (id).
+ *  ready(tape): what it needs to be played is fetched. store(): the kept ones (repertoire.js). whose(): who is signed in now. */
+let kept_ = null;
+export function createAgain({ stage, sound, told, shelf, note, here, whose = () => '', enterRoom = () => {}, around = () => {}, strike = () => {}, room = () => null, sky = false, talking = () => false, music = () => false, before = () => {}, canvas = () => null, eachFrame = () => {}, name = () => 'It', ready = async () => {}, store = async () => { const { createRepertoire } = await import('./repertoire.js'); return (kept_ ||= createRepertoire()); }, mate = () => null, guest = false, doc = document, now = () => performance.now() }) {
+  let up = false, until = 0, list = [], sure = false, busy = false, ui = null, run = null, made = null, timer = 0, stir = 0, loading = 0;
   const again_ = guest ? told : createTold({ doc });
+  const last = () => (shelf.last && shelf.last.of === whose() ? shelf.last : null);      // the one that has just been performed, while another is looked at
   const tape = () => (shelf.tape && shelf.of === whose() ? shelf.tape : null);
 
   function draw() {
@@ -34,20 +39,56 @@ export function createAgain({ stage, sound, told, shelf, note, here, whose = () 
       line.addEventListener('input', () => { if (run && !run.saving) { run.drag = true; put(+line.value / 1000); } });
       line.addEventListener('change', () => { if (run && !run.saving) play(+line.value / 1000 * tape().seconds); });
       const go = btn('holo-go', '▶', 'Play it again', () => press()), told_ = again_.into(box), save = btn('holo-forget holo-save', 'save', 'Save it as a video', () => saving()), x = btn('holo-x', '✕', 'Close', () => close());
-      pill.append(go, title, line, time, told_, save, x); box.append(pill); doc.body.append(box); ui = { box, told_, go, title, time, line, save, x };
+      const back = btn('holo-step', '‹', 'The one before', () => turn(1)), next = btn('holo-step', '›', 'The one after', () => turn(-1)), hold = btn('holo-forget holo-keep', 'keep', 'Keep it on this device', () => keep()), gone = btn('holo-forget', 'forget', 'Forget this one', () => forget());
+      pill.append(go, title, line, time, back, next, told_, hold, save, gone, x); box.append(pill); doc.body.append(box); ui = { box, told_, go, title, time, line, save, x, back, next, hold, gone };
     }
     const S = !!run?.saving; ui.box.hidden = false; ui.box.dataset.state = run ? 'again' : 'kept'; if (S) ui.box.dataset.saving = ''; else delete ui.box.dataset.saving;
-    ui.title.textContent = S ? 'saving' : 'its performance'; ui.title.hidden = !!run && !S; ui.line.hidden = !run || S;
+    ui.title.textContent = S ? 'saving' : shelf.name || (shelf.title ? `“${shelf.title}”` : 'its performance'); ui.title.hidden = !!run && !S; ui.line.hidden = !run || S;
     ui.told_.hidden = !run || S; ui.go.hidden = S; ui.go.textContent = run && stage.playing ? '❚❚' : '▶'; ui.go.setAttribute('aria-label', run && stage.playing ? 'Pause' : 'Play it again');
     ui.time.textContent = clock(run ? (S ? run.t - run.saveFrom : run.t) : tape().seconds);
     ui.save.hidden = !kindOf() || !canvas(); ui.save.textContent = S ? 'done' : made ? 'keep it' : run ? 'save from here' : 'save';
     ui.save.setAttribute('aria-label', S ? 'End the video here and keep it' : made ? 'Save the video, or send it' : run ? 'Save it as a video, from this moment on' : 'Save it as a video');
+    const row = all(), at = row.indexOf(shelf.id || ''); ui.back.hidden = ui.next.hidden = !!run || row.length < 2; ui.back.disabled = busy || at >= row.length - 1; ui.next.disabled = busy || at <= 0;
+    ui.hold.hidden = !!run || !!shelf.id || !whose(); ui.hold.disabled = busy; ui.hold.classList?.toggle('is-proud', !!shelf.title); ui.gone.hidden = !!run || !shelf.id; ui.gone.textContent = sure ? 'forget it?' : 'forget';
     ui.x.setAttribute('aria-label', S ? 'Stop, and save nothing' : 'Close');
   }
   const put = (k) => { if (ui) { ui.line.style.setProperty('--at', String(k)); if (!run?.drag) ui.line.value = String(Math.round(k * 1000)); else ui.time.textContent = clock(k * tape().seconds); } };
-  const stand = () => { if (guest) return; until = now() + STANDS_S * 1000; clearInterval(timer); timer = setInterval(watch, 1000); };
+  const stand = () => { if (guest) return; until = now() + (shelf.title && !shelf.id ? PROUD_S : STANDS_S) * 1000; clearInterval(timer); timer = setInterval(watch, 1000); };
   /** There is one to see again: the card says so for a while. */
-  function offer() { if (!tape() || !here()) return; made = null; up = true; stand(); draw(); }
+  function offer() { if (!tape() || !here()) return; made = null; sure = false; shelf.id = shelf.name = ''; shelf.last = null; up = true; stand(); draw(); look(); if (shelf.title) note(`${name()} is proud of this one, and calls it “${shelf.title}”. Press “keep” and it stays on this device.`); }
+
+  // ---- the ones they keep (repertoire.js) --------------------------------------
+  // In the order the arrows go: what was performed just now, if it is not kept yet, and then the kept ones from the newest.
+  const all = () => [...(!shelf.id && tape() || last() ? [''] : []), ...list.map((x) => x.id)];
+  async function look() { const of = whose(); try { list = of ? await (await store()).list(of) : []; } catch { list = []; } if (of !== whose()) list = []; draw(); return list.length; }
+  // One thing at a time, and never while one plays. It is another account's page by the time it is ready: then it is let go.
+  async function one(fn) { if (busy || run) return false; const of = whose(); busy = true; sure = false; draw(); try { return await fn(await store(), of); } catch (e) { console.warn('[kept]', e); note('This browser would not do that. A private window keeps nothing.'); return false; } finally { busy = false; if (up) stand(); draw(); } }
+  const put_ = (of, t, id = '', name = '', title = '') => { made = null; Object.assign(shelf, { tape: t, of, id, name, title }); };
+  const keep = () => one(async (s, of) => {
+    const T = tape(); if (!T || shelf.id) return false;
+    const got = await s.keep(of, T, shelf.title); if (!got) { note('There is room for twenty-four. Forget one, and this can stay.'); return false; }
+    if (tape() === T) { shelf.id = got.id; shelf.name = got.name; shelf.last = null; } list = [got, ...list]; note(`Kept on this device, as “${got.name}”. Say /performances to come back to it.`); return true;
+  });
+  const take = (id) => one(async (s, of) => {
+    const was = !shelf.id && tape() ? { of: shelf.of, tape: shelf.tape, title: shelf.title } : last();
+    if (!id) { if (!was) return false; shelf.last = null; put_(was.of, was.tape, '', '', was.title); return true; }
+    const x = list.find((y) => y.id === id), t = x && await s.tape(of, id); if (!t || of !== whose() || run) return false;
+    await ready(t); shelf.last = was; put_(of, t, id, x.name); return true;
+  });
+  const turn = (by) => { const row = all(), i = row.indexOf(shelf.id || '') + by; if (i >= 0 && i < row.length) take(row[i]); };
+  async function forget() {
+    if (!sure) { sure = true; stand(); draw(); return; }
+    const id = shelf.id, i = list.findIndex((x) => x.id === id), ok = await one((s, of) => s.forget(of, id)); if (!ok) return;
+    list = list.filter((x) => x.id !== id); shelf.id = shelf.name = ''; shelf.tape = null; const to = list[Math.min(i, list.length - 1)]?.id;
+    if (to || last()) await take(to || ''); else hide();
+  }
+  /** The kept ones, from the newest (/performances). → is there one to show */
+  async function shelfOpen() {
+    if (run || !here()) return false;
+    const n = await look(); if (!here() || run) return false;
+    if (n && !shelf.id) await take(list[0].id); if (!tape()) return false;
+    up = true; stand(); draw(); return true;
+  }
 
   function press() { if (!run) { play(0); return; } if (run.saving) return; stage.play(!stage.playing); run.side?.pause(!stage.playing); draw(); }
   const film = (scenes) => ({ title: 'flow', flows: true, again: true, scenes, sounds: [], moves: {}, get seconds() { return scenes.reduce((n, s) => n + lasts(s), 0); } });
@@ -102,7 +143,7 @@ export function createAgain({ stage, sound, told, shelf, note, here, whose = () 
     stand(); draw();
   }
   function close() { if (run) { stop(); return; } hide(); }
-  function hide() { stop(); up = false; clearInterval(timer); draw(); }
+  function hide() { stop(); up = sure = false; clearInterval(timer); draw(); }
 
   // ---- the video -------------------------------------------------------------
   function saving() {
@@ -125,7 +166,7 @@ export function createAgain({ stage, sound, told, shelf, note, here, whose = () 
 
   function watch() {
     sound.away(doc.hidden);
-    if (!here() || !tape()) { hide(); return; }
+    if (!here() || (!tape() && !busy)) { hide(); return; }
     if (run) { if (stage.film !== run.kept && !run.busy) { stop(); hide(); return; } doc.body.classList.toggle('flowing-still', stage.playing && now() - stir > STILL_MS); return; }
     if (now() > until) hide();
   }
@@ -133,5 +174,5 @@ export function createAgain({ stage, sound, told, shelf, note, here, whose = () 
   for (const type of ['pointermove', 'pointerdown', 'keydown']) doc.addEventListener?.(type, stirred, { passive: true, capture: true });
   doc.addEventListener?.('visibilitychange', () => { if (run) { sound.away(doc.hidden); run.saving?.pause(doc.hidden); } });
 
-  return { offer, play, stop: () => stop(), hide, get on() { return !!run; }, get has() { return !!tape(); }, get time() { return run ? run.t : 0; } };
+  return { offer, play, open: shelfOpen, stop: () => stop(), hide, get on() { return !!run; }, get has() { return !!tape(); }, get time() { return run ? run.t : 0; } };
 }

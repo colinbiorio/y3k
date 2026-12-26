@@ -77,6 +77,8 @@ export const GLYPHS = {
   creative: '<path d="M10 3.5c.8 4.6 2.4 6.2 7 7-4.6.8-6.2 2.4-7 7-.8-4.6-2.4-6.2-7-7 4.6-.8 6.2-2.4 7-7z"/><path d="M18.5 15.5v5M16 18h5"/>',
   // who you are here
   body: '<circle cx="12" cy="6.8" r="3.4"/><path d="M5 20.5a7 7 0 0 1 14 0"/>',
+  // a map, folded in three
+  map: '<path d="M3 6.6l6-2.6 6 2.6 6-2.6v13.4l-6 2.6-6-2.6-6 2.6zM9 4v13.4M15 6.6V20"/>',
   // the world that was here first: its societies, as the stars they are drawn as, joined
   societies: '<circle cx="12" cy="5.2" r="2.3"/><circle cx="5" cy="17.8" r="2.3"/><circle cx="19" cy="17.8" r="2.3"/><path d="M10.1 8.6l-3.2 5.8M13.9 8.6l3.2 5.8M8.9 17.8h6.2"/>',
 };
@@ -84,7 +86,7 @@ export const GLYPHS = {
 // drawn, the word kept as the button's name and shown on hover, focus or a long press. The mode is drawn as the one it
 // is; the weapons as the one in hand (take_ring, take_bow, ...); the rest as the sheet draws them.
 export const BAR = { mode: (m) => (m === 'creative' ? 'creative' : 'survival'), body: 'body', build: 'build', weapons: (w) => (GLYPHS['take_' + w] ? 'take_' + w : 'take_ring'),
-  bots: 'spawn', ships: 'board', controls: 'menu', societies: 'societies' };
+  bots: 'spawn', ships: 'board', controls: 'map', societies: 'societies' };
 export const glyphOf = (id) => GLYPHS[id] || GLYPHS.key;
 // the drawing, as the page shows it (and the pour reads it)
 export const glyphSvg = (id, px = 22) => `<svg viewBox="0 0 24 24" width="${px}" height="${px}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${glyphOf(id)}</svg>`;
