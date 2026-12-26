@@ -5,7 +5,10 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **Building big** (`src/build.mjs`, `src/game/things/things.js` `lay`; GAME.md "Building big").
+- **2026-12-25** (latest) — **Machines that do a job** (`src/build.mjs`, `src/game/things/gear.js`, `rope.js`; GAME.md "Machines that do a job").
+  Ask your AI for a clock, a crane, a mill, a well or a catapult and it works from its own parts: gears with teeth, cords over pulleys, a windlass
+  with a catch, a pin to pull, a gate that opens by a rope. A clock keeps time by its pendulum and is set to the hour as it goes up. Not tried on a real phone.
+- **2026-12-25** — **Building big** (`src/build.mjs`, `src/game/things/things.js` `lay`; GAME.md "Building big").
   Ask your AI for a street down to the water, a harbour, a castle or a village and it goes up building by building, each on its own ground, piers
   from the sand into the water. Five times as much can stand (half that on a light device), and what stands at rest no longer slows the game: fire, settling, rain and drawing
   looked at every house in every picture. "Take down all the cottages" works. What was built in the last seconds before the page was closed was lost, and is
