@@ -5,7 +5,10 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **Word between the cities** (`src/word-between.mjs`, `src/game/city/post.mjs`, `shelf.js`; CITY.md "Word between the cities").
+- **2026-12-25** (latest) — **What was said before a performance is not laid over it** (`src/history.js`, `styles.css`). When it dances, the page steps back
+  after a few seconds without a hand on it; the last lines of the conversation did not, and lay across the picture and under its controls for as long as it lasted.
+  They now step back too. Words said to it while it performs, and its answers, are seen for as long as they take to read. A touch brings everything back.
+- **2026-12-25** — **Word between the cities** (`src/word-between.mjs`, `src/game/city/post.mjs`, `shelf.js`; CITY.md "Word between the cities").
   The gods of Karnak, Tyre and Babylon have heard of one another, as one hears of a place weeks away. Offer to carry word and one may give you a letter for a god elsewhere,
   on what they write on: papyrus, sewn purple cloth, a clay tablet, a chip of cedar. Hand it over in the other city and it is read and answered there. It can be opened
   on the way, and then they are told. What was brought lies on a bench in that city from then on. Letters stay on the visitor's own device. Test: `test/word.test.mjs`.
