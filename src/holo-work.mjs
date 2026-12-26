@@ -6,6 +6,7 @@ import { goes, rehearsing, talk, touching, lasts } from './holo.mjs';
 import { MAKE_REACH, standOn } from './make.mjs';
 import { beatIn, tuneIn } from './holo-sound.mjs';
 import { pretend } from './song.mjs';
+import { drawing } from './drawn.mjs';
 
 export const WIDE = 160;                  // texels a row, as carry.js
 export const STAGE = 1.5 / 9;      // the stage's nine is a little inside the frame a phone shows
@@ -48,7 +49,7 @@ export const JOBS = {
       const size = WIDE * Math.ceil(count / WIDE) * 4; p = new Float32Array(size); c = new Uint8Array(size);
       for (let j = 0; j < count; j++) { at.put(j, o); p.set(o, j * 4); for (let n = 0; n < 3; n++) c[j * 4 + n] = 255 * (at.rgb ? at.rgb[j * 3 + n] : PLAIN[n]); c[j * 4 + 3] = at.fine ? 255 * at.fine[j] : 255; if (j % 2000 === 1999) yield; }
     }
-    const from = before(holo, k), r = yield* rehearsing({ ...s, grain: at.grain, sense: (t) => ({ ...talk(t), ...touching(t), ...pretend(t), beat: beatIn(holo, k, t, from + t), tune: tuneIn(holo, k, t, from + t) }) }, moves, (id) => { at.put(id, o); return { x: o[0], y: o[1], z: o[2], part: o[3], c: at.rgb ? [at.rgb[id * 3], at.rgb[id * 3 + 1], at.rgb[id * 3 + 2]] : PLAIN }; }, count);
+    const from = before(holo, k), r = yield* rehearsing({ ...s, grain: at.grain, sense: (t) => ({ ...talk(t), ...touching(t), ...pretend(t), ...drawing(t), beat: beatIn(holo, k, t, from + t), tune: tuneIn(holo, k, t, from + t) }) }, moves, (id) => { at.put(id, o); return { x: o[0], y: o[1], z: o[2], part: o[3], c: at.rgb ? [at.rgb[id * 3], at.rgb[id * 3 + 1], at.rgb[id * 3 + 2]] : PLAIN }; }, count);
     return { r, grain: at.grain, sparse: at.sparse || 0, p, c };
   },
   /** A movement, with its light taken out if it would flash. */

@@ -2529,7 +2529,7 @@ export function createBody(container) {
   // while the camera and room never move — the room stays a stable, level frame.
   // Gentle idle auto-spin when untouched; zoom and pan stay disabled.
   let idleEnabled = true;
-  let dragging = false;
+  let dragging = false, pen = null;      // pen: the pointer that is drawing on a flow
   let lastX = 0, lastY = 0, velX = 0, velY = 0, resumeTimer = 0;
   // How the field turns on its own, as a multiple of the idle speed: sign is
   // direction, 0 is still. The presence sets it with turn; it was a constant.
@@ -2612,7 +2612,8 @@ export function createBody(container) {
   const apart = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
   let downX = 0, downY = 0, downAt = 0; // for tap detection (tap = tiny move, quick release)
   el.addEventListener('pointerdown', (e) => {
-    dragging = !(e.pointerType === 'touch' && stage.touchable); velX = 0; velY = 0; lastX = e.clientX; lastY = e.clientY;      // a film that answers a finger is touched by it, not turned
+    if (pen === null && stage.draws && e.isPrimary !== false && !e.button && !e.shiftKey) pen = e.pointerId;      // a flow is drawn on (drawn.mjs), and with shift held it is still turned
+    dragging = pen === null && !(e.pointerType === 'touch' && stage.touchable); velX = 0; velY = 0; lastX = e.clientX; lastY = e.clientY;      // a film that answers a finger is touched by it, not turned
     downX = e.clientX; downY = e.clientY; downAt = performance.now();
     if (el.setPointerCapture) { try { el.setPointerCapture(e.pointerId); } catch { /* ignore */ } }
     if (e.pointerType === 'touch') fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (fingers.size === 2) { spread = apart(); downAt = 0; }
@@ -2632,6 +2633,7 @@ export function createBody(container) {
     lastX = e.clientX; lastY = e.clientY; velX = dx; velY = dy; spin(dx, dy);
   });
   const endDrag = (e) => {
+    if (pen !== null && (!e || e.pointerId === pen)) pen = null;
     // a finger lifted: the one that stays goes on from where it is
     if (e && fingers.delete(e.pointerId) && fingers.size) { const f = [...fingers.values()][0]; lastX = f.x; lastY = f.y; return; }
     if (!dragging) return;
@@ -3334,7 +3336,7 @@ export function createBody(container) {
       rig.getWorldPosition(_feelAt); _feel.copy(_feelAt).project(camera);
       _feel.set((finger.x - r.left) / w * 2 - 1, 1 - (finger.y - r.top) / h * 2, _feel.z).unproject(camera).sub(_feelAt);
       const by = rig.getWorldScale(_feelAt).x * STAGE || 1;
-      out.near = 1; out.nx = _feel.x / by; out.ny = _feel.y / by;
+      out.near = 1; out.nx = _feel.x / by; out.ny = _feel.y / by; out.pen = pen !== null;
     }
     return out;
   }
