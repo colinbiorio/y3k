@@ -5,7 +5,9 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **The whole universe by thumb** (`src/game/thumbs.mjs`; GAME.md). On a phone one wide button now says the next thing there
+- **2026-12-25** (latest) — **The first card says three cities** (`src/main.js`). Babylon stands beside Karnak and Tyre now, and the card a newcomer without a mind gets still
+  counted two.
+- **2026-12-25** — **The whole universe by thumb** (`src/game/thumbs.mjs`; GAME.md). On a phone one wide button now says the next thing there
   is to do, and does it: board the skiff, up to space, go to the Moon, land on it, down to the ground, stop, call the skiff. In a ship the round ones are
   rise and sink. A ship climbs out of the air by itself, and comes down by itself, till a thumb takes it back. "Home, the island" is one choice from
   anywhere, another star too, on a keyboard as well. What a finger presses in the lists is a finger's size, nothing in space stands on anything else, and a
