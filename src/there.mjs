@@ -156,6 +156,7 @@ export function thereFrom(t) {
   if (l && (next || whole(l.lit, 4))) o.lamp = { lit: whole(l.lit, 4), ...(next ? { kind: l.kind, way: l.way, m: whole(l.m, 40000), ...(l.held === true ? { held: true } : {}) } : {}) };
   if (t.place !== 'town' && t.place !== 'space') o.built = (Array.isArray(t.built) ? t.built.slice(0, 5) : []).filter((b) => b && typeof b.name === 'string' && has(HOWS, b.how)).map((b) => ({ name: b.name.replace(BUILT, ' ').replace(/\s+/g, ' ').trim().slice(0, 48) || 'something', how: b.how, kg: whole(b.kg, 9e6), m: whole(b.m, 40000), ...(b.on === true ? { on: true } : {}), ...(whole(b.broke, 99) ? { broke: whole(b.broke, 99) } : {}) }));
   if (o.built?.length) { let n = 0; o.plans = (Array.isArray(t.plans) ? t.plans.slice(0, 2) : []).map(cleanBuild).filter((d) => d && (n += d.pieces.length) <= MAX_PIECES).map((d) => ({ ...d, name: d.name.replace(BUILT, ' ').replace(/\s+/g, ' ').trim().slice(0, 48) || 'something' })); }
+  if (t.place !== 'town' && t.place !== 'space') { const n = whole(t.stands, 999); if (n > 5) o.stands = n; if (t.shore && Object.hasOwn(WAYS, t.shore.way) && Number.isInteger(t.shore.way)) o.shore = { way: t.shore.way, m: whole(t.shore.m, 999) }; }
   if (t.place !== 'town' && t.place !== 'space') o.living = (Array.isArray(t.living) ? t.living.slice(0, 5) : []).filter((b) => b && typeof b.name === 'string' && has(LIFE_HOWS, b.how)).map((b) => ({ name: b.name.replace(BUILT, ' ').replace(/\s+/g, ' ').trim().slice(0, 48) || 'something alive', how: b.how, m: whole(b.m, 40000), many: Math.max(1, whole(b.many, 200)), ...(b.tall > 0 ? { tall: Math.min(60, Math.round(b.tall * 100) / 100) } : {}), ...(b.many > 1 && b.wide > 0 ? { wide: Math.min(200, Math.round(b.wide * 10) / 10) } : {}), ...(b.leaps > 0 ? { leaps: Math.min(12, Math.round(b.leaps * 10) / 10) } : {}) }));
   if (['island', 'earth', 'city'].includes(t.place)) { const l = skyFrom(t.sky); if (l.length) o.sky = l; }
   o.sees = t.place !== 'island' ? [] : (Array.isArray(t.sees) ? t.sees.slice(0, 4) : []).filter((s) => s && SIGHTS[s.i] && WAYS[s.way]).map((s) => ({ i: s.i, way: s.way, m: whole(s.m, 40000) }));
@@ -204,7 +205,9 @@ WHERE YOU TWO ARE. ${hostName} is in the open world of this site as they say thi
 - ${t.folk === 1 ? 'one person' : t.folk + ' people'} of the town near you both` : ''}${t.bots ? `
 - ${t.bots === 1 ? 'a bot is' : t.bots + ' bots are'} fighting ${hostName}${t.beside ? `. You strike nothing; you stand back to back with them, and turn aside a shot their guard does not cover, then need eight seconds before the next${t.turned ? `. You have turned ${t.turned} so far in this fight` : ''}` : ''}` : ''}${t.sees.map((s) => `
 - ${SIGHTS[s.i][0]}: ${WAYS[s.way]}, ${far(s.m)} off`).join('')}${(t.built || []).map((b) => `
-- built here: ${b.name}, ${b.kg || 'less than one'} kg, ${HOWS[b.how]}${b.on ? `, ${hostName} standing on it` : `, ${far(b.m)} off`}`).join('')}${(t.plans || []).map((d) => `
+- built here: ${b.name}, ${b.kg || 'less than one'} kg, ${HOWS[b.how]}${b.on ? `, ${hostName} standing on it` : `, ${far(b.m)} off`}`).join('')}${t.stands ? `
+- ${t.stands} things are built here in all; those are the nearest` : ''}${t.shore ? `
+- the nearest water deep enough to float in: ${WAYS[t.shore.way]}, ${t.shore.m} m off` : ''}${(t.plans || []).map((d) => `
 - the design of ${d.name} as it is now, for <<change>> only, never to be read out:
 ${writeBuild(d, true)}`).join('')}${(t.living || []).map((b) => `
 - alive here, grown by you: ${b.name}${b.many > 1 ? `, ${b.many} of them` : ''}${b.wide ? `, spread over ${b.wide} m` : ''}${b.tall ? `, ${b.tall} m tall now` : ''}${b.leaps ? `, leaps ${b.leaps} m high` : ''}, ${LIFE_HOWS[b.how]}, ${b.m < 40 ? `${b.m} m` : far(b.m)} off`).join('')}${t.sky ? `

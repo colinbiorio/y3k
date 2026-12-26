@@ -173,7 +173,7 @@ export function createThingsArt(scene, { lite = false } = {}) {
   }
   // ---- the house they are at: the light of the sky in it, worked out again when something of it has moved, a few thousandths of a second a frame
   const walls = (T, at) => {
-    let best = null, near = 14; for (const t of T.list) { if (t.t < GROW || t.design.pieces.length < 6) continue; const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity], bs = T.bodies(t); for (const b of bs) for (const o of b.at) for (let k = 0; k < 3; k++) { if (o.p[k] - o.r < lo[k] || o.p[k] + o.r > hi[k]) for (const v of o.v) { if (v[k] < lo[k]) lo[k] = v[k]; if (v[k] > hi[k]) hi[k] = v[k]; } }
+    let best = null, near = 14; for (const t of T.list) { if (t.t < GROW || t.design.pieces.length < 6) continue; const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity], bs = T.bodies(t); if (!bs.some((b) => Math.hypot(b.p[0] - at[0], b.p[2] - at[2]) < b.r + 14)) continue; for (const b of bs) for (const o of b.at) for (let k = 0; k < 3; k++) { if (o.p[k] - o.r < lo[k] || o.p[k] + o.r > hi[k]) for (const v of o.v) { if (v[k] < lo[k]) lo[k] = v[k]; if (v[k] > hi[k]) hi[k] = v[k]; } }
       if (hi[1] - lo[1] < 1.7 || Math.min(hi[0] - lo[0], hi[2] - lo[2]) < 1.2 || Math.max(hi[0] - lo[0], hi[2] - lo[2]) > 24) continue; const d = Math.hypot(Math.max(0, lo[0] - at[0], at[0] - hi[0]), Math.max(0, lo[2] - at[2], at[2] - hi[2])); if (d < near) { near = d; best = { t, bs, lo, hi }; } }
     return best;
   };

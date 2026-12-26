@@ -16,15 +16,15 @@ import { voiceOf } from './voice.js';
 import { add, cross, dot, len, mul, mv, nearest, placed, qaxis, quatM as quatRow, ray, sub, tmv, touch } from './hull.js';
 
 export const PERSON = 75, SHOVE = 320, PADDLE = 260, PUMP = 70, CRANK = 90, HAND = 1.5;            // kg; N, with the whole body; N, with a paddle, hard
-export const MOST = 240, GROW = 0.9, REACH = 60;                 // things in a place; s it takes to be put together; m it looks for water
+export const MOST = 120, GROW = 0.9, REACH = 60;                 // things in a place; s it takes to be put together; m it looks for water
 export const SEAT = 0.6;                                         // how much of its stuff's rub a person sliding on it feels
 export const LIFT = 32, HAULS = 420, ARM = 1.05;                // kg a person carries before them; N they pull with; m they reach
 const RAD = 0.3, TALL = 1.7, STEP_UP = 0.35, HAUL = 0.8;
 const DOWN = [0, -1, 0], r3 = (v) => Math.round(v * 1e3) / 1e3, r5 = (v) => Math.round(v * 1e5) / 1e5;
 
 /** `floor(x, z)`, `sea`: as physics.js; `here`: the place's pull, air and water; `kept`: what keep() gave */
-export function createThings({ trunks = null, wind = [0, 0, 0], site = 'void', floor = () => 0, sea = null, here, kept = null } = {}) {
-  const P = createPhysics({ floor, sea, here }), T = { site, list: [], physics: P, events: P.events }; P.wind = [...wind]; const S = createStreams(P); T.water = S; P.fresh = (b) => (T.at(b.thing)?.t ?? 9) < GROW + 2.5; let next = 1, stood = null, shoved = null, paddle = null, held = null, dropV = 0, sprung = 0, slip = [0, 0];
+export function createThings({ most = 2400, trunks = null, wind = [0, 0, 0], site = 'void', floor = () => 0, sea = null, here, kept = null } = {}) {
+  const P = createPhysics({ floor, sea, here, most }), T = { site, list: [], physics: P, events: P.events }; P.wind = [...wind]; const S = createStreams(P); T.water = S; P.fresh = (b) => (T.at(b.thing)?.t ?? 9) < GROW + 2.5; let next = 1, stood = null, shoved = null, paddle = null, held = null, dropV = 0, sprung = 0, slip = [0, 0];
   // a piece that snapped is two from now on, in the design as well, so that it is kept so
   P.onsnap = (id, i, two) => { const t = T.at(id); if (!t || t.design.pieces.length >= MAX_PIECES) return -1; t.snaps = (t.snaps || 0) + 1; t.design = { ...t.design, pieces: [...t.design.pieces.map((p, k) => (k === i ? two[0] : p)), two[1]] }; return t.design.pieces.length - 1; };
   // which bodies are whose, and which thing has which number: looked up, since a village asks it hundreds of times a frame
@@ -35,10 +35,10 @@ export function createThings({ trunks = null, wind = [0, 0, 0], site = 'void', f
   const size = (list) => { const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity]; for (const x of list) for (let k = 0; k < 3; k++) { const e = x.hull.ball ? x.hull.r : 0; for (const v of x.hull.verts) { const y = x.p[k] + mv(quatRow(x.q), v)[k]; lo[k] = Math.min(lo[k], y - e); hi[k] = Math.max(hi[k], y + e); } } return { lo, hi }; };
 
   /** set a design down for a body at `p` looking `yaw`: { did: 'up', t } , or 'full', 'heavy' */
-  T.build = (raw, { p, yaw, round = null }) => {
+  T.build = (raw, { p, yaw, round = null, spot = null, lot = null }) => {
     const d = cleanBuild(raw); if (!d) return { did: 'nothing' };
     if (T.list.length >= MOST) return { did: 'full' }; if (!P.room(d.pieces.length)) return { did: 'heavy' };
-    d.pieces = straighten(d.pieces, d.turns, d.cords); rig(d); const kite = silk(d); if (d.on !== 'water' && !kite) d.pieces = footed(d.pieces, d.turns); let { list, joints, hinges } = assemble(d.pieces, d.turns); const { lo, hi } = size(list), mid = [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2], hw = (hi[0] - lo[0]) / 2, hd = (hi[2] - lo[2]) / 2;
+    d.pieces = straighten(d.pieces, d.turns, d.cords); rig(d); const kite = silk(d); const drawn = d.pieces; if (d.on !== 'water' && !kite) d.pieces = footed(d.pieces, d.turns); let { list, joints, hinges } = assemble(d.pieces, d.turns); const { lo, hi } = size(list), mid = [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2], hw = (hi[0] - lo[0]) / 2, hd = (hi[2] - lo[2]) / 2;
     const f = [Math.sin(yaw), Math.cos(yaw)], away = 1.6 + hd;
     // the ground under all of it, seen from where it would stand
     const under = (x, z, turn) => { const c = Math.cos(turn), s = Math.sin(turn); let top = -Infinity; low = Infinity; for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { const a = i / 2 * hw, b = j / 2 * hd; const y = floor(x + c * a + s * b, z - s * a + c * b); top = Math.max(top, y); low = Math.min(low, y); } return top; }; let low = 0;
@@ -51,23 +51,28 @@ export function createThings({ trunks = null, wind = [0, 0, 0], site = 'void', f
     const sail = d.turns?.findIndex((q, i) => list.some((x, k) => d.pieces[k].turn === i + 1 && broadOf(x))), way = sail >= 0 && wayOf(d.turns[sail]), blows = Math.hypot(wind[0], wind[2]) > 0.5 && way && Math.hypot(way[0], way[2]) > 0.7 ? Math.atan2(-wind[0], -wind[2]) - Math.atan2(way[0], way[2]) : null;
     let of = groups(list, joints); const t = { id: next++, name: d.name, design: d, t: 0, bodies: of.length, kg: Math.round(list.reduce((n, b) => n + b.m, 0)), broke: 0, q0: null, dry: false };
     const at = (x, y, z, turn) => { const q = qaxis([0, 1, 0], turn), o = sub([x, y, z], turned(q, mid)); t.q0 = q; return of.map((g) => bodyOf(g.map((i) => ({ ...list[i], i })), inside(joints, g), o, q)); };
-    const clear = (bs) => !bs.some((b) => P.bodies.some((c) => len(sub(b.p, c.p)) < b.r + c.r && b.at.some((o) => c.at.some((k) => o.lo < k.hi && k.lo < o.hi && touch(o, k, 0)))));
+    const clear = (bs) => !bs.some((b) => P.bodies.some((c) => !(lot && T.at(c.thing)?.lot === lot) && len(sub(b.p, c.p)) < b.r + c.r && b.at.some((o) => c.at.some((k) => o.lo < k.hi && k.lo < o.hi && touch(o, k, 0)))));
     // not round a tree that stands there
     const inWood = (x, z, turn) => { if (!trunks) return false; const c = Math.cos(turn), s = Math.sin(turn); for (let i = -hw; i <= hw + 1.9; i += 2) for (let j = -hd; j <= hd + 1.9; j += 2) { const a = Math.min(i, hw), b = Math.min(j, hd); for (const t of trunks(x + c * a + s * b, z - s * a + c * b)) { const u = t.x - x, w = t.z - z; if (Math.abs(c * u - s * w) < hw + (t.r || 0.4) + 0.1 && Math.abs(s * u + c * w) < hd + (t.r || 0.4) + 0.1) return true; } } return false; };
-    const toss = kite ? 1.2 : 0; let up = null; const near = (r, k, n) => { const a = yaw + Math.ceil(k / 2) * (k % 2 ? 1 : -1) * 2 * Math.PI / n; return [p[0] + Math.sin(a) * r, p[2] + Math.cos(a) * r, blows ?? a + Math.PI]; };
+    const toss = kite ? 1.2 : 0; let up = null, found = null; const near = (r, k, n) => { const a = yaw + Math.ceil(k / 2) * (k % 2 ? 1 : -1) * 2 * Math.PI / n; return [p[0] + Math.sin(a) * r, p[2] + Math.cos(a) * r, blows ?? a + Math.PI]; };
     if (d.on === 'water' && sea !== null) {
       // the nearest water, ahead first, deep enough for it to swim in
       let y = sea - Math.min(0.12, (hi[1] - lo[1]) / 3); const sinks = afloatAt(at(0, y, 0, 0), sea); if (sinks !== null) y += sinks; const want = Math.min(-Math.min(1.2, 0.22 + (hi[1] - lo[1]) * 0.35), y - sea - 0.15);
       for (let r = away; r < REACH && !up; r += 2) for (let k = 0; k < 16 && !up; k++) { const [x, z, turn] = near(r, k, 16); if (under(x, z, turn) < sea + want) { const bs = at(x, y, z, turn); if (clear(bs)) up = bs; } }
     }
+    // where its maker said it stands, or as near to that as it can
+    // a pier stands in the water: its posts are written down below 0, and 0 is the water. They are cut to the bed they find
+    const pier = spot && sea !== null && lo[1] < -0.6 && d.on !== 'water' && under(spot[0], spot[1], spot[2]) < sea + hi[1] - 0.15 && low < sea - 0.3;
+    if (pier) { const [x, z, turn] = spot, q = qaxis([0, 1, 0], turn), y = sea + lo[1], ground = (p) => { const w = add([x, y, z], turned(q, sub(p, mid))); return floor(w[0], w[2]) - w[1]; }; d.pieces = drawn.map((p, i) => piled(p, list[i], ground)); ({ list, joints, hinges } = assemble(d.pieces, d.turns)); of = groups(list, joints); t.kg = Math.round(list.reduce((n, b) => n + b.m, 0)); t.pier = true; const bs = at(x, y, z, turn); if (clear(bs)) up = bs; else return { did: 'full' }; }
+    if (!up && spot && d.on !== 'water') { let best = null; for (let r = 0; r <= 7.5 && !best; r += 1.5) for (let k = 0; k < (r ? 8 : 1); k++) { const x = spot[0] + Math.sin(k * Math.PI / 4) * r, z = spot[1] + Math.cos(k * Math.PI / 4) * r, turn = spot[2], g = under(x, z, turn), steep = g - low, over = onto(x, z, turn), y = Math.max(g, over, sea ?? -Infinity) + 0.004; if ((best && steep >= best.steep) || inWood(x, z, turn)) continue; const bs = at(x, y, z, turn); if (clear(bs)) best = { bs, steep: over > g ? 0 : steep, x, y, z, turn, g }; } if (!best) return { did: 'full' }; found = best; }
     if (!up) {
       t.dry = d.on === 'water';
       // the nearest place that is free, ahead first
       // (and as level as there is near: a builder looks for a flat place before cutting one)
-      const flat = Math.max(0.2, Math.hypot(hw, hd) * 0.08); let best = null;
+      const flat = Math.max(0.2, Math.hypot(hw, hd) * 0.08); let best = found;
       // round what it was made to go round: its middle over the middle of that, or as near as it will stand
       if (round) for (let r = 0; r < 2.5 && !best; r += 0.6) for (let k = 0; k < (r ? 8 : 1) && !best; k++) { const x = round[0] + Math.sin(k * Math.PI / 4) * r, z = round[1] + Math.cos(k * Math.PI / 4) * r, turn = yaw + Math.PI, g = under(x, z, turn), steep = g - low, y = Math.max(g, sea ?? -Infinity) + 0.004 + toss, bs = at(x, y, z, turn), trees = trunks ? trunks(x, z).filter((t) => bs.some((b) => b.at.some((o) => nearest(o, [t.x, Math.max(o.lo, Math.min(o.hi, floor(t.x, t.z) + 0.5)), t.z]).d < (t.r || 0.3) + 0.05))) : []; if (!trees.length && clear(bs)) { best = { bs, steep, x, y, z, turn, g }; t.round = true; } }
-      for (let r = away; r < away + 24 && !t.round && !(best && (best.steep <= flat || r > away + 9)); r += 1.5) for (let k = 0; k < (r === away ? 1 : 12) && !(best?.steep <= flat); k++) {
+      if (!found) for (let r = away; r < away + 24 && !t.round && !(best && (best.steep <= flat || r > away + 9)); r += 1.5) for (let k = 0; k < (r === away ? 1 : 12) && !(best?.steep <= flat); k++) {
         const [x, z, turn] = near(r, k, 12), g = under(x, z, turn), steep = g - low; if (best && steep >= best.steep) continue;
         const top = onto(x, z, turn), y = Math.max(g, top, sea ?? -Infinity) + 0.004 + toss, bs = at(x, y, z, turn); if (!(top > g) && inWood(x, z, turn)) continue; if (clear(bs)) best = { bs, steep: top > g ? 0 : steep, x, y, z, turn, g };
       }
@@ -81,7 +86,7 @@ export function createThings({ trunks = null, wind = [0, 0, 0], site = 'void', f
     }
     // a stream is led to it only where there is higher ground for it to come from
     if (d.streams) { const o = originOf(up[0]), at = list.map((x) => placed(x.hull, x.p, x.q)), n = d.streams.length; d.streams = here?.burns === false ? [] : d.streams.filter((s) => { const w = add(o, mv(up[0].R, s.a)); return s.pump || source(floor, w[0], w[2], w[1]); }).map((s) => ({ ...s, on: holderOf(s, d.pieces, at) })); if (d.streams.length < n) t.noWater = true; if (!d.streams.length) delete d.streams; }
-    P.dig(up); stand(t, up); P.hinges.push(...hinges); string(t, list); if (kite) { line = t.id; for (const b of up) b.v = [0, 3, 0]; }
+    if (lot) t.lot = lot; P.dig(up); stand(t, up); if (lot) { const by = P.bodies.filter((b) => b.thing !== t.id && T.at(b.thing)?.lot === lot && up.some((u) => len(sub(u.p, b.p)) < u.r + b.r)); if (by.length) P.lap([...up, ...by]); } P.hinges.push(...hinges); string(t, list); if (kite) { line = t.id; for (const b of up) b.v = [0, 3, 0]; }
     return { did: 'up', t };
   };
   /** What stands there, made otherwise where it is (../../build.mjs changed): it keeps its place and its heading, a boat its way
@@ -153,6 +158,33 @@ export function createThings({ trunks = null, wind = [0, 0, 0], site = 'void', f
   T.cords = () => P.cords.flatMap((k) => { const bs = P.bodies.find((b) => b.parts.some((x) => x.uid === k.ua)); if (!bs || (T.at(k.thing)?.t ?? 9) < GROW * 0.8) return []; const a = add(bs.p, mv(bs.R, sub(k.a, bs.came))), B = k.ub && P.bodies.find((b) => b.parts.some((x) => x.uid === k.ub)), b = k.to === 'hand' ? (k.thing === line && P.hand) || [a[0], floor(a[0], a[2]) + 0.02, a[2]] : k.to === 'ground' ? k.g : B && add(B.p, mv(B.R, sub(k.b, B.came))); return b ? [{ id: k.thing + ':' + k.no, a, b, l: k.to === 'hand' && k.thing !== line ? 0 : k.l, kind: k.to || 'cord', up: mv(bs.R, [0, 1, 0]), body: bs }] : []; });
   T.remove = (t) => { if (line === t.id) line = null; P.cords = P.cords.filter((k) => k.thing !== t.id); P.remove(bodies(t)); T.list = T.list.filter((x) => x !== t); if (stood?.b.thing === t.id) stood = null; if (paddle?.thing === t.id) paddle = null; if (held?.b.thing === t.id) held = null; };
   /** by the name it was given, or the nearest of that kind of name, or (no name) the last one built */
+  /** MORE THAN ONE BUILDING: several designs, each with the places its copies stand. Looks over the land for where all of it goes best, near where its maker
+   *  said, and answers what is to be put up, one after the other: [{ design, at: { p, yaw, spot, lot } }] */
+  T.lay = (raws, { p, yaw }) => {
+    const ds = raws.map(cleanBuild).filter(Boolean), lot = next++, all = []; if (!ds.length) return all;
+    let to = yaw, sure = false; if (ds.some((d) => d.toward === 'water') && sea !== null) { const w = shoreFrom(p); if (w) { to = w.yaw; sure = true; } }
+    for (const d of ds) { const { list } = assemble(d.pieces, d.turns), { lo, hi } = size(list), names = d.stands || [[0, 0, 0]]; names.forEach(([x, z, deg], n) => { const { stands, toward, ...one } = d; all.push({ x, z, a: deg * Math.PI / 180, r: Math.min(8, Math.max(hi[0] - lo[0], hi[2] - lo[2]) / 2), wet: d.on === 'water', pier: d.on !== 'water' && lo[1] < -0.6 ? (Math.abs(Math.cos(deg * Math.PI / 180)) * (hi[2] - lo[2]) + Math.abs(Math.sin(deg * Math.PI / 180)) * (hi[0] - lo[0])) / 2 : 0, tall: hi[1] - lo[1], design: names.length > 1 ? { ...one, name: `${d.name.slice(0, 44)} ${n + 1}` } : one }); }); }
+    // nobody is built upon: all of it is moved on until its nearest wall is clear of them
+    const near = Math.max(0, ...all.map((s) => (Math.abs(s.x) < s.r + 1 ? s.z + s.r + 1.5 : -Infinity))), put = (s, q, on, turn) => { const c = Math.cos(turn + Math.PI), k = Math.sin(turn + Math.PI), z = s.z - near - on; return [q[0] + c * s.x + k * z, q[2] - k * s.x + c * z]; };
+    // each pier by itself is moved along the way it points until its near end is at the edge of the water
+    const slide = (s, x, z, turn) => { const f = [Math.sin(turn), Math.cos(turn)], at = (k) => floor(x + f[0] * k, z + f[1] * k); let best = null, off = 0.8; for (let k = 0; k <= 70; k++) for (const m of k ? [k, -k] : [0]) { const h = at(m - s.pier), d = Math.abs(h - sea - 0.45) + k * 0.004; if (d < off && at(m + s.pier * 0.4) < sea - 0.1 && at(m + s.pier) < sea - 0.4) { off = d; best = m; } } return best; };      // (its near end where one can step up on it from the dry sand)
+    const cost = (on, turn) => { let n = 0; for (const s of all) { const [x, z] = put(s, p, on, turn), hs = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([i, j]) => floor(x + i * s.r * 0.8, z + j * s.r * 0.8)), lo = Math.min(...hs), hi = Math.max(...hs); if (s.wet) { if (sea !== null && lo > sea - 0.5) n += 1; continue; } if (s.pier && sea !== null) { n += slide(s, x, z, turn) === null ? 3 : 0; continue; } n += Math.max(0, (hi - lo) / (s.r * 1.6) - 0.08) * 6; if (sea !== null && lo < sea + 0.1) n += lo < sea - s.tall * 0.7 ? 5 : 1.6; if (trunks) for (const t of trunks(x, z)) if (Math.hypot(t.x - x, t.z - z) < s.r * 0.9) { n += 0.6; break; } if (P.bodies.some((b) => Math.hypot(b.p[0] - x, b.p[2] - z) < b.r * 0.8 + s.r * 0.8)) n += 1.5; } return n; };
+    // a harbour is built at the edge of the water, however far off that is
+    const edge = sure && all.some((s) => s.pier) ? shoreFrom(p).m : 0, piers = all.filter((s) => s.pier); let quay = edge ? Math.min(90, Math.max(0, Math.round(edge - Math.min(...piers.map((s) => near - s.z - s.pier))))) : 0;
+    if (quay) { const by = piers.map((s) => slide(s, ...put(s, p, quay, to), to)).filter((m) => m !== null); if (by.length) quay = Math.max(0, quay + Math.min(0, ...by)); }
+    let best = [0, to], least = cost(0, to); if (all.length > 1 || least > 0.5) for (const on of [0, 5, 10, 16, ...(quay > 16 ? [quay] : [])]) for (const off of sure ? [0, 0.15, -0.15, 0.3, -0.3, 0.6, -0.6, 1, -1] : [0, 0.3, -0.3, 0.7, -0.7, 1.2, -1.2]) { const c = cost(on, to + off) + ((on === quay ? 0 : on / 16) + Math.abs(off)) * 0.12 * all.length; if (c < least - 1e-6) { least = c; best = [on, to + off]; } }
+    return all.map((s) => { let [x, z] = put(s, p, best[0], best[1]); if (s.pier && sea !== null) { const m = slide(s, x, z, best[1]) || 0; x += Math.sin(best[1]) * m; z += Math.cos(best[1]) * m; }
+      // (a boat is moved on, the same way, to water that it can swim in, however far off that is)
+      if (s.wet && sea !== null) for (const deep of [1.3, 0.8]) { const f = [Math.sin(best[1]), Math.cos(best[1])], w = Math.max(1.5, s.r), ok = (k) => [-w, 0, w].every((e) => floor(x + f[0] * (k + e), z + f[1] * (k + e)) < sea - deep); let m = 0; while (m < 120 && !ok(m)) m += 2; if (m < 120) { x += f[0] * m; z += f[1] * m; break; } }
+      return { design: s.design, at: { p: [x, floor(x, z), z], yaw: best[1], spot: [x, z, best[1] + Math.PI + s.a], lot } }; });
+  };
+  /** the way to the nearest water a boat could lie in, and how far its edge is: { yaw, m } or null */
+  const shoreFrom = (p) => { if (sea === null) return null; for (let r = 2; r < 160; r += r < 40 ? 2 : 5) for (let k = 0; k < 32; k++) { const a = k * Math.PI / 16; if (floor(p[0] + Math.sin(a) * r, p[2] + Math.cos(a) * r) < sea - 0.25 && floor(p[0] + Math.sin(a) * (r + 6), p[2] + Math.cos(a) * (r + 6)) < sea - 0.5) return { yaw: a, m: r }; } return null; };
+  T.shore = shoreFrom;
+  /** a word for how all of it stands: the same word while nothing has changed; '' while something moves, burns or runs */
+  T.mark = () => (P.fire.lit || S.list.length || P.bodies.some((b) => !b.asleep) ? '' : `${P.stamp}:${T.list.length}:${P.bodies.length}`);
+  /** all that bear a name: "all cottages", "every tower" */
+  T.allNamed = (name) => { const w = /^(?:all|every|each)(?: of)?(?: (?:the|my|our|your|those|these))?\s+(.+)$/.exec(String(name || '').toLowerCase().trim()); if (!w) return null; if (/^(it|things?|of it|everything)$/.test(w[1])) return []; const s = w[1].replace(/ies$/, 'y').replace(/(?<=[^s])s$/, ''); return T.list.filter((t) => t.name.toLowerCase().includes(s)); };
   T.named = (name) => { const w = String(name || '').toLowerCase().replace(/^(the|a|an|my|our|your)\s+/, '').trim(); if (!w || /^(it|that|this|last)$/.test(w)) return T.list.at(-1) || null; return [...T.list].reverse().find((t) => t.name.toLowerCase().includes(w) || w.split(' ').some((x) => x.length > 3 && t.name.toLowerCase().includes(x))) || null; };
 
   // ---- a body, against all of it (world.js solve asks this of every step it takes)
@@ -335,9 +367,10 @@ export function createThings({ trunks = null, wind = [0, 0, 0], site = 'void', f
   // ---- kept: plain data, one entry a thing, each with the place it belongs to
   // (what waters the land is kept with the hour, so that it has gone on while nobody looked)
   const ran = (t) => Math.round(Math.max(0, ...[...S.pumps].filter(([id]) => id.startsWith(t.id + ':')).map(([, w]) => w.mean || 0)) * 100) / 100;
-  T.keep = () => { const first = T.list.find((t) => t.design.streams || t.design.ditches); return T.list.map((t) => ({ v: 1, site, ...(t.design.streams || t.design.ditches ? { when: Date.now(), ran: ran(t), ...(t.aims?.some(Boolean) ? { aims: Array.from(t.aims, (a) => a ? a.map(r3) : null) } : {}), ...(t === first && T.field?.cells.size ? { wet: T.field.keep() } : {}) } : {}), ...(t.holds?.length || t.water?.length ? { water: t.holds || t.water } : {}), ...(t.off?.length ? { off: t.off } : {}), ...(P.cords.some((k) => k.thing === t.id) ? { cords: P.cords.filter((k) => k.thing === t.id).map((k) => ({ no: k.no, to: k.to, l: r3(k.l), ...(k.g ? { g: k.g.map(r3) } : {}) })) } : {}), name: t.name, design: t.design, q0: t.q0.map(r5), broke: t.broke, n: t.bodies, bodies: bodies(t).map((b) => ({ of: b.parts.map((x) => x.i), joints: b.joints.map((j) => [b.parts[j.a].i, b.parts[j.b].i]), at: originOf(b).map(r3), q: b.q.map(r5), ...(b.asleep && !P.hinges.some((h) => (h.A === b || h.B === b) && h.want === undefined) ? { z: 1 } : {}), ...(b.parts.some((x) => x.burnt || x.lit) ? { fire: b.parts.map((x) => [r3(x.eaten || x.burnt), x.lit ? 1 : 0]) } : {}) })), ...(t.snaps ? { snaps: t.snaps } : {}) })); };
-  for (const k of Array.isArray(kept) ? kept.slice(0, MOST) : []) try {
-    const d = k?.site === site && cleanBuild(k.design); if (!d || !P.room(d.pieces.length)) continue;
+  T.keep = () => { const first = T.list.find((t) => t.design.streams || t.design.ditches); return T.list.map((t) => ({ v: 1, site, ...(t.design.streams || t.design.ditches ? { when: Date.now(), ran: ran(t), ...(t.aims?.some(Boolean) ? { aims: Array.from(t.aims, (a) => a ? a.map(r3) : null) } : {}), ...(t === first && T.field?.cells.size ? { wet: T.field.keep() } : {}) } : {}), ...(t.holds?.length || t.water?.length ? { water: t.holds || t.water } : {}), ...(t.off?.length ? { off: t.off } : {}), ...(P.cords.some((k) => k.thing === t.id) ? { cords: P.cords.filter((k) => k.thing === t.id).map((k) => ({ no: k.no, to: k.to, l: r3(k.l), ...(k.g ? { g: k.g.map(r3) } : {}) })) } : {}), name: t.name, design: t.design, q0: t.q0.map(r5), broke: t.broke, n: t.bodies, bodies: bodies(t).map((b) => ({ of: b.parts.map((x) => x.i), joints: b.joints.map((j) => [b.parts[j.a].i, b.parts[j.b].i]), at: originOf(b).map(r3), q: b.q.map(r5), ...(b.asleep && !P.hinges.some((h) => (h.A === b || h.B === b) && h.want === undefined) ? { z: 1 } : {}), ...(b.parts.some((x) => x.burnt || x.lit) ? { fire: b.parts.map((x) => [r3(x.eaten || x.burnt), x.lit ? 1 : 0]) } : {}) })), ...(t.snaps ? { snaps: t.snaps } : {}) })).concat(unread); };
+  // (all that was kept comes back, however much it is; what this page cannot read is handed on as it was, not lost)
+  const unread = []; for (const k of Array.isArray(kept) ? kept : []) try {
+    const d = k?.site === site && cleanBuild(k.design); if (!d) { if (k && typeof k === 'object' && unread.length < 60) unread.push(k); continue; }
     silk(d); const { list, joints, hinges } = assemble(d.pieces, d.turns), all = list.map((x, i) => ({ ...x, i })), num = (a, n) => Array.isArray(a) && a.length === n && a.every(Number.isFinite), used = new Set(), made = [];
     for (const b of k.bodies.slice(0, d.pieces.length)) {
       if (!num(b.at, 3) || !num(b.q, 4) || Math.abs(Math.hypot(...b.q) - 1) > 0.01) continue; const g = b.of.filter((i) => Number.isInteger(i) && all[i] && !used.has(i)); if (!g.length) continue; for (const i of g) used.add(i);
@@ -371,6 +404,13 @@ const inside = (joints, g) => joints.filter((j) => g.includes(j.a)).map((j) => (
 function groups(list, joints) { const of = list.map((_, i) => i), root = (i) => { while (of[i] !== i) i = of[i]; return i; }; for (const j of joints) of[root(j.a)] = root(j.b); const m = new Map(); list.forEach((_, i) => { const r = root(i); m.has(r) ? m.get(r).push(i) : m.set(r, [i]); }); return [...m.values()]; }
 // a piece that stands on the ground, made as much longer as the ground is lower there: `ground` says how far above its place in the design it lies
 const LEG = 4, SET = 0.06;
+// a pier's post, from where it is held down to the bed of the sea, and a hand into it
+function piled(p, x, ground) {
+  if (p.loose || p.turn || x.hull.ball || p.form === 'wedge') return p; const at = x.hull.verts.map((v) => add(x.p, mv(quatRow(x.q), v))), low = Math.min(...at.map((v) => v[1])), top = Math.max(...at.map((v) => v[1])); if (low > -0.6) return p;
+  const end = r3(Math.max(low - 9, Math.min(top - 0.25, low + Math.min(...at.filter((v) => v[1] < low + 0.01).map(ground)) - 0.2))), n = [...p.n];
+  if (p.form === 'box') { if (n[6] || n[7] || n[8]) return p; n[4] = r3(top - end); n[1] = r3((top + end) / 2); return { ...p, n }; }
+  const u = sub(n.slice(3, 6), n.slice(0, 3)); if (Math.abs(u[1]) < 0.95 * len(u)) return p; n[u[1] > 0 ? 1 : 4] = end; return { ...p, n };
+}
 function legged(p, x, bottom, ground) {
   if (p.loose || p.turn || x.hull.ball || p.form === 'wedge') return p; const at = x.hull.verts.map((v) => add(x.p, mv(quatRow(x.q), v))), low = Math.min(...at.map((v) => v[1])); if (low > bottom + 0.03) return p;
   const down = Math.min(LEG, -Math.min(...at.filter((v) => v[1] < low + 0.01).map(ground)) + SET); if (down < SET + 0.02) return p; const n = [...p.n];
