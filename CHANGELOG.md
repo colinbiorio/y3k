@@ -5,7 +5,8 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **The map comes first** (`src/game/menu.js`, `glyphs.js`). Everywhere there is to go is on the map in the game, and it was two presses deep, the
+- **2026-12-26** (latest) — **The first card no longer counts the cities** (`src/main.js`). There are four now, and there may be more: the map says which.
+- **2026-12-25** — **The map comes first** (`src/game/menu.js`, `glyphs.js`). Everywhere there is to go is on the map in the game, and it was two presses deep, the
   second tab behind a button called "controls". That button is a folded map now, called "map and controls", and the sheet opens on the map. The controls are the other tab.
 - **2026-12-25** — **The sound of the universe** (`src/game/ear.mjs`, `src/game/heard.js`; GAME.md). Every world is heard through its own air.
   On the Moon, which had been given wind and still water, there is nothing but the suit: breath, a small fan, steps through the boots. Mars has a thin dull
