@@ -3,22 +3,28 @@
 // A performance with no end, one with a god of the ancient city, being seen, the mirror, the last performance again: each
 // of them began with a typed word that nobody would guess. Now the presence knows them and begins them itself, in a reply:
 //   <<begin: flow>> · <<begin: duet nedjem>> · <<begin: face>> · <<begin: mirror>> · <<begin: again>> · <<begin: films>>
+//   <<begin: trip nebula | words for the arrival>>   out of the house and into the real universe, to a place of show.mjs, its AI the guide
 //   <<begin: end>>   puts an end to whatever is on (it was "nothing", and real minds wrote that to mean that they began nothing)
 // Two rules hold here, on the page, whatever its reply says. What the person's own words asked for starts, and anything
 // else is only a small card with two buttons, because a reply can also be moved by a page it has read. And either way
 // what spends their plan or opens their camera goes through its own sheet first, as when it is typed.
 import { GOD_IDS, godCalled, godName } from './god-names.mjs';
+import { SHOWS, STAY, showFrom } from './show.mjs';
 
-export const BEGINS = ['flow', 'duet', 'face', 'mirror', 'again', 'films', 'end'];
+export const BEGINS = ['flow', 'duet', 'face', 'mirror', 'again', 'films', 'trip', 'end'];
 /** "duet nedjem" → { what: 'duet', with: 'nedjem' } · null for anything it cannot begin. */
 export function beginOf(text) {
   const w = String(text || '').toLowerCase().match(/[a-z]+/g) || [], what = w[0]; if (!BEGINS.includes(what)) return null;
+  if (what === 'trip') {      // a place of the list or nothing: "trip somewhere" goes nowhere
+    const [head, ...say] = String(text).split('|'), to = showFrom({ id: head.toLowerCase().match(/[a-z]+/g)?.[1], say: say.join('|') });
+    return to && to.id !== STAY ? { what, to: to.id, say: to.say } : null;
+  }
   const god = what === 'duet' ? w.slice(1).find((x) => GOD_IDS.includes(x)) : null;
   return god ? { what, with: god } : { what };
 }
 
 const plain = (t) => String(t || '').toLowerCase().replace(/[’`]/g, "'").replace(/\s+/g, ' ').trim();
-const ASKS = /^(?:(?:hey|ok(?:ay)?|so|and|now|oh|well|yes|yeah|please|then|um|hi)\b[ ,]*|[a-z]{2,20}, )*(?:can|could|will|would|won't) (?:you|we|i)\b|\b(?:please|let's|let us|i want|i'd (?:like|love)|i would (?:like|love)|show me|for me|with me|to this)\b/;
+const ASKS = /^(?:(?:hey|ok(?:ay)?|so|and|now|oh|well|yes|yeah|please|then|um|hi)\b[ ,]*|[a-z]{2,20}, )*(?:can|could|will|would|won't) (?:you|we|i)\b|\b(?:please|let's|let us|i want|i wish|i'd (?:like|love)|i would (?:like|love)|show me|for me|with me|to this)\b/;
 const NOT = /\b(?:don't|do not|not|never|no|stop|without|instead of|why|how|what|when|did|was|were|used to)\b/;
 const WORDS = {
   flow: /\b(?:danc(?:e|ing)|perform(?:ance|ing)?|flow|improvise|put on a show|show me something|move to (?:this|the music|it)|light show|keep going|go on and on)\b/,
@@ -27,8 +33,9 @@ const WORDS = {
   mirror: /\b(?:mirror|my face|look like me|be me|become me|copy me)\b/,
   again: /\b(?:performances|again|once more|replay|one more time|save|video|keep (?:it|that))\b/,
   films: /\b(?:holograms?|films?|you(?:'ve| have)? made|your work|collection|library)\b/,
+  trip: /\b(?:take (?:me|us)|bring me|fly|travel|trip|journey|voyage|explore|universe|space|planets?|stars?|nebula|galaxy|black hole|the moon|go (?:to|somewhere|out)|somewhere|show me)\b/,
 };
-const VERB = { flow: /^(?:dance|perform|flow|improvise|put on a show|move|show)\b/, duet: /^(?:dance|perform|duet)\b/, face: /^(?:see|look at|watch) me\b/, mirror: /^(?:mirror|copy|become|be|look like) me\b/, again: /^(?:again|once more|replay|one more time|do (?:it|that) again|play (?:it|that) again|save (?:it|that|this))\b/, films: /^(?:show|open|play)\b/ };
+const VERB = { flow: /^(?:dance|perform|flow|improvise|put on a show|move|show)\b/, duet: /^(?:dance|perform|duet)\b/, face: /^(?:see|look at|watch) me\b/, mirror: /^(?:mirror|copy|become|be|look like) me\b/, again: /^(?:again|once more|replay|one more time|do (?:it|that) again|play (?:it|that) again|save (?:it|that|this))\b/, films: /^(?:show|open|play)\b/, trip: /^(?:take (?:me|us)|bring me|fly|travel|explore|show me|go)\b/ };
 const YES = /^(?:(?:oh|ok(?:ay)?|yes|yeah|yep|yup|sure|please|absolutely|definitely|of course|go on|go ahead|do it|go for it|i'd love (?:that|to|it)|love to|let's(?: do it| go)?|show me|why not|begin|start)[ ,.!]*){1,4}$/;
 
 /** Is it their yes to something, and nothing more? */
@@ -36,7 +43,7 @@ export const saysYes = (said) => String(said).length < 80 && YES.test(plain(said
 /** Did their own words ask for this one? Only asked beside a reply that begins it, so what is not sure is a card, never a refusal. */
 export function askedFor(said, b) {
   const t = plain(said); if (!t || t.length > 160 || !WORDS[b?.what]) return false;
-  const named = b.with && t.includes(b.with);
+  const named = (b.with && t.includes(b.with)) || (b.to && t.includes(b.to));
   if (!WORDS[b.what].test(t) && !named) return false;
   const first = t.replace(/^(?:(?:hey|ok(?:ay)?|so|and|now|oh|well|yes|yeah|please|then)\b[ ,]*)+/, '');
   if (NOT.test(t.replace(/\bwhy not\b/g, ''))) return false;
@@ -76,6 +83,7 @@ What they asked for starts; what you thought of yourself is a small card they ca
 const LINES = {
   flow: (n, m) => (m ? `${n} could dance to this` : `${n} would like to perform for you`), duet: (n, m, b) => `${n} would like to dance for you with ${b.with ? godName(b.with) : 'one of the gods of the ancient city'}`,
   face: (n) => `${n} would like to see your face`, mirror: (n) => `${n} would like to be your mirror`, again: () => 'See the last performance again?', films: (n) => `See what ${n} has made?`,
+  trip: (n, m, b) => `${n} would like to take you to ${SHOWS[b.to].name}`,
 };
 const MUSIC = 'y3k.begin.music';
 /** The page's side. can(): may anything begin here now · go(b): begin it, by the way a typed word takes · now(): what is on (as beginsFrom reads it) · clear(): no other card is up. */

@@ -603,8 +603,17 @@ export function createHistory() {
     if (q) apply(q.who, q.text);
   }
 
+  // WORDS JUST SAID (25 December 2026): while it performs, what was said before is not laid over the picture, and what is
+  // said during it is (styles.css, flowing-still). Fresh for as long as it takes to read, and never less than six seconds.
+  let freshTimer = 0;
+  function freshen(text) {
+    el.classList.add('fresh'); clearTimeout(freshTimer);
+    freshTimer = setTimeout(() => el.classList.remove('fresh'), Math.max(6000, 4000 + 1000 * text.length / READ_CPS));
+  }
+
   let lastPushAt = 0;
   function apply(who, t) {
+    freshen(t);
     const last = entries[entries.length - 1];
     const growing = last && last.who === who && (Date.now() - lastPushAt) < 15000 && sameLine(t, last.text);
     lastPushAt = Date.now();

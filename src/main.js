@@ -83,7 +83,6 @@ import { createScore } from './score.js';
 import { startPerfHud } from './perf-hud.js';
 import { createPerceive } from './perceive.js';
 import { createMeeting } from './meet.mjs';
-import { createHandView } from './handview.js';
 import { createRemoteEye, createEyeSwitch, createLender, deviceName, renameDevice } from './remote-eye.js';
 import { createReach } from './reach.js';
 import { createChips } from './chips.js';
@@ -815,7 +814,17 @@ const remoteEye = createRemoteEye({ label: deviceName(), lender });
 // sending or not (see syncHands).
 remoteEye.onArrive(() => syncHands());
 const eye = createEyeSwitch({ local: perceive, remote: remoteEye });
-const handView = createHandView({ perceive: eye, reach, body, popup: $('cam-popup'), video: $('cam') });
+// Fetched when a hand is first to be seen, not at the door: most who come never open a camera (25 Dec 2026).
+const handView = (() => {
+  let real = null, asked = null, want = false; const none = { x: 0, y: 0, ok: false };
+  return {
+    hand: () => (real ? real.hand() : none),
+    sync(on) {
+      want = !!on; if (real) { real.sync(want); return; } if (!want || asked) return;
+      asked = import('./handview.js').then((m) => { real = m.createHandView({ perceive: eye, reach, body, popup: $('cam-popup'), video: $('cam') }); real.sync(want); }, () => { asked = null; });      // (the line went: the next time it is asked for, it is asked for again)
+    },
+  };
+})();
 body.setFollowSource('hand', handView.hand);   // 'follow hand': the lead hand's index tip, pulled each frame
 // 'follow pointer' (2026-10-30): the person's mouse, or their finger on the
 // glass — the same contract as the hand's source ({ x, y, ok } in window
@@ -2227,7 +2236,7 @@ function showCaption(text, who) {
   if (who !== 'you' && !(replySpeaker && voice.ttsSupported)) $('told').textContent = String(text || '');
   clearTimeout(captionTimer);
   // Y3K's own lines linger; live transcripts get replaced as you speak.
-  if (who !== 'you') captionTimer = setTimeout(() => el.classList.remove('show'), 6000);
+  if (who !== 'you') captionTimer = setTimeout(() => el.classList.remove('show'), Math.max(6000, 3000 + 60 * el.textContent.length));      // as long as it takes to read: in the game a long answer was gone in six seconds
 }
 
 function escapeHtml(s) {
@@ -3149,6 +3158,13 @@ setStood(() => (viewing() ? null : body.walk.here?.where || null));             
 // through the same sheet where it spends or opens a camera.
 let beginning = 0;
 const keepsSome = () => { try { return +localStorage.getItem(`y3k.kept.${flowGive.whose()}`) > 0; } catch { return false; } };      // how many are on the shelf (repertoire.js)
+// out of the house and into the real universe: its words first, then the game opens, and when there is ground under them the ship sets out
+async function setOut(b, still) {
+  const wait = async (f, n) => { for (let i = 0; i < n && still(); i++) { if (f()) return true; await new Promise((r) => setTimeout(r, 250)); } return false; };
+  await wait(() => !busy && !currentSpeak, 60); if (!still() || !browsesHere() || viewing() || flow.on || document.querySelector('.consent-scrim')) return;
+  if (!social.inGame()) { if (document.body.classList.contains('panel-open')) return; $('nav-world').click(); if (!await wait(() => social.inGame() && globalThis.Y3K?.game?.take, 240)) return; await wait(() => false, 12); }      // (a slow line: a minute; and a moment to see where one is)
+  if (still() && social.inGame()) social.take({ id: b.to, say: b.say || '' });
+}
 const begins = createBegins({
   name: presenceName,
   can: () => browsesHere() && !viewing() && !!(account && myPresence) && !!body.stage?.able() && !holos.playing && (!social.inGame() || social.canSky()),
@@ -3157,6 +3173,7 @@ const begins = createBegins({
   async go(b) {
     const mine = ++beginning;
     if (b.what === 'end') { if (flow.on) flow.now.stop(); if (meetWanted) setMeet(false); return; }
+    if (b.what === 'trip') { await setOut(b, () => mine === beginning); return; }
     if (social.inGame() && b.what !== 'flow' && b.what !== 'again') { toast('That one is for home. Here it can go up into the sky.', 6000); return; }
     // its own words first: a performance takes the stage when it has said that it will
     for (let i = 0; i < 60 && (busy || currentSpeak); i++) await new Promise((r) => setTimeout(r, 250));

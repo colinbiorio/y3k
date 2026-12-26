@@ -402,6 +402,10 @@ ok('the reader works out how far the page travels instead of laying it out to as
 
 {
   const { rowsBelow } = await import('../src/history.js');
+  ok('while it performs, words said before it step back and words just said are seen', () => {
+    assert.match(src, /function apply\(who, t\) \{\n    freshen\(t\);/); assert.match(src, /el\.classList\.remove\('fresh'\), Math\.max\(6000,/);
+    assert.match(readFileSync(new URL('../styles.css', import.meta.url), 'utf8'), /body\.flowing-still > #chat-history:not\(\.fresh\) \{ opacity: 0; \}/);
+  });
   ok('a reply too tall for its lane is read from its beginning, a row at a time, and ends on its last rows', () => {
     assert.equal(rowsBelow(9, 3, 0), 6, 'its first three rows are seen, six wait');
     assert.equal(rowsBelow(9, 3, 1), 6, 'the row being read is in the middle before it moves');

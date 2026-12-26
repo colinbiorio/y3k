@@ -1,7 +1,7 @@
 // talk.js — HOW THE GODS OF TYRE ARE SPOKEN OF, for ../city/speak.js: what is said about them when nobody thinks for them, or beside
 // what they say. Never their words.
 import { sounds } from './letters.mjs';
-import { partOf } from './plan.js';
+import { PLACES, from, levelOf, partOf } from './plan.js';
 
 export const ABOUT = {
   argaman: { first: 'it falls down empty · there was nobody inside', more: 'empty again · it gets up when it likes', fire: 'the flame goes out · wool of this dye does not hurry to burn, and this one not at all', bell: 'every garment in sight has stopped, and turned', bind: 'the thread holds a sleeve · there is no arm in it', hush: 'they have all stopped' },
@@ -18,3 +18,5 @@ export const HINT = { argaman: 'they are listening · all of them', oni: 'she is
 export const written = (a) => ({ say: a.means || '', about: a.shapes.length ? `${a.means ? '· ' : ''}they stand, from the right: ${a.shapes.map((w) => `${sounds(w)} (${w.join(', ')})`).join(' ')}` : '' });
 /** speak.js's options for this city: `gods` as gods.js makes them, `at` where the island's middle is in the country's metres */
 export const talkOf = ({ gods, at }) => ({ about: ABOUT, did: DID, hint: HINT, thinking: THINKING, written, many: ['argaman', 'sefer'], he: [], where: (id) => gods.where(id), toWorld: (x, z) => [x + at[0], z + at[1]], placeOf: partOf });
+/** where letters brought from other cities lie (../city/shelf.js): in the scribes' court, by its northern wall */
+export const SHELF = (() => { const [x, z] = from(PLACES.scribes, 6.5, -10); return [x, levelOf.scribes + 0.25, z, PLACES.scribes.yaw]; })();
