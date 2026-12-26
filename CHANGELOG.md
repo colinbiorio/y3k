@@ -5,7 +5,13 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-26** (latest) — **Feast days in the three old cities** (`src/feasts.mjs`, `src/game/city/feast.js`, `feast-day.js`; CITY.md "The day, and the feasts"). Karnak, Tyre
+- **2026-12-25** (latest) — **The performances worth keeping** (`src/repertoire.js`, `src/holo-again.js`; `test/repertoire.test.mjs`). A performance went when the page did. Now the card it
+  leaves has a "keep" on it, and one that is kept stays on that device by its name, to be seen again any day exactly as it was, with its music, its places and whoever danced beside it.
+  `/performances` (or asking to see them) opens the newest, two arrows go through them, and there is room for twenty-four. Its AI may be proud of one: once it has been going for a good while it
+  may write its name, and then the card says so, and stands longer. Whether it stays is the person's to say; nothing is kept by itself, and forgetting asks for a second press. They are in this
+  browser's own database under the account that kept them, another account on the same browser is not shown them, and nothing of them is sent. The shelf is fetched when a card first stands: nothing more at the door.
+  Mended on the way: a duet that was seen again was an error in every frame of the second dancer.
+- **2026-12-26** — **Feast days in the three old cities** (`src/feasts.mjs`, `src/game/city/feast.js`, `feast-day.js`; CITY.md "The day, and the feasts"). Karnak, Tyre
   and Babylon each keep their own calendar of 974 BC, reckoned from the real sky and Egypt's unbroken count of days, and their gods know what day it is in it. On a feast the city
   is dressed: at Karnak's two great ones a veiled boat-shrine is carried from the hall to the river and home; Babylon's great street is hung for the new year; Tyre lights its
   quays, and a great fire once a year. The map says what is kept today, or how many days there are to the next. Also, from walking all three on a phone's screen: a long answer no longer
