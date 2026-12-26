@@ -79,6 +79,7 @@ export const TIERS = ['high', 'mid', 'low', 'smooth'];
 //   fps     ceiling handed to the pacer: 0 = the display's own rate
 //   scale   render-resolution multiplier on top of the device-pixel cap
 //   maxDpr  device-pixel-ratio cap for the WebGL canvases
+//   lights  the share of the body's lights that are drawn: only the last of Smooth's own ladder takes any away
 //   liquid  'flow' | 'still' — still = drawn once, moves only while touched
 //   detail  'full' | 'lite' — shader octaves, the trail, particle extras
 //   motion  'full' | 'less' — decorative motion (also 'less' whenever the OS
@@ -148,6 +149,13 @@ const STALE_MS = 7 * 24 * 3600 * 1000;
 // even thirty (every other vsync — pace.js), then fewer pixels.
 const ADAPT_FPS = [60, 30];
 const ADAPT_SCALE = [1, 0.75, 0.5];
+// …and with the pixels, the body's lights (body.js lights). A cheap phone's chip is as slow at working out where 13,000 of them
+// are as it is at filling the picture, and until 25 December 2026 nothing on this ladder touched that.
+const ADAPT_LIGHTS = [1, 0.6, 0.35];
+// TEN FRAMES A SECOND, OR FEWER, is not a room to be lightened a step at a time: one window like that is enough, and it goes to
+// the floor at once. (At fewer than five a second nothing was ever judged: a window held too few frames, and under four a
+// second every gap is longer than pace.js calls a frame, so the slowest machines of all stayed on 'mid' for good.) It is remembered for next time once the next window has been seen.
+const CRAWL_MS = 100, CRAWL_STALLS = 4, CRAWL_FEW = 8;
 
 const KEY = 'y3k.gfx';            // the LEARNED automatic tier (a plain tier string)
 const KEY_AT = 'y3k.gfx.at';      // when it was learned (ms since the epoch)
@@ -229,7 +237,7 @@ export function createGfx({ body, mercury = null, root = null, storage = null, s
   function compute() {
     const tier = tierNow();
     const p = { tier, manual: Boolean(forced || manual), ...PROFILES[tier] };
-    if (tier === 'smooth') { p.fps = ADAPT_FPS[adaptFps]; p.scale = ADAPT_SCALE[adaptScale]; }
+    if (tier === 'smooth') { p.fps = ADAPT_FPS[adaptFps]; p.scale = ADAPT_SCALE[adaptScale]; p.lights = ADAPT_LIGHTS[adaptScale]; }
     Object.assign(p, fine);
     if (osReduced()) p.motion = 'less';
     return p;
@@ -276,11 +284,11 @@ export function createGfx({ body, mercury = null, root = null, storage = null, s
   const evenThirty = (list) => { const s = list.slice().sort((a, b) => a - b), at = (q) => s[Math.min(s.length - 1, Math.floor(s.length * q))]; return at(0.5) > 31 && at(0.5) < 36 && at(0.95) - at(0.05) < 4; };
   const remember = () => { unsaved = false; write(KEY, TIERS[at]); write(KEY_AT, String(Date.now())); };
 
-  function stepDown(steps, why) {
+  function stepDown(steps, why, sure = true) {
     if (forced || manual || at >= TIERS.length - 1) return false;
     const from = TIERS[at];
     at = Math.min(TIERS.length - 1, at + steps);
-    if (capped) unsaved = true; else remember();
+    if (capped || !sure) unsaved = true; else remember();
     lastStep = { kind: 'tier', from, to: TIERS[at], why, at: Date.now() };
     const p = apply(false, lastStep);
     console.log(`[gfx] ${why} — stepping down to "${p.tier}"`);
@@ -350,11 +358,17 @@ export function createGfx({ body, mercury = null, root = null, storage = null, s
     windowFrom = now;
     fresh = false;
     const w = given || takeDrawn();
-    if (w.intervals.length < 20) return;   // too few frames to say anything
+    const mid = w.intervals.slice().sort((a, b) => a - b)[w.intervals.length >> 1] || 0;
+    const crawls = w.stalls >= CRAWL_STALLS || (w.intervals.length >= CRAWL_FEW && w.intervals.length < 20 && mid >= CRAWL_MS); if (crawls) w.intervals = [...w.intervals, ...Array(w.stalls).fill(250)];
+    if (w.intervals.length < 20 && !crawls) return;   // too few frames to say anything
     const v = verdict(w);
     last = v;
     // better than thirty here: the lighter room did help, so it was load after all
     if (!v.bad) { bad = 0; if (unsaved && v.p50 < 31) { capped = false; remember(); } return; }
+    if (crawls || v.p50 >= CRAWL_MS) {
+      const why = `${v.why}, a crawl`, moved = stepDown(TIERS.length, why, false) || (tierNow() === 'smooth' && [1, 2].map(() => adaptDown(why)).some(Boolean));
+      if (moved) { bad = 0; fresh = true; releasedAt = now; return; }
+    }
     bad += 1;
     if (!evenThirty(w.intervals)) { capped = false; if (unsaved) remember(); }
     if (bad < PATIENCE) return;

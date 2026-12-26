@@ -374,6 +374,26 @@ ok('fine-tune overrides merge over the tier, persist, and junk is ignored', () =
   assert.equal(g.profile().fps, 60);
 });
 
+ok('a crawl goes to the floor at once, and one too slow for a frame to be counted is seen as well', () => {
+  const crawl = rig(); crawl.g.start(); crawl.g._feed(Array(40).fill(120), 20000);
+  assert.equal(crawl.g.profile().tier, 'smooth', 'eight frames a second sat through the ladder a step at a time'); assert.equal(crawl.g.profile().lights, 1);
+  crawl.g._feed(Array(40).fill(120), 40000, { slotMs: 1000 / 60 });
+  assert.equal(crawl.g.profile().fps, 30); assert.equal(crawl.g.profile().scale, 0.75); assert.equal(crawl.g.profile().lights, 0.6, 'the lights go with the pixels');
+  crawl.g._feed(Array(40).fill(120), 60000, { slotMs: 1000 / 30 }); assert.equal(crawl.g.profile().lights, 0.35);
+  // fewer than four frames a second: every gap is a stall to pace.js, and there is no interval at all
+  const worst = rig(); worst.g.start(); worst.g._feed([], 20000, { stalls: 9 }); assert.equal(worst.g.profile().tier, 'smooth', 'the slowest machine of all was never judged');
+  const between = rig(); between.g.start(); between.g._feed(Array(17).fill(230), 20000); assert.equal(between.g.profile().tier, 'smooth', 'four and a half a second: seventeen frames in a window, and no stall');
+  const still = rig(); still.g.start(); still.g._feed([], 20000, { stalls: 2 }); assert.equal(still.g.profile().tier, 'mid', 'two pauses in a quiet page are not a crawl');
+  assert.equal('lights' in still.g.profile(), false, 'above the floor every light is drawn');
+});
+
+ok('fewer lights are fewer in both passes, larger, and never without the ones a memory stands on', () => {
+  const b = readFileSync(new URL('../src/body.js', import.meta.url), 'utf8'), h = readFileSync(new URL('../src/holo-stage.js', import.meta.url), 'utf8');
+  assert.match(b, /geo\.setIndex\(index\); geo\.setDrawRange\(0, index \? drawnNow\(\) : Infinity\);\s+stage\.few\(index, drawnNow\(\)\); pair\?\.stage\.few/);
+  assert.match(b, /for \(const m of order\) if \(haloAttr\[m\] === 1\) chosen/); assert.match(b, /memJob = null;\s+if \(share < 1\) choose\(\);/);
+  assert.match(b, /10 \* \(diam \/ 1390\) \* fewer/); assert.match(b, /lights\(p\.lights \|\| 1\);/); assert.match(h, /few\(index, n = count\) \{ geo\.setIndex\(index\)/);
+});
+
 ok('smooth goes to an even thirty, then fewer pixels, and never back', () => {
   const { g } = rig();
   g.start();

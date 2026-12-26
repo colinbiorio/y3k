@@ -553,6 +553,8 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
       if (all > 0) { sum.mid = mid.map((v) => v / all); sum.wide = Math.sqrt(Math.max(0, off.reduce((n, v, i) => n + v / all - sum.mid[i] ** 2, 0))); }
       return sum;
     },
+    /** Only these motes are written and drawn (body.js lights): n of them, the first in `index`; null: every one. */
+    few(index, n = count) { geo.setIndex(index); geo.setDrawRange(0, index ? n : Infinity); },
     /** Is its own music to be seen? */
     get musicSeen() { return seenMusic; }, set musicSeen(v) { seenMusic = !!v; },
     /** What is heard, as it moves to it (song.mjs). */
