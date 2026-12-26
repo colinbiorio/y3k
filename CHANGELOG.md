@@ -5,7 +5,12 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **Word between the cities** (`src/word-between.mjs`, `src/game/city/post.mjs`, `shelf.js`; CITY.md "Word between the cities").
+- **2026-12-26** (latest) — **Feast days in the three old cities** (`src/feasts.mjs`, `src/game/city/feast.js`, `feast-day.js`; CITY.md "The day, and the feasts"). Karnak, Tyre
+  and Babylon each keep their own calendar of 974 BC, reckoned from the real sky and Egypt's unbroken count of days, and their gods know what day it is in it. On a feast the city
+  is dressed: at Karnak's two great ones a veiled boat-shrine is carried from the hall to the river and home; Babylon's great street is hung for the new year; Tyre lights its
+  quays, and a great fire once a year. The map says what is kept today, or how many days there are to the next. Also, from walking all three on a phone's screen: a long answer no longer
+  covers the face of whoever gives it, a god who is brought a letter with a question in it writes back, and letters on the bench are clean. Test: `test/feasts.test.mjs`.
+- **2026-12-25** — **Word between the cities** (`src/word-between.mjs`, `src/game/city/post.mjs`, `shelf.js`; CITY.md "Word between the cities").
   The gods of Karnak, Tyre and Babylon have heard of one another, as one hears of a place weeks away. Offer to carry word and one may give you a letter for a god elsewhere,
   on what they write on: papyrus, sewn purple cloth, a clay tablet, a chip of cedar. Hand it over in the other city and it is read and answered there. It can be opened
   on the way, and then they are told. What was brought lies on a bench in that city from then on. Letters stay on the visitor's own device. Test: `test/word.test.mjs`.

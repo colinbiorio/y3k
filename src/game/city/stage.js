@@ -213,6 +213,7 @@ export async function createCity({ renderer, lite = false, light = 'pale', own =
   loadLight(line, (box) => { light3.add(box); mixed = ''; mixAt = -1; }).catch(lost('the light reckoned for it'));
   // ---- its gods (gods.js), once their bodies have come; and, on a page, how they are spoken to (speak.js) and heard (sounds.js)
   createGods({ root, lite, line, warm, lamp: light3, water: W, flames, again: () => shades.again() }).then(async (g) => { if (gone) { g.dispose(); return; } gods = g; if (carved) g.M.sheets(sheets); if (!page) return; const [T, H] = await Promise.all([import('./speak.js'), import('./sounds.js')]); if (gone) return; talk = T.createTalk({ ...page, gods: g, light: () => name, sky: () => over?.sky() || [] }); import('./shelf.js').then((L) => { if (!gone) talk.shelve(L.createShelf({ root, at: [-6.5, landAt(-6.5, 13), 13, Math.PI / 2], home: 'karnak', post: talk.post, again: () => shades.again() })); }).catch(lost('the letters')); heard = H.createVoices(page.play); }).catch(lost('its gods'));
+  let feast = null; import('./feast-day.js').then((D) => { if (!gone) feast = D.keepFeasts({ home: 'karnak', root, time, glow, adopt, dress: (m) => { byFire(m); adopt(m); }, lite, mark: 'city', people: () => gods?.T?.D, again: () => shades.again() }); }).catch(lost('the feast'));          // FEASTS: feast-day.js
   const lum = (v) => 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
   // at night the eye goes by the fires it is turned to, each by how large its lit wall stands in the view: or a gate with fires before it would be white from the river
   const way = new THREE.Vector3(), seen = (camera, a, c, under) => { camera.getWorldDirection(way); const [da, dc] = toCity(way.x, way.z); let sum = 0; for (const [fa, fy, fc] of fires) { if ((fa > 14 && Math.abs(fc) < 52) !== under > 0.5) continue; const x = fa - a, y = fy - camera.position.y, z = fc - c, d = Math.hypot(x, y, z) || 1, on = (x * da + y * way.y + z * dc) / d; if (on > 0.8) sum += Math.min(1, (14 / d) ** 2) * Math.min(1, (on - 0.8) / 0.1); } return sum * (FIRE / 25) * 0.12; };
@@ -238,6 +239,7 @@ export async function createCity({ renderer, lite = false, light = 'pale', own =
       // which way the Sun stood when its light off the stone was reckoned: the nearer of the two
       const part = alt > 12 ? 'pale' : 'dusk'; hour = night > 0.5 ? 'night' : part; now.light = hour; now.S3 = S3; now.K3 = K3; now.x = x; { const [da, dc] = toCity(dir.x, dir.z); now.dir = [da, dir.y, dc]; } if (night > 0) skies(); const sig = [...S3, ...K3, ...F3].map((v) => v.toPrecision(3)).join() + part;
       if (sig !== mixed && t - mixAt > (burn ? 0.09 : 0.25)) { light3.mix({ sky: S3, [part]: K3, fire: F3 }); mixed = sig; mixAt = t; }
+      if (feast) { const [a, c] = toCity(camera.position.x, camera.position.z); feast.step(dt, t, { x: a, y: camera.position.y, z: c }, night); }
       SHARED.uCityOn.value = 1; SHARED.uCityV2W.value.copy(camera.matrixWorld); SHARED.uCityOpen.value = Math.max(1e-6, lum(S3));
       if (adoptN++ % 10 === 0) adoptAll();
       { const [a, c] = toCity(camera.position.x, camera.position.z); statues.update(t, [a, camera.position.y, c]); const k = underRoof(a, camera.position.y, c); SHARED.uCityUnder.value = k; SHARED.uCitySun.value.copy(dir); SHARED.uCityOutside.value = Math.min(1, Math.pow(2, 1.1 - bias)); SHARED.uCityEye.value.copy(camera.position); SHARED.uCityDust.value.set(...K3).multiplyScalar(k > 0.01 && dir.y > 0.02 && !lite ? DUST * k : 0); }
@@ -249,12 +251,12 @@ export async function createCity({ renderer, lite = false, light = 'pale', own =
     },
     live(dt, t, body) { bodyAt = body.p; if (!gods) return; const e = gods.update(dt, t, body, seer, dark, now); talk?.step(dt, e, page.can?.() ?? true); heard?.step(dt, e, gods, body, page.yaw?.() ?? 0); },
     /** Somebody asks to speak to whoever is near: true when there is one, and the field is open. */
-    speak: () => !!talk?.open(), talking: () => !!talk?.on(), busy: () => !!talk?.busy(), get talk() { return talk; },
+    speak: () => !!talk?.open(), talking: () => !!talk?.on(), busy: () => !!talk?.busy(), get talk() { return talk; }, get feast() { return feast?.on; },
     /** For the one who walks beside them (view.js there): which part of the city p is in, and where each god near is on the ground. */
     tell(p) { const [a, c] = toCity(p[0], p[2]), G = gods; return { at: partOf(a, p[1], c), gods: G ? [['nedjem', G.N.S.p], ['medjat', G.M.S.p], ['ashat', G.A.centre], ['geru', G.C.S.p], ['seshem', G.H.S.p], ...(G.folk() || [])].filter(([, q]) => Math.hypot(q.x - a, q.z - c) < 70).map(([id, q]) => ({ id, at: toWorld(q.x, q.z) })) : [] }; },
     // what the fight did this frame, before it is drawn: what comes at a god, and what she makes of it (view.js)
     fought(c, evs, body, aim) { if (talk && evs.some((e) => HANDS.has(e.type))) talk.hands(); gods?.fought(c, evs, body, aim); },
-    dispose() { gone = true; line.close(); clock.back(); rest(renderer); shades.dispose(); light3.dispose(); statues.dispose(); feet.dispose(); talk?.dispose(); gods?.dispose(); over?.dispose(); air?.dispose(); for (const t of sheets) t.dispose(); for (const g of geos) g.dispose(); for (const m of mats) m.dispose(); for (const o of Object.values(parts)) if (o.isInstancedMesh) o.dispose(); },
+    dispose() { gone = true; line.close(); clock.back(); rest(renderer); shades.dispose(); light3.dispose(); statues.dispose(); feet.dispose(); feast?.dispose(); talk?.dispose(); gods?.dispose(); over?.dispose(); air?.dispose(); for (const t of sheets) t.dispose(); for (const g of geos) g.dispose(); for (const m of mats) m.dispose(); for (const o of Object.values(parts)) if (o.isInstancedMesh) o.dispose(); },
   };
   return V;
 }
