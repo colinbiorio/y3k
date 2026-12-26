@@ -10,10 +10,45 @@ top, and move "(latest)" to it.*
   is dressed: at Karnak's two great ones a veiled boat-shrine is carried from the hall to the river and home; Babylon's great street is hung for the new year; Tyre lights its
   quays, and a great fire once a year. The map says what is kept today, or how many days there are to the next. Also, from walking all three on a phone's screen: a long answer no longer
   covers the face of whoever gives it, a god who is brought a letter with a question in it writes back, and letters on the bench are clean. Test: `test/feasts.test.mjs`.
+- **2026-12-25** — **Draw a line in the air** (`src/drawn.mjs`; `test/drawn.test.mjs`). While its AI performs, whoever watches can draw on it with a finger or a pointer, and up to
+  three lights in ten leave what they are doing and fly to the line while the hand is still moving, as a swarm of drones would. Strokes made one after the other are one drawing. And the
+  line is a road: a scene can send what it is made of along it (`lx(u)`, `ly(u)`, `lz(u)`, and `drawn`), so the birds that were crossing the sky turn and fly where the hand went. Until there
+  is a line the road is a slow wave, and every scene is whole either way. A hum draws as well, with the microphone open for talking: a tune held on its notes is a line as high as it sounds;
+  talking is not. The mind that writes is told only what it was told before, that it is being touched, and never what was drawn or that anything was hummed: that stays on the page. A drawn
+  line is there again when the performance is played again; a hummed one is not kept. Dragging on a flow used to turn the body: with shift held it still does. For less motion the lights go
+  out and come on in the line. Tried with a real Claude, which sent sparrows along a heart. No real phone and no real voice in a real room yet; nothing is drawn by hand in the game's sky.
+- **2026-12-25** — **A conversation picked up without its memory says so** (y3kode 0.3.69; `y3k-code/engine.mjs`).
+  When y3kode restarts with keep going on and no y3k page is open, the conversation comes back without its presence's
+  memory, so the coder has no journal and no checklist. Nothing said why. Now the conversation has one line: "Picked up
+  without its memory (its journal and the checklist): no y3k page was open to give it. With a page open, it comes back
+  the next time y3kode restarts; a new conversation has it at once." Not said where the memory is switched off.
+  Needs "update y3kode". Tests: `test/code-self-engine.test.mjs`.
+- **2026-12-25** — **From home into the real universe, by asking** (`src/begin.mjs`, `src/show.mjs`; `test/begin.test.mjs`). "Take me somewhere beautiful in the
+  universe" said at home got a room painted to look like space, while the real one, with true distances and worlds to land on, was behind a button. Now its AI knows that it is
+  there: it says where and why in a sentence or two, the game opens, the ship sets out with the two of them aboard, and what it kept for the arrival is said there. What was
+  asked for sets out; what it thought of by itself is a card to press or leave. Nothing more is spent by the way itself. In the game a long answer
+  now also stays as long as it takes to read; it was gone in six seconds.
+- **2026-12-25** — **What was said before a performance is not laid over it** (`src/history.js`, `styles.css`). When it dances, the page steps back
+  after a few seconds without a hand on it; the last lines of the conversation did not, and lay across the picture and under its controls for as long as it lasted.
+  They now step back too. Words said to it while it performs, and its answers, are seen for as long as they take to read. A touch brings everything back.
 - **2026-12-25** — **Word between the cities** (`src/word-between.mjs`, `src/game/city/post.mjs`, `shelf.js`; CITY.md "Word between the cities").
   The gods of Karnak, Tyre and Babylon have heard of one another, as one hears of a place weeks away. Offer to carry word and one may give you a letter for a god elsewhere,
   on what they write on: papyrus, sewn purple cloth, a clay tablet, a chip of cedar. Hand it over in the other city and it is read and answered there. It can be opened
   on the way, and then they are told. What was brought lies on a bench in that city from then on. Letters stay on the visitor's own device. Test: `test/word.test.mjs`.
+- **2026-12-25** — **On a phone, a long answer is read from its beginning** (`src/history.js`; `test/lanes.test.mjs`). The lane above the body
+  is three to five rows tall there, and an AI writes a long answer in two seconds: its beginning had gone by before anybody could read it, and only its last rows
+  stayed. Now the first rows are what is seen, and it moves on a row at a time, at about the pace of somebody reading (16 letters a second, which is also about
+  the pace of a voice), until it rests on its end as before. A finger or a wheel on the words takes over where they stand. Beside the body, on a wide window, nothing
+  changes. Found by playing a newcomer at a phone's size with a real AI.
+- **2026-12-25** — **A performance is for everybody** (`src/flash-watch.mjs`, `src/holo-guard.js`, `src/holo-told.mjs`; `test/for-everyone.test.mjs`). Four things.
+  **It cannot flash at anyone.** Each scene an AI writes was already rehearsed before it is seen, and its light held still if it would flash. The rehearsal now looks closer, counts
+  deep red more strictly, and keeps an eye still that would shake. And the picture itself is watched while it is drawn, whatever makes it: the moment it has gone up and down as
+  often as anybody may be shown (WCAG 2.3.1), everything is slowed to its own average, so that a flicker becomes an even light. Measured on the canvas of an M2 Air: a scene made
+  to flash went from 5.5 a second to under one, at 60 frames a second. **For a device that asks for less motion** (or Motion: less, in Settings) it is a book of pictures: each scene
+  at its own moment, all but still, one dissolving into the next, with nothing crossing the screen. Before, only its eye was held. **For somebody who cannot see it**, a screen
+  reader says what each scene is as it begins: the few words the AI already wrote first, and in a hologram a line of its own (`seen:`). **For somebody who cannot hear it**,
+  "captions" writes what is seen and played, and the music is drawn over the picture in light by one mote in six: every note as long as it is held and as high as it sounds. That is
+  there with the sound off as well. Not tried with a real screen reader or on a real phone.
 - **2026-12-25** — **Babylon, as it may have stood in 974 BC** (`src/game/babylon/`, BABYLON.md). The third ancient city, on the real Earth where
   it stood, on the Euphrates: plain mud brick inside double walls, eight gates, a tower of steps that can be climbed, some three thousand houses round their
   courts, palms, canals, sheep, boats round as bowls. No blue gate, no bridge and no hanging gardens: those are centuries off. Three gods live in it, who are AI

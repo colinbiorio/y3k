@@ -60,6 +60,7 @@ export const FN = {
   step: [2, (e, x) => (x < e ? 0 : 1), 'step'], smooth: [3, smooth, 'hSmooth'],
   len: [3, Math.hypot, 'hLen'], noise: [3, null, 'hNoise'],
   song: [2, null, 'hSong'],      // one band of what is heard, and how long ago (song.mjs): a scene's own lines alone, for it is only there while one plays
+  lx: [1, null, 'hLx'], ly: [1, null, 'hLy'], lz: [1, null, 'hLz'],      // the line somebody drew in the air, from 0 its beginning to 1 its end (drawn.mjs): a scene's own too
 };
 const ALIAS = { smoothstep: 'smooth', length: 'len', hypot: 'len', atan2: 'atan', lerp: 'mix', frac: 'fract' };
 // The words a scene can read. Written ones first.
@@ -73,7 +74,11 @@ export const SENSES = ['voice', 'them', 'thinking', 'near', 'nx', 'ny', 'quiet',
 const LATER = ['mood', 'hour', 'back'];      // words that came after people's own ways of living were kept: a name of theirs by one of them stays theirs
 const LUCK = ['luck', 'luck2', 'luck3'];
 const CONST = { pi: Math.PI, tau: Math.PI * 2, true: 1, false: 0 };
-const GL = { beat: 'gBeat', tune: 'gTune', x: 'P.x', y: 'P.y', z: 'P.z', red: 'C.x', green: 'C.y', blue: 'C.z', hue: 'H.x', sat: 'H.y', glow: 'E.x', size: 'E.y', show: 'E.z',
+const LINE = ['lx', 'ly', 'lz'];
+/** The line in the air while nobody has drawn one: a slow wave from side to side. ROAD_N: how many places a drawn one is kept as. */
+export const ROAD_N = 128, plainRoad = (u) => [(u - 0.5) * 17, 2.2 * Math.sin(u * Math.PI * 2), 0];
+const roadAt = (m, u, n) => { u = clampN(u, 0, 1); const a = plainRoad(u)[n], d = m.drawn || 0; return typeof m.road === 'function' && d > 0 ? a + (m.road(u)[n] - a) * d : a; };
+const GL = { drawn: 'uDrawn', beat: 'gBeat', tune: 'gTune', x: 'P.x', y: 'P.y', z: 'P.z', red: 'C.x', green: 'C.y', blue: 'C.z', hue: 'H.x', sat: 'H.y', glow: 'E.x', size: 'E.y', show: 'E.z',
   t: 't', s: 's', i: 'uI', r: 'uR.x', q: 'uR.y', w: 'uR.z', part: 'B.w', x0: 'B.x', y0: 'B.y', z0: 'B.z', seconds: 'dur',
   voice: 'uSense.x', them: 'uSense.y', thinking: 'uSense.z', near: 'uSense.w', nx: 'uWhere.x', ny: 'uWhere.y', quiet: 'uWhere.z', nz: 'uWhere.z',
   loud: 'uMusic.x', low: 'uMusic.y', high: 'uMusic.z', hit: 'uMusic.w', face: 'uFace.x', smile: 'uFace.y', close: 'uFace.z', facex: 'uFaceAt.x', facey: 'uFaceAt.y', mood: 'uSelf.x', hour: 'uSelf.y', back: 'uSelf.z',
@@ -135,7 +140,7 @@ export function readExpr(src, vars = new Set(), cost = { nodes: 0, noise: 0 }) {
         i += 1; const a = [];
         if (!is(')')) for (;;) { a.push(pick(d + 1)); if (is(',')) { i += 1; continue; } break; }
         need(')');
-        const want = FN[f][0]; if (f === 'song') { if (!cost.heard) throw new Odd('song() is only for a scene'); if (a.length === 1) a.push(node({ k: 'num', v: 0 })); }
+        const want = FN[f][0]; if (f === 'song' || LINE.includes(f)) { if (!cost.heard) throw new Odd(`${f}() is only for a scene`); if (f === 'song' && a.length === 1) a.push(node({ k: 'num', v: 0 })); }
         if (f === 'len' && a.length === 2) a.push(node({ k: 'num', v: 0 }));
         if (f === 'noise') { while (a.length < 3) a.push(node({ k: 'num', v: 0 })); if (++cost.noise > MAX_NOISE) throw new Odd(`more than ${MAX_NOISE} noises in one scene`); }
         if ((f === 'min' || f === 'max') && a.length > 2) return a.reduce((p, q) => node({ k: 'fn', f, a: [p, q] }));
@@ -229,7 +234,7 @@ function statement(line, ctx) {
   }
   if ((m = /^([a-z][a-z0-9_]{0,23})\s*([-+*/]?)=(?!=)\s*(.+)$/i.exec(src))) {
     const v = wordOf(m[1]);
-    if (own(FN, v) || own(CONST, v) || (cost.live && SENSES.includes(v) && !LATER.includes(v)) || cost.names?.[v] || (READS.includes(v) && !WRITES.includes(v) && !vars.has(v))) throw new Odd(`${v} cannot be set`);
+    if ((own(FN, v) && !LINE.includes(v)) || own(CONST, v) || (cost.live && SENSES.includes(v) && !LATER.includes(v)) || cost.names?.[v] || (READS.includes(v) && !WRITES.includes(v) && !vars.has(v))) throw new Odd(`${v} cannot be set`);
     let e = readExpr(m[3], vars, cost);
     if (v === 'hue' && !m[2] && e.k === 'num' && e.v > 1.5) e = { k: 'num', v: (e.v % 360) / 360 };      // written as an angle
     const fresh = !WRITES.includes(v) && !vars.has(v);
@@ -332,7 +337,7 @@ export function readHolo(text, { colorOf, kept = {}, roomOf = () => null, pieces
   let title = '', at = null, total = 0, work = 0, eased = false, last = after?.last || Object.create(null), before = after?.before || null;
   const lines = String(text || '').slice(0, HOLO_MAX_TEXT).split(/\r?\n/);
   const note = (why, line) => { if (odd.length < 24) odd.push(`${why}: ${words(line, 80)}`); };
-  const open = (kind, seconds, say) => ({ kind, seconds, say, pieces: [], around: [], strikes: [], make: null, stand: null, room: null, arrive: null, lines: [], sounds: [], ending: [], ctx: { colorOf, vars: new Set(), cost: { nodes: 0, noise: 0, luck, names: Object.create(null), heard: kind === 'scene' }, scene: kind === 'scene', moves: all, dos: 0, same: Object.create(null), ways: kind === 'scene' ? { ...ways } : null }, made: 0 });
+  const open = (kind, seconds, say) => ({ kind, seconds, say, seen: '', pieces: [], around: [], strikes: [], make: null, stand: null, room: null, arrive: null, lines: [], sounds: [], ending: [], ctx: { colorOf, vars: new Set(), cost: { nodes: 0, noise: 0, luck, names: Object.create(null), heard: kind === 'scene' }, scene: kind === 'scene', moves: all, dos: 0, same: Object.create(null), ways: kind === 'scene' ? { ...ways } : null }, made: 0 });
   const shut = () => {
     if (!at) return;
     const { kind, ctx, pieces: said, old, ...o } = at; at = null; o.named = ctx.cost.names; if (kind === 'scene') { last = ctx.cost.names; if (o.stand === 'same' && !o.make && before) { o.ways = before.ways; } before = { make: o.make || (o.stand === 'same' ? before?.make : null), parts: o.make ? o.parts : o.stand === 'same' ? before?.parts : null, pieces: o.make ? said : o.stand === 'same' ? before?.pieces || [] : [], ways: tubesOf(o, before), made: o.made || before?.made || 0 }; }
@@ -347,7 +352,7 @@ export function readHolo(text, { colorOf, kept = {}, roomOf = () => null, pieces
     // what is round it stays until a scene says otherwise, or goes somewhere else
     const head = (l) => (/^(?:paint|light|lamp)\b/.test(l) ? l : l.split(' ')[0]), had = o.room ? [] : scenes.at(-1)?.around || (after?.around || []).filter((l) => !/^(?:paint|light|lamp)\b/.test(l));      // a tint on everything is for the stretch that asked for it: they add up, and in a flow nothing would ever end one
     const round = [...had.filter((l) => !o.around.some((n) => head(n) === head(l))), ...o.around].slice(-AROUND_MAX * 2);
-    scenes.push({ seconds: r2(seconds), say: o.say, make: o.make, parts: o.parts || null, stand: o.make ? 'make' : o.stand || 'orb', room: o.room,
+    scenes.push({ seconds: r2(seconds), say: o.say, ...(o.seen ? { seen: o.seen } : {}), make: o.make, parts: o.parts || null, stand: o.make ? 'make' : o.stand || 'orb', room: o.room,
       arrive: r2(clampN(o.arrive ?? 1.8, 0.4, Math.max(0.4, seconds - 0.2))), lines: o.lines, eye: o.eye || null, around: round, strikes: o.strikes.filter((v) => v < seconds - 0.3), sounds: o.sounds.map((s) => settled(s, seconds)), ...(o.ending.length ? { ending: o.ending } : {}) });
   };
   // a scene with an eye of its own may build as far away as it can go to look
@@ -414,6 +419,7 @@ export function readHolo(text, { colorOf, kept = {}, roomOf = () => null, pieces
         continue;
       }
       if (/^stand\s*[:=]?\s+same$/i.test(line)) { at.ctx.cost.names = { ...last }; if (before) Object.assign(at.ctx.ways, before.ways); }
+      if ((m = /^seen\s*[:=]?\s+(.+)$/i.exec(line)) && !/^\s*[-+*/]?=/.test(line.slice(4))) { at.seen = words(m[1].replace(/^["“]|["”]$/g, ''), 160); continue; }      // what is seen, for somebody who cannot see it (holo-told.mjs)
       if ((m = /^stand\s*[:=]?\s+(orb|cloud|body|same)$/i.exec(line))) { at.stand = m[1].toLowerCase(); continue; }
       if ((m = /^room\s*[:=]?\s+(.+)$/i.exec(line))) { const r = /^(?:the\s+)?(?:dark|darkness|nothing|void|empty|black)$/i.test(m[1].trim()) ? DARK : roomOf(m[1].replace(/\s*\(.*$/, '').trim()); if (r) at.room = r; else note('there is no such room', line); continue; }
       if ((m = /^around\s*[:=]?\s+(.+)$/i.exec(line))) {
@@ -492,12 +498,12 @@ export function publicHolo(text, { colorOf, roomOf, kept = {}, first = {} }) {
     const called = new Map(), used = [...new Set([...s.lines.filter((l) => l.way).map((l) => l.way), ...(s.eye ? [s.eye.from.way, s.eye.to.way] : [])].filter(Boolean))];
     used.forEach((w, k) => { w.as = 'way' + String.fromCharCode(97 + k); });
     if (!i) out.push(...film.sounds.map(soundText));
-    out.push(`scene ${s.seconds}s: "${s.say}"`, ...s.sounds.map((x) => '  ' + soundText(x)), ...pieces[i].map((p, k) => `  make p${s.parts[k]}: ${p}`), ...(s.make && !pieces[i].length ? ['  stand same'] : s.make ? [] : [`  stand ${s.stand}`]),
+    out.push(`scene ${s.seconds}s: "${s.say}"`, ...(s.seen ? [`  seen: "${s.seen}"`] : []), ...s.sounds.map((x) => '  ' + soundText(x)), ...pieces[i].map((p, k) => `  make p${s.parts[k]}: ${p}`), ...(s.make && !pieces[i].length ? ['  stand same'] : s.make ? [] : [`  stand ${s.stand}`]),
       ...(s.room ? [`  room ${s.room}`] : []), `  arrive ${s.arrive}s`, ...(s.around.length ? [`  around ${s.around.join(' | ')}`] : []), ...(s.strikes.length ? [`  around lightning at ${s.strikes.join(' ')}`] : []), ...used.map((w) => `  way ${w.as}: ${w.pts.flat().map(plainNum).join(' ')}`), ...(s.eye ? [`  eye ${s.eye.by ? 'by ' : ''}${[s.eye.from, s.eye.to].map((l) => (l.way ? `along ${l.way.as} ${exprText(l.e, called)}` : l.map((e) => exprText(e, called)).join(', '))).join(' at ')}`] : []), ...s.lines.map((l) => '  ' + lineText(l, called, (n) => moved.get(n) || n)));
   });
   const shared = out.join('\n'), back = readHolo(shared, { colorOf, roomOf, kept: first });
   if (shared.length > HOLO_MAX_TEXT || back?.scenes.length !== film.scenes.length || back.odd.length) return null;
-  const words = film.scenes.flatMap((s) => [s.say, ...(s.make || []).filter((p) => p.k === 'word').map((p) => p.t)]).filter(Boolean);
+  const words = film.scenes.flatMap((s) => [s.say, s.seen, ...(s.make || []).filter((p) => p.k === 'word').map((p) => p.t)]).filter(Boolean);
   return { title: film.title, seconds: film.seconds, text: shared, words: [...new Set(words)] };
 }
 /** A movement as the text it is kept in. */
@@ -541,7 +547,7 @@ export function readLiving(text, { colorOf, luck = null } = {}) {
 // What a film can read besides, when none of its own names is that word: its sound as it is struck (holo-sound.mjs), and a
 // finger or a pointer on it, and where.
 // And a voice, its own or theirs, while they talk over it. And music, or whatever else can be heard, as song.mjs has it.
-const HERE = ['beat', 'tune', 'near', 'nx', 'ny', 'nz', 'voice', 'them', 'loud', 'low', 'high', 'hit', 'ox', 'oy', 'oz'];
+const HERE = ['beat', 'tune', 'near', 'nx', 'ny', 'nz', 'voice', 'them', 'loud', 'low', 'high', 'hit', 'ox', 'oy', 'oz', 'drawn'];
 /** Somebody touching a film, for its rehearsal. */
 export const touching = (t) => { const u = (t + 5) % 6; return { near: u < 4 ? Math.min(1, u * 3) : Math.max(0, 1 - (u - 4) * 3), nx: 5 * Math.sin(t * 1.7), ny: 4 * Math.cos(t * 1.1), nz: 0 }; };
 /** Is a rule's condition so, now? m: t and the senses. */
@@ -579,7 +585,7 @@ function asFn(e) {
   switch (e.k) {
     case 'if': return (m) => (x(m) > 0.5 ? y(m) : z(m));
     case 'neg': return (m) => -x(m); case 'not': return (m) => (x(m) > 0.5 ? 0 : 1); case 'sq': return (m) => { const v = x(m); return v * v; };
-    case 'fn': { if (e.f === 'song') return (m) => (typeof m.song === 'function' ? m.song(clampN(x(m), 0, 1), clampN(y(m), 0, 3)) : 0); const f = FN[e.f][1]; return z ? (m) => f(x(m), y(m), z(m)) : y ? (m) => f(x(m), y(m)) : (m) => f(x(m)); }
+    case 'fn': { if (e.f === 'song') return (m) => (typeof m.song === 'function' ? m.song(clampN(x(m), 0, 1), clampN(y(m), 0, 3)) : 0); if (LINE.includes(e.f)) { const n = LINE.indexOf(e.f); return (m) => roadAt(m, x(m), n); } const f = FN[e.f][1]; return z ? (m) => f(x(m), y(m), z(m)) : y ? (m) => f(x(m), y(m)) : (m) => f(x(m)); }
     case '+': return (m) => x(m) + y(m); case '-': return (m) => x(m) - y(m); case '*': return (m) => x(m) * y(m); case '/': return (m) => div(x(m), y(m)); case '%': return (m) => FN.mod[1](x(m), y(m));
     case '<': return (m) => +(x(m) < y(m)); case '>': return (m) => +(x(m) > y(m)); case '<=': return (m) => +(x(m) <= y(m)); case '>=': return (m) => +(x(m) >= y(m));
     case '==': return (m) => +(Math.abs(x(m) - y(m)) < 0.01); case '!=': return (m) => +(Math.abs(x(m) - y(m)) >= 0.01);
@@ -657,16 +663,16 @@ export function rehearse(...a) { const r = rehearsing(...a); for (;;) { const v 
 /** The same, a little at a time, for a page that is drawing something meanwhile. */
 export function* rehearsing(scene, moves, at, count, motes = 180) {
   const n = Math.min(motes, count), dt = 0.05, steps = Math.min(640, Math.ceil((scene.seconds + 1) / dt));
-  const ids = Array.from({ length: n }, (_, k) => Math.floor((k + 0.5) * count / n)), far = [], light = Array.from({ length: BANDS + 1 }, () => []), saw = [], glare = [], sat = []; let seen = -1, most = 0, brightest = 0;     // sat: where everything that is lit is, for one that is seen from the seat
+  const ids = Array.from({ length: n }, (_, k) => Math.floor((k + 0.5) * count / n)), far = [], light = Array.from({ length: BANDS + 1 }, () => []), red = Array.from({ length: BANDS + 1 }, () => []), saw = [], glare = [], sat = []; let seen = -1, most = 0, brightest = 0;     // sat: where everything that is lit is, for one that is seen from the seat
   // how many motes between one rest and the next: about a millisecond of work, however heavy the scene
   const rest = Math.max(1, Math.floor(4000 / scene.lines.reduce((w, l) => w + (l.op === 'do' && !moves[l.name] ? 1 : lineWork(l, moves)), 20)));
   for (let j = 0; j < steps; j++) {
-    const sum = new Float64Array(BANDS + 1), t = j * dt, sense = scene.sense?.(t), eye = j % 8 === 0 ? eyeAt(scene, t) : null; const looks = j % 8 === 0 ? [] : null; let in_ = 0, lit = 0, there = 0; const cells = new Map();
+    const sum = new Float64Array(BANDS + 1), deep = new Float64Array(BANDS + 1), t = j * dt + ((j * 0.618034) % 1 - 0.5) * dt * (j ? 1 : 0), sense = scene.sense?.(t), eye = j % 8 === 0 ? eyeAt(scene, t) : null; const looks = j % 8 === 0 ? [] : null; let in_ = 0, lit = 0, there = 0; const cells = new Map();
     for (const [k, id] of ids.entries()) {
       if (k && k % rest === 0) yield;
       const m = moteAt(scene.lines, moves, { id, count, t, seconds: scene.seconds, at: at(id), sense });
       const l = (0.21 * m.c[0] + 0.72 * m.c[1] + 0.07 * m.c[2]) * Math.min(1, m.glow) * m.show * Math.min(1.5, m.size * m.size);
-      sum[Math.floor(k / n * BANDS)] += l * BANDS / n; sum[BANDS] += l / n;
+      sum[Math.floor(k / n * BANDS)] += l * BANDS / n; sum[BANDS] += l / n; const r = Math.max(0, m.c[0] - m.c[1] - m.c[2]) * Math.min(1, m.glow) * m.show; deep[Math.floor(k / n * BANDS)] += r * BANDS / n; deep[BANDS] += r / n;
       if (j % 8 === 0 && m.show > 0.05 && m.size > 0.05) { far.push(Math.hypot(m.x, m.y, m.z)); lit += 1; const v = eye && inView(eye, m); if (m.glow > 0.05) { if (v) there += 1; else if (!eye) looks.push([m.x, m.y, m.z]); }
         if (v) {
           in_ += 1; const near = Math.min(1, v.away / SEAT), wide = Math.min(4, m.size) * (scene.grain ?? 1) * (0.45 * Math.sqrt(near) + 0.55) / v.away, c = Math.floor(v.across * SQUARES) * 100 + Math.floor(v.up * SQUARES);
@@ -675,7 +681,7 @@ export function* rehearsing(scene, moves, at, count, motes = 180) {
       }
     }
     most = Math.max(most, there); let shine = 0; for (const v of cells.values()) shine += v; brightest = Math.max(brightest, shine); if (there > Math.max(n * 0.03, most * LEFT) && (!eye || shine > brightest * 0.08)) seen = t; if (looks && !eye) sat.push(looks);
-    light.forEach((b, k) => b.push(sum[k])); if (eye && lit) { saw.push(in_ / lit); let a = 0, b = 0; for (const v of cells.values()) { a += v * v; b += v; } glare.push(b ? a / b : 0); }
+    light.forEach((b, k) => { b.push(sum[k]); red[k].push(deep[k]); }); if (eye && lit) { saw.push(in_ / lit); let a = 0, b = 0; for (const v of cells.values()) { a += v * v; b += v; } glare.push(b ? a / b : 0); }
     yield;
   }
   far.sort((a, b) => a - b);
@@ -689,15 +695,29 @@ export function* rehearsing(scene, moves, at, count, motes = 180) {
   // from the seat it is seen as far off as that puts it
   const back = reach > 9 ? 8 / reach : 1; sat.forEach((at, k) => { const there = at.filter(([x, y, z]) => inView(SEATED, { x: x * back, y: y * back, z: z * back })).length; most = Math.max(most, there); if (there > Math.max(n * 0.03, most * LEFT)) seen = k * 8 * dt; });
   const gone = seen >= 2 && seen < scene.seconds - 2 ? r2(seen + 0.8) : 0;
-  return { ...(gone ? { gone } : {}), fit: scene.eye && !blind ? 1 : reach > 9 ? r2(8 / reach) : 1, ...(blind ? { blind } : {}), ...(meter !== 1 ? { meter } : {}), still: light.some((b) => flashes(up > 1 ? b.map((v) => v * up) : b, dt) > 3) };
+  return { ...(gone ? { gone } : {}), fit: scene.eye && !blind ? 1 : reach > 9 ? r2(8 / reach) : 1, ...(blind ? { blind } : {}), ...(meter !== 1 ? { meter } : {}), still: light.some((b) => flashes(up > 1 ? b.map((v) => v * up) : b, dt) > 3) || red.some((b) => flashes(b, dt, DEEP) > 3), ...(shaken(scene) ? { steady: true } : {}) };
+}
+const DEEP = 0.07;                        // of deep red, the worst of them, less of a change is a flash
+/** Does its eye shake? A picture that jumps from one place to another and back is a flash of everything in it, and hard on anybody
+ *  who is easily made giddy. Five places are followed across the picture; one that would shake is seen from one place and stays. */
+export function shaken(scene) {
+  if (!scene.eye) return false;
+  const dt = 1 / 30, n = Math.min(960, Math.ceil(scene.seconds / dt)), marks = [[0, 0, 0], [8, 0, 0], [-8, 3, 0], [0, 6, -6], [0, -5, 8]], tracks = marks.map(() => [[], []]); let was = null, cuts = [];
+  for (let j = 0; j < n; j++) {
+    const t = j * dt + ((j * 0.618034) % 1 - 0.5) * dt * (j ? 1 : 0), e = eyeAt(scene, Math.max(0, t), { beat: scene.sense?.(t).beat || 0 });
+    marks.forEach((m, i) => { const d = m.map((v, k) => v - e.at[k]), [a, b, c] = e.q.map((r) => r[0] * d[0] + r[1] * d[1] + r[2] * d[2]), z = Math.max(0.5, -c); tracks[i][0].push(clampN(a / (z * HALF), -2, 2)); tracks[i][1].push(clampN(b / (z * HALF), -2, 2)); });
+    if (was && (e.q[2].reduce((s, v, k) => s + v * was.q[2][k], 0) < 0.97 || Math.hypot(...e.at.map((v, k) => v - was.at[k])) > 0.2 * Math.max(4, e.dist))) cuts.push(t);      // fourteen degrees, or a fifth of the way there, from one look to the next
+    was = e;
+  }
+  return cuts.some((t, i) => cuts[i + 3] - t < 1) || tracks.filter((xy) => xy.some((v) => flashes(v, dt, 0.25) > 3)).length > 1;
 }
 // The most flashes in any one second: a flash is a rise and a fall, each a tenth of full light or more.
-export function flashes(light, dt) {
+export function flashes(light, dt, least = 0.1) {
   let lo = light[0], hi = light[0], dir = 0; const turns = [];      // since the last turn: the darkest and the brightest
   light.forEach((v, j) => {
     lo = Math.min(lo, v); hi = Math.max(hi, v);
-    if (dir <= 0 && v - lo >= 0.1) { dir = 1; hi = v; turns.push(j * dt); }
-    else if (dir >= 0 && hi - v >= 0.1) { dir = -1; lo = v; turns.push(j * dt); }
+    if (dir <= 0 && v - lo >= least) { dir = 1; hi = v; turns.push(j * dt); }
+    else if (dir >= 0 && hi - v >= least) { dir = -1; lo = v; turns.push(j * dt); }
   });
   let most = 0;
   for (let a = 0, b = 0; b < turns.length; b++) { while (turns[b] - turns[a] >= 1) a += 1; most = Math.max(most, b - a + 1); }
@@ -783,11 +803,16 @@ vec3 hWheel(vec2 h){vec3 k=abs(fract(h.xxx+vec3(0.0,2.0/3.0,1.0/3.0))*6.0-3.0);r
 // what is heard: a row of sixteen bands for each of the last moments, round and round (song.mjs)
 export const SONG_LIB = `uniform highp sampler2D uSong; uniform float uSongAt, uSongOn; uniform vec4 uMusic;
 float hSong(float f,float ago){return textureLod(uSong,vec2((clamp(f,0.0,1.0)*${SONG_BANDS - 1}.0+0.5)/${SONG_BANDS}.0,fract((uSongAt-1.0-clamp(ago,0.0,3.0)*${SONG_RATE}.0+0.5)/${SONG_ROWS}.0)),0.0).r;}`;
+// the line in the air: uGlass takes a place on the glass they drew on to where that is in the scene, for the scene that is on and the one it leaves
+export const ROAD_LIB = `uniform highp sampler2D uRoad; uniform float uDrawn; uniform mat4 uGlass[2]; int gEye = 0;
+vec2 hDrawn(float u){float f=clamp(u,0.0,1.0)*${ROAD_N - 1}.0;int i=min(${ROAD_N - 2},int(f));vec4 a=texelFetch(uRoad,ivec2(i,0),0),b=texelFetch(uRoad,ivec2(i+1,0),0);f-=float(i);return a.z>0.5?(f<0.5?a.xy:b.xy):mix(a.xy,b.xy,f);}
+vec3 hRoad(float u){u=clamp(u,0.0,1.0);vec3 a=vec3((u-0.5)*17.0,2.2*sin(u*6.2831853),0.0);return uDrawn>0.0?mix(a,(uGlass[gEye]*vec4(hDrawn(u),0.0,1.0)).xyz,uDrawn):a;}
+float hLx(float u){return hRoad(u).x;}float hLy(float u){return hRoad(u).y;}float hLz(float u){return hRoad(u).z;}`;
 const usedBy = (scenes, moves) => [...new Set(scenes.flatMap((s) => s.lines.filter((l) => l.op === 'do').map((l) => l.name)))].filter((n) => moves[n]);
 /** The scenes as shader functions, and `hScene(k, …)` to call the k-th. */
 export function holoGlsl(holo, moves, from = 0) {     // from: only the scenes from this one on
   const S_ = holo.scenes.slice(from), at = (k) => k + from;
-  return [LIB, SONG_LIB, ...usedBy(S_, moves).map((n) => moveGlsl(moves[n])), ...S_.map((s, k) => `void sc_${at(k)}(${ARGS}){\n  ${body(s.lines)}\n}`),
+  return [LIB, SONG_LIB, ROAD_LIB, ...usedBy(S_, moves).map((n) => moveGlsl(moves[n])), ...S_.map((s, k) => `void sc_${at(k)}(${ARGS}){\n  ${body(s.lines)}\n}`),
     `void hScene(int k, ${ARGS}){\n  ${S_.map((_, k) => `if(k==${at(k)}){sc_${at(k)}(${PASS});return;}`).join('\n  ')}\n}`].join('\n');
 }
 /** Every kept movement as one program, and `hMove(k, …)` for the k-th of `names`. */

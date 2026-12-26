@@ -5252,6 +5252,8 @@ body.in-code .home-panel-head { display: none; }
 .it.as[hidden] { display: none; }
 .it.sys { align-self: center; font-size: 0.8rem; color: #8b93a1; display: inline-flex; gap: 6px; align-items: center; }
 .it.sys.lv-error, .it.sys.st-error { color: #ff8a80; }
+/* a notice of several lines: squarer corners and room at the sides, so no letter is cut by the pill's ends */
+.code-root .it.sys.cv-longnote { display: block; border-radius: 16px; padding: 10px 16px; text-align: left; line-height: 1.45; }
 .it.sys.lv-warn { color: #ffcf6e; }
 
 /* markdown */
@@ -6539,10 +6541,21 @@ body.showing > *:not(#stage, .holo, .modal.open) { opacity: 0 !important; pointe
 /* In flow (src/holo-flow.js) they may be talking, so the page is there; when they are still it steps back, and any touch brings it. */
 body.flowing > *:not(#stage) { transition: opacity 0.9s ease; }
 body.flowing-still > *:not(#stage, .game-root, .chat, #chat-history, .holo, .modal.open, .toast, :focus-within) { opacity: 0 !important; pointer-events: none !important; }
+body.flowing-still > #chat-history:not(.fresh) { opacity: 0; }      /* words said before it are not laid over it; words said to it are (history.js) */
 body.flowing-still > :is(.chat, .holo):not(:focus-within) { opacity: 0.35; }
 body.flowing-still > .holo[data-state="again"]:not(:has(:focus-visible)) { opacity: 0.12; }      /* it is only being watched, and was pressed to begin it */
 body.flowing-still.in-void > #home-panel { opacity: 1 !important; pointer-events: auto !important; }      /* it is the game that is watched there (game/drones.js) */
 body.flowing-still.in-void :is(.game-bar, .game-hint) { opacity: 0.12; transition: opacity 0.9s ease; }      /* on a phone they stand over the show */
+/* What is seen and played, in words (src/holo-told.mjs), while captions are on. */
+.holo-told { margin: 0; max-width: min(40em, 100%); padding: 6px 14px; border-radius: 12px; background: rgba(8, 9, 12, 0.72); color: #e8ebef; font-size: 15px; line-height: 1.45; text-align: center; text-wrap: balance; }
+.holo-told[hidden] { display: none; }
+.holo-told-one { display: block; }
+.holo-told i { display: inline-block; color: #b9c1cb; font-style: normal; }
+.holo:not([data-state="playing"]) .holo-told { order: 1; }      /* under the bar, where it hides least of the picture */
+.holo:not([data-state="playing"]):has(.holo-told:not([hidden])) { margin-bottom: -48px; }
+.holo .holo-captions[aria-pressed="true"] { color: #14161c; background: #cfd5dc; }
+body.flowing-still > .holo:has(.holo-told:not([hidden])) { opacity: 1; }
+body.flowing-still > .holo:has(.holo-told:not([hidden])) .holo-pill { opacity: 0.35; }
 @media (prefers-reduced-motion: reduce) { .holo-pill, .holo-words.in { animation: none; } }
 :root[data-motion="less"] :is(.holo-pill, .holo-words.in) { animation: none; }
 .home-run .hr-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: #4dd865; }
