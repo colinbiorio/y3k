@@ -2611,8 +2611,10 @@ export function createBody(container) {
   const roam = () => (stage.on || stage.mirroring ? null : envs.roam), LOOK = 0.16;    // degrees for each pixel
   const apart = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
   let downX = 0, downY = 0, downAt = 0; // for tap detection (tap = tiny move, quick release)
+  // a flow is drawn on (drawn.mjs), and with shift held it is still turned
+  const takesPen = (e) => { if (pen === null && stage.draws && e.isPrimary !== false && !e.button && !e.shiftKey) pen = e.pointerId; };
   el.addEventListener('pointerdown', (e) => {
-    if (pen === null && stage.draws && e.isPrimary !== false && !e.button && !e.shiftKey) pen = e.pointerId;      // a flow is drawn on (drawn.mjs), and with shift held it is still turned
+    takesPen(e);
     dragging = pen === null && !(e.pointerType === 'touch' && stage.touchable); velX = 0; velY = 0; lastX = e.clientX; lastY = e.clientY;      // a film that answers a finger is touched by it, not turned
     downX = e.clientX; downY = e.clientY; downAt = performance.now();
     if (el.setPointerCapture) { try { el.setPointerCapture(e.pointerId); } catch { /* ignore */ } }
