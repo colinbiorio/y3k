@@ -20,7 +20,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createOrb, SELF_TOOLS, SELF_TOOL_IDS, TELL_TOOL, TELL_MAX } from '../y3k-code/orb.mjs';
 import { createStore } from '../y3k-code/store.mjs';
-import { createEngine, selfBlock, cleanSelf, SELF_MAX_CHARS, ownerHash } from '../y3k-code/engine.mjs';
+import { createEngine, selfBlock, cleanSelf, SELF_MAX_CHARS, ownerHash, NO_MEMORY } from '../y3k-code/engine.mjs';
 import { createPairing } from '../y3k-code/pair.mjs';
 import { createHttp, SITE_ORIGINS } from '../y3k-code/http.mjs';
 import { denyRules, buildArgs, OPTIONAL_FLAGS } from '../y3k-code/adapters/claude.mjs';
@@ -477,14 +477,16 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
     first.subscribe((e) => { seen.push(e); allow(first)(e); });
     assert.equal((await first.handle({ cmd: 'workspace.open', path: repo })).ok, true);
     const A = 'account-a-tag-0001';
-    const st = await first.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask', self: SELF(), owner: A, owner: A });
+    const st = await first.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask', self: SELF(), owner: A });
     assert.equal(st.ok, true, st.error);
+    // (asked before its first line: the stand-in coder ends with its turn, and an ended conversation has no tools to list)
+    assert.deepEqual(await names(first, st.sid), WITH);
     await first.handle({ cmd: 'session.send', sid: st.sid, text: 'hello', owner: A });
     // (its first turn whole: the coder has started and has a conversation of its own to be picked up by)
     await wait(() => spawned().length === 1 && readIndex(createStore(dir)).find((x) => x.sid === st.sid)?.providerSessionId, 'the coder started, with a conversation of its own to be picked up by');
-    assert.deepEqual(await names(first, st.sid), WITH);
-    await first.handle({ cmd: 'session.stop', sid: st.sid, owner: A });
-    await wait(() => seen.some((e) => (e.type === 'session.ended' || (e.type === 'session.state' && e.state === 'ended')) && e.sid === st.sid), 'it ended');
+    // (the stand-in coder ends by itself with its turn. Stopped before that turn, a conversation has nothing to be
+    // picked up by, and the switch below is refused: that was a race here on a busy computer)
+    await wait(() => !first.hello().sessions.some((x) => x.sid === st.sid), 'its turn done, it ended by itself');
     assert.equal((await first.handle({ cmd: 'keep.set', on: true, sid: st.sid, owner: A })).ok, true);
     first.shutdown();
     await new Promise((r) => setTimeout(r, 300));
@@ -496,8 +498,10 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
     let toolsBack = null;
     next.subscribe(async (e) => {
       live.push(e); allow(next)(e);
-      // (the stand-in coder ends with its turn: its tools are asked for as it starts, and the switch goes off so it is picked up once)
-      if (e.type === 'session.started' && e.prior === st.sid) { toolsBack = names(next, e.sid); next.handle({ cmd: 'keep.set', on: false, owner: A }); }
+      // (the stand-in coder ends with its turn: its tools are asked for as it starts; the switch goes off once keep
+      // going's own line is sent, so it is picked up once and has had a turn to be picked up by)
+      if (e.type === 'session.started' && e.prior === st.sid) toolsBack = names(next, e.sid);
+      if (e.type === 'message.user' && e.auto === 'keep') next.handle({ cmd: 'keep.set', on: false, owner: A });
       if (e.type !== 'self.want' || answers.length) return;
       answers.push('asked');
       assert.equal(e.sid, st.sid, 'asked about the conversation it picks up');
@@ -520,8 +524,7 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
     const audit = readdirSync(aDir).map((f) => readFileSync(join(aDir, f), 'utf8')).join('\n');
     assert.match(audit, /self\.back/);
     assert.ok(!/I came back after the restart|Somebody else entirely/.test(audit), 'the memory is never in the audit');
-    await next.handle({ cmd: 'session.stop', sid: back.sid, owner: A });
-    await wait(() => !next.hello().sessions.some((x) => x.sid === back.sid), 'it ended again');
+    await wait(() => live.some((e) => e.type === 'message.user' && e.auto === 'keep' && e.sid === back.sid) && !next.hello().sessions.some((x) => x.sid === back.sid), 'its turn done, it ended again');
     const on2 = await next.handle({ cmd: 'keep.set', on: true, sid: back.sid, owner: A });
     assert.equal(on2.ok, true, on2.error);
     next.shutdown();
@@ -531,11 +534,10 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
     const alone = up(createEngine({ store: createStore(dir), consent: fixedConsent(true), env: envB, bins: { claude: FAKE }, openUrl: async () => ({ ok: true }), keep: clocks, selfWantMs: 700 }));
     const lone = [];
     let toolsLone = null;
-    alone.subscribe((e) => { lone.push(e); allow(alone)(e); if (e.type === 'session.started' && e.prior === back.sid) { toolsLone = names(alone, e.sid); alone.handle({ cmd: 'keep.set', on: false, owner: A }); } if (e.type === 'self.want' && !lone.said) { lone.said = true; alone.handle({ cmd: 'self.give', ask: e.id, none: true, owner: A }); } });
+    alone.subscribe((e) => { lone.push(e); allow(alone)(e); if (e.type === 'session.started' && e.prior === back.sid) toolsLone = names(alone, e.sid); if (e.type === 'message.user' && e.auto === 'keep') alone.handle({ cmd: 'keep.set', on: false, owner: A }); if (e.type === 'self.want' && !lone.said) { lone.said = true; alone.handle({ cmd: 'self.give', ask: e.id, none: true, owner: A }); } });
     const b2 = await wait(() => lone.find((e) => e.type === 'session.started' && e.prior === back.sid), 'picked up without');
     assert.deepEqual(await toolsLone, ['orb', 'earlier', 'show']);
-    await alone.handle({ cmd: 'session.stop', sid: b2.sid, owner: A });
-    await wait(() => !alone.hello().sessions.some((x) => x.sid === b2.sid), 'the one without it ended');
+    await wait(() => lone.some((e) => e.type === 'message.user' && e.auto === 'keep' && e.sid === b2.sid) && !alone.hello().sessions.some((x) => x.sid === b2.sid), 'the one without it had its turn and ended');
 
     // (0.3.68) and that one, picked up without it, gets it back at the next restart: its own row names no memory,
     // the one it continues did
@@ -550,12 +552,36 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
     later.subscribe((e) => {
       late.push(e); allow(later)(e);
       if (e.type === 'self.want' && !late.said) { late.said = true; later.handle({ cmd: 'self.give', ask: e.id, self: SELF('v4dddddd', 'Back, after a while without.'), owner: A }); }
-      if (e.type === 'session.started' && e.prior === b2.sid) { toolsLate = names(later, e.sid); later.handle({ cmd: 'keep.set', on: false, owner: A }); }
+      if (e.type === 'session.started' && e.prior === b2.sid) toolsLate = names(later, e.sid);
+      if (e.type === 'message.user' && e.auto === 'keep') later.handle({ cmd: 'keep.set', on: false, owner: A });
     });
     const b3 = await wait(() => late.find((e) => e.type === 'session.started' && e.prior === b2.sid), 'picked up, with it again');
     assert.deepEqual(await toolsLate, WITH, 'the one that had lost it has its tools again');
     assert.equal(readIndex(createStore(dir)).find((x) => x.sid === b3.sid)?.selfV, 'v4dddddd');
-    await later.handle({ cmd: 'session.stop', sid: b3.sid, owner: A });
+    assert.ok(![...live, ...lone, ...late].some((e) => e.type === 'notice' && e.code === 'no-memory'), 'given, or told there is none: nothing is said');
+    await wait(() => late.some((e) => e.type === 'message.user' && e.auto === 'keep' && e.sid === b3.sid) && !later.hello().sessions.some((x) => x.sid === b3.sid), 'it had its turn and ended');
+
+    // (0.3.69) and with no page at all to answer: it goes on without, and the conversation says so, once
+    const on4 = await later.handle({ cmd: 'keep.set', on: true, sid: b3.sid, owner: A });
+    assert.equal(on4.ok, true, on4.error);
+    later.shutdown();
+    await new Promise((r) => setTimeout(r, 300));
+    const quiet = up(createEngine({ store: createStore(dir), consent: fixedConsent(true), env: envB, bins: { claude: FAKE }, openUrl: async () => ({ ok: true }), keep: clocks, selfWantMs: 500 }));
+    const still = [];
+    let toolsQuiet = null;
+    quiet.subscribe((e) => {
+      still.push(e); allow(quiet)(e);
+      if (e.type === 'session.started' && e.prior === b3.sid) toolsQuiet = names(quiet, e.sid);
+      if (e.type === 'message.user' && e.auto === 'keep') quiet.handle({ cmd: 'keep.set', on: false, owner: A });
+    });
+    const b4 = await wait(() => still.find((e) => e.type === 'session.started' && e.prior === b3.sid), 'picked up with nobody to ask');
+    assert.deepEqual(await toolsQuiet, ['orb', 'earlier', 'show']);
+    await wait(() => still.some((e) => e.type === 'notice' && e.code === 'no-memory' && e.sid === b4.sid), 'it says so');
+    const said = still.filter((e) => e.type === 'notice' && e.code === 'no-memory');
+    assert.equal(said.length, 1, 'once');
+    assert.equal(said[0].text, NO_MEMORY);
+    assert.match(NO_MEMORY, /^Picked up without its memory .*no y3k page was open/);
+    await wait(() => still.some((e) => e.type === 'message.user' && e.auto === 'keep' && e.sid === b4.sid) && !quiet.hello().sessions.some((x) => x.sid === b4.sid), 'the last one had its turn and ended');
     } finally { for (const en of made) { try { en.shutdown(); } catch { /* down already */ } } await new Promise((r) => setTimeout(r, 300)); }
   });
 
@@ -565,18 +591,26 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
     const http2 = createHttp({ engine, pairing: pairing2 });
     const p2 = await http2.listen(0);
     const tok = pairing2.mint({ origin: SITE_ORIGINS[0], agent: 'Chrome' });
+    // (each page's stream is open before anything is said: on a busy computer 150 ms was not always enough, and its
+    // own account then heard nothing of what it opened)
+    const open = [];
     const hear = (owner) => new Promise((resolve) => {
       const got = [];
+      let ready = null;
+      open.push(new Promise((r) => { ready = r; }));
       const req = request({ host: '127.0.0.1', port: p2, path: `/v1/events?after=0${owner ? `&owner=${owner}` : ''}`, headers: { host: `127.0.0.1:${p2}`, origin: SITE_ORIGINS[0], authorization: `Bearer ${tok}` } }, (res) => {
         let buf = '';
         res.setEncoding('utf8');
+        ready();
+        setTimeout(() => { req.destroy(); resolve(got); }, 600);
         res.on('data', (c) => { buf += c; for (const m of buf.matchAll(/^data: (.*)$/gm)) { try { got.push(JSON.parse(m[1])); } catch { /* partial */ } } buf = buf.slice(buf.lastIndexOf('\n\n') + 2); });
       });
+      req.on('error', () => { ready(); resolve(got); });
       req.end();
-      setTimeout(() => { req.destroy(); resolve(got); }, 600);
     });
     const heard = Promise.all([hear(A), hear(B), hear(null)]);
     // what one account's page opened in the browser is said to that account's pages only (no conversation's: by its owner)
+    await Promise.all(open);
     await new Promise((r) => setTimeout(r, 150));
     assert.equal((await engine.handle({ cmd: 'browser.open', url: 'https://example.com/a-page', owner: A })).ok, true);
     const [a, b, none] = await heard;

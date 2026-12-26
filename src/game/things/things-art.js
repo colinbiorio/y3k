@@ -3,6 +3,7 @@
 // Nothing is a picture: each stuff is a few lines of arithmetic over the piece's own shape, so the grain goes through a
 // piece and not round it. What stands in the water is dark with it.
 import * as THREE from 'three';
+import { createRoom } from './room-light.js';
 import { GROW } from './things.js';
 import { gives } from './bend.js';
 import { createFireArt } from './fire-art.js';
@@ -68,19 +69,24 @@ vec3 stuff(vec3 g, float s, float k, vec3 a, vec3 b, out float up, out float ro)
 #endif
 }`;
 const mats = new Map(), SEA = { value: -1e6 }, CLOCK = { value: 0 }, uses = { n: 0 };
+// the light of the sky in the house they are at (room-light.js), as every piece near it is lit: cells of air, the middle of a wall being none
+const ROOM = { uRoom: { value: null }, uRoomA: { value: new THREE.Vector4() }, uRoomB: { value: new THREE.Vector4() } };
+const SKYLIT = `uniform highp sampler3D uRoom; uniform vec4 uRoomA, uRoomB; varying vec3 vRoom;
+float skyHere(vec3 n) { if (uRoomB.w < 0.5) return 1.0; vec3 q = (vRoom + n * uRoomA.w * 0.95 - uRoomA.xyz) / uRoomB.xyz, e = min(q, 1.0 - q); if (min(e.x, min(e.y, e.z)) < 0.0) return 1.0; vec2 s = texture(uRoom, q).rg; return s.g < 0.02 ? 0.05 : max(0.045, s.r / s.g); }`;
 function matOf(of) {
   let m = mats.get(of); if (m) return m;
   const [a, b, rough, metal, fine] = TONES[of], look = MATTER[of].look, kind = KIND[look], clear = look === 'glass' || of === 'ice';
   m = clear ? new THREE.MeshPhysicalMaterial({ roughness: rough, metalness: 0, transparent: true, opacity: of === 'ice' ? 0.72 : 0.26, envMapIntensity: 1.2, clearcoat: 1, clearcoatRoughness: 0.05, side: THREE.DoubleSide, depthWrite: of === 'ice' }) : new THREE.MeshStandardMaterial({ roughness: rough, metalness: metal, envMapIntensity: metal ? 1 : 0.55 });
   const rust = { iron: '1.0', copper: '0.45', bronze: '0.35', lead: '0.3' }[of] || '0.0', head = `#define KIND ${kind}\n#define RUST ${rust}\n${of === 'rope' ? '#define TWIST\n' : ''}${MATTER[of].burn ? '#define BURNS\n' : ''}`;
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { uA: { value: lin(a) }, uB: { value: lin(b) }, uFine: { value: fine }, uSea: SEA, uTime: CLOCK });
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aG; attribute vec3 aN; attribute vec2 aS; attribute vec2 aC; varying vec2 vC; varying vec3 vG; varying vec3 vNl; varying vec2 vS; varying float vY;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvG = aG; vNl = aN; vS = aS; vC = aC; vY = (modelMatrix * vec4(transformed, 1.0)).y;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${head}varying vec3 vG; varying vec3 vNl; varying vec2 vS; varying vec2 vC; varying float vY; uniform vec3 uA, uB; uniform float uFine, uSea; uniform float uTime; float gMetal = 1.0; float tUp, tRo, tWet, tEmber = 0.0;\n${NOISE}\n${LOOK}`)
+    Object.assign(sh.uniforms, ROOM, { uA: { value: lin(a) }, uB: { value: lin(b) }, uFine: { value: fine }, uSea: SEA, uTime: CLOCK });
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aG; attribute vec3 aN; attribute vec2 aS; attribute vec2 aC; varying vec2 vC; varying vec3 vG; varying vec3 vNl; varying vec2 vS; varying float vY; varying vec3 vRoom;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvG = aG; vNl = aN; vS = aS; vC = aC; vRoom = (modelMatrix * vec4(transformed, 1.0)).xyz; vY = vRoom.y;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${head}varying vec3 vG; varying vec3 vNl; varying vec2 vS; varying vec2 vC; varying float vY; uniform vec3 uA, uB; uniform float uFine, uSea; uniform float uTime; float gMetal = 1.0; float tUp, tRo, tWet, tEmber = 0.0;\n${SKYLIT}\n${NOISE}\n${LOOK}`)
       .replace('#include <color_fragment>', '#include <color_fragment>\ntWet = smoothstep(0.06, -0.02, vY - uSea); diffuseColor.rgb = stuff(vG * uFine, vS.x, vS.y, uA, uB, tUp, tRo) * mix(1.0, 0.5, tWet * float(RUST < 0.01));\n#ifdef BURNS\nif (vC.x > 0.001) { float cr = tf(vG * 19.0 + vS.x * 9.0), k = smoothstep(0.0, 0.55, vC.x * 1.5 + (cr - 0.5) * 0.5), al = smoothstep(0.42, 0.5, abs(fract(vG.y * 26.0 + cr * 1.3) - 0.5)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.018, 0.016, 0.015) * (0.7 + 0.8 * cr) + vec3(0.16) * smoothstep(0.62, 0.8, cr) * smoothstep(0.5, 0.9, vC.x), k); tUp -= al * 0.004 * k; tRo += 0.2 * k; float br = tf(vG * 7.0 + vS.x * 5.0 + vec3(0.0, uTime * 0.12, uTime * 0.05)); tEmber = vC.y * k * (0.1 + 0.9 * smoothstep(0.45, 0.75, br)) * (0.25 + 0.75 * al * smoothstep(0.3, 0.6, cr)); }\n#endif')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += mix(vec3(0.7, 0.05, 0.004), vec3(1.0, 0.24, 0.03), tEmber) * tEmber * 0.95;')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + tRo - 0.4 * tWet, 0.04, 1.0);')
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n{ float sk = skyHere(inverseTransformDirection(geometryNormal, viewMatrix)); reflectedLight.indirectDiffuse *= sk; reflectedLight.indirectSpecular *= sk; }')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= gMetal;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         { vec3 px = dFdx(vViewPosition), py = dFdy(vViewPosition), n = normal; vec3 r1 = cross(-py, n), r2 = cross(n, -px); float det = dot(-px, r1); vec2 d = vec2(dFdx(tUp), dFdy(tUp)); d *= min(1.0, 1.2 / (1e-6 + length(d) / (1e-6 + length(px) + length(py)))) ; vec3 g = sign(det) * (d.x * r1 + d.y * r2); normal = normalize(abs(det) * n - g); }`);
@@ -137,6 +143,7 @@ function shapeOf(x, seed) {
 
 export function createThingsArt(scene, { lite = false } = {}) {
   const drawn = new Map(), q = new THREE.Quaternion(), v = new THREE.Vector3(); uses.n += 1; let fire = null, water = null, ropes = null, land = null;
+  let room = null, making = null, roomKey = '', roomT = 0;
   function make(b) {
     const group = new THREE.Group(), by = new Map(), rows = [], spans = [];
     b.parts.forEach((x, pi) => {
@@ -148,7 +155,7 @@ export function createThingsArt(scene, { lite = false } = {}) {
     });
     for (const [of, t] of by) {
       const geo = new THREE.BufferGeometry(); for (const [k, a, n] of [['position', t.p, 3], ['normal', t.n, 3], ['aG', t.g, 3], ['aN', t.m, 3], ['aS', t.s, 2], ['aC', new Float32Array(t.p.length / 3 * 2), 2]]) geo.setAttribute(k, new THREE.Float32BufferAttribute(a, n)); geo.setIndex(t.idx);
-      const m = new THREE.Mesh(geo, matOf(of)); m.castShadow = !lite; m.receiveShadow = true; m.userData.of = of; m.userData.steps = rows.filter((r) => r[0] === of).map((r) => r[1]); if (MATTER[of].look === 'glass') m.renderOrder = 4; group.add(m);
+      const m = new THREE.Mesh(geo, matOf(of)); const pane = MATTER[of].look === 'glass'; m.castShadow = !lite && !pane; if (pane) m.userData.isleShadow = false; m.receiveShadow = true; m.userData.of = of; m.userData.steps = rows.filter((r) => r[0] === of).map((r) => r[1]); if (MATTER[of].look === 'glass') m.renderOrder = 4; group.add(m);
     }
     for (const p of spans) { p.m = group.children.find((m) => m.userData.of === p.of); p.base = p.m.geometry.attributes.position.array.slice(p.at * 3, p.to * 3); }
     scene.add(group); return { group, spans, came: [...b.came] };
@@ -164,10 +171,27 @@ export function createThingsArt(scene, { lite = false } = {}) {
       } P.needsUpdate = true; C.needsUpdate = true;
     }
   }
+  // ---- the house they are at: the light of the sky in it, worked out again when something of it has moved, a few thousandths of a second a frame
+  const walls = (T, at) => {
+    let best = null, near = 14; for (const t of T.list) { if (t.t < GROW || t.design.pieces.length < 6) continue; const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity], bs = T.bodies(t); for (const b of bs) for (const o of b.at) for (let k = 0; k < 3; k++) { if (o.p[k] - o.r < lo[k] || o.p[k] + o.r > hi[k]) for (const v of o.v) { if (v[k] < lo[k]) lo[k] = v[k]; if (v[k] > hi[k]) hi[k] = v[k]; } }
+      if (hi[1] - lo[1] < 1.7 || Math.min(hi[0] - lo[0], hi[2] - lo[2]) < 1.2 || Math.max(hi[0] - lo[0], hi[2] - lo[2]) > 24) continue; const d = Math.hypot(Math.max(0, lo[0] - at[0], at[0] - hi[0]), Math.max(0, lo[2] - at[2], at[2] - hi[2])); if (d < near) { near = d; best = { t, bs, lo, hi }; } }
+    return best;
+  };
+  function light(T, at, dt) {
+    if (!making && (roomT -= dt) < 0) {
+      roomT = 0.4; const W = walls(T, at), key = W ? W.t.id + ':' + W.bs.map((b) => [...b.p.map((v) => Math.round(v * 20)), ...b.q.map((v) => Math.round(Math.abs(v) * 30))].join()).join(';') : '';
+      if (key !== roomKey) { roomKey = key; if (!W) { room = null; ROOM.uRoomB.value.w = 0; } else making = createRoom(W.bs.flatMap((b) => b.at.map((o, i) => [o, b.parts[i].thin, b.parts[i].of]).filter((x) => MATTER[x[2]].look !== 'glass')), W.lo, W.hi); }
+    }
+    if (making?.step(lite ? 1.5 : 2.5)) {
+      room = making; making = null; const [w, h, d] = room.dim, tex = new THREE.Data3DTexture(room.data, w, h, d); tex.format = THREE.RGFormat; tex.type = THREE.UnsignedByteType; tex.minFilter = tex.magFilter = THREE.LinearFilter; tex.unpackAlignment = 1; tex.needsUpdate = true;
+      ROOM.uRoom.value?.dispose(); ROOM.uRoom.value = tex; ROOM.uRoomA.value.set(...room.min, room.cell); ROOM.uRoomB.value.set(w * room.cell, h * room.cell, d * room.cell, 1);
+    }
+  }
   const drop = (d) => { scene.remove(d.group); for (const m of d.group.children) m.geometry.dispose(); };
   return {
     scene,
-    update(T, { sea = null, dt = 0, pale = false, eye = { x: 0, y: 2, z: 0 } } = {}) {
+    update(T, { sea = null, dt = 0, pale = false, eye = { x: 0, y: 2, z: 0 }, at = null } = {}) {
+      if (at) light(T, at, dt);
       { const F = T.field, dug = F ? T.list.flatMap((t) => (t.dug || []).filter(Boolean)) : [], any = dug.length || F?.cells.size; if (any) land ||= createFieldArt(scene); if (land) { land.update(F, dug, T.physics.floor, { dt, eye, pale }); if (!any) { land.dispose(); land = null; } } }
       const flows = T.water?.list || []; if (flows.length) water ||= createStreamArt(scene, { lite }); if (water) { water.update(flows, dt, eye, { pale }); if (!flows.length) { water.dispose(); water = null; } }
       const cords = T.cords(); if (cords.length) ropes ||= createRopeArt(scene); if (ropes) { ropes.update(cords, dt, eye, { pale, wind: T.physics.wind, floor: T.physics.floor }); if (!cords.length) { ropes.dispose(); ropes = null; } }
@@ -181,8 +205,10 @@ export function createThingsArt(scene, { lite = false } = {}) {
         const t = T.at(b.thing)?.t ?? 9; if (t < GROW || !d.whole) { d.whole = t >= GROW; for (const m of d.group.children) { const s = m.userData.steps, k = Math.min(s.length, Math.ceil(t / GROW * s.length)); m.geometry.setDrawRange(0, d.whole ? Infinity : k ? s[k - 1] : 0); } }
       }
     },
-    fireLight: () => fire?.light || null,
+    fireLight: () => fire?.light || null, fireLights: () => fire?.lights || [],
+    /** how much of the sky's light is at a place, 0..1 */
+    skyAt: (p) => (room ? room.at(p) : 1),
     read: () => ({ ...(fire?.read() || {}), bodies: drawn.size, meshes: [...drawn.values()].reduce((n, d) => n + d.group.children.length, 0) }),
-    dispose() { land?.dispose(); land = null; fire?.dispose(); fire = null; water?.dispose(); water = null; ropes?.dispose(); ropes = null; for (const d of drawn.values()) drop(d); drawn.clear(); if (!--uses.n) { for (const m of mats.values()) m.dispose(); mats.clear(); } },
+    dispose() { room = making = null; ROOM.uRoomB.value.w = 0; ROOM.uRoom.value?.dispose(); ROOM.uRoom.value = null; land?.dispose(); land = null; fire?.dispose(); fire = null; water?.dispose(); water = null; ropes?.dispose(); ropes = null; for (const d of drawn.values()) drop(d); drawn.clear(); if (!--uses.n) { for (const m of mats.values()) m.dispose(); mats.clear(); } },
   };
 }

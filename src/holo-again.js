@@ -9,6 +9,7 @@
 import { lasts } from './holo.mjs';
 import { createFilming, giving, kindOf } from './holo-video.mjs';
 import { roundAt, sceneAt, touchAt } from './holo-tape.mjs';
+import { createTold } from './holo-told.mjs';
 import { lastsFor } from './holo-sound.mjs';
 
 export const VIDEO_MOST = 180, STANDS_S = 30;              // seconds a video may be: about 90 MB a minute · the card goes by itself after this
@@ -16,8 +17,9 @@ const AHEAD = 20, STILL_MS = 3500;                          // seconds joined on
 const clock = (s) => { const n = Math.max(0, Math.round(s)); return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`; };
 
 /** shelf: { tape, of }, one for every stage of the page: the last performance there was. whose(): who is signed in now. */
-export function createAgain({ stage, sound, shelf, note, here, whose = () => '', enterRoom = () => {}, around = () => {}, strike = () => {}, room = () => null, sky = false, talking = () => false, music = () => false, before = () => {}, canvas = () => null, eachFrame = () => {}, mate = () => null, guest = false, doc = document, now = () => performance.now() }) {
+export function createAgain({ stage, sound, told, shelf, note, here, whose = () => '', enterRoom = () => {}, around = () => {}, strike = () => {}, room = () => null, sky = false, talking = () => false, music = () => false, before = () => {}, canvas = () => null, eachFrame = () => {}, mate = () => null, guest = false, doc = document, now = () => performance.now() }) {
   let up = false, until = 0, ui = null, run = null, made = null, timer = 0, stir = 0, loading = 0;
+  const again_ = guest ? told : createTold({ doc });
   const tape = () => (shelf.tape && shelf.of === whose() ? shelf.tape : null);
 
   function draw() {
@@ -31,12 +33,12 @@ export function createAgain({ stage, sound, shelf, note, here, whose = () => '',
       line.type = 'range'; line.min = 0; line.max = 1000; line.value = 0; line.setAttribute('aria-label', 'Where in it');
       line.addEventListener('input', () => { if (run && !run.saving) { run.drag = true; put(+line.value / 1000); } });
       line.addEventListener('change', () => { if (run && !run.saving) play(+line.value / 1000 * tape().seconds); });
-      const go = btn('holo-go', '▶', 'Play it again', () => press()), save = btn('holo-forget holo-save', 'save', 'Save it as a video', () => saving()), x = btn('holo-x', '✕', 'Close', () => close());
-      pill.append(go, title, line, time, save, x); box.append(pill); doc.body.append(box); ui = { box, go, title, time, line, save, x };
+      const go = btn('holo-go', '▶', 'Play it again', () => press()), told_ = again_.into(box), save = btn('holo-forget holo-save', 'save', 'Save it as a video', () => saving()), x = btn('holo-x', '✕', 'Close', () => close());
+      pill.append(go, title, line, time, told_, save, x); box.append(pill); doc.body.append(box); ui = { box, told_, go, title, time, line, save, x };
     }
     const S = !!run?.saving; ui.box.hidden = false; ui.box.dataset.state = run ? 'again' : 'kept'; if (S) ui.box.dataset.saving = ''; else delete ui.box.dataset.saving;
     ui.title.textContent = S ? 'saving' : 'its performance'; ui.title.hidden = !!run && !S; ui.line.hidden = !run || S;
-    ui.go.hidden = S; ui.go.textContent = run && stage.playing ? '❚❚' : '▶'; ui.go.setAttribute('aria-label', run && stage.playing ? 'Pause' : 'Play it again');
+    ui.told_.hidden = !run || S; ui.go.hidden = S; ui.go.textContent = run && stage.playing ? '❚❚' : '▶'; ui.go.setAttribute('aria-label', run && stage.playing ? 'Pause' : 'Play it again');
     ui.time.textContent = clock(run ? (S ? run.t - run.saveFrom : run.t) : tape().seconds);
     ui.save.hidden = !kindOf() || !canvas(); ui.save.textContent = S ? 'done' : made ? 'keep it' : run ? 'save from here' : 'save';
     ui.save.setAttribute('aria-label', S ? 'End the video here and keep it' : made ? 'Save the video, or send it' : run ? 'Save it as a video, from this moment on' : 'Save it as a video');
@@ -56,7 +58,7 @@ export function createAgain({ stage, sound, shelf, note, here, whose = () => '',
     let kept = null; try { kept = await stage.load(film(list.slice(i, i + 2)), T.moves); } catch (e) { console.warn('[again]', e); }
     if (mine !== loading || !here() || tape() !== T) { kept?.free(); return false; }
     if (!kept) { note('This device cannot draw it.'); return false; }
-    if (!run) { if (!guest) before(); } sound.start();
+    if (!run) { if (!guest) { before(); again_.look(); } } sound.start();
     const was = run; was?.side?.stop(); run = { T, list, kept, next: Math.min(list.length, i + 2), busy: false, t, k: -1, struck: 0, home: was ? was.home : room(), moved: !!was?.moved, round: was?.round, saving: null, saveFrom: t, drag: false };
     up = true; kept.open = true; stage.ghost = () => (run ? touchAt(T, run.t) : null);
     if (T.with) mate()?.look(true);
@@ -81,7 +83,8 @@ export function createAgain({ stage, sound, shelf, note, here, whose = () => '',
     const s = r.kept.holo.scenes[v.k]; if (!s) return;
     const t = Math.min(lasts(s), stage.time - stage.from); r.t = r.T.scenes[s.n].at + t;
     const two = r.T.with; if (two && !r.side && r.t >= two.at && r.t < two.at + two.tape.seconds - 1) { r.side = mate(); r.side?.play(two.tape, r.t - two.at); }      // a duet: the other one comes when they came
-    if (r.k !== s.n) { r.k = s.n; r.strikes = [...(s.strikes || [])].sort((a, b) => a - b); r.struck = r.strikes.filter((x) => x < t - 0.1).length; pump(); }
+    stage.musicSeen = !r.saving && (again_.on || sound.quiet);
+    if (r.k !== s.n) { again_.scene({ seen: s.seen, sounds: s.sounds, who: guest ? guest.partner() || r.T.name || 'The other' : '' }); r.k = s.n; r.strikes = [...(s.strikes || [])].sort((a, b) => a - b); r.struck = r.strikes.filter((x) => x < t - 0.1).length; pump(); }
     if (r.strikes[r.struck] <= t) { r.struck += 1; strike(); }
     const w = roundAt(r.T, r.t); if (w && w !== r.round) { r.round = w; const to = w.room || (r.moved ? r.home : null); if (to && to !== room()) { r.moved = true; enterRoom(to); } around(w.around); }
     // its last seconds are the ending it had written
@@ -92,7 +95,7 @@ export function createAgain({ stage, sound, shelf, note, here, whose = () => '',
   }
   /** It is over, or they closed it. keep: a video that is being made is finished, and not thrown away. */
   function stop(keep = false) {
-    loading += 1; const r = run; if (!r) return; run = null; r.side?.stop(); if (r.T.with) mate()?.look(false); sound.stop(); stage.ghost = null; if (!guest) doc.body.classList.remove('flowing', 'flowing-still');
+    loading += 1; const r = run; if (!r) return; run = null; if (guest) again_.scene({ who: guest.partner() || 'The other' }); else again_.clear(); r.side?.stop(); if (r.T.with) mate()?.look(false); sound.stop(); stage.ghost = null; if (!guest) doc.body.classList.remove('flowing', 'flowing-still');
     if (stage.film === r.kept) stage.leave();
     if (r.round) around(null); if (r.moved && r.home) enterRoom(r.home);
     if (r.saving) filmed(r.saving, keep && r.t - r.saveFrom > 0.5);

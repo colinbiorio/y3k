@@ -385,6 +385,25 @@ What a pump, a stream or a full tank lets go runs down over the land (`things/fi
   and its field is still wet. Nothing withers or dies behind anyone's back. It is worked out as the page opens; nothing runs meanwhile.
 - `things/field-art.js` draws the dark earth, the banks and the water. The land itself is not cut: the banks stand on it.
 
+### A home (25 December 2026)
+
+None of this is a kind of thing the design names. A door, a seat or a dark room is found in the shape of what was built (`things/home.js`).
+
+- **A door** is a tall thin panel hung on an upright line near one edge. The board key opens it away from the person, and shuts it;
+  walking into it opens it too. It is swung with a hand's strength, stops at what stands in its way, and is held where it was left,
+  so the wind does not swing it.
+- **A seat or a bed** is what is level, at a seat's height, with room over it: the same key sits down or lies down, and a step gets up.
+  What is light has to be called a chair, a stool or a bed; what is heavy need not be.
+- **What is carried is set down** on the table, shelf or floor looked at, by the same key.
+- **The light in a room** (`things/room-light.js`) comes in by its real openings: the house is cut into cells of 25 cm, and how much of the
+  sky each one sees, straight and off the walls, is worked out in a few milliseconds a frame when something in it moves. A shut room
+  with no window is dark, glass lets light in, and the sun itself falls through as before. One house at a time, the nearest.
+- **Lamps**: the three flames nearest the person are lights of their own (one on a light device). A candle burns with a candle's flame. A hearth
+  and a lamp that the house was built with do not set it on fire.
+- **Its AI's own place**: a design's `nook` line. While its person is at home its body goes there and stays, and comes along when they leave.
+- **On a slope** stone steps are laid up to a door that would stand too high to walk in by.
+- **Left:** nobody sleeps the night through yet; a cupboard's contents are loose things; no real phone tried.
+
 ### What turns, bends and burns (25 December 2026)
 
 - **What turns** (`things/hinge.js`): a wheel about its own line; a door, a seesaw, a mill's sails about a line its AI names
@@ -2590,6 +2609,19 @@ spline, the banks, what stands there, the hours), `sky.js` the sky whose days pa
 `stage.js` all of it under way, `moored.js` the ship at Karnak, `came.js` the one thing kept (how far, and from where), on the device. It is a place of the
 game like the others (`road`), entered only by sailing; view.js's lines are marked `// ROAD`. What is known and what was guessed: `src/game/road/ROAD.md`.
 
+### Babylon, 974 BC (25 December 2026, `src/game/babylon/`, `src/game/earth/cities.mjs`)
+
+The third ancient city, on the game's own Earth as Tyre is: 32.54° N, 44.42° E, on the Euphrates. On the map it is *Babylon*. What is known, likely and
+made is in [`BABYLON.md`](src/game/babylon/BABYLON.md).
+
+- **The city** (`plan.js`, `town.js`): lists of boxes in metres, on its own grid turned 16 degrees, which the pictures, a body's feet, an arrow and the
+  suite all read. Houses are drawn whole near by and as plain shapes far off, by squares of 170 m (`build.js`, `stage.js`).
+- **Massartu** (`massartu.js`, `heaven.js`): the sky in the robe is worked out for tonight over the city. Ask what is up there, and the figures are drawn on the stars.
+- **Libittu** (`libittu.js`): 960 bricks, forty to a person. Each brick is with its person, falling, or on its way to a place in something larger. Stand still at
+  the edge of either landing and they lay themselves over the river (`world.raft`).
+- **Umamu** (`umamu.js`, `beasts.js`): one of five animals. It changes only when nobody could see it: out of the picture, or behind a wall.
+- **Measured** on the M2 MacBook Air at 1280 x 800: 17 to 23 ms a frame.
+
 ### Tyre, 974 BC (25 December 2026, `src/game/tyre/`, `src/game/earth/cities.mjs`)
 
 A second ancient city, and the first that stands on the game's own Earth: an island off the coast of Lebanon with two harbours, 950 houses, a
@@ -2622,6 +2654,25 @@ a known planet. `where to` lists the nearest and finds the rest by name, and a s
   there weighs what it would, and nothing burns. The server keeps only the day a country was first lit.
 - **Not yet**: nobody can name these worlds (a name is words a stranger reads). No weather, rivers or clouds are on them; the
   lava does not burn.
+
+### The moment of first light (25 December 2026, `src/game/stars/dawn.mjs`)
+
+Coming to a star before anybody else used to end like any other arrival, with a line of words. Now it is a moment of its own.
+
+- **The dark.** The ship comes to rest in the shadow of a world, a black round in the stars: the one a ship comes to anyway, or, where the
+  others would be lost behind it or in the star's own glare, one with a better sky (`seatOf`). The one line said is that
+  nobody has ever been here.
+- **The light goes from world to world**, the near ones first, in their true order and each where it truly stands. Each comes up as a point,
+  brighter for a moment, with its name and one soft note: the slower its year, the deeper. The line at the top counts them.
+- **The star rises.** When the light has come as far as the first world, the ship is carried round it from its night to its day.
+- **The hands win.** A push of the stick takes the ship at any time; what is still dark is then lit at once.
+- It takes about half a minute and happens once for each star. Whoever comes later sees it in its light, and is told the day it was lit.
+- **What is chosen, not true:** the pace (light would need minutes to the near worlds and hours to the far ones), and that worlds are dark
+  under a shining star. The star itself is never put out.
+- The server still keeps the day and never the person. Which stars a browser was the first to light is kept in that browser only
+  (`y3k.lit`), and the list says "lit by you". Their AI is told, for a quarter of an hour, that the two of them are the first.
+- It is all numbers the picture is drawn by: no new art, no new picture passes, sixty frames a second on the laptop it was made on,
+  with now and then one late one.
 
 ### The great sights (25 December 2026, `src/game/sights/`)
 

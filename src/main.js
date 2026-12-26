@@ -62,7 +62,7 @@ import { sayNo } from './say-no.js';
 import { askedStill } from './motion.js';
 import { createQuietLife } from './quiet-life.mjs';
 import { asksForSky, createHoloFlow } from './holo-flow.js';
-import { createDuet } from './duet.js';
+import { createBegins, saysStop } from './begin.mjs';
 import { readySound } from './sound-ready.js';
 import { createPlaces } from './places.js';
 import { createPlaceSound } from './place-sound.js';
@@ -1037,9 +1037,9 @@ async function toggleMirror() {
 }
 // "/face" and "/mirror", typed.
 async function askFace(text) {
-  if (/mirror/i.test(text)) { if (await toggleMirror()) toast('Look at the camera. /mirror again gives the body back, and /face closes the camera.', 6000); return; }
+  if (/mirror/i.test(text)) { if (await toggleMirror()) toast('Look at the camera. Ask it to stop, or type /face, and the camera closes.', 6000); return; }
   const was = meetWanted, on = await setMeet(!was);
-  if (on) toast(`${presenceName()} can see where you are now. /face again stops it.`, 5000); else if (was) toast('Face to face is off.', 3000);
+  if (on) toast(`${presenceName()} can see where you are now. Ask it to stop, or type /face, and the camera closes.`, 5000); else if (was) toast('Face to face is off.', 3000);
 }
 function setCamView(on) {
   camViewWanted = Boolean(on);
@@ -1261,7 +1261,8 @@ body.setWorldSound((o) => voice.ring(o));
 // AI thinking are separate concerns, and stopping the music because the presence
 // went to sleep would be absurd. The presence only LEARNS what is playing inside
 // a tend beat, so a sleeping presence is told nothing and is charged nothing.
-const music = createMusic({});
+let musicBegan = false;
+const music = createMusic({ onChange: (s) => { if (s.playing && !musicBegan) begins.music(); musicBegan = !!s.playing; } });   // begin.mjs: it could move to it, said once
 
 // WAKE IT IN ONE CLICK (src/openrouter.js; 2026-10-26). One flow for the
 // page: Settings → Brain's Connect OpenRouter and the wake card (showWake,
@@ -2781,7 +2782,7 @@ async function handle(text, attachedImage, { private: priv = false, page = null,
   if (roomGen === gen && browse && hosting && r?.walk && !r.local && !r.seeded) social.walk(r.walk);   // its body in the game (there.mjs)
   if (roomGen === gen && browse && hosting && r?.take && !r.local && !r.seeded) social.take(r.take);   // where it takes them there (show.mjs)
   if (roomGen === gen && browse && hosting && r?.built && !r.local && !r.seeded) social.make(r.built);   // what it builds there (build.mjs)
-  if (roomGen === gen && browse && hosting && r?.holo && !r.local && !r.seeded) holos.ask(r.holo), wished(r.holo, attachedImage);
+  if (roomGen === gen && browse && hosting && r?.holo && !r.local && !r.seeded) holos.ask(r.holo), wished(r.holo, attachedImage), r.holo.begin && begins.take(r.holo.begin, { said, stranger: stranger || r.held === true });
   // A NAME (naming.mjs): kept at once when it is in their own words this turn (`said`), else on their tap; and,
   // once, after it has answered, that it can be named at all
   if (roomGen === gen && browse && hosting && r && !r.local && !r.seeded) { if (r.name) naming.take(r.name, said); else if (r.speech) naming.tell(); }
@@ -3152,12 +3153,13 @@ const flowGive = {
 const homeFlow = createHoloFlow({ stage: body.stage, ...flowGive });
 // …and in the game it goes up into the sky there (game/drones.js): the same mind and the same words, on a stage the game draws
 let skyFlow = null;
-// …and with somebody: one of the city's gods beside it, writing her own part (src/duet.js)
+// …and with somebody: one of the city's gods beside it, writing her own part (src/duet.js). Fetched when it is asked for:
+// what the front door imports, every newcomer asks for (test/delivery.test.mjs holds the number).
 let duet_ = null;
-const duet = () => (duet_ ||= createDuet({ stage: body.stage, second: body.second, held: askedStill, note: (t) => toast(t, 7000), whose: flowGive.whose, makeFlow: (stage, more) => createHoloFlow({ ...flowGive, ...more, stage }),
+const duet = async () => { const { createDuet } = await import('./duet.js'); return (duet_ ||= createDuet({ stage: body.stage, second: body.second, held: askedStill, note: (t) => toast(t, 7000), whose: flowGive.whose, makeFlow: (stage, more) => createHoloFlow({ ...flowGive, ...more, stage }),
   // asked by itself, though they said “do not ask again” to the flow: there are two minds here, and it spends more
   consent: (name) => consent({ kind: 'duet', terms: 'terms-flow', title: `Let ${presenceName()} dance with ${name}?`, once: 'begin', always: 'begin, and do not ask again',
-    note: `${name} is one of the gods of the ancient city. The two of them perform for you, each with a whole body of light, and each writes the next few seconds while you watch the last. Talk to ${presenceName()}, and both answer.\n\nBoth think the whole time it is on, with your own key or plan: together roughly half as much again as when ${presenceName()} flows alone, so 8 to 15 cents a minute with Claude Opus and 2 cents with Claude Haiku, or that much of a plan. ${name} is not told what you say. It stops when you press ✕, leave, or have not stirred for five minutes.` }) }));
+    note: `${name} is one of the gods of the ancient city. The two of them perform for you, each with a whole body of light, and each writes the next few seconds while you watch the last. Talk to ${presenceName()}, and both answer.\n\nBoth think the whole time it is on, with your own key or plan: together roughly half as much again as when ${presenceName()} flows alone, so 8 to 15 cents a minute with Claude Opus and 2 cents with Claude Haiku, or that much of a plan. ${name} is not told what you say. It stops when you press ✕, leave, or have not stirred for five minutes.` }) })); };
 const flow = {
   get now() { return duet_?.on ? duet_ : skyFlow?.it.on ? skyFlow.it : homeFlow; }, get on() { return this.now.on; },
   start() {
@@ -3170,18 +3172,36 @@ const flow = {
     skyFlow.it.start();
   },
   /** /duet, or /duet and a name: only at home. */
-  two(words) { if (this.on) { this.now.stop(); return; } if (social.inGame()) { toast('A duet is danced at home. Here it can go up into the sky: /flow.', 6000); return; } homeFlow.again.hide(); duet().start(words); },
+  two(words) { if (this.on) { this.now.stop(); return; } if (social.inGame()) { toast('A duet is danced at home. Here it can go up into the sky: /flow.', 6000); return; } duet().then((d) => { if (this.on || social.inGame()) return; homeFlow.again.hide(); d.start(words); }, () => toast('That did not load. Reload the page and try again.', 6000)); },
   stop() { duet_?.stop(); duet_?.again.hide(); for (const f of [homeFlow, skyFlow?.it]) { f?.stop(); f?.again.hide(); } },
   /** The last performance, once more. */
   again() {
     if (this.on) { toast('It is performing now. When it is over you can see it again.', 6000); return; }
     const stage = social.inGame() ? social.sky(body.lent) : null, it = !stage ? (duet_ && flowGive.shelf.tape?.with ? duet_ : homeFlow) : skyFlow?.stage === stage ? skyFlow.it : null;
-    if (!it?.again.has) toast('There is no performance to see again yet. /flow begins one.', 6000); else it.again.play();
+    if (!it?.again.has) toast('There is no performance to see again yet. Ask it to perform for you.', 6000); else it.again.play();
   },
   said(t) { this.now.said(t); },
 };
 setStood(() => (viewing() ? null : body.walk.here?.where || null));                          // …and where they have walked to in a place
-setWatched({ seen: holos.seen, heardOf: holos.heardOf, said: (t) => flow.said(t) });                           // how its hologram was watched goes with their next line, once (holo-player.js seen)
+// WHAT IT CAN BEGIN ITSELF (src/begin.mjs), so that nobody has to guess a command: each goes the way the typed word goes,
+// through the same sheet where it spends or opens a camera.
+let beginning = 0;
+const begins = createBegins({
+  name: presenceName,
+  can: () => browsesHere() && !viewing() && !!(account && myPresence) && !!body.stage?.able() && !holos.playing && (!social.inGame() || social.canSky()),
+  clear: () => !document.body.classList.contains('panel-open') && !document.querySelector('.invite-card:not([hidden]):not(#offer), .holo:not([hidden]), .consent-scrim') && !busy && !currentSpeak && canLive(),
+  now: () => ({ on: flow.on || holos.playing, again: homeFlow.again.has, face: meetWanted, mirror: mirrorOn, music: !!music.state().playing, game: !!social.inGame() }),
+  async go(b) {
+    const mine = ++beginning;
+    if (b.what === 'end') { if (flow.on) flow.now.stop(); if (meetWanted) setMeet(false); return; }
+    if (social.inGame() && b.what !== 'flow' && b.what !== 'again') { toast('That one is for home. Here it can go up into the sky.', 6000); return; }
+    // its own words first: a performance takes the stage when it has said that it will
+    for (let i = 0; i < 60 && (busy || currentSpeak); i++) await new Promise((r) => setTimeout(r, 250));
+    if (mine !== beginning || !browsesHere() || viewing() || flow.on || document.querySelector('.consent-scrim')) return;      // the newest one only, and one question at a time
+    if (b.what === 'flow') flow.start(); else if (b.what === 'duet') flow.two(b.with || ''); else if (b.what === 'again') flow.again(); else if (b.what === 'films') holos.open(); else askFace('/' + b.what);
+  },
+});
+setWatched({ seen: holos.seen, heardOf: holos.heardOf, said: (t) => { if (flow.on && saysStop(t)) flow.now.stop(); else flow.said(t); }, begins: () => (social.inGame() && !social.canSky() ? null : begins.state()) });                           // how its hologram was watched goes with their next line, once (holo-player.js seen)
 holos.refresh();
 // What its way of living can feel that only this page knows (body.js senses). In someone else's room the body is theirs.
 let typedAt = 0;

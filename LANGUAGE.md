@@ -161,6 +161,8 @@ it and it is easy to over-credit a system you already built.
 - **Becoming** (since 2026-12-25, `src/quiet-life.mjs`): `<<becoming: rest, WHAT>>`,
   or `thinking`, or `return`: a small piece with no words that the body turns into
   by itself. `<<becoming: rest, nothing>>` puts down the ones it has.
+- **Beginning** (since 2026-12-25, `src/begin.mjs`): `<<begin: flow>>`, or `duet NAME`, `face`,
+  `mirror`, `again`, `films`: something it can do with them, begun or offered. `<<begin: end>>` ends it.
 - **Surface knobs**: count, grain, mesh, glow, turn, trail.
 - **The pinch**: two slots, an anchor direction plus a displacement plus a
   reach, von Mises falloff (`PINCH_REACH = 9`), in the body's LOCAL space so the
