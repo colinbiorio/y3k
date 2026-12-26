@@ -5,7 +5,10 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **The performances worth keeping** (`src/repertoire.js`, `src/holo-again.js`; `test/repertoire.test.mjs`). A performance went when the page did. Now the card it
+- **2026-12-25** (latest) — **The view turns to what is being built** (`src/game/view.js`). A newcomer asked for a harbour, and all nineteen parts of it went up where the
+  nearest water was: behind them, where they saw none of it rise. When several things are built at once the view now goes round to them, gently, and stops at the first
+  touch of the view or the first step. Whoever asked their device for less motion gets the words alone, as before ("behind you").
+- **2026-12-25** — **The performances worth keeping** (`src/repertoire.js`, `src/holo-again.js`; `test/repertoire.test.mjs`). A performance went when the page did. Now the card it
   leaves has a "keep" on it, and one that is kept stays on that device by its name, to be seen again any day exactly as it was, with its music, its places and whoever danced beside it.
   `/performances` (or asking to see them) opens the newest, two arrows go through them, and there is room for twenty-four. Its AI may be proud of one: once it has been going for a good while it
   may write its name, and then the card says so, and stands longer. Whether it stays is the person's to say; nothing is kept by itself, and forgetting asks for a second press. They are in this

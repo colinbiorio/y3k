@@ -770,7 +770,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
   const HERE = { moon: { wind: [0, 0, 0] }, mars: { wind: [3.7, 0, 6] } };
   const siteNow = () => (K.place === 'earth' ? K.earth?.site : SITES[K.place]);
   // written down again only when something of it has changed: a village is half a million letters
-  let keptAs = '', keepFull = false, lay = null;
+  let keptAs = '', keepFull = false, lay = null, see = null;
   function keepThings() { thingsT = 0; for (const [place, w] of Object.entries(K?.worlds || {})) if (w.things) { const ok = saveThings(storage, place === 'earth' ? K.earth.site : SITES[place], w.things.keep(), place === 'void' ? K.origin : null); keptAs = K.world.things?.mark(); if (!ok && !keepFull) { keepFull = true; say('this browser has no room left to keep what is built here now · what was kept before is safe · take something down, or make room for this site in the browser’s settings', 12); } else if (ok) keepFull = false; } for (const [place, w] of Object.entries(K?.worlds || {})) if (w.living) saveLiving(storage, place === 'earth' ? K.earth.site : SITES[place], w.living.keep(), place === 'void' ? K.origin : null); }
   const heavy = (kg) => (kg < 1000 ? `${Math.max(1, Math.round(kg))} kg` : `${(kg / 1000).toFixed(kg < 10000 ? 1 : 0)} t`);
   function thingsStep(dt, inp, now) {
@@ -829,6 +829,12 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
   // several at once: one goes up after another, so that no picture waits for them. `laid()`: what is left of it, all now (they are going elsewhere)
   function layOne() { const { design, at } = lay.jobs.shift(), r = lay.T.build(design, at); if (r.did === 'up') lay.up += 1; else lay.no.push(design.name); return r; }
   function laid() { if (!lay) return; while (lay.jobs.length) layOne(); lay = null; thingsT = performance.now() + 500; }
+  // THE EYE GOES ROUND TO IT: what is built by the nearest water may be behind whoever asked, and it goes up only once. The first hand on
+  // the view, or the first step, and it is theirs again. Never for somebody who asked their device for less motion: they get the words.
+  function seeing(dt, inp) {
+    if (!see) return; if ((see.t -= dt) <= 0 || K.aboard || inp.look[0] || inp.look[1] || inp.move[0] || inp.move[1]) { see = null; return; }
+    const k = ease(1.6, dt); K.eye.yaw += turnBy(see.to - Math.PI - K.eye.yaw) * k; K.eye.pitch += (-0.12 - K.eye.pitch) * k; still = 0;
+  }
   function laying(dt) {
     if (!lay) return; if (lay.T !== K.world.things) return laid(); lay.t -= dt; if (lay.t > 0) return; lay.t = 0.22; still = 0;
     if (lay.jobs.length) { if (layOne().did === 'up') sound.play('wood', null, 0.4); return; }
@@ -849,7 +855,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
       say(!t ? 'there is nothing by that name here to change' : r.did === 'up' ? `${t.name}, changed · ${heavy(t.kg)}` : r.did === 'full' ? `there is no room for that where ${t.name} stands` : r.did === 'heavy' ? 'there is no more room for things here · take one down first, under build' : `${t.name} is as it was`, 5); if (!b.build && !b.grow) return r;
     }
     if (!b.build) { if (b.grow) return grow(b.grow); keepThings(); return null; }
-    if (b.more || b.build.stands || b.build.toward) { laid(); const at = K.aboard ? K.aboard.p : K.body.p, jobs = T.lay([b.build, ...(b.more || [])], { p: [...at], yaw: K.eye.yaw + Math.PI }); lay = { T, jobs, n: jobs.length, up: 0, no: [], t: 0, to: jobs[0]?.at.yaw ?? 0 }; still = 0; say(`${jobs.length} to put up · they go up one after another`, 4); return { did: 'laid', n: jobs.length }; }
+    if (b.more || b.build.stands || b.build.toward) { laid(); const at = K.aboard ? K.aboard.p : K.body.p, jobs = T.lay([b.build, ...(b.more || [])], { p: [...at], yaw: K.eye.yaw + Math.PI }); lay = { T, jobs, n: jobs.length, up: 0, no: [], t: 0, to: jobs[0]?.at.yaw ?? 0 }; see = still0?.matches || !jobs.length ? null : { to: lay.to, t: 5 }; still = 0; say(`${jobs.length} to put up · they go up one after another`, 4); return { did: 'laid', n: jobs.length }; }
     const p = K.aboard ? K.aboard.p : K.body.p, r = T.build(b.build, { p: [...p], yaw: K.eye.yaw + Math.PI, round: b.build.round ? livingHere()?.middle(b.build.round) || T.middle(b.build.round) : null }); still = 0;
     if (r.did !== 'up') { say(r.did === 'full' || r.did === 'heavy' ? 'there is no more room for things here · take one down first, under build' : 'that could not be built', 5); return r; }
     const pull = T.physics.here.g / 9.81; const m = Math.round(Math.hypot(...(([b0]) => [b0.p[0] - p[0], b0.p[2] - p[2]])(T.bodies(r.t))));
@@ -1444,7 +1450,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
         carry(K.aboard, body);
         if (K.aboard.p[1] - (K.world.ground?.lift || 0) > (K.place === 'earth' ? AIR : CLIMB) && !K.aboard.light && K.place !== 'town') leaveAir();          // SPACE
       } else advance(body, { ...(down ? IDLE : paddles && T0?.paddling() ? { ...inp, move: [0, 0], sprint: false, dash: false } : C.slow ? { ...inp, walk: true, sprint: false } : inp), yaw: eye.yaw, pitch: eye.pitch }, dt);
-      thingsStep(dt, down ? IDLE : inp, now); laying(dt);
+      thingsStep(dt, down ? IDLE : inp, now); seeing(dt, inp); laying(dt);
       body.light = K.aboard?.light || null;          // the light is the ship's: the eye, the line and the drawing read it here
       globe();
       // what the body did, on the water
