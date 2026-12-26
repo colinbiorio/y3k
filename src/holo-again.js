@@ -21,7 +21,7 @@ const clock = (s) => { const n = Math.max(0, Math.round(s)); return `${Math.floo
 /** shelf: { tape, of, title, id, name }, one for every stage of the page: the last performance there was, or the kept one that was taken out (id).
  *  ready(tape): what it needs to be played is fetched. store(): the kept ones (repertoire.js). whose(): who is signed in now. */
 let kept_ = null;
-export function createAgain({ stage, sound, told, shelf, note, here, whose = () => '', enterRoom = () => {}, around = () => {}, strike = () => {}, room = () => null, sky = false, talking = () => false, music = () => false, before = () => {}, canvas = () => null, eachFrame = () => {}, name = () => 'It', ready = async () => {}, store = async () => { const { createRepertoire } = await import('./repertoire.js'); return (kept_ ||= createRepertoire()); }, mate = () => null, guest = false, doc = document, now = () => performance.now() }) {
+export function createAgain({ stage, sound, told, shelf, note, here, whose = () => '', enterRoom = () => {}, around = () => {}, strike = () => {}, room = () => null, sky = false, talking = () => false, music = () => false, before = () => {}, canvas = () => null, eachFrame = () => {}, name = () => 'It', remake = null, ready = async () => {}, store = async () => { const { createRepertoire } = await import('./repertoire.js'); return (kept_ ||= createRepertoire()); }, mate = () => null, guest = false, doc = document, now = () => performance.now() }) {
   let up = false, until = 0, list = [], sure = false, busy = false, ui = null, run = null, made = null, timer = 0, stir = 0, loading = 0;
   const again_ = guest ? told : createTold({ doc });
   const last = () => (shelf.last && shelf.last.of === whose() ? shelf.last : null);      // the one that has just been performed, while another is looked at
@@ -39,8 +39,8 @@ export function createAgain({ stage, sound, told, shelf, note, here, whose = () 
       line.addEventListener('input', () => { if (run && !run.saving) { run.drag = true; put(+line.value / 1000); } });
       line.addEventListener('change', () => { if (run && !run.saving) play(+line.value / 1000 * tape().seconds); });
       const go = btn('holo-go', '▶', 'Play it again', () => press()), told_ = again_.into(box), save = btn('holo-forget holo-save', 'save', 'Save it as a video', () => saving()), x = btn('holo-x', '✕', 'Close', () => close());
-      const back = btn('holo-step', '‹', 'The one before', () => turn(1)), next = btn('holo-step', '›', 'The one after', () => turn(-1)), hold = btn('holo-forget holo-keep', 'keep', 'Keep it on this device', () => keep()), gone = btn('holo-forget', 'forget', 'Forget this one', () => forget());
-      pill.append(go, title, line, time, back, next, told_, hold, save, gone, x); box.append(pill); doc.body.append(box); ui = { box, told_, go, title, time, line, save, x, back, next, hold, gone };
+      const back = btn('holo-step', '‹', 'The one before', () => turn(1)), next = btn('holo-step', '›', 'The one after', () => turn(-1)), hold = btn('holo-forget holo-keep', 'keep', 'Keep it on this device', () => keep()), anew = btn('holo-forget holo-anew', 'make it anew', 'Have it come back to this one and make it again, another way', () => remade()), gone = btn('holo-forget', 'forget', 'Forget this one', () => forget());
+      pill.append(go, title, line, time, back, next, told_, hold, anew, save, gone, x); box.append(pill); doc.body.append(box); ui = { box, told_, go, title, time, line, save, x, back, next, hold, anew, gone };
     }
     const S = !!run?.saving; ui.box.hidden = false; ui.box.dataset.state = run ? 'again' : 'kept'; if (S) ui.box.dataset.saving = ''; else delete ui.box.dataset.saving;
     ui.title.textContent = S ? 'saving' : shelf.name || (shelf.title ? `“${shelf.title}”` : 'its performance'); ui.title.hidden = !!run && !S; ui.line.hidden = !run || S;
@@ -49,6 +49,7 @@ export function createAgain({ stage, sound, told, shelf, note, here, whose = () 
     ui.save.hidden = !kindOf() || !canvas(); ui.save.textContent = S ? 'done' : made ? 'keep it' : run ? 'save from here' : 'save';
     ui.save.setAttribute('aria-label', S ? 'End the video here and keep it' : made ? 'Save the video, or send it' : run ? 'Save it as a video, from this moment on' : 'Save it as a video');
     const row = all(), at = row.indexOf(shelf.id || ''); ui.back.hidden = ui.next.hidden = !!run || row.length < 2; ui.back.disabled = busy || at >= row.length - 1; ui.next.disabled = busy || at <= 0;
+    ui.anew.hidden = !!run || !shelf.id || !remake || sky || !!tape().with; ui.anew.disabled = busy; if (shelf.id && !run) ui.box.dataset.shelf = ''; else delete ui.box.dataset.shelf;
     ui.hold.hidden = !!run || !!shelf.id || !whose(); ui.hold.disabled = busy; ui.hold.classList?.toggle('is-proud', !!shelf.title); ui.gone.hidden = !!run || !shelf.id; ui.gone.textContent = sure ? 'forget it?' : 'forget';
     ui.x.setAttribute('aria-label', S ? 'Stop, and save nothing' : 'Close');
   }
@@ -63,15 +64,15 @@ export function createAgain({ stage, sound, told, shelf, note, here, whose = () 
   async function look() { const of = whose(); try { list = of ? await (await store()).list(of) : []; } catch { list = []; } if (of !== whose()) list = []; draw(); return list.length; }
   // One thing at a time, and never while one plays. It is another account's page by the time it is ready: then it is let go.
   async function one(fn) { if (busy || run) return false; const of = whose(); busy = true; sure = false; draw(); try { return await fn(await store(), of); } catch (e) { console.warn('[kept]', e); note('This browser would not do that. A private window keeps nothing.'); return false; } finally { busy = false; if (up) stand(); draw(); } }
-  const put_ = (of, t, id = '', name = '', title = '') => { made = null; Object.assign(shelf, { tape: t, of, id, name, title }); };
+  const put_ = (of, t, id = '', name = '', title = '', from = null) => { made = null; Object.assign(shelf, { tape: t, of, id, name, title, from }); };
   const keep = () => one(async (s, of) => {
     const T = tape(); if (!T || shelf.id) return false;
-    const got = await s.keep(of, T, shelf.title); if (!got) { note('There is room for twenty-four. Forget one, and this can stay.'); return false; }
+    const got = await s.keep(of, T, shelf.title, shelf.from || null); if (!got) { note('There is room for twenty-four. Forget one, and this can stay.'); return false; }
     if (tape() === T) { shelf.id = got.id; shelf.name = got.name; shelf.last = null; } list = [got, ...list]; note(`Kept on this device, as “${got.name}”. Say /performances to come back to it.`); return true;
   });
   const take = (id) => one(async (s, of) => {
-    const was = !shelf.id && tape() ? { of: shelf.of, tape: shelf.tape, title: shelf.title } : last();
-    if (!id) { if (!was) return false; shelf.last = null; put_(was.of, was.tape, '', '', was.title); return true; }
+    const was = !shelf.id && tape() ? { of: shelf.of, tape: shelf.tape, title: shelf.title, from: shelf.from } : last();
+    if (!id) { if (!was) return false; shelf.last = null; put_(was.of, was.tape, '', '', was.title, was.from); return true; }
     const x = list.find((y) => y.id === id), t = x && await s.tape(of, id); if (!t || of !== whose() || run) return false;
     await ready(t); shelf.last = was; put_(of, t, id, x.name); return true;
   });
@@ -81,6 +82,13 @@ export function createAgain({ stage, sound, told, shelf, note, here, whose = () 
     const id = shelf.id, i = list.findIndex((x) => x.id === id), ok = await one((s, of) => s.forget(of, id)); if (!ok) return;
     list = list.filter((x) => x.id !== id); shelf.id = shelf.name = ''; shelf.tape = null; const to = list[Math.min(i, list.length - 1)]?.id;
     if (to || last()) await take(to || ''); else hide();
+  }
+  /** Its AI comes back to the one that stands here and makes it again (holo-flow.js start): it is asked for with a button, and agreed to on a sheet of its own. */
+  async function remade() {
+    const x = list.find((y) => y.id === shelf.id), T = tape(); if (!x || !T || busy || run) return;
+    const { rememberOf } = await import('./repertoire.js'), it = rememberOf(T, x.name); if (!it || tape() !== T) { note('There is too little of this one to come back to.'); return; }
+    // the third time is of the second, but all of them are of the first: they are counted from there
+    const id = x.from || x.id; remake({ ...it, from: { id, name: x.first || x.name, nth: 1 + Math.max(1, ...list.filter((y) => y.from === id).map((y) => y.nth || 1)) } });
   }
   /** The kept ones, from the newest (/performances). → is there one to show */
   async function shelfOpen() {

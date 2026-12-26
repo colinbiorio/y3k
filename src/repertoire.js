@@ -17,6 +17,12 @@ export function nameFor(tape, title = '', at = new Date()) {
   return tidy(seen?.s.seen) || at.toLocaleDateString('en', { day: 'numeric', month: 'long' });
 }
 
+/** What its AI is told of one it comes back to: its name, what it was from scene to scene, and the two scenes that were watched longest, as it wrote them. */
+export function rememberOf(tape, name = '') {
+  const own = (tape?.scenes || []).filter((e, i) => i && e.s.text), long = [...own].sort((a, b) => b.s.until - a.s.until).slice(0, 2).sort((a, b) => a.at - b.at);
+  return own.length ? { name: String(name).slice(0, 80), was: own.map((e) => e.s.seen).filter(Boolean).slice(0, 16), heart: long.map((e) => e.s.text).join('\n').slice(0, 2600), opens: own[0].s.text, theme: tape.theme || '' } : null;
+}
+
 const done = (rq) => new Promise((yes, no) => { rq.onsuccess = () => yes(rq.result); rq.onerror = () => no(rq.error); });
 const over = (tx) => new Promise((yes, no) => { tx.oncomplete = () => yes(true); tx.onabort = tx.onerror = () => no(tx.error); });
 
@@ -40,9 +46,9 @@ export function createRepertoire({ db = globalThis.indexedDB, now = () => Date.n
   return {
     list,
     /** → its line in the list, or null when there is no more room. */
-    async keep(of, tape, title = '') {
+    async keep(of, tape, title = '', from = null) {
       if (!of || !tape || (await list(of)).length >= KEPT_MOST) return null;
-      const at = now(), line = { id: `${at.toString(36)}-${Math.random().toString(36).slice(2, 8)}`, of, form: FORM, name: nameFor(tape, title, new Date(at)), at, seconds: tape.seconds, proud: !!title };
+      const at = now(), line = { id: `${at.toString(36)}-${Math.random().toString(36).slice(2, 8)}`, of, form: FORM, name: nameFor(tape, title || (from ? `${from.name.slice(0, 50)} · ${from.nth}` : ''), new Date(at)), at, ...(from ? { from: from.id, first: from.name, nth: from.nth } : {}), seconds: tape.seconds, proud: !!title };
       const tx = (await open()).transaction([NAMES, TAPES], 'readwrite'), end = over(tx);
       tx.objectStore(NAMES).put(line); tx.objectStore(TAPES).put({ id: line.id, of, tape }); await end; await count(of); return line;
     },

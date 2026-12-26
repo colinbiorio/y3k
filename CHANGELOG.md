@@ -5,7 +5,11 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **The performances worth keeping** (`src/repertoire.js`, `src/holo-again.js`; `test/repertoire.test.mjs`). A performance went when the page did. Now the card it
+- **2026-12-25** (latest) — **It comes back to one, and makes it anew** (`src/repertoire.js` rememberOf, `src/holo-again.js`, `flow.mjs`). On a kept performance there is "make it anew": its AI reads what it
+  wrote then, begins as it began, and performs it again another way, live, keeping the one thing that made it itself. The kept one stays as it is, and the new one may be kept beside it: "· 2", or a name of its own.
+  A staircase climbing into the dark was seen the second time from its top, falling away below. It is agreed to on a sheet of its own, and the terms say what goes: the kept one's name and what its AI wrote for it.
+  A duet, and one in the game's sky, are not made anew.
+- **2026-12-25** — **The performances worth keeping** (`src/repertoire.js`, `src/holo-again.js`; `test/repertoire.test.mjs`). A performance went when the page did. Now the card it
   leaves has a "keep" on it, and one that is kept stays on that device by its name, to be seen again any day exactly as it was, with its music, its places and whoever danced beside it.
   `/performances` (or asking to see them) opens the newest, two arrows go through them, and there is room for twenty-four. Its AI may be proud of one: once it has been going for a good while it
   may write its name, and then the card says so, and stands longer. Whether it stays is the person's to say; nothing is kept by itself, and forgetting asks for a second press. They are in this

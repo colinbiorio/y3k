@@ -6511,7 +6511,7 @@ body.panel-open.in-void:not(.gated, .viewing) .holo:is([data-state="flow"], [dat
 .post-holo:is(:hover, :focus-visible) { background: #14161c; }
 .holo-title { min-width: 0; padding: 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .holo-time { flex: none; padding-right: 6px; color: var(--muted, #9aa3ad); font-variant-numeric: tabular-nums; }
-@media (max-width: 480px) { .holo:is([data-state="ready"], [data-state="kept"]) .holo-time { display: none; } .holo .holo-forget { padding: 0 7px; } }   /* room for its title */
+@media (max-width: 480px) { .holo:is([data-state="ready"], [data-state="kept"]) .holo-time { display: none; } .holo .holo-forget { padding: 0 7px; } .holo[data-shelf] .holo-save { display: none; } }   /* room for its title */
 .holo[data-saving] .holo-line { pointer-events: none; }
 .holo:is([data-state="making"], [data-wait]) .holo-title::before {
   content: ""; display: inline-block; width: 8px; height: 8px; margin: 0 10px 0 4px; border-radius: 50%; background: #e8ebef; animation: cv-pulse 1.8s ease-in-out infinite;
