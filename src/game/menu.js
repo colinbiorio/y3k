@@ -3,7 +3,9 @@
 // options for both controller and keyboard/mouse, with a dedicated 'controls'
 // menu option from inside 'world' tab." And on 17 Nov: "add this island under
 // the world settings as a new tap called 'map'": the sheet has two tabs, the
-// controls and the map (where a body can be, and Lord Howe Island drawn).
+// controls and the map (where a body can be, and Lord Howe Island drawn). It
+// opens on the map (25 December 2026): a newcomer is told that everywhere is on
+// it, and behind a button called "controls" nobody found it.
 //
 // The sheet itself is in index.html (#game-menu), a .modal like the others,
 // so the page's keeper of sheets (inert-hidden.js) gives it what it gives
@@ -64,7 +66,7 @@ export function createMenu({ doc = globalThis.document, win = globalThis.window,
   const offs = [];
   const on = (t, ev, fn, opt) => { t.addEventListener(ev, fn, opt); offs.push(() => t.removeEventListener(ev, fn, opt)); };
   let listening = null;                 // { action, slot } while a box waits for its key
-  let tab = 'controls';                 // the sheet's tab: the controls, or the map
+  let tab = 'map';                      // the sheet's tab: the map, or the controls
   let town = false;                     // is there a life whose town can be walked (town.js)? asked when the sheet opens
   const askTown = () => hasTown().then((yes) => { if (yes === town) return; town = yes; if (!sheet.hidden && tab === 'map') { const on = doc.activeElement?.dataset?.place; render(); if (on) bodyEl.querySelector(`[data-place="${on}"]`)?.focus?.(); } }).catch(() => {});
   let padRaf = 0, padWas = null, padId = '';
@@ -99,7 +101,7 @@ export function createMenu({ doc = globalThis.document, win = globalThis.window,
   }
   function unpour() { for (const { h } of poured.values()) { try { h.destroy(); } catch { /* gone */ } } poured.clear(); }
   function render() {
-    const tabs = `<div class="game-tabs" role="tablist" aria-label="The world's settings">${['controls', 'map'].map((t) =>
+    const tabs = `<div class="game-tabs" role="tablist" aria-label="The world's settings">${['map', 'controls'].map((t) =>
       `<button type="button" role="tab" class="game-tab${t === tab ? ' on' : ''}" data-tab="${t}" aria-selected="${t === tab}">${t}</button>`).join('')}</div>`;
     bodyEl.innerHTML = tabs + (tab === 'map' ? mapPane() : controlsPane());
     if (tab === 'controls') { padLine(); pour(); } else feasts(bodyEl);
@@ -235,7 +237,7 @@ export function createMenu({ doc = globalThis.document, win = globalThis.window,
   if (x) on(x, 'click', close);
   on(sheet, 'mousedown', (e) => { if (e.target === sheet && !listening) close(); });   // the dark round the sheet closes it, as on the other sheets
   return {
-    open(at = 'controls') { if (!sheet.hidden) return; listening = null; tab = at === 'map' ? 'map' : 'controls'; render(); sheet.hidden = false; askTown(); padWas = null; padRaf = win.requestAnimationFrame(padTick); },
+    open(at = 'map') { if (!sheet.hidden) return; listening = null; tab = at === 'controls' ? 'controls' : 'map'; render(); sheet.hidden = false; askTown(); padWas = null; padRaf = win.requestAnimationFrame(padTick); },
     close,
     isOpen: () => !sheet.hidden,
     render: () => { if (!sheet.hidden) render(); },
