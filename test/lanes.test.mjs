@@ -225,10 +225,10 @@ ok('a line faded to nothing is taken off the screen, and lines rest unlayered', 
 // The layout pass itself, run as it is written, on lines of any height in a lane of any height.
 const num = (name) => Number(new RegExp(`\\n  const ${name} = (\\d+);`).exec(src)[1]);
 const PASS = src.slice(src.indexOf('  function positionPass() {'), src.indexOf('\n  function relayout() {'));
-const laid = (H, heights, scroll, split = false, row = 0) => {
+const laid = (H, heights, scroll, split = false, row = 0, held = 0) => {
   const lane = { x: 0, w: 300, top: 134, bottom: 134 + H, align: 'left' };
   const entries = heights.map((h) => ({ who: 'ai', h, row, enter: 1, node: { style: {} } }));
-  const d = { cuts: new WeakMap(), entries, scroll, layered: false, GAP: num('GAP'), SOFT: num('SOFT'), el: { classList: { toggle() {} } }, moved() {}, placeFolds() {}, lanesNow: () => ({ split, y3k: lane, you: lane }) };
+  const d = { cuts: new WeakMap(), entries, scroll, reader: held ? { en: entries.at(-1), on: 0 } : null, heldNow: () => held, layered: false, GAP: num('GAP'), SOFT: num('SOFT'), el: { classList: { toggle() {} } }, moved() {}, placeFolds() {}, lanesNow: () => ({ split, y3k: lane, you: lane }) };
   new Function('d', `with (d) { ${PASS}\npositionPass(); }`)(d);
   return entries.map((en) => ({ op: en.baseOpacity, hidden: en.hidden === true, clip: en.clip, soft: en.soft, tf: en.tf }));
 };
@@ -276,12 +276,13 @@ ok('a reply that is still arriving leaves someone who has gone back to read wher
   const from = src.indexOf('      if (t === last.text) return;'), to = src.indexOf("\n    }\n    const n = document.createElement('div');", from);
   assert.ok(from > 0 && to > from);
   const grow = (o) => {
-    const log = [], d = { t: 'a b', who: 'ai', last: { text: 'a', h: 100 }, scroll: 0, raw: 0, dragging: false, scrollAnim: null, goingHome: false, speak() {}, moved() {}, measure: (l) => { l.h = o.h ?? 123; }, relayout: () => log.push('laid'), glideFrom: () => log.push('glides'), ...o };
+    const log = [], d = { t: 'a b', who: 'ai', last: { text: 'a', h: 100 }, scroll: 0, raw: 0, dragging: false, scrollAnim: null, goingHome: false, reader: null, holding: () => false, nextRow() {}, speak() {}, moved() {}, measure: (l) => { l.h = o.h ?? 123; }, relayout: () => log.push('laid'), glideFrom: () => log.push('glides'), ...o };
     d.stopScrollAnim = () => { d.scrollAnim = null; };
     new Function('d', `with (d) { ${src.slice(from, to)} }`)(d);
     return [d.scroll, d.raw, log.join(' ')];
   };
   assert.deepEqual(grow({}), [0, 0, 'laid glides'], 'at rest the column breathes up, as it did');
+  assert.deepEqual(grow({ holding: () => true }), [0, 0, 'laid'], 'a reply being read from its beginning jumped as more of it came');
   assert.deepEqual(grow({ scroll: 40, raw: 40 }), [63, 63, 'laid'], 'a word that came brought them home');
   assert.deepEqual(grow({ scroll: 0, raw: 0, dragging: true }), [23, 23, 'laid']);
   assert.deepEqual(grow({ scroll: 40, raw: 40, h: 100 }), [40, 40, ''], 'nothing grew, and something was laid out');
@@ -398,5 +399,21 @@ ok('the reader works out how far the page travels instead of laying it out to as
   assert.ok(/frameH - \(viewH >= 0 \? viewH : view\.clientHeight\)/.test(gaze), 'the travel is not the written height less the window');
   assert.ok(/frameH = est;/.test(r) && /viewH = e\.contentRect\.height;/.test(r), 'the two heights are not kept');
 });
+
+{
+  const { rowsBelow } = await import('../src/history.js');
+  ok('a reply too tall for its lane is read from its beginning, a row at a time, and ends on its last rows', () => {
+    assert.equal(rowsBelow(9, 3, 0), 6, 'its first three rows are seen, six wait');
+    assert.equal(rowsBelow(9, 3, 1), 6, 'the row being read is in the middle before it moves');
+    assert.equal(rowsBelow(9, 3, 2), 5); assert.equal(rowsBelow(9, 3, 7), 0); assert.equal(rowsBelow(9, 3, 9), 0);
+    assert.equal(rowsBelow(2, 3, 0), 0, 'one that fits never moves');
+    const [first] = laid(63, [189], 0, false, 21, 126);        // nine rows, three seen, six waiting below
+    assert.deepEqual([first.op, first.hidden, first.tf], [1, false, 'translateY(134.0px)'], 'its first row stands at the top of the lane, whole');
+    assert.equal(first.clip, 'inset(0.0px 0px 126.0px 0px)');
+    // a hand on the words takes over where they stand, and a new line or a line taken back ends it
+    assert.equal((src.match(/stopScrollAnim\(\); takeOver\(\);/g) || []).length, 2, 'the wheel and the hand');
+    let was = Infinity; for (let r = 0; r <= 30; r++) { const n = rowsBelow(30, 5, r); assert.ok(n <= was && was - n <= 1 || was === Infinity); was = n; } assert.equal(was, 0);
+  });
+}
 
 console.log(`\n${passed} checks passed.`);

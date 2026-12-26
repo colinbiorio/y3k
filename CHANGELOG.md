@@ -11,6 +11,11 @@ top, and move "(latest)" to it.*
   anywhere, another star too, on a keyboard as well. What a finger presses in the lists is a finger's size, nothing in space stands on anything else, and a
   phone on its side has its own places for all of it. A new ground is got ready while the ship still flies over it. Not tried on a real phone. Test:
   `test/thumbs.test.mjs`.
+- **2026-12-25** — **On a phone, a long answer is read from its beginning** (`src/history.js`; `test/lanes.test.mjs`). The lane above the body
+  is three to five rows tall there, and an AI writes a long answer in two seconds: its beginning had gone by before anybody could read it, and only its last rows
+  stayed. Now the first rows are what is seen, and it moves on a row at a time, at about the pace of somebody reading (16 letters a second, which is also about
+  the pace of a voice), until it rests on its end as before. A finger or a wheel on the words takes over where they stand. Beside the body, on a wide window, nothing
+  changes. Found by playing a newcomer at a phone's size with a real AI.
 - **2026-12-25** — **A performance is for everybody** (`src/flash-watch.mjs`, `src/holo-guard.js`, `src/holo-told.mjs`; `test/for-everyone.test.mjs`). Four things.
   **It cannot flash at anyone.** Each scene an AI writes was already rehearsed before it is seen, and its light held still if it would flash. The rehearsal now looks closer, counts
   deep red more strictly, and keeps an eye still that would shake. And the picture itself is watched while it is drawn, whatever makes it: the moment it has gone up and down as
