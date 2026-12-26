@@ -38,12 +38,15 @@ function moleOf(gas) {
   return n > 40 ? sum / n : 29;
 }
 // Titan's lakes are of methane and ethane, lighter than water (kg/m3); and the wind on the ground (m/s) where there is air: slow, where it is thick
-const SEAS = { titan: 560 }, DOWN_WIND = { titan: [0.4, 0, 0.8], venus: [0.5, 0, 0.8], triton: [0, 0, 0], pluto: [0, 0, 0] };
+// how fast sound goes in an air (m/s), by its pressure (Pa) and weight; carbon dioxide springs back less
+const soundIn = (p, rho, co2) => (rho > 0 ? Math.round(Math.sqrt((1.4 - 0.1 * co2) * p / rho)) : 0);
+const SEAS = { titan: 560 }, DOWN_WIND = { mars: [3.7, 0, 6], titan: [0.4, 0, 0.8], venus: [0.5, 0, 0.8], triton: [0, 0, 0], pluto: [0, 0, 0] };
 /** what it is like there: g (m/s2); air, how heavy it is (kg/m3); brine, how heavy its sea is, or 0 where there is none */
 export function siteOf(s) {
-  if (s === VOID) return { g: 9.81, air: 1.225, brine: 1000, water: true, name: 'the void' };
+  if (s === VOID) return { g: 9.81, air: 1.225, sound: 340, co2: 0, brine: 1000, water: true, name: 'the void' };
   const p = readSite(s); if (!p) return null;
-  if (p.star !== 'sol') { const B = worldAt(`${p.star}/${p.body}`); return B ? { g: Math.round(B.g * 1000) / 1000, air: B.rho || 0, brine: B.sea ? 1025 : 0, water: !!B.sea, wind: BLOWS[B.kind] || [0, 0, 0], name: B.name } : null; }          // a made world, once its star's page is at hand
+  if (p.star !== 'sol') { const B = worldAt(`${p.star}/${p.body}`); const co2 = B && (B.kind === 'dust' || B.kind === 'cloud' || B.kind === 'ember') ? 1 : 0; return B ? { g: Math.round(B.g * 1000) / 1000, air: B.rho || 0, sound: B.rho ? soundIn((B.o?.p || 0) * 101325, B.rho, co2) : 0, co2, brine: B.sea ? 1025 : 0, water: !!B.sea, wind: BLOWS[B.kind] || [0, 0, 0], name: B.name } : null; }          // a made world, once its star's page is at hand
   const b = BODIES[p.body], a = b.atmosphere, earth = p.body === 'earth';
-  return { g: Math.round(pullOf(b) * 1000) / 1000, air: earth ? 1.225 : a ? (a.pressure * moleOf(a.gas) / 1000) / (R * (a.temperature || 40)) : 0, brine: earth ? 1025 : SEAS[p.body] || 0, water: earth || !!SEAS[p.body], ...(DOWN_WIND[p.body] ? { wind: DOWN_WIND[p.body] } : {}), name: b.name };
+  const air = earth ? 1.225 : a ? (a.pressure * moleOf(a.gas) / 1000) / (R * (a.temperature || 40)) : 0, co2 = /CO2 9/.test(a?.gas || '') ? 1 : 0;
+  return { g: Math.round(pullOf(b) * 1000) / 1000, air, sound: soundIn(a?.pressure || 0, air, co2), co2, brine: earth ? 1025 : SEAS[p.body] || 0, water: earth || !!SEAS[p.body], ...(DOWN_WIND[p.body] ? { wind: DOWN_WIND[p.body] } : {}), name: b.name };
 }

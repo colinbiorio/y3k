@@ -91,6 +91,7 @@ import { cameTo } from './road/came.js';                 // ROAD
 import { lightEarth, ownAt, degrees, AIR, ENTER, MOVE_ON } from './earth/door.js';                 // EARTH
 import { createBeside, tintsOf } from './beside.js';
 import { heard as worldHeard, setHeard } from '../heard.mjs';
+import { earAt, windIn } from './ear.mjs';
 import { createGameSound, FIRST_NOTE, weatherOf, shoreAt, heardFrom, MOVES } from './sound.js';
 import { createJourney, WORDS as JOURNEY, litWords, LAMPS } from './journey.js';
 import { createJourneyArt } from './journey-art.js';
@@ -920,10 +921,20 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
 
   // ---- what is heard (sound.js): the weather of where the body stands, low while the person or their AI speaks
   const sound = createGameSound(); let shore = 0, shoreT = 0;
-  function hear(now, paused, pos) {
+  let earOf = null;
+  /** on another world: how its own air carries a sound (ear.mjs), the suit, the ship, the ground (heard.js) */
+  function hearThere(paused, pos, dt) {
+    const id = K.earth.body, v = K.aboard?.v || K.body.v, g = K.world.ground, h = heart?.(), site = K.earth.site; if (earOf?.site !== site) earOf = { site, S: siteAt(site) };
+    const S = earOf.S, high = pos[1] - (g ? g.height(pos[0], pos[2]) : 0), goes = K.body.light || !Array.isArray(v) ? 0 : Math.hypot(...v), E = earAt(S, high), blow = Math.hypot(...(S?.wind || [0, 0, 0])), speed = Math.max(blow, K.aboard || goes > 9 ? goes : 0);
+    const talking = !!h && (h.speaking || h.mood === 'listening'), more = sound.there(E, paused ? 0 : dt, { E, speed, work: K.aboard ? 0 : clamp(goes / 8, 0, 1), suit: airless(), ship: !!K.aboard, thr: clamp((K.aboard?.thr || 0) / 9, 0, 1), id: high < 4 ? id : '', dusty: high < 30 && blow > 3 && !S?.water }), w = windIn(E, speed);
+    const sea = S?.water ? weatherOf({ place: 'island', shore, high }).sea * (E?.loud || 0) * (S.brine < 800 ? 0.5 : 1) : 0;          // (Titan's lakes are light, thin and slow)
+    sound.step({ sea, wind: Math.min(1, w.v * more), hz: w.hz * (0.8 + 0.2 * more), night: 0, rain: 0, all: talking ? 0.3 : 1, surf: S?.brine < 800 ? 420 : 0 }, paused);
+  }
+  function hear(now, paused, pos, dt = 0) {
     if (now > shoreT) { shoreT = now + 400; shore = K.world.ground ? shoreAt((x, z) => K.world.wet(x, z), pos[0], pos[2]) : 0; }
-    const v = K.aboard?.v || K.body.v, h = heart?.(), g = K.world.ground;
-    sound.step(weatherOf({ place: K.place === 'earth' ? (K.earth?.body && K.world.ground.dry ? 'void' : 'island') : K.place, shore, high: pos[1] - (g ? Math.max(0, g.height(pos[0], pos[2])) : 0), speed: K.body.light || !Array.isArray(v) ? 0 : Math.hypot(...v), night: LIGHTS[K.void.light].stars >= 1, talking: !!h && (h.speaking || h.mood === 'listening'), ...(K.world.weather && !K.world.weather.dry && K.place !== 'city' ? { blows: Math.hypot(...K.world.weather.wind), rain: K.world.weather.snow ? 0 : K.world.weather.rain, roofed: dark || !!K.aboard } : {}) }), paused);
+    if (K.place === 'earth' && K.earth?.body) return hearThere(paused, pos, dt);
+    sound.there(null); const v = K.aboard?.v || K.body.v, h = heart?.(), g = K.world.ground;
+    sound.step(weatherOf({ place: K.place === 'earth' ? 'island' : K.place, shore, high: pos[1] - (g ? Math.max(0, g.height(pos[0], pos[2])) : 0), speed: K.body.light || !Array.isArray(v) ? 0 : Math.hypot(...v), night: LIGHTS[K.void.light].stars >= 1, talking: !!h && (h.speaking || h.mood === 'listening'), ...(K.world.weather && !K.world.weather.dry && K.place !== 'city' ? { blows: Math.hypot(...K.world.weather.wind), rain: K.world.weather.snow ? 0 : K.world.weather.rain, roofed: dark || !!K.aboard } : {}) }), paused);
   }
 
   // ---- the fight. The bar's bots list: the five levels (the one last chosen marked), and a line to clear them
@@ -1338,7 +1349,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     K.body.light = null; K.body.v = [0, 0, 0]; shown(K.body, pos); K.figure.update(K.body, paused ? 0 : dt, pos); K.figure.group.visible = !inSeat();
     s.frame(paused || posing ? null : inp, { dt: paused ? 0 : dt, zoom: st.zoom, w: cv.clientWidth, h: cv.clientHeight, paused, seat: inShip(paused ? 0 : dt, s.art, s.sh.kind, { env: s.env, pale: false, camera: s.camera, say: paneOf({ line: s.line(), thr: s.thr }) }) ? { eye: eyeOf(s.sh.kind), ...head, lean: still0?.matches ? 0 : 1 } : null });          // SEAT
     if (!K.space) return;
-    gauge(paused ? null : inp); { const h = s.hear(paused ? 0 : dt); sound.step({ sea: 0, wind: h.wind, night: 0, all: h.on ? 0.9 : h.wind > 0.01 ? 1 : 0, roofed: true }, paused); for (const f of h.notes || []) sound.play(`first${Math.round(f)}`, null, 1, FIRST_NOTE(f)); if (h.boom > 0.03) sound.play('thunder', null, h.boom); }          // (only a giant's air is heard out here)
+    gauge(paused ? null : inp); { const h = s.hear(paused ? 0 : dt), q = heart?.(); sound.there(null, paused ? 0 : dt, { suit: airless(), ship: true, thr: h.hull || 0, P: h.P, ms: h.ms, near: h.near }); sound.step({ sea: 0, wind: h.wind, night: 0, all: q && (q.speaking || q.mood === 'listening') ? 0.3 : 0.9, roofed: true }, paused); for (const f of h.notes || []) sound.play(`first${Math.round(f)}`, null, 1, FIRST_NOTE(f)); if (h.boom > 0.03) sound.play('thunder', null, h.boom); }          // (only a giant's air is heard out here)
     if (now > lightT) { lightT = now + 120; const line = s.line(); if (line !== lightSaid) { lightSaid = line; const el = $('.game-light'); if (el) { el.textContent = line; el.hidden = !line; } } }
     if (sayUntil && now > sayUntil) sayUntil = 0;
     if (!sayUntil) { const h = hint(); if (h !== standing) { standing = h; const el = $('.game-hint'); if (el) { el.textContent = h; el.hidden = !h; seatHint(); } } } else standing = null;
@@ -1563,7 +1574,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     skyStep(paused ? 0 : dt, inp);          // SHOW
     journey(paused ? 0 : dt, now);
     thingsDraw(paused ? 0 : dt); livingStep(paused ? 0 : dt); weatherStep(paused ? 0 : dt, now);
-    hear(now, paused, pos);
+    hear(now, paused, pos, dt);
     if (V.live && !paused) V.live(dt, K.clock, body, K.world);   // the island's palms, birds, woodhens and turtles
     // the fist, from the body's own bones: what is in hand is drawn in it, and leaves from it (combat.js handOf)
     let fist = null;
