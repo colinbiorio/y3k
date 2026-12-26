@@ -29,7 +29,7 @@ export function turn(h, mend) {
   const { A, B } = h; let w = sub(B.w, A.w);
   for (let i = 0; i < 2; i++) { const j = -(dot(w, h.t[i]) + (mend ? h.lean[i] : 0)) * h.k[i]; h.T[i] += j; twist(h, mul(h.t[i], j)); w = sub(B.w, A.w); }
   // (`go`, `grip`: a door that a hand moves, home.js: how fast it is to turn, 1/s, and with how many N·m at most)
-  const most = DRY * h.r * Math.hypot(...h.P) + ((h.load || 0) + (h.grip || 0)) * h.dt, j = Math.max(-most, Math.min(most, h.spin - (dot(w, h.x) - (h.go || 0)) * h.kx)) - h.spin; h.rate = dot(w, h.x); h.spin += j; twist(h, mul(h.x, j));
+  const most = DRY / (h.fine || 1) * h.r * Math.hypot(...h.P) + ((h.load || 0) + (h.grip || 0)) * h.dt, j = Math.max(-most, Math.min(most, h.spin - (dot(w, h.x) - (h.go || 0)) * h.kx)) - h.spin; h.rate = dot(w, h.x); h.spin += j; twist(h, mul(h.x, j));
   let v = sub(add(B.v, cross(B.w, h.rb)), add(A.v, cross(A.w, h.ra))); if (mend) v = add(v, h.off);
   const J = mul(mv(h.K, v), -1); h.P = add(h.P, J); give(h, J);
 }

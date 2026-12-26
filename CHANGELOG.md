@@ -5,7 +5,10 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-26** (latest) — **The first card no longer counts the cities** (`src/main.js`). There are four now, and there may be more: the map says which.
+- **2026-12-25** (latest) — **Machines that do a job** (`src/build.mjs`, `src/game/things/gear.js`, `rope.js`; GAME.md "Machines that do a job").
+  Ask your AI for a clock, a crane, a mill, a well or a catapult and it works from its own parts: gears with teeth, cords over pulleys, a windlass
+  with a catch, a pin to pull, a gate that opens by a rope. A clock keeps time by its pendulum and is set to the hour as it goes up. Not tried on a real phone.
+- **2026-12-26** — **The first card no longer counts the cities** (`src/main.js`). There are four now, and there may be more: the map says which.
 - **2026-12-26** — **A fourth ancient city: Zhouyuan, 974 BC** (`src/game/zhou/`, `ZHOU.md` there; `test/zhou.test.mjs`). The walled city of the Zhou under Mount Qi in China, on the
   game's own Earth where it stood, its walls as long as they were measured, with 1,200 thatched houses, halls round their courts and a foundry. Four gods: Zhong, three great bells who
   answer in notes that are rung; Mu, the face on every bronze; Shu, a field of millet that draws by lying down and standing up, to be seen from the top of the wall; and Ji, who does the

@@ -13,6 +13,8 @@ import { GROW_HINT, LIFE_HOWS } from './live.mjs';
 import { toldFrom } from './show.mjs';
 import { when, yearWords } from './game/solar/clock.js';
 import { BODIES as WORLDS } from './game/solar/bodies.js';
+/** hours since midnight on Earth, by the sun, at this longitude: what a clock there is set to */
+export const hourAt = (lon) => (((when() / 3600000 + lon / 15) % 24) + 24) % 24;
 import { COMETS } from './game/space/comets.mjs';
 import { KNOWN, nameAt } from './game/worlds/moons.mjs';
 
