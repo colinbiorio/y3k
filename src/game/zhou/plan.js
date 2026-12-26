@@ -42,7 +42,7 @@ export const offWay = (u, v) => Math.min(...WAYS.map(([w, a, b]) => off(u, v, [a
 export const PLACES = {
   great: { u: 0, v: -402, hu: 62, hv: 76, kind: 'great' }, she: { u: -148, v: -212, hu: 28, hv: 23.5, kind: 'she' }, fengchu: { u: -148, v: -342, hu: 16.25, hv: 21.6, kind: 'court' },
   c2: { u: 148, v: -342, hu: 16.25, hv: 21.6, kind: 'court' }, c3: { u: 148, v: -212, hu: 16.25, hv: 21.6, kind: 'court' }, c4: { u: -290, v: -342, hu: 16.25, hv: 21.6, kind: 'court' }, c5: { u: 290, v: -342, hu: 16.25, hv: 21.6, kind: 'court' }, c6: { u: -268, v: -152, hu: 16.25, hv: 21.6, kind: 'court' }, c7: { u: 268, v: -152, hu: 16.25, hv: 21.6, kind: 'court' }, c8: { u: -148, v: -96, hu: 16.25, hv: 21.6, kind: 'court' }, c9: { u: 148, v: -96, hu: 16.25, hv: 21.6, kind: 'court' },
-  chariots: { u: 74, v: 25, hu: 34, hv: 24, kind: 'yard' }, foundry: { u: -425, v: 272, hu: 62, hv: 42, kind: 'foundry' }, bone: { u: 425, v: 262, hu: 44, hv: 30, kind: 'yard' }, millet: { u: -61, v: 658, hu: 46, hv: 40, kind: 'field' },
+  chariots: { u: 74, v: 25, hu: 34, hv: 24, kind: 'yard' }, foundry: { u: -425, v: 272, hu: 62, hv: 42, kind: 'foundry' }, bone: { u: 425, v: 262, hu: 44, hv: 30, kind: 'yard' }, millet: { u: 53, v: 486, hu: 33, hv: 32, kind: 'field' },
 };
 export const inPlace = (u, v, m = 0) => { for (const [k, b] of Object.entries(PLACES)) if (Math.abs(u - b.u) < b.hu + m && Math.abs(v - b.v) < b.hv + m) return k; return null; };
 /** how close the houses stand: over a half there are houses. In the southern half and to both sides of the palace; none within it */
@@ -74,7 +74,7 @@ export function layOver(x, z, h) {
 /** where nothing of the country's own grows */
 export const inLot = (x, z) => x * x + z * z < 1650 * 1650;
 
-// ---- who comes, and where they stand: on the way before the southern gate, the millet at their left hand, and the mountain beyond it all
+// ---- who comes, and where they stand: on the way before the southern gate, and the mountain beyond it all
 export const ARRIVE = (() => { const [x, z] = xz(5, 668), [a, b] = xz(0, 0); return { x, z, y: 3.1, yaw: Math.atan2(a - x, b - z) }; })();
 export const PARTS = ['zhou way', 'zhou gate', 'zhou moat', 'zhou wall', 'zhou lanes', 'foundry', 'deep gate', 'palace city', 'zhou court', 'standing stone', 'great court', 'millet', 'zhou pool', 'zhou fields', 'zhou over'];
 /** which part of the city a place is in (../../there.mjs ZHOU_PARTS; gods.mjs has the same names) */

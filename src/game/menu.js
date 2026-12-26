@@ -39,6 +39,7 @@ export const PLACE_LINES = {
   city: 'Karnak, in Thebes, as it stood 3,000 years ago: the river landing, the rams, the painted gate, the hall of 134 columns; and the gods who live there',
   tyre: 'an island city of 974 BC, in the sea where it stood',
   babylon: 'a city of mud brick on the Euphrates, in 974 BC, before its blue gate: the tower, the palms, and whoever sees the lion come in',
+  zhou: 'the walled city of the Zhou under Mount Qi, in 974 BC: halls round their courts, bronze being cast, and a field that draws',          // ZHOU
   road: 'aboard Oni, between Tyre and Karnak: some weeks of coast and river, in seven minutes',
   town: 'the places your AI has lived in, standing in the water, and what was said there. walk up to one and its streets go on',
   island: `31.55° S, 159.08° E, in the Tasman Sea: a crescent ${Math.round(SHAPE.length / 100) / 10} km long, Mount Gower at its south end, a coral lagoon in its hollow`,
@@ -107,7 +108,7 @@ export function createMenu({ doc = globalThis.document, win = globalThis.window,
   // the map: where a body can be (the void; the island), and the island drawn, with where the body is on it
   function mapPane() {
     const place = getPlace(), w = where(), spot = getSpot?.();
-    const places = [{ id: 'void', name: 'the void' }, { id: 'island', name: SHAPE.name }, { id: 'city', name: 'Karnak' }, { id: 'tyre', name: 'Tyre' }, { id: 'babylon', name: 'Babylon' }, { id: 'space', name: 'space' }, ...(place === 'road' ? [{ id: 'road', name: 'the sea road' }] : []), ...(spot ? [{ id: 'earth', name: degrees(spot.lat, spot.lon, spot.body), line: spot.body ? 'away' : 'earth' }] : []), ...(town || place === 'town' ? [{ id: 'town', name: 'the town it lives in' }] : [])];
+    const places = [{ id: 'void', name: 'the void' }, { id: 'island', name: SHAPE.name }, { id: 'city', name: 'Karnak' }, { id: 'tyre', name: 'Tyre' }, { id: 'babylon', name: 'Babylon' }, { id: 'zhou', name: 'Zhouyuan' }, { id: 'space', name: 'space' }, ...(place === 'road' ? [{ id: 'road', name: 'the sea road' }] : []), ...(spot ? [{ id: 'earth', name: degrees(spot.lat, spot.lon, spot.body), line: spot.body ? 'away' : 'earth' }] : []), ...(town || place === 'town' ? [{ id: 'town', name: 'the town it lives in' }] : [])];
     return `
       <div class="sec"><h3>where you are</h3><div class="game-places" role="group" aria-label="Places">${places.map((p) =>
         `<button type="button" class="game-place${p.id === place ? ' on' : ''}" data-place="${p.id}" aria-pressed="${p.id === place}"><b>${esc(p.name)}</b><small>${esc(PLACE_LINES[p.line || p.id])}${FEAST[p.id] ? `<i class="game-feast" data-feast="${FEAST[p.id]}"></i>` : ''}</small></button>`).join('')}</div></div>

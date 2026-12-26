@@ -15,7 +15,7 @@ export const DID = {
   ji: { great: 'one footprint, longer than a boat', gather: 'footprints come from all sides, and stop round you', dance: 'the footprints go round you', follow: 'somebody is walking beside you', stop: 'everything has stopped where it was', offer: 'it is held out to you', drop: 'it has been let fall, on purpose', go: 'the footprints go on' },
 };
 export const HINT = { zhong: 'they answer in music', mu: 'it is looking at you', shu: 'the field is listening', ji: 'somebody is listening · all of them' }, THINKING = { zhong: 'a hum, very low', mu: 'it does not blink', shu: 'not a stalk moves', ji: 'the footprints have stopped' };
-const SAID = { la: 'low la', do: 'low do', mi: 'mi', sol: 'sol', LA: 'high la', DO: 'high do' };
+const SAID = { la: 'low la', do: 'low do', mi: 'mi', sol: 'sol', LA: 'high la', DO: 'high do', rest: 'a rest' };
 /** what they rang, in words under it, for whoever cannot hear it: { say, about } */
 export const written = (a) => ({ say: [a.say, a.means].filter(Boolean).join(' '), about: a.shapes.length ? `${a.say || a.means ? '· ' : ''}they ring: ${a.shapes.flat().map((n) => SAID[n]).join(', ')}` : '' });
 /** speak.js's options for this city */

@@ -5,7 +5,7 @@ import { SHEET } from '../city/build.js';
 import { createStuff as base } from '../tyre/stuff.js';
 import '../tyre/build.js';
 import { WAYS } from './plan.js';
-Object.assign(SHEET, { rammed: [27, 1, 1], daub: [28, 1, 1], thatch: [29, 1, 1], tile: [30, 1, 1], bronze: [31, 1, 1], loess: [32, 1, 1], lacquer: [33, 1, 1], woven: [34, 1, 1] });
+Object.assign(SHEET, { rammed: [27, 1, 1], daub: [28, 1, 1], thatch: [29, 1, 1], tile: [30, 1, 1], bronze: [31, 1, 1], cast: [31, 1, -1], loess: [32, 1, 1], lacquer: [33, 1, 1], woven: [34, 1, 1] });
 const n = (v) => (Number.isInteger(v) ? v + '.0' : String(v)), WAY = WAYS.map(([w, a, b]) => `wy = min( wy, seg4( q2, vec2( ${n(a[0])}, ${n(a[1])} ), vec2( ${n(b[0])}, ${n(b[1])} ) ) - ${n(w)} );`).join(' ');
 const FRAG = `
   if ( vKind > 26.5 ) {
