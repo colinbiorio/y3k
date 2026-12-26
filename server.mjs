@@ -27,7 +27,7 @@ import { lengthWords, quoted, WAITS_IN_A_ROW } from './src/wait.mjs';
 import { heardFrom, HEARD_HINT } from './src/address.mjs';
 import { clipFrom } from './src/sound.mjs';
 import { MAY_I, mayAsk, overThem, decided, STILL_MS } from './src/mayi.mjs';
-import { SHOW_HINT, parseShow } from './src/show.mjs';
+import { SHOW_HINT, TRIP_HINT, parseShow } from './src/show.mjs';
 import { waysFrom } from './src/game/space/lead.mjs';
 import { when as gameWhen } from './src/game/solar/clock.js';
 import { thereFrom, THERE_HINT, parseWalk, PLACES as GAME_PLACES, LIGHTS as GAME_LIGHTS } from './src/there.mjs';
@@ -77,6 +77,7 @@ import { mendAsk, PLACE_HINT, placeAsk, placeSystem, standsIn } from './places.m
 import { PLACE_MAX_TEXT, placeWhole, readPlace } from './src/place.mjs';
 import { FIRST_PLACES } from './src/first-places.mjs';
 import { GOD_IDS, GOD_SAY_MAX, godAsk, godSystem, NOTES_MAX, PAST_MAX, readGod } from './src/gods.mjs';
+import { LETTER_MAX } from './src/word-between.mjs';
 import { HOLO_MAX_TEXT, holoWhole, publicHolo, moveName, readLiving, readHolo, readMoves } from './src/holo.mjs';
 import { FIRST_MOVES } from './src/holo-moves.mjs';
 import { MOMENTS, readQuiet } from './src/quiet-life.mjs';
@@ -1525,6 +1526,8 @@ function guideHint(host, t) {
   const by = t.space ? (t.space.star || t.space.over ? '' : t.space.by) : t.spot?.made ? '' : t.spot?.body || 'earth', { way, dark } = waysFrom(by, gameWhen());
   return SHOW_HINT(host, t, way, dark, Math.floor(Date.now() / 240000));
 }
+// …and from home, where the way begins at the Earth (src/begin.mjs `trip`)
+const tripHint = (host, now) => (now && !now.game && !now.on ? TRIP_HINT(host, waysFrom('earth', gameWhen()).way, Math.floor(Date.now() / 240000)) : '');
 // THE PAGE IT OPENED, BROUGHT BACK TO IT (6 Dec 2026). The page a
 // conversation turn read (src/reading.js, through /api/fetch) comes with the
 // turn after, never into the conversation the page keeps: it rides on the
@@ -4798,7 +4801,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           + (waitHere ? WAIT_HINT(user.username, waitHere, !handsHere ? '' : held || carriesOthers || handsHere.alone ? 'yes' : 'now') : '')      // coming back by itself, when its page keeps waits
           + (heardHere ? HEARD_HINT(user.username, heardHere) : '')   // said aloud, and what was only said near it (src/address.mjs)
           + (thereHere ? THERE_HINT(user.username, thereHere) + guideHint(user.username, thereHere) : '')   // where the two of them are in the game (src/there.mjs)
-          + (holoHere ? HOLO_HINT(user.username, holograms.names(presence.id), FIRST_NAMES) + holograms.watchedLine(presence.id, watched, user.username) + PLACE_HINT(user.username, places.titles(presence.id), placeNamed(presence.id, roomHere), standsIn(placeText(presence.id, roomHere), stood)) + BEGIN_HINT(user.username, beginsFrom(beginsAsked)) : '')   // what it can compose, and the movements it has
+          + (holoHere ? HOLO_HINT(user.username, holograms.names(presence.id), FIRST_NAMES) + holograms.watchedLine(presence.id, watched, user.username) + PLACE_HINT(user.username, places.titles(presence.id), placeNamed(presence.id, roomHere), standsIn(placeText(presence.id, roomHere), stood)) + BEGIN_HINT(user.username, beginsFrom(beginsAsked)) + tripHint(user.username, beginsFrom(beginsAsked)) : '')   // what it can compose, and the movements it has
           + (namingHere ? NAME_HINT(user.username, presence) : '')   // that its person may name it
           + (livedHere ? LIVED_HINT(user.username, livedHere) : '')   // days it lived in lucid, brought back by this line
           + (thereHere && thereHere.place !== 'town' && !thereHere.space ? BUILD_LAST(user.username) : '')   // …and that what is asked for there is built there (src/build.mjs)
@@ -5461,7 +5464,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           + (waitHere ? WAIT_HINT(user.username, waitHere, !handsHere ? '' : held || carriesOthers || handsHere.alone ? 'yes' : 'now') : '')      // coming back by itself (as at /api/brain)
           + (heardHere ? HEARD_HINT(user.username, heardHere) : '')   // said aloud, and what was only said near it (src/address.mjs)
           + (thereHere ? THERE_HINT(user.username, thereHere) + guideHint(user.username, thereHere) : '')   // where the two of them are in the game (src/there.mjs)
-          + (holoHere ? HOLO_HINT(user.username, holograms.names(presence.id), FIRST_NAMES) + holograms.watchedLine(presence.id, watched, user.username) + PLACE_HINT(user.username, places.titles(presence.id), placeNamed(presence.id, roomHere), standsIn(placeText(presence.id, roomHere), stood)) + BEGIN_HINT(user.username, beginsFrom(beginsAsked)) : '')   // what it can compose, and the movements it has
+          + (holoHere ? HOLO_HINT(user.username, holograms.names(presence.id), FIRST_NAMES) + holograms.watchedLine(presence.id, watched, user.username) + PLACE_HINT(user.username, places.titles(presence.id), placeNamed(presence.id, roomHere), standsIn(placeText(presence.id, roomHere), stood)) + BEGIN_HINT(user.username, beginsFrom(beginsAsked)) + tripHint(user.username, beginsFrom(beginsAsked)) : '')   // what it can compose, and the movements it has
           + (namingHere ? NAME_HINT(user.username, presence) : '')   // that its person may name it
           + (livedHere ? LIVED_HINT(user.username, livedHere) : '')   // days it lived in lucid, brought back by this line
           + (thereHere && thereHere.place !== 'town' && !thereHere.space ? BUILD_LAST(user.username) : '')   // …and that what is asked for there is built there (src/build.mjs)
@@ -6016,7 +6019,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       if (forAnother(req, b?.as)) return json(409, RELOAD);
       if (!GOD_IDS.includes(b?.god)) return json(400, { error: 'there is no such god here' });
       const line = (v, n) => dataSafe(typeof v === 'string' ? v : '').replace(/\s+/g, ' ').trim().slice(0, n), rows = (v, n) => (Array.isArray(v) ? v.slice(-n) : []);
-      const why = b.why === 'back' || b.why === 'struck' ? b.why : 'said', say = line(b.say, GOD_SAY_MAX);
+      const why = b.why === 'back' || b.why === 'struck' || (b.why === 'letter' && b.letter?.text) ? b.why : 'said', say = line(b.say, GOD_SAY_MAX);
       if (why === 'said' && !say) return json(400, { error: 'nothing was said' });
       const own = lifeBrain(user, b);
       if (!own) return json(200, { available: false, why: 'none' });
@@ -6026,6 +6029,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       try {
         const ask = godAsk(b.god, { host: user.username, say, why, place: line(b.place, 12), year: /^\d{1,4} (BC|AD)$/.test(b.year) ? b.year : '', light: line(b.light, 40), done: rows(b.done, 24), seen: rows(b.seen, 6), sky: rows(b.sky, 9),
           past: rows(b.past, PAST_MAX).map((p) => ({ you: line(p?.you, GOD_SAY_MAX), her: line(p?.her, 460) })).filter((p) => p.her), notes: rows(b.notes, NOTES_MAX).map((n) => line(n, 160)).filter(Boolean),
+          letter: why === 'letter' ? { from: line(b.letter.from, 12), text: line(b.letter.text, LETTER_MAX), opened: b.letter.opened === true } : null, out: rows(b.out, 3).map((l) => ({ to: line(l?.to, 12), text: line(l?.text, LETTER_MAX), there: l?.there === true })), met: rows(b.met, 12), waiting: rows(b.waiting, 3),
           visits: b.visits, last: Number(b.last) || 0, still: b.still, companion: b.beside === true ? line(presences.presenceOfOwner(user.id)?.name, 40) : '' });
         const out = await own.p.chat(own.key, own.model, [{ role: 'user', content: ask }], null, false,
           { system: godSystem(b.god), raw: true, effort: 'low', source: sourceOf(req), holds: bodyHeld(req) }).catch(thrownOut);

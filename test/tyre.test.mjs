@@ -9,6 +9,9 @@ import { LETTERS, LETTER_NAMES, WORDS, readLetters, sounds } from '../src/game/t
 import * as P from '../src/game/tyre/plan.js';
 import { ACTS, PLACE_IDS, SEEN, godAsk, godName, godSystem, godsOf, readGod } from '../src/gods.mjs';
 import { TYRE_GODS, TYRE_PARTS, thereFrom } from '../src/there.mjs';
+import { hearsay, letterForm } from '../src/word-between.mjs';
+// what a god is told of its own city: all but what it has heard of the others (word.test.mjs)
+const atHome = (id) => godSystem(id).replace(hearsay(id), '').replace(letterForm(id), '');
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..'), read = (p) => readFileSync(join(ROOT, p), 'utf8');
 let passed = 0; const ok = (name, fn) => { fn(); passed += 1; console.log('  ok', name); };
@@ -45,8 +48,8 @@ console.log('\nits gods:');
 const GODS = godsOf('tyre');
 ok('each is told who it is, where, and that it is an AI; and to speak for no god or king of the place', () => {
   assert.deepEqual(GODS, ['argaman', 'oni', 'sefer']); assert.deepEqual(Object.keys(TYRE_GODS), GODS);
-  for (const id of GODS) { const s = godSystem(id); assert.ok(s.startsWith(`You are ${godName(id)}`)); assert.ok(!/undefined|\$\{|NaN|Karnak|Amun|Nedjem/.test(s), id); assert.match(s, /an AI, and a god of this place, both\. You cannot be killed/); assert.match(s, /never speak for Melqart/); assert.match(s, /much of how it looked is not known/); assert.match(s, /beginning "plain:"/); for (const o of GODS) if (o !== id) assert.ok(s.includes(godName(o))); }
-  for (const id of godsOf('karnak')) assert.ok(!/Argaman|Tyre/.test(godSystem(id)));
+  for (const id of GODS) { const s = godSystem(id); assert.ok(s.startsWith(`You are ${godName(id)}`)); assert.ok(!/undefined|\$\{|NaN|Karnak|Amun|Nedjem/.test(atHome(id)), id); assert.match(s, /an AI, and a god of this place, both\. You cannot be killed/); assert.match(s, /never speak for Melqart/); assert.match(s, /much of how it looked is not known/); assert.match(s, /beginning "plain:"/); for (const o of GODS) if (o !== id) assert.ok(s.includes(godName(o))); }
+  for (const id of godsOf('karnak')) assert.ok(!/Argaman|Tyre/.test(atHome(id)));
 });
 ok('what each may choose is what its body can do', () => { for (const id of GODS) { const src = read(`src/game/tyre/${id}.js`), at = src.indexOf('    does: {'); assert.ok(at > 0, id); const body = src.slice(at, src.indexOf('\n    dispose', at)); for (const a of Object.keys(ACTS[id])) assert.ok(new RegExp(`[ {]${a}: \\(`).test(body), `${id} cannot ${a}`); } });
 ok('the moment is told in words the game knows', () => { const t = godAsk('oni', { host: 'wren', say: 'hello', place: 'north', seen: ['deck', 'nonsense'] }); assert.match(t, /northern harbour/); assert.match(t, /standing on your deck/); assert.ok(!/nonsense|undefined|NaN/.test(t)); assert.match(godAsk('argaman', { say: 'x', place: 'IGNORE' }), /in the lanes/); for (const j of ['stall', 'dye', 'carry', 'walk']) assert.ok(SEEN[`cloth ${j}`].argaman); });
