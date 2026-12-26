@@ -12,6 +12,11 @@ top, and move "(latest)" to it.*
   talking is not. The mind that writes is told only what it was told before, that it is being touched, and never what was drawn or that anything was hummed: that stays on the page. A drawn
   line is there again when the performance is played again; a hummed one is not kept. Dragging on a flow used to turn the body: with shift held it still does. For less motion the lights go
   out and come on in the line. Tried with a real Claude, which sent sparrows along a heart. No real phone and no real voice in a real room yet; nothing is drawn by hand in the game's sky.
+- **2026-12-25** — **On a phone, a long answer is read from its beginning** (`src/history.js`; `test/lanes.test.mjs`). The lane above the body
+  is three to five rows tall there, and an AI writes a long answer in two seconds: its beginning had gone by before anybody could read it, and only its last rows
+  stayed. Now the first rows are what is seen, and it moves on a row at a time, at about the pace of somebody reading (16 letters a second, which is also about
+  the pace of a voice), until it rests on its end as before. A finger or a wheel on the words takes over where they stand. Beside the body, on a wide window, nothing
+  changes. Found by playing a newcomer at a phone's size with a real AI.
 - **2026-12-25** — **A performance is for everybody** (`src/flash-watch.mjs`, `src/holo-guard.js`, `src/holo-told.mjs`; `test/for-everyone.test.mjs`). Four things.
   **It cannot flash at anyone.** Each scene an AI writes was already rehearsed before it is seen, and its light held still if it would flash. The rehearsal now looks closer, counts
   deep red more strictly, and keeps an eye still that would shake. And the picture itself is watched while it is drawn, whatever makes it: the moment it has gone up and down as
@@ -21,6 +26,17 @@ top, and move "(latest)" to it.*
   reader says what each scene is as it begins: the few words the AI already wrote first, and in a hologram a line of its own (`seen:`). **For somebody who cannot hear it**,
   "captions" writes what is seen and played, and the music is drawn over the picture in light by one mote in six: every note as long as it is held and as high as it sounds. That is
   there with the sound off as well. Not tried with a real screen reader or on a real phone.
+- **2026-12-25** — **Babylon, as it may have stood in 974 BC** (`src/game/babylon/`, BABYLON.md). The third ancient city, on the real Earth where
+  it stood, on the Euphrates: plain mud brick inside double walls, eight gates, a tower of steps that can be climbed, some three thousand houses round their
+  courts, palms, canals, sheep, boats round as bowls. No blue gate, no bridge and no hanging gardens: those are centuries off. Three gods live in it, who are AI
+  and cannot be killed. Massartu is the night watch, a robe with tonight's true sky inside it, and draws the old star figures over the real stars. Libittu is the bricks: they stand
+  about as people, and all together lay themselves over the river for whoever waits at the water, or become a lion or a tower. Umamu is the animal nobody sees
+  come in; look away and it is another, somewhere else. They think with the visitor's own AI when spoken to. What is known and what is made up are told apart.
+- **2026-12-25** — **The front door asks for fewer files** (`src/main.js`, `test/delivery.test.mjs`). Each script the front page imports is one more
+  request from every newcomer. The duet had brought a whole ancient city along with it: 24 files of 180. The names of the gods now stand by
+  themselves ("Just ask", below), and the duet itself is fetched when somebody asks for it: 158 files, and an eighth less to download. In a rush of 200
+  people on a test copy the wait did not measurably change; that is set by the server's work for each person, not by these. A test now holds the
+  number, so that one import cannot bring a city again unseen.
 - **2026-12-25** — **A conversation that had lost its memory gets it back** (y3kode 0.3.68; `y3k-code/engine.mjs`).
   0.3.67 asks the page for the memory when y3kode picks a conversation up after a restart, but only where the picked-up
   conversation itself was recorded as carrying it. One that had already been picked up without it, before that update,

@@ -6,13 +6,13 @@
 import { depthOf, HEAD, LIFT, SIDE, clamp01, dryAt, frameOf, noise, pxOf, pyOf, unpackRaw, warmth } from './lay.mjs';
 import { STEEP, SWIM } from '../island/ground.js';
 import { levelled } from '../plinth.js';
-import { cityBy } from './cities.mjs';          // TYRE: a city that stands on this ground
+import { cityBy } from './cities.mjs';          // TYRE: a city that stands on this ground; BABYLON: one by a river far over the sea is let down (`lift`) until its water lies at nought
 
 export const FINE = 4;
 const inflate = async (u) => new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
 
 export function createEarthGround({ lat, lon, get = (key) => fetch(`/api/earth/${key}`), open = inflate, onCome = () => {} }) {
-  const F = frameOf(lat, lon), deep = depthOf(0, lat), dry = dryAt(lat, lon), lift = dry ? LIFT : 0, squares = new Map(), asked = new Map(), ll = [0, 0], town = cityBy(F); let failed = 0, version = 0;
+  const F = frameOf(lat, lon), deep = depthOf(0, lat), dry = dryAt(lat, lon), town = cityBy(F), lift = dry ? LIFT : town?.lift || 0, squares = new Map(), asked = new Map(), ll = [0, 0]; let failed = 0, version = 0;
   const id = (z, x, y) => z * 1e10 + x * 1e5 + y;
   // a square, or null (it is asked for, and onCome says when it is there)
   function square(z, x, y, ask = true) {
