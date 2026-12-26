@@ -14,7 +14,6 @@ import * as merc from './mercury-buttons.js';
 import { createVoice, browserVoice, hearsHere, END_SILENCE_MS } from './voice.js';
 import { createCamera } from './camera.js';
 import { createSettings } from './settings.js';
-import { coderTells, tellable } from './notice-words.mjs';
 import { setStood, setWatched, mayI, brokeIn, respondStream, openingStream, openThread, newThread, getBrainConfig, setBrainConfig, turnMark, cutShort, wentOn, keepKeyFor, canLive, nothingChosen, resetHistory, checkOwnBrain, keyFields, onOwnPlan, noteSpoken, recentTurns, noBrain, firstOffered, firstOn, firstYes, PROVIDER_FAILED, OWN_FAILED, ownFailedLine, whyLine, signOut, claimBrowser, accountHere, reloadPage, reloaded, strangerInWindow, keptForAccount } from './brain.js';
 import { createAirden } from './airden.js';
 import { ownChoiceFor, startOwnBrain, ownLive, roomPick, roomChosen, setRoomModel, SAME_AS_KODE, SAME_AS_KODE_LABEL, sameAsKodeLine, roomEffortPick, setRoomEffort, MODEL_KEYS, noteAnswered, answeredModel, heardModels, lookAgain, engineCmd, siteSetup, setOwnChoice } from './own-brain.js';
@@ -1441,6 +1440,7 @@ const codeLink = {
   // → { ok: true }, or { ok: false, why } ('off', 'signed out', 'offline', or the site's own why)
   async tell(text, where = '') {
     if (!account) return { ok: false, why: 'signed out' };
+    const { coderTells, tellable } = await import('./notice-words.mjs');   // fetched when a line is sent, not at the front door
     if (!coderTells()) return { ok: false, why: 'off' };
     const line = tellable(text);   // vetted here first: what looks like a key or a path never leaves the computer to be refused
     if (line.why) return { ok: false, why: line.why };
@@ -1452,7 +1452,7 @@ const codeLink = {
       return { ok: false, why: String(d.why || 'offline') };
     } catch { return { ok: false, why: 'offline' }; }
   },
-  tellOn: () => !!account && coderTells(),   // whether this browser has been given that yes (answerSelf lets another page answer first)
+  tellOn: () => { try { return !!account && localStorage.getItem('y3k.notices.coder') === 'on'; } catch { return false; } },   // (the key is CODER_TELLS in notice-words.mjs)   // whether this browser has been given that yes (answerSelf lets another page answer first)
   // A NOTIFICATION FROM KODE'S PAGE (server.mjs /api/notices; src/code/away.mjs): THAT the coder stopped, asked or
   // finished while they were elsewhere. A kind and a few facts (a folder's name, a time), never a word of it.
   async notice(kind, facts = {}) {

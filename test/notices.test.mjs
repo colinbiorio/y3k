@@ -509,6 +509,9 @@ await ok('the door is its person\'s alone, says whose page asked, and lets a pag
   const link = read('src/main.js'), la = link.indexOf('async tell(text, where = \'\')'), lr = link.slice(la, link.indexOf('tellOn:', la));
   const lo = ['if (!account) return', 'if (!coderTells()) return { ok: false, why: \'off\' }', 'const line = tellable(text);', 'if (line.why) return { ok: false, why: line.why };', 'fetch(\'/api/notices\'', 'body: JSON.stringify({ as: account.id, do: \'tell\', text: line.text, where })'].map((x) => lr.indexOf(x));
   assert.ok(la > 0 && lo.every((n, i) => n > 0 && (!i || n > lo[i - 1])), 'the page\'s road for the coder\'s line, in order: ' + lo);
+  // the words are fetched when a line is sent, not at the front door; the switch is read there by the same key
+  assert.ok(!/^import [^\n]*notice-words\.mjs/m.test(link) && lr.includes("await import('./notice-words.mjs')"), 'not loaded up front');
+  assert.ok(link.includes(`localStorage.getItem('${CODER_TELLS}') === 'on'`), 'the same key');
   // a page that has not been given that yes lets another of theirs answer first
   assert.match(read('src/code/code-view.js'), /if \(e\.op === 'tell' && link\.tellOn && !link\.tellOn\(\)\) await new Promise\(\(r\) => setTimeout\(r, 1500\)\);\n    const c = await cmd\(\{ cmd: 'self\.claim'/);
   assert.match(read('my-copy.mjs'), /'\.notices\.json': \['notifications', \(d, me\) => own\(d, me\.uid\)\]/);
