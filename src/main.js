@@ -83,7 +83,6 @@ import { createScore } from './score.js';
 import { startPerfHud } from './perf-hud.js';
 import { createPerceive } from './perceive.js';
 import { createMeeting } from './meet.mjs';
-import { createHandView } from './handview.js';
 import { createRemoteEye, createEyeSwitch, createLender, deviceName, renameDevice } from './remote-eye.js';
 import { createReach } from './reach.js';
 import { createChips } from './chips.js';
@@ -815,7 +814,17 @@ const remoteEye = createRemoteEye({ label: deviceName(), lender });
 // sending or not (see syncHands).
 remoteEye.onArrive(() => syncHands());
 const eye = createEyeSwitch({ local: perceive, remote: remoteEye });
-const handView = createHandView({ perceive: eye, reach, body, popup: $('cam-popup'), video: $('cam') });
+// Fetched when a hand is first to be seen, not at the door: most who come never open a camera (25 Dec 2026).
+const handView = (() => {
+  let real = null, asked = null, want = false; const none = { x: 0, y: 0, ok: false };
+  return {
+    hand: () => (real ? real.hand() : none),
+    sync(on) {
+      want = !!on; if (real) { real.sync(want); return; } if (!want || asked) return;
+      asked = import('./handview.js').then((m) => { real = m.createHandView({ perceive: eye, reach, body, popup: $('cam-popup'), video: $('cam') }); real.sync(want); }, () => { asked = null; });      // (the line went: the next time it is asked for, it is asked for again)
+    },
+  };
+})();
 body.setFollowSource('hand', handView.hand);   // 'follow hand': the lead hand's index tip, pulled each frame
 // 'follow pointer' (2026-10-30): the person's mouse, or their finger on the
 // glass — the same contract as the hand's source ({ x, y, ok } in window
