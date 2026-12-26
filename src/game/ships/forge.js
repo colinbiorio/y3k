@@ -197,7 +197,16 @@ export function createForge({ lite = false, seed = 7, unit: U = 0.1 } = {}) {
 // few lines are walked out through it: under a wing, in the crook of a fin, down in a recess it is darker. Done once, when
 // the ship is made (some tens of milliseconds), and it is most of what makes the parts sit on one another.
 const DIRS = (() => { const out = [], n = 26; for (let i = 0; i < n; i++) { const y = 1 - (2 * (i + 0.5)) / n, r = Math.sqrt(1 - y * y), a = i * 2.399963; out.push([r * Math.cos(a), y, r * Math.sin(a)]); } return out; })();
+// The same ship is made again at every coming down and every way up: what was worked out for it is kept (the last few of them).
+const SEEN = new Map();
+export function shapeKey(P, N, strength, lite) { let a = 0x811c9dc5 | 0; for (const l of [P, N]) for (let i = 0; i < l.length; i++) a = Math.imul(a ^ Math.round(l[i] * 8192), 0x01000193) ^ (a >>> 15); return `${P.length},${strength},${!!lite},${a}`; }
 function seeSky(P, N, S, strength, lite) {
+  const key = shapeKey(P, N, strength, lite), had = SEEN.get(key);
+  if (had) { for (let i = 0; i < had.length; i++) S[i * 4 + 2] = had[i]; return; }
+  reckonSky(P, N, S, strength, lite); const out = new Float32Array(P.length / 3); for (let i = 0; i < out.length; i++) out[i] = S[i * 4 + 2];
+  SEEN.set(key, out); if (SEEN.size > 12) SEEN.delete(SEEN.keys().next().value);
+}
+function reckonSky(P, N, S, strength, lite) {
   let lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
   for (let i = 0; i < P.length; i += 3) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], P[i + k]); hi[k] = Math.max(hi[k], P[i + k]); }
   const big = Math.max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]), h = big / (lite ? 72 : 120), dim = [0, 1, 2].map((k) => Math.ceil((hi[k] - lo[k]) / h) + 3);

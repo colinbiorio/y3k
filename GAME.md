@@ -2655,6 +2655,26 @@ a known planet. `where to` lists the nearest and finds the rest by name, and a s
 - **Not yet**: nobody can name these worlds (a name is words a stranger reads). No weather, rivers or clouds are on them; the
   lava does not burn.
 
+### The whole universe by thumb (25 December 2026, `src/game/thumbs.mjs`)
+
+Everything out there could be done with keys. On a phone some of it could not be done at all (a ship had no way to sink), and some was a word in a list.
+
+- **One wide button says the next thing there is to do**, and does it. On foot: board the ship that stands near, or call the one left behind. In a
+  ship: up to space when it is low, down to the ground when it is high. Among the worlds: go to what was chosen, stop, turn round, land on the world it is
+  by, into a giant's clouds, home. `thumbs.mjs` decides (pure, tested), `view.js` (`thumbing`, `deed`) draws and does it, `space.js` answers for space
+  (`deed`, `act`).
+- **By itself, till a thumb takes it back.** Up: the nose lifts, the throttle opens, and it goes faster the longer it climbs. Down: over the place first,
+  then down, never through a hill; off the island it comes to the beach. A push of the stick, rise or sink takes the ship at any moment.
+- **Home is one choice** from anywhere: from another star to the solar system, to the Earth, and down. A stop on the way, or another choice, ends it.
+- Landing on a world picks the nearest ground in daylight to where the ship is.
+- **Sizes and places** (`styles.css`, UNDER THE THUMB): 44 px for what is pressed (the bar over the picture is 31 wide on a small phone, so that all of it
+  fits); nothing on anything else; on a phone on its side the small buttons stand beside the bar. While first light comes, nothing stands before it.
+- **A new ground is got ready while the ship still flies in the haze over it** (`ready.js`): its pictures sent one a frame, its shaders compiled beside
+  the page, its ship made. The number of lights is part of a program: ready.js is told the lights the view will bring, or all of it is made twice. A ship made again
+  finds how its corners see the sky already worked out (`forge.js`). With the processor slowed four times the longest stop while the Moon's ground opens went
+  from 1.7 or 1.8 seconds to about half a second.
+- Known: the thumb's words are short, so the numbers a keyboard's line has are fewer there. The way up is not offered in the town.
+
 ### The moment of first light (25 December 2026, `src/game/stars/dawn.mjs`)
 
 Coming to a star before anybody else used to end like any other arrival, with a line of words. Now it is a moment of its own.
