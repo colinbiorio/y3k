@@ -77,7 +77,7 @@ export const asksForSky = (text) => /\b(?:drone|light|sky) ?show\b/i.test(text) 
 export function createHoloFlow({ stage, fields, said, note, consent, here, enterRoom = () => {}, around = () => {}, strike = () => {}, room = () => null, sky = false, duet = () => null, guest = null, moves = () => ({}), talking = () => false, music = () => false, before = () => {}, refused = () => false, shelf = { tape: null, of: '' }, whose = () => '', canvas = () => null, eachFrame = () => {}, ready, name, mate = () => null, doc = document, now = () => performance.now() }) {
   const sound = createHoloSound(guest ? { over: guest.sound } : {}), QUIET = 'y3k.holo.quiet', heard = () => { try { sound.quiet = localStorage.getItem(QUIET) === '1'; } catch { /* private mode */ } };
   const told = guest ? guest.told : createTold({ doc });      // what is seen and played, in words
-  const again = createAgain({ stage, sound, told, shelf, note, here, whose, enterRoom, around, strike, room, sky, talking, music, canvas, eachFrame, ready, name, guest: !!guest, mate: () => mate(), doc, now, before: () => { before(); heard(); } });
+  const again = createAgain({ stage, sound, told, shelf, note, here, whose, enterRoom, around, strike, room, sky, talking, music, canvas, eachFrame, ready, name, guest, mate: () => mate(), doc, now, before: () => { before(); heard(); } });
   let run = null, ui = null, wrote = null;      // wrote: what a guest did, for whoever keeps the performance
 
   // ---- the pill -----------------------------------------------------------

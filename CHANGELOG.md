@@ -10,6 +10,7 @@ top, and move "(latest)" to it.*
   `/performances` (or asking to see them) opens the newest, two arrows go through them, and there is room for twenty-four. Its AI may be proud of one: once it has been going for a good while it
   may write its name, and then the card says so, and stands longer. Whether it stays is the person's to say; nothing is kept by itself, and forgetting asks for a second press. They are in this
   browser's own database under the account that kept them, another account on the same browser is not shown them, and nothing of them is sent. The shelf is fetched when a card first stands: nothing more at the door.
+  Mended on the way: a duet that was seen again was an error in every frame of the second dancer.
 - **2026-12-25** — **What draws a hand is fetched when a hand is to be seen** (`src/main.js`). The marks at the fingertips, the pinch and two hands together came with
   the front page for everybody, and most who come never open a camera. Three files and some 70 kB less at the door; the first time hands are switched on they come then.
 - **2026-12-25** — **Draw a line in the air** (`src/drawn.mjs`; `test/drawn.test.mjs`). While its AI performs, whoever watches can draw on it with a finger or a pointer, and up to

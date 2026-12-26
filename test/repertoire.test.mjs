@@ -37,4 +37,5 @@ const tapeOf = (...seen) => { const t = createTape(); seen.forEach((s, i) => t.s
 { // it is asked for a name once there is something to name, until it has given one, and never in a duet
   const { flowAsk, PROUD_AFTER } = await import('../flow.mjs'), been = Array(PROUD_AFTER).fill('x'); assert.match(flowAsk({ been }), /the word title, a colon/); assert.doesNotMatch(flowAsk({ been: ['x'] }) + flowAsk({ been, named: true }) + flowAsk({ been, duet: { name: 'Nedjem', guest: true } }), /the word title/); assert.match(src('src/holo-flow.js'), /title\\s\*\[:=\]/); assert.match(src('src/main.js'), /performances\?\$/);
   assert.match(src('src/holo-again.js'), /await import\('\.\/repertoire\.js'\)/, 'fetched when it is wanted'); }
+assert.match(src('src/holo-flow.js'), /createAgain\(\{[^\n]*\bname, guest, mate:/, 'the one who came to a duet is asked who began it, when it is seen again: given only “yes, a guest”, every frame of hers was an error'); assert.match(src('src/duet.js'), /w\.tape\.name = d\.name/);
 console.log('repertoire: ok'); process.exit(0);

@@ -57,7 +57,7 @@ export function createDuet({ stage, second, makeFlow, consent, note = () => {}, 
     const at = now(), pair = second(), fn = () => ({ scene: eyeOn(held() ? 20 : (now() - at) / 1000, pair.seen.a, pair.stage.on ? pair.seen.b : null), t: 0 }); stage.lens = fn; pair.stage.lens = fn; pair.stage.warm();
   }
   // it is over: she leaves with it
-  function part() { const d = on; if (!d) return null; on = null; d.her?.stop(); look(false); return d.her?.wrote || null; }
+  function part() { const d = on; if (!d) return null; on = null; d.her?.stop(); look(false); const w = d.her?.wrote || null; if (w) w.tape.name = d.name; return w; }
   // she could not go on: their own AI does, alone
   function gone() { const d = on; if (!d) return; d.her = null; note(`${d.name} has gone back to the city.`); }
   return {
