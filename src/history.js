@@ -26,6 +26,14 @@
 
 import { animate, reducedMotion } from './motion.js';
 
+// A REPLY TOO TALL FOR ITS LANE IS READ FROM ITS BEGINNING (25 December 2026). On a phone the lane above the orb is three
+// rows, and a mind writes a long answer in two seconds: its beginning had gone by before anybody could read it, and what
+// stayed was the end. So the first rows are what is seen, and the line moves on a row at a time, at about the pace of
+// somebody reading, or of a voice saying it, until it rests on its last rows as before. A hand on it takes over at once.
+export const READ_CPS = 16;      // letters a second: a voice says about 14, eyes take about 20
+/** How many rows of a line still wait below its lane. rows: of the line · fit: whole rows its lane shows · read: rows read so far */
+export const rowsBelow = (rows, fit, read) => Math.max(0, rows - fit - Math.max(0, read - Math.floor(fit / 2)));
+
 export function createHistory() {
   const el = document.createElement('div');
   el.id = 'chat-history';
@@ -348,8 +356,9 @@ export function createHistory() {
       const lane = L[key];
       const laneH = Math.max(1, lane.bottom - lane.top);
       let v;
+      const held = perLane && reader?.en === en && en.row ? heldNow(en, laneH) : 0;
       if (perLane) {
-        laneTop[key] = seen[key] ? laneTop[key] - GAP - en.h : -en.h;
+        laneTop[key] = seen[key] ? laneTop[key] - GAP - en.h : held - en.h;
         seen[key] = true;
         v = laneTop[key];
       } else v = shared;
@@ -374,7 +383,7 @@ export function createHistory() {
       // floor, the way captions run, and a drag brings its beginning down.
       const over = Math.max(0, en.h - laneH + 8);
       const offTop = Math.max(0, (lane.top + 8) - top - over) / 56;
-      const offBot = Math.max(0, (top + en.h) - lane.bottom - over) / 56;
+      const offBot = Math.max(0, (top + en.h) - lane.bottom - Math.max(over, held)) / 56;
       en.baseOpacity = Math.max(0, Math.min(1,
         (age === 0 ? 1 : Math.max(0.3, 0.82 - age * 0.07)) - offTop - offBot));
       if (i > 0) shared -= GAP + entries[i - 1].h;
@@ -400,7 +409,7 @@ export function createHistory() {
       let cutT = Math.max(0, lane.top - top); const cutB = Math.max(0, (top + en.h) - lane.bottom);
       // At rest it is cut between two rows, never through one: half a row of letters read as broken (a phone, 24 Dec
       // 2026). A drag lets go of that at once, so nothing jumps under a finger.
-      const rest = over && cutT && en.row ? Math.max(0, 1 - Math.abs(scroll) / 10) : 0;
+      const rest = over && cutT > 1 && en.row ? Math.max(0, 1 - Math.abs(scroll) / 10 - (held ? 2 * Math.abs(reader.on - Math.round(reader.on)) : 0)) : 0;
       if (rest) cutT += ((en.row - (cutT % en.row)) % en.row) * rest;
       const clip = (cutT || cutB) ? `inset(${cutT.toFixed(1)}px 0px ${cutB.toFixed(1)}px 0px)` : '';
       if (clip !== en.clip) { en.clip = clip; n.style.clipPath = clip; cuts.set(n, [cutT, cutB]); }
@@ -466,6 +475,27 @@ export function createHistory() {
     scrollAnim = anim; goingHome = target <= 0;
     anim.finished?.then(() => { if (scrollAnim === anim) { scrollAnim = null; settleLayers(); } }, () => {});
   }
+
+  // ---- read from its beginning (READ_CPS, above) ----------------------------
+  // The newest reply, and how far somebody has read in it. `on` is where the line stands between two rows of that.
+  let reader = null;
+  const heldNow = (en, laneH) => { reader.fit = Math.max(1, Math.floor((laneH + 0.5) / en.row)); return rowsBelow(Math.round(en.h / en.row), reader.fit, reader.on) * en.row; };
+  const holding = () => !!reader && reader.fit > 0 && rowsBelow(Math.round(reader.en.h / (reader.en.row || 1)), reader.fit, reader.on) > 0;
+  function endReading() { if (!reader) return; clearTimeout(reader.timer); reader.anim?.stop(); reader = null; }
+  function beginReading(en) { endReading(); reader = { en, read: 0, on: 0, fit: 0, timer: 0, anim: null }; nextRow(700); }
+  function nextRow(late = 0) {
+    const r = reader, rows = Math.max(1, Math.round(r.en.h / (r.en.row || 22)));
+    r.timer = setTimeout(() => {
+      if (r !== reader) return;
+      r.timer = 0;
+      if (r.read >= Math.round(r.en.h / (r.en.row || 22))) return;      // all that has come is read: more of it wakes this again (apply)
+      r.read += 1; r.anim?.stop();
+      if (!holding() || reducedMotion()) { r.on = r.read; positionPass(); } else r.anim = animate(r.on, r.read, { type: 'spring', duration: 0.6, bounce: 0, onUpdate: (v) => { if (r !== reader) return; r.on = v; positionPass(); } });
+      nextRow();
+    }, late + Math.min(4000, 1000 * r.en.text.length / rows / READ_CPS));
+  }
+  // a hand on the words: from here on it is an ordinary column, standing where it stands
+  function takeOver() { if (!reader) return; const down = holding() ? heldNow(reader.en, reader.fit * reader.en.row) : 0; endReading(); scroll += down; }
 
   // ---- the words arrive as they are spoken ----------------------------------
   // The presence's lines are not printed, they are SAID: each word materializes
@@ -601,8 +631,9 @@ export function createHistory() {
       // same, nothing in the column moves, and there is nothing to lay out.
       const away = scroll !== 0 || scrollAnim;
       stopScrollAnim(); scroll = 0;
+      if (reader?.en === last && !reader.timer) nextRow();
       if (last.h !== was || away) relayout();
-      if (last.h > was) glideFrom(last.h - was); // the column breathes up as the line wraps
+      if (last.h > was && !holding()) glideFrom(last.h - was); // the column breathes up as the line wraps
       return;
     }
     const n = document.createElement('div');
@@ -617,6 +648,7 @@ export function createHistory() {
       baseOpacity: 1, revealed: 0, hidden: false, op: '', tf: '', clip: '', soft: '' };
     speak(entry, t);
     entries.push(entry);
+    if (who !== 'you') beginReading(entry);
     watch(entry);
     while (entries.length > MAX) unwatch(entries.shift());
     measure(entry);
@@ -645,6 +677,7 @@ export function createHistory() {
     const last = entries[entries.length - 1];
     if (!last || last.who !== who || !sameLine(String(text || '').trim(), last.text)) return false;
     entries.pop();
+    if (reader?.en === last) endReading();
     unwatch(last);
     moved();
     stopScrollAnim(); scroll = 0;
@@ -655,7 +688,7 @@ export function createHistory() {
   function clear() {
     queued = null;
     if (queuedRaf) { cancelAnimationFrame(queuedRaf); queuedRaf = 0; }
-    stopScrollAnim(); glideAnim?.stop();
+    stopScrollAnim(); glideAnim?.stop(); endReading();
     lift = 0; el.style.transform = '';
     for (const e of entries) unwatch(e);
     entries.length = 0;
@@ -713,7 +746,7 @@ export function createHistory() {
   };
   window.addEventListener('wheel', (e) => {
     if (quiet(e) || !live() || !inColumn(e.clientX, e.clientY, R())) return;
-    stopScrollAnim();
+    stopScrollAnim(); takeOver();
     if (maxScroll() > 0) e.taken = true;     // the past has this wheel, also at its end: it does not walk them on in a place (main.js)
     // wheel UP looks back (the past sits above) — chat-log convention
     const next = Math.max(0, Math.min(maxScroll(), scroll - e.deltaY));
@@ -798,7 +831,7 @@ export function createHistory() {
     if (!onWords(e.clientX, e.clientY)) return;
     if (e.target.closest && e.target.closest(HANDS_OFF)) return;
     dragging = true;
-    stopScrollAnim();   // …which layers the lines: a drag is moving them now
+    stopScrollAnim(); takeOver();   // …which layers the lines: a drag is moving them now
     dragId = e.pointerId; raw = scroll; dragY = e.clientY;
     samples = [[performance.now(), scroll]];
     e.stopPropagation();
