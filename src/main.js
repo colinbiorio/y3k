@@ -3507,7 +3507,7 @@ let aroundSaid = false;
 function showAround() {
   const c = $('arrive'), go = $('arrive-go'); if (aroundSaid || !c || !go || !document.body.classList.contains('in-home')) return;
   aroundSaid = true; hideArrive();
-  $('arrive-line').textContent = 'Much here needs no mind: an island to walk and build on, two ancient cities, the real sky to fly through. All of it is on the map in the game.';
+  $('arrive-line').textContent = 'Much here needs no mind: an island to walk and build on, three ancient cities, the real sky to fly through. All of it is on the map in the game.';
   c.classList.add('first'); go.hidden = false; go.textContent = 'go and see'; $('arrive-later').textContent = 'not now';
   arriveGo = () => $('nav-world').click();
   c.hidden = false; document.addEventListener('click', onGlyph, true);

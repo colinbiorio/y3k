@@ -5,7 +5,9 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **What draws a hand is fetched when a hand is to be seen** (`src/main.js`). The marks at the fingertips, the pinch and two hands together came with
+- **2026-12-25** (latest) — **The first card says three cities** (`src/main.js`). Babylon stands beside Karnak and Tyre now, and the card a newcomer without a mind gets still
+  counted two.
+- **2026-12-25** — **What draws a hand is fetched when a hand is to be seen** (`src/main.js`). The marks at the fingertips, the pinch and two hands together came with
   the front page for everybody, and most who come never open a camera. Three files and some 70 kB less at the door; the first time hands are switched on they come then.
 - **2026-12-25** — **Draw a line in the air** (`src/drawn.mjs`; `test/drawn.test.mjs`). While its AI performs, whoever watches can draw on it with a finger or a pointer, and up to
   three lights in ten leave what they are doing and fly to the line while the hand is still moving, as a swarm of drones would. Strokes made one after the other are one drawing. And the
