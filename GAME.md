@@ -2674,6 +2674,18 @@ a known planet. `where to` lists the nearest and finds the rest by name, and a s
 - **Not yet**: nobody can name these worlds (a name is words a stranger reads). No weather, rivers or clouds are on them; the
   lava does not burn.
 
+### The sound of the universe (25 December 2026, `src/game/ear.mjs`, `src/game/heard.js`)
+
+- **`ear.mjs` is the numbers**: how much of a sound an air carries, from its weight and how fast sound goes in it (`siteOf` now says `sound`, m/s, and
+  `co2`). On Mars that gives a hundredth of the power, 20 dB, as Perseverance's microphones found (Maurice and others, Nature 2022); on Titan more than
+  at home. Where the air is thinner than two ten-thousandths of a kilo a cubic metre there is none to speak of.
+- **Everything the game plays goes through it** (`sound.js`, `there`): a shot across the Moon is not heard; a step of one's own is felt.
+- **`heard.js` is what only the universe has**, fetched when somebody first leaves the Earth: the suit, the ship's hum, gusts and grains, the ground, a pulsar.
+- **What is not measured, and is ours**: the suit's ear is turned up on Mars (9 dB down, not 20), or it could hardly be heard; how fast the high
+  notes are lost with the metres; Io's rumble and the ice's groans, reasoned from what those worlds do; the ship's hum.
+- **Nothing sounds in space.** The pulsar is its radio made into sound, at its true 1.337 s, in step with the beams that are drawn.
+- Its AI is told what is heard there (`there.mjs`, `heardThere`). To listen: `.scratch/worldsound/listen.mjs outdir [names]` writes each as a WAV.
+
 ### The whole universe by thumb (25 December 2026, `src/game/thumbs.mjs`)
 
 Everything out there could be done with keys. On a phone some of it could not be done at all (a ship had no way to sink), and some was a word in a list.

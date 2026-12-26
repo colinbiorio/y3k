@@ -5,7 +5,12 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **The view turns to what is being built** (`src/game/view.js`). A newcomer asked for a harbour, and all nineteen parts of it went up where the
+- **2026-12-25** (latest) — **The sound of the universe** (`src/game/ear.mjs`, `src/game/heard.js`; GAME.md). Every world is heard through its own air.
+  On the Moon, which had been given wind and still water, there is nothing but the suit: breath, a small fan, steps through the boots. Mars has a thin dull
+  wind and dust on the helmet, Titan and Venus a slow deep one. Io rumbles underfoot, and Europa's ice groans. In space the ship hums, and at the first
+  pulsar its turns are heard at their true rate. A made world sounds of its own air, and no longer of crickets. All of it is made in the browser and
+  fetched when somebody leaves the Earth. Test: `test/heard-there.test.mjs`.
+- **2026-12-25** — **The view turns to what is being built** (`src/game/view.js`). A newcomer asked for a harbour, and all nineteen parts of it went up where the
   nearest water was: behind them, where they saw none of it rise. When several things are built at once the view now goes round to them, gently, and stops at the first
   touch of the view or the first step. Whoever asked their device for less motion gets the words alone, as before ("behind you").
 - **2026-12-25** — **The performances worth keeping** (`src/repertoire.js`, `src/holo-again.js`; `test/repertoire.test.mjs`). A performance went when the page did. Now the card it
