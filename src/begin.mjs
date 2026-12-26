@@ -24,7 +24,7 @@ export function beginOf(text) {
 }
 
 const plain = (t) => String(t || '').toLowerCase().replace(/[’`]/g, "'").replace(/\s+/g, ' ').trim();
-const ASKS = /^(?:(?:hey|ok(?:ay)?|so|and|now|oh|well|yes|yeah|please|then|um|hi)\b[ ,]*|[a-z]{2,20}, )*(?:can|could|will|would|won't) (?:you|we|i)\b|\b(?:please|let's|let us|i want|i'd (?:like|love)|i would (?:like|love)|show me|for me|with me|to this)\b/;
+const ASKS = /^(?:(?:hey|ok(?:ay)?|so|and|now|oh|well|yes|yeah|please|then|um|hi)\b[ ,]*|[a-z]{2,20}, )*(?:can|could|will|would|won't) (?:you|we|i)\b|\b(?:please|let's|let us|i want|i wish|i'd (?:like|love)|i would (?:like|love)|show me|for me|with me|to this)\b/;
 const NOT = /\b(?:don't|do not|not|never|no|stop|without|instead of|why|how|what|when|did|was|were|used to)\b/;
 const WORDS = {
   flow: /\b(?:danc(?:e|ing)|perform(?:ance|ing)?|flow|improvise|put on a show|show me something|move to (?:this|the music|it)|light show|keep going|go on and on)\b/,

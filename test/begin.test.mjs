@@ -31,7 +31,7 @@ await ok('from home into the real universe: a place of the list with its words f
   assert.deepEqual(parseHoloAsk('Come. <<begin: trip nebula | It is quiet here.>>'), { begin: { what: 'trip', to: 'nebula', say: 'It is quiet here.' } });
   for (const t of ['trip', 'trip somewhere', 'trip constructor', 'trip stay']) assert.equal(beginOf(t), null, t);
   const b = beginOf('trip saturn'); assert.deepEqual(b, { what: 'trip', to: 'saturn', say: '' });
-  for (const t of ['take me somewhere beautiful', 'Take me somewhere beautiful in the universe', 'can we go to Saturn?', 'show me a nebula', 'I want to see space, please']) assert.ok(askedFor(t, b), t);
+  for (const t of ['take me somewhere beautiful', 'Take me somewhere beautiful in the universe', 'can we go to Saturn?', 'show me a nebula', 'I want to see space, please', 'i wish i could see saturn']) assert.ok(askedFor(t, b), t);
   for (const t of ["don't take me anywhere", 'how far is Saturn?', 'I had a long day']) assert.ok(!askedFor(t, b), t);
   const h = TRIP_HINT('sam', { nebula: 2, saturn: 75 }, 1); assert.match(h, /<<begin: trip /); assert.match(h, /saturn \(Saturn and its rings, 75 minutes\)/); assert.match(h, /nebula \(the Orion Nebula\)/); assert.ok(h.length < 3600, `${h.length}`);
   assert.equal((read('server.mjs').match(/ \+ tripHint\(user\.username, beginsFrom\(beginsAsked\)\)/g) || []).length, 2, 'both routes');
