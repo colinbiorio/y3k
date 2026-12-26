@@ -75,7 +75,7 @@ await ok('its mind is told there is a road, never what is on it', () => {
   assert.match(src('src/holo-flow.js'), /touched, theme: r\.theme/); assert.match(src('src/holo-flow.js'), /if \(stage\.touched\) r\.touched = true;/);
 });
 await ok('a hand on a flow draws; with shift held, or on anything else, it turns the body as it did', () => {
-  const b = src('src/body.js'); assert.match(b, /if \(pen === null && stage\.draws && e\.isPrimary !== false && !e\.button && !e\.shiftKey\) pen = e\.pointerId;/); assert.match(b, /dragging = pen === null && !\(e\.pointerType === 'touch' && stage\.touchable\)/);
+  const b = src('src/body.js'); assert.match(b, /if \(pen === null && stage\.draws && e\.isPrimary !== false && !e\.button && !e\.shiftKey\) pen = e\.pointerId;/); assert.match(b, /dragging = !takesPen\(e\) && !\(e\.pointerType === 'touch' && stage\.touchable\)/);
   assert.match(src('src/holo-stage.js'), /get draws\(\) \{ return !!film\?\.holo\.flows && !film\.holo\.again && !leaving; \}/); assert.match(src('src/holo-stage.js'), /if \(uCalm > 0\.5\) \{ if \(g > 0\.5\) \{ p = vec4\(to, 1\.2\)/, 'and for less motion nothing flies');
 });
 console.log(`\n${passed} passed\n`);

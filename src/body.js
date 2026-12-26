@@ -2612,10 +2612,9 @@ export function createBody(container) {
   const apart = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
   let downX = 0, downY = 0, downAt = 0; // for tap detection (tap = tiny move, quick release)
   // a flow is drawn on (drawn.mjs), and with shift held it is still turned
-  const takesPen = (e) => { if (pen === null && stage.draws && e.isPrimary !== false && !e.button && !e.shiftKey) pen = e.pointerId; };
+  const takesPen = (e) => { if (pen === null && stage.draws && e.isPrimary !== false && !e.button && !e.shiftKey) pen = e.pointerId; return pen !== null; };
   el.addEventListener('pointerdown', (e) => {
-    takesPen(e);
-    dragging = pen === null && !(e.pointerType === 'touch' && stage.touchable); velX = 0; velY = 0; lastX = e.clientX; lastY = e.clientY;      // a film that answers a finger is touched by it, not turned
+    dragging = !takesPen(e) && !(e.pointerType === 'touch' && stage.touchable); velX = 0; velY = 0; lastX = e.clientX; lastY = e.clientY;      // what answers it is touched, not turned
     downX = e.clientX; downY = e.clientY; downAt = performance.now();
     if (el.setPointerCapture) { try { el.setPointerCapture(e.pointerId); } catch { /* ignore */ } }
     if (e.pointerType === 'touch') fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (fingers.size === 2) { spread = apart(); downAt = 0; }
