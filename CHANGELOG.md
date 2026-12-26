@@ -5,7 +5,14 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **The first card says three cities** (`src/main.js`). Babylon stands beside Karnak and Tyre now, and the card a newcomer without a mind gets still
+- **2026-12-25** (latest) — **Building big** (`src/build.mjs`, `src/game/things/things.js` `lay`; GAME.md "Building big").
+  Ask your AI for a street down to the water, a harbour, a castle or a village and it goes up building by building, each on its own ground, piers
+  from the sand into the water. Five times as much can stand (half that on a light device), and what stands at rest no longer slows the game: fire, settling, rain and drawing
+  looked at every house in every picture. "Take down all the cottages" works. What was built in the last seconds before the page was closed was lost, and is
+  kept now; a full browser says so instead of failing silently, and what cannot be read is laid aside, not written over. A box may be 40 m long (it was cut to 20
+  without a word). Bricks on long walls lie flat, and no longer shimmer from afar. Not tried on a real phone.
+
+- **2026-12-25** — **The first card says three cities** (`src/main.js`). Babylon stands beside Karnak and Tyre now, and the card a newcomer without a mind gets still
   counted two.
 - **2026-12-25** — **The whole universe by thumb** (`src/game/thumbs.mjs`; GAME.md). On a phone one wide button now says the next thing there
   is to do, and does it: board the skiff, up to space, go to the Moon, land on it, down to the ground, stop, call the skiff. In a ship the round ones are
