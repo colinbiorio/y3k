@@ -12,7 +12,7 @@
 //   - what the person says is answered by their own AI, and the other answers that at once;
 //   - both are seen by one eye, which goes slowly round them, and each can read where the other is (ox, oy, oz).
 // It is agreed to by itself, for it spends about half as much again as a flow, and it is over when a flow is. Nothing of it is kept.
-import { GOD_IDS, godName } from './gods.mjs';
+import { GOD_IDS, godName } from './god-names.mjs';
 
 /** Whom they named after /duet, or whoever comes. */
 export const partnerOf = (words, luck = Math.random()) => GOD_IDS.find((id) => String(words || '').toLowerCase().includes(id)) || GOD_IDS[Math.min(GOD_IDS.length - 1, Math.floor(luck * GOD_IDS.length))];

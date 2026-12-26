@@ -648,6 +648,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   function onEvent(e, late = false) {
     if (e.type === 'orb.move') { moveOrb(e); return; }
     if (e.type === 'self.ask') { answerSelf(e); return; }
+    if (e.type === 'self.want') { giveSelf(e); return; }
     const held = e.sid ? holding.get(e.sid) : null;
     if (held) { held.push(e); return; }
     if (holdAll && (!holdFor || (e.sid && holdFor.has(e.sid)))) { holdAll.push(e); return; }
@@ -3595,6 +3596,15 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       toast(n ? `${name} did ${things(n)} while y3k was out of reach (its journal, the checklist): ${n === 1 ? 'it is' : 'they are'} in now${no ? `; ${things(no)} more could not be done` : ''}`
         : `${name} asked for ${things(no)} while y3k was out of reach that could not be done now`);
     }, 1500);
+  }
+  // (y3kode 0.3.67) y3kode picks a conversation up by itself (keep going, after a restart) and holds no memory for
+  // it: it asks this account's page first. Switched off here, or out of reach: it is told so and goes on without.
+  async function giveSelf(e) {
+    if (!e.id || !engineHasSelf()) return;
+    const ask = String(e.id).slice(0, 20);
+    let me = null;
+    try { me = selfOn() ? await freshSelf(SELF_FRESH_MS) : null; } catch { /* none to give */ }
+    cmd(me ? { cmd: 'self.give', ask, self: me } : { cmd: 'self.give', ask, none: true }).catch(() => {});
   }
   async function answerSelf(e) {
     if (!['journal', 'noticed', 'recall', 'checklist'].includes(e.op) || !e.id || !e.sid) return;
