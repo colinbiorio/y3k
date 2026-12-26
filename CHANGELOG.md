@@ -5,7 +5,12 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **The map comes first** (`src/game/menu.js`, `glyphs.js`). Everywhere there is to go is on the map in the game, and it was two presses deep, the
+- **2026-12-25** (latest) — **A slow phone is noticed at once, and is given fewer lights** (`src/gfx.js`, `src/body.js` `lights`, `src/holo-stage.js` `few`; `test/gfx.test.mjs`). With no graphics chip at all, a
+  performance ran at five to nine frames a second, and the page took half a minute to go down to Smooth. Slower than five a second it never did, because a window held too few frames to be judged. Now ten frames a
+  second or fewer is a crawl: one window of it goes straight to Smooth, and the next to an even thirty and fewer pixels. The last two steps of Smooth also draw fewer of the body's lights, six in ten and then about one in
+  three, each larger, and nothing is worked out for the rest, in its own body, in what it performs and in whoever dances beside it. They are a random share, so no shape loses a part, and a light that marks a memory always
+  stays. Drawn in software, a frame of a performance took about 80 ms with everything and about 25 with half the pixels and a quarter to a half of the lights. Nothing changes on a machine that keeps up. No real phone yet.
+- **2026-12-25** — **The map comes first** (`src/game/menu.js`, `glyphs.js`). Everywhere there is to go is on the map in the game, and it was two presses deep, the
   second tab behind a button called "controls". That button is a folded map now, called "map and controls", and the sheet opens on the map. The controls are the other tab.
 - **2026-12-25** — **The sound of the universe** (`src/game/ear.mjs`, `src/game/heard.js`; GAME.md). Every world is heard through its own air.
   On the Moon, which had been given wind and still water, there is nothing but the suit: breath, a small fan, steps through the boots. Mars has a thin dull
