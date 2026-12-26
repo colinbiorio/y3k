@@ -5,7 +5,11 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **What was said before a performance is not laid over it** (`src/history.js`, `styles.css`). When it dances, the page steps back
+- **2026-12-25** (latest) — **From home into the real universe, by asking** (`src/begin.mjs`, `src/show.mjs`; `test/begin.test.mjs`). "Take me somewhere beautiful in the
+  universe" said at home got a room painted to look like space, while the real one, with true distances and worlds to land on, was behind a button. Now its AI knows that it is
+  there: it says where and why in a sentence or two, the game opens, the ship sets out with the two of them aboard, and what it kept for the arrival is said there. What was
+  asked for sets out; what it thought of by itself is a card to press or leave. Nothing more is spent by the way itself.
+- **2026-12-25** — **What was said before a performance is not laid over it** (`src/history.js`, `styles.css`). When it dances, the page steps back
   after a few seconds without a hand on it; the last lines of the conversation did not, and lay across the picture and under its controls for as long as it lasted.
   They now step back too. Words said to it while it performs, and its answers, are seen for as long as they take to read. A touch brings everything back.
 - **2026-12-25** — **On a phone, a long answer is read from its beginning** (`src/history.js`; `test/lanes.test.mjs`). The lane above the body

@@ -598,7 +598,7 @@ function holoOf(h) {
   if (Array.isArray(h.quiet)) o.quiet = h.quiet;      // it has put some of those down
   if (typeof h.living === 'string' && h.living.trim()) o.living = h.living.slice(0, 1200);     // how it moves until it says otherwise
   if (typeof h.place === 'string' && h.place.trim()) o.place = h.place.slice(0, 600);      // where it wants to be (src/places.js)
-  const b = beginOf(`${h.begin?.what || ''} ${h.begin?.with || ''}`); if (b) o.begin = b;      // something it can do with them (src/begin.mjs)
+  const b = beginOf(`${h.begin?.what || ''} ${h.begin?.with || h.begin?.to || ''}${h.begin?.say ? ` | ${h.begin.say}` : ''}`); if (b) o.begin = b;      // something it can do with them (src/begin.mjs)
   return Object.keys(o).length ? { holo: o } : {};
 }
 function reachOf(p) {

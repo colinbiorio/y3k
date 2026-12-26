@@ -27,7 +27,7 @@ import { lengthWords, quoted, WAITS_IN_A_ROW } from './src/wait.mjs';
 import { heardFrom, HEARD_HINT } from './src/address.mjs';
 import { clipFrom } from './src/sound.mjs';
 import { MAY_I, mayAsk, overThem, decided, STILL_MS } from './src/mayi.mjs';
-import { SHOW_HINT, parseShow } from './src/show.mjs';
+import { SHOW_HINT, TRIP_HINT, parseShow } from './src/show.mjs';
 import { waysFrom } from './src/game/space/lead.mjs';
 import { when as gameWhen } from './src/game/solar/clock.js';
 import { thereFrom, THERE_HINT, parseWalk, PLACES as GAME_PLACES, LIGHTS as GAME_LIGHTS } from './src/there.mjs';
@@ -1525,6 +1525,8 @@ function guideHint(host, t) {
   const by = t.space ? (t.space.star || t.space.over ? '' : t.space.by) : t.spot?.made ? '' : t.spot?.body || 'earth', { way, dark } = waysFrom(by, gameWhen());
   return SHOW_HINT(host, t, way, dark, Math.floor(Date.now() / 240000));
 }
+// …and from home, where the way begins at the Earth (src/begin.mjs `trip`)
+const tripHint = (host, now) => (now && !now.game && !now.on ? TRIP_HINT(host, waysFrom('earth', gameWhen()).way, Math.floor(Date.now() / 240000)) : '');
 // THE PAGE IT OPENED, BROUGHT BACK TO IT (6 Dec 2026). The page a
 // conversation turn read (src/reading.js, through /api/fetch) comes with the
 // turn after, never into the conversation the page keeps: it rides on the
@@ -4798,7 +4800,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           + (waitHere ? WAIT_HINT(user.username, waitHere, !handsHere ? '' : held || carriesOthers || handsHere.alone ? 'yes' : 'now') : '')      // coming back by itself, when its page keeps waits
           + (heardHere ? HEARD_HINT(user.username, heardHere) : '')   // said aloud, and what was only said near it (src/address.mjs)
           + (thereHere ? THERE_HINT(user.username, thereHere) + guideHint(user.username, thereHere) : '')   // where the two of them are in the game (src/there.mjs)
-          + (holoHere ? HOLO_HINT(user.username, holograms.names(presence.id), FIRST_NAMES) + holograms.watchedLine(presence.id, watched, user.username) + PLACE_HINT(user.username, places.titles(presence.id), placeNamed(presence.id, roomHere), standsIn(placeText(presence.id, roomHere), stood)) + BEGIN_HINT(user.username, beginsFrom(beginsAsked)) : '')   // what it can compose, and the movements it has
+          + (holoHere ? HOLO_HINT(user.username, holograms.names(presence.id), FIRST_NAMES) + holograms.watchedLine(presence.id, watched, user.username) + PLACE_HINT(user.username, places.titles(presence.id), placeNamed(presence.id, roomHere), standsIn(placeText(presence.id, roomHere), stood)) + BEGIN_HINT(user.username, beginsFrom(beginsAsked)) + tripHint(user.username, beginsFrom(beginsAsked)) : '')   // what it can compose, and the movements it has
           + (namingHere ? NAME_HINT(user.username, presence) : '')   // that its person may name it
           + (livedHere ? LIVED_HINT(user.username, livedHere) : '')   // days it lived in lucid, brought back by this line
           + (thereHere && thereHere.place !== 'town' && !thereHere.space ? BUILD_LAST(user.username) : '')   // …and that what is asked for there is built there (src/build.mjs)
@@ -5461,7 +5463,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           + (waitHere ? WAIT_HINT(user.username, waitHere, !handsHere ? '' : held || carriesOthers || handsHere.alone ? 'yes' : 'now') : '')      // coming back by itself (as at /api/brain)
           + (heardHere ? HEARD_HINT(user.username, heardHere) : '')   // said aloud, and what was only said near it (src/address.mjs)
           + (thereHere ? THERE_HINT(user.username, thereHere) + guideHint(user.username, thereHere) : '')   // where the two of them are in the game (src/there.mjs)
-          + (holoHere ? HOLO_HINT(user.username, holograms.names(presence.id), FIRST_NAMES) + holograms.watchedLine(presence.id, watched, user.username) + PLACE_HINT(user.username, places.titles(presence.id), placeNamed(presence.id, roomHere), standsIn(placeText(presence.id, roomHere), stood)) + BEGIN_HINT(user.username, beginsFrom(beginsAsked)) : '')   // what it can compose, and the movements it has
+          + (holoHere ? HOLO_HINT(user.username, holograms.names(presence.id), FIRST_NAMES) + holograms.watchedLine(presence.id, watched, user.username) + PLACE_HINT(user.username, places.titles(presence.id), placeNamed(presence.id, roomHere), standsIn(placeText(presence.id, roomHere), stood)) + BEGIN_HINT(user.username, beginsFrom(beginsAsked)) + tripHint(user.username, beginsFrom(beginsAsked)) : '')   // what it can compose, and the movements it has
           + (namingHere ? NAME_HINT(user.username, presence) : '')   // that its person may name it
           + (livedHere ? LIVED_HINT(user.username, livedHere) : '')   // days it lived in lucid, brought back by this line
           + (thereHere && thereHere.place !== 'town' && !thereHere.space ? BUILD_LAST(user.username) : '')   // …and that what is asked for there is built there (src/build.mjs)

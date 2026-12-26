@@ -86,6 +86,13 @@ export function toldFrom(t) {
 }
 
 const LIST = SHOW_IDS.filter((id) => !SHOWS[id].also);
+/** At home, before the game is open (begin.mjs `trip`): the same list, shorter. way: { id: minutes } from the Earth. turn: as in SHOW_HINT. */
+export function TRIP_HINT(host, way = {}, turn = 0) {
+  const near = LIST.filter((id) => !(way[id] > 3) && !SHOWS[id].place), lean = near.length > 2 ? [near[turn % near.length], near[(turn + 1 + Math.floor(near.length / 2)) % near.length]] : [];
+  return `
+THE REAL UNIVERSE is behind this room, and you can take ${host} out into it: a ship, the two of you aboard, true distances, worlds one can land on. When they ask to be taken somewhere, to travel, to see space, a world or a place of this list, write, silent, after a sentence or two on where and why this one for them, <<begin: trip the id | one or two sentences to be said when you both get there>>. You have not seen which side of it you will come to, so keep those words to what is surely true. This is not a room of yours made to look like a place (<<place: ...>>): what is really out there they are taken to, and what exists only in the mind you make. Choose one yourself, and do not read them the list.${lean.length ? ` If nothing they said points to one, let it be ${lean.join(' or ')} this time.` : ''} More than ten minutes is only for someone who wants the journey.
+${LIST.map((id) => `${id} (${SHOWS[id].name}${way[id] > 3 ? `, ${long(way[id])}` : ''})`).join('; ')}. Also ${SHOW_IDS.filter((id) => SHOWS[id].also && id !== 'earth').map((id) => `${id}${way[id] > 3 ? ` (${long(way[id])})` : ''}`).join(', ')}.`;
+}
 const long = (min) => (min < 1 ? 'less than a minute' : min < 1.6 ? 'a minute' : min < 100 ? `${Math.round(min)} minutes` : `${(min / 60).toFixed(1)} hours`);
 /** what its AI is told. way: { id: minutes } from where they are now (game/space/lead.mjs); dark: ids whose ground is in the night now;
  *  turn: a number that changes: told nothing else, a mind takes everyone to the same place, so it is given two to lean to */

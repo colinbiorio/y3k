@@ -1,6 +1,7 @@
 // What it can begin without a command (src/begin.mjs): what is read, when their own words are enough, and when it is only a card.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { TRIP_HINT } from '../src/show.mjs';
 import { askedFor, BEGIN_HINT, beginOf, beginsFrom, createBegins, saysStop, saysYes } from '../src/begin.mjs';
 import { parseHoloAsk, scrubTags, stripHoloAsk } from '../src/tags.mjs';
 let passed = 0; const ok = async (name, fn) => { await fn(); passed += 1; console.log(`  ✓ ${name}`); };
@@ -26,6 +27,16 @@ function page(over = {}) {
   const b = createBegins({ can: () => st.can, clear: () => st.clear, now: () => now, go: (x) => went.push(x), name: () => 'Air', doc: { createElement: el, body }, store: { getItem: (k) => shelf.get(k) ?? null, setItem: (k, v) => shelf.set(k, v) }, later: (f, ms) => timers.push([f, ms]) });
   return { b, went, now, st, timers, shelf, tick: () => { for (const [f] of timers.splice(0)) f(); }, card: () => body.children[0], press: (i) => body.children[0].children[1].children[i].on.click() };
 }
+await ok('from home into the real universe: a place of the list with its words for the arrival, or nothing', () => {
+  assert.deepEqual(parseHoloAsk('Come. <<begin: trip nebula | It is quiet here.>>'), { begin: { what: 'trip', to: 'nebula', say: 'It is quiet here.' } });
+  for (const t of ['trip', 'trip somewhere', 'trip constructor', 'trip stay']) assert.equal(beginOf(t), null, t);
+  const b = beginOf('trip saturn'); assert.deepEqual(b, { what: 'trip', to: 'saturn', say: '' });
+  for (const t of ['take me somewhere beautiful', 'Take me somewhere beautiful in the universe', 'can we go to Saturn?', 'show me a nebula', 'I want to see space, please']) assert.ok(askedFor(t, b), t);
+  for (const t of ["don't take me anywhere", 'how far is Saturn?', 'I had a long day']) assert.ok(!askedFor(t, b), t);
+  const h = TRIP_HINT('sam', { nebula: 2, saturn: 75 }, 1); assert.match(h, /<<begin: trip /); assert.match(h, /saturn \(Saturn and its rings, 75 minutes\)/); assert.match(h, /nebula \(the Orion Nebula\)/); assert.ok(h.length < 3600, `${h.length}`);
+  assert.equal((read('server.mjs').match(/ \+ tripHint\(user\.username, beginsFrom\(beginsAsked\)\)/g) || []).length, 2, 'both routes');
+  assert.match(read('server.mjs'), /now && !now\.game && !now\.on \? TRIP_HINT/); assert.match(read('src/brain.js'), /h\.begin\?\.with \|\| h\.begin\?\.to/);
+});
 await ok('what they asked for begins; what it thought of itself is a card, and waits for a press', () => {
   const p = page(); assert.equal(p.b.take({ what: 'flow' }, { said: 'dance for me' }), 'begun'); assert.equal(p.went.length, 1);
   const q = page(); assert.equal(q.b.take({ what: 'flow' }, { said: 'I had a long day' }), 'offered'); assert.equal(q.went.length, 0); assert.match(q.card().line.textContent, /Air would like to perform/); q.press(0); assert.deepEqual(q.went, [{ what: 'flow' }]); assert.ok(q.card().hidden);
