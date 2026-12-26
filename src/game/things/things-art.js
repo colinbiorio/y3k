@@ -129,11 +129,18 @@ function flatOf(hull, bevel, grain) {
   return { p, n, k, idx };
 }
 const BARKED = new Set(['pine', 'oak', 'birch', 'walnut']);
+// a cog wheel: flat, its teeth cut square to its rim (gear.js says how many, and where the first stands)
+function cogOf(r, l, { teeth: N, at: first }) {
+  const p = [], n = [], k = [], idx = [], m = 2 * r / N, out = r + m * 0.8, root = Math.max(r * 0.6, r - m * 0.95), rim = []; for (let i = 0; i < N; i++) for (const [f, q] of [[-0.29, root], [-0.15, out], [0.15, out], [0.29, root]]) { const a = first + (i + f) * 2 * Math.PI / N; rim.push([Math.cos(a) * q, Math.sin(a) * q]); }
+  rim.forEach((a, i) => { const b = rim[(i + 1) % rim.length], d = [b[1] - a[1], a[0] - b[0]], s = Math.hypot(...d) || 1, at = p.length / 3; for (const [v, y] of [[a, -l / 2], [a, l / 2], [b, -l / 2], [b, l / 2]]) { p.push(v[0], y, v[1]); n.push(d[0] / s, 0, d[1] / s); k.push(0); } idx.push(at, at + 1, at + 2, at + 2, at + 1, at + 3); });
+  for (const up of [-1, 1]) { const at = p.length / 3; p.push(0, up * l / 2, 0); n.push(0, up, 0); k.push(2); for (const v of rim) { p.push(v[0], up * l / 2, v[1]); n.push(0, up, 0); k.push(2); } for (let i = 0; i < rim.length; i++) { const a = at + 1 + i, b = at + 1 + (i + 1) % rim.length; if (up > 0) idx.push(at, b, a); else idx.push(at, a, b); } }
+  return { p, n, k, idx };
+}
 function shapeOf(x, seed) {
   const look = MATTER[x.of].look, stone = look === 'stone' || look === 'clay', rough = { s: seed, k: look === 'wood' ? 0.035 : stone ? 0.05 : look === 'straw' && x.of !== 'rope' ? 0.05 : 0, bark: look === 'wood' && BARKED.has(x.of) && x.thin >= 0.09 && x.form === 'pole' };
   let g; const h = x.hull;
   if (h.ball) g = ballOf(h.r, rough);
-  else if (x.form === 'pole') { const l = Math.hypot(x.d.n[3] - x.d.n[0], x.d.n[4] - x.d.n[1], x.d.n[5] - x.d.n[2]); g = poleOf(x.d.n[6], x.d.n[7], l, rough); const off = h.off?.[1] || 0; if (off) for (let i = 1; i < g.p.length; i += 3) g.p[i] -= off; }
+  else if (x.form === 'pole') { const l = Math.hypot(x.d.n[3] - x.d.n[0], x.d.n[4] - x.d.n[1], x.d.n[5] - x.d.n[2]); g = x.cog ? cogOf(x.d.n[6], l, x.cog) : poleOf(x.d.n[6], x.d.n[7], l, rough); const off = h.off?.[1] || 0; if (off) for (let i = 1; i < g.p.length; i += 3) g.p[i] -= off; }
   else g = flatOf(h, look === 'glass' ? 0.002 : stone || look === 'cork' ? Math.min(0.02, x.thin * 0.12) : Math.min(0.006, x.thin * 0.12), true);
   // the grain goes the long way of it (bricks are laid flat, however the wall runs)
   const ext = [0, 1, 2].map((q) => { let a = Infinity, b = -Infinity; for (let i = q; i < g.p.length; i += 3) { a = Math.min(a, g.p[i]); b = Math.max(b, g.p[i]); } return b - a; }), long = x.form === 'pole' || h.ball || look === 'brick' ? 1 : ext.indexOf(Math.max(...ext));
