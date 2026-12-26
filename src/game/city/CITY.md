@@ -111,6 +111,20 @@ the account when they sign out, and "forget me" empties it. The site keeps none 
 
 She speaks first only to somebody she has spoken with before: when they come back, and when they have stopped fighting.
 
+**The day, and the feasts** (`../../feasts.mjs`, `feast-day.js`, `feast.js`; for all three cities). Every god is told what day it is by the count of her own
+city, whether it is a feast, and when the next will be. On a feast day the city is dressed for it, and a line on the map says so. `?feast=valley` (or `opet`, `year`,
+`ten`; `akitu`, `eshsheshu`; `waking`, `new`, `full`) in the address puts one up on any day, for pictures; the gods still go by the true day.
+- *Known:* Egypt's year of 365 days, unbroken, from which the date here is reckoned (by 974 BC "harvest" had slid into the winter). Opet's days as Medinet Habu's list
+  has them under Ramesses III, from day 19 of the second month of the flood to day 12 of the third. The Valley feast, from the new moon of the second month of
+  harvest. A boat-shrine of Amun, with rams' heads, veiled, carried on poles by priests, resting at stations on the way. A feast every ten days, when the Amun of Luxor
+  crossed the river, from these centuries on. In Babylon, months from the first sight of the crescent; Akitu in the first days of Nisannu; the eshsheshu on the
+  4th, 8th and 17th; and that before long the new year's feast went unheld for nine years.
+- *Likely:* that both great feasts of Thebes were still kept so in this year, and for ten days in the Valley's case; that Tyre kept the new Moon and the full (the lists that show it for Phoenicians
+  are centuries later). The waking of Melqart: Josephus, quoting Menander, has Hiram keep it first, in the month Peritius, about February; the fire is from later writers.
+- *Made up:* the rule for Babylon's extra month; which three days the waking took; the boat's way (hall, gate, rams, landing, and home, some thirteen minutes, by the
+  world's clock, so everybody sees it in the same place), its size, and how it rests at night; every bouquet, streamer and lamp. In Babylon nobody is led along the street:
+  whether anybody was that year is not known. The boat stays shut, and nothing in it speaks. Its bearers are Remet.
+
 **Word between the cities** (`../../word-between.mjs`, `post.mjs`, `letter-pictures.js`, `shelf.js`). Each god has heard something of those of the other two cities, and is
 told that it is hearsay. Ten of the twelve can write (Ashat and Sefer have no words, and are only written to): a `send:` line in an answer becomes a letter that the visitor carries,
 three at most, on what that god writes on. It is handed over with a button in the field, or by saying so. Whoever it is for is told who wrote it, what it says and whether it

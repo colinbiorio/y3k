@@ -18,26 +18,26 @@ const own = (b) => (b.own ||= { x0: -b.hx, x1: b.hx, z0: -b.hz, z1: b.hz, y0: b.
 /** E: a country lit (door.js), with a city in it → the same, its land and its world to be told of the city */
 export async function settled(E, { renderer, lite, page = null }) {
   const T = E.ground.town; if (!T || E.settled) return E; E.settled = true; const F = FILES[T.id], { inBoxed, inRock, into, near, partOf } = await F.world(), WIDE = F.wide;
-  let stage = null, coming = null, land = null, gods = null, talk = null, heard = null, body = null, night = 0, shelfStuff = null;
-  const at = [T.x, T.z], leave = () => { talk?.dispose(); gods?.dispose(); stage?.dispose(); talk = gods = stage = heard = null; shelfStuff?.dispose(); shelfStuff = null; };
+  let stage = null, coming = null, land = null, gods = null, talk = null, heard = null, body = null, night = 0, shelfStuff = null, feast = null;          // FEASTS: ../city/feast-day.js
+  let feastT = 0; const at = [T.x, T.z], leave = () => { feast?.dispose(); feast = null; talk?.dispose(); gods?.dispose(); stage?.dispose(); talk = gods = stage = heard = null; shelfStuff?.dispose(); shelfStuff = null; };
   const far = (p) => Math.hypot(p.x - T.x, p.z - T.z);
   // the picture: begun when somebody is near enough to make it out, let go when they are far away again
   function come(L, o) {
     if (stage || coming) return coming; const mine = L;
     return coming = (async () => { try { const { createStage } = await F.stage(); const s = await createStage({ scene: mine.scene, renderer: o.renderer, at: [T.x, T.z], lite: o.lite, alive: () => land === mine }); if (!s) return; if (land !== mine) { s.dispose(); return; } stage = s;
-      const { createGods } = await F.gods(); if (land !== mine || stage !== s) return; gods = createGods({ root: s.root, S: s.S, lite: o.lite, at }); if (!page) return;
+      const { createGods } = await F.gods(); if (land !== mine || stage !== s) return; gods = createGods({ root: s.root, S: s.S, lite: o.lite, at }); import('../city/feast-day.js').then((D) => { if (land === mine && stage === s) feast = D.keepFeasts({ home: T.id, root: s.root, time: s.time, glow: s.glow, lite: o.lite }); }).catch((e) => console.error('[feast]', e)); if (!page) return;
       const [K, W, H] = await Promise.all([import('../city/speak.js'), F.talk(), F.sounds()]); if (land !== mine || stage !== s) return; const city = W.talkOf({ gods, at }); talk = K.createTalk({ ...page, gods, light: () => mine.light, city, ...(city.sky ? { sky: city.sky } : {}) }); const { createShelf } = await import('../city/shelf.js'); if (land !== mine || stage !== s) return; talk.shelve(createShelf({ root: s.root, at: W.SHELF, home: T.id, post: talk.post, material: shelfStuff = s.S.dress(s.S.material()) })); heard = H.createVoices(page.play, at, s.gulls?.homes || [], s); } catch (e) { console.error(`[${T.id}] the city could not be drawn`, e); await new Promise((r) => setTimeout(r, 8000)); } finally { coming = null; } })();
   }
   function decorate(L, o) {
     leave(); land = L; const { update, dispose, live } = L;
-    L.city = { id: T.id, name: T.name, x: T.x, z: T.z, get stage() { return stage; }, get gods() { return gods; }, line: LINES[T.id], near: (p) => far({ x: p[0], z: p[2] }) < WIDE - 200 };
+    L.city = { id: T.id, name: T.name, x: T.x, z: T.z, get stage() { return stage; }, get feast() { return feast?.on; }, get gods() { return gods; }, line: LINES[T.id], near: (p) => far({ x: p[0], z: p[2] }) < WIDE - 200 };
     // its gods, as ../city/stage.js gives Karnak's to the game: lived, struck, spoken to, told of
     L.live = (dt, t, b, w) => { live(dt, t, b, w); body = b; if (!gods) return; const e = gods.update(dt, t, b, night); talk?.step(dt, e, page.can?.() ?? true); heard?.step(dt, e, gods, b, page.yaw?.() ?? 0, night); };
     Object.defineProperty(L, 'gods', { get: () => gods, configurable: true }); Object.defineProperty(L, 'talk', { get: () => talk, configurable: true });
     L.onward = () => (gods?.O?.bound() ? 'road' : null); if (T.id === 'tyre') L.heads = 'karnak';          // ROAD: Oni, for Egypt
     L.speak = () => !!talk?.open(); L.talking = () => !!talk?.on(); L.busy = () => !!talk?.busy(); L.fought = (c, evs, b, aim) => { if (talk && evs.some((e) => HANDS.has(e.type))) talk.hands(); gods?.fought(c, evs, b, aim); };
     L.tell = (p) => (gods && far({ x: p[0], z: p[2] }) < WIDE + 100 ? { town: T.id, at: partOf(p[0] - T.x, p[1], p[2] - T.z), gods: gods.places() } : null);
-    L.update = (t, camera) => { update(t, camera); const d = far(camera.position); if (!stage && !coming && d < COME) come(L, o); else if (stage && d > GONE) leave(); night = NIGHT[L.light] || 0; stage?.update(t, camera, night); gods?.see?.(camera); };
+    L.update = (t, camera) => { update(t, camera); const d = far(camera.position); if (!stage && !coming && d < COME) come(L, o); else if (stage && d > GONE) leave(); night = NIGHT[L.light] || 0; stage?.update(t, camera, night); if (feast) { const p = camera.position; feast.step(Math.min(0.1, Math.max(0, t - feastT)), t, { x: p.x - T.x, y: p.y, z: p.z - T.z }, night); } feastT = t; gods?.see?.(camera); };
     L.dispose = () => { if (land === L) { leave(); land = null; } dispose(); };
     return L;
   }
