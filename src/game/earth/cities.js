@@ -18,15 +18,15 @@ const own = (b) => (b.own ||= { x0: -b.hx, x1: b.hx, z0: -b.hz, z1: b.hz, y0: b.
 /** E: a country lit (door.js), with a city in it → the same, its land and its world to be told of the city */
 export async function settled(E, { renderer, lite, page = null }) {
   const T = E.ground.town; if (!T || E.settled) return E; E.settled = true; const F = FILES[T.id], { inBoxed, inRock, into, near, partOf } = await F.world(), WIDE = F.wide;
-  let stage = null, coming = null, land = null, gods = null, talk = null, heard = null, body = null, night = 0;
-  const at = [T.x, T.z], leave = () => { talk?.dispose(); gods?.dispose(); stage?.dispose(); talk = gods = stage = heard = null; };
+  let stage = null, coming = null, land = null, gods = null, talk = null, heard = null, body = null, night = 0, shelfStuff = null;
+  const at = [T.x, T.z], leave = () => { talk?.dispose(); gods?.dispose(); stage?.dispose(); talk = gods = stage = heard = null; shelfStuff?.dispose(); shelfStuff = null; };
   const far = (p) => Math.hypot(p.x - T.x, p.z - T.z);
   // the picture: begun when somebody is near enough to make it out, let go when they are far away again
   function come(L, o) {
     if (stage || coming) return coming; const mine = L;
     return coming = (async () => { try { const { createStage } = await F.stage(); const s = await createStage({ scene: mine.scene, renderer: o.renderer, at: [T.x, T.z], lite: o.lite, alive: () => land === mine }); if (!s) return; if (land !== mine) { s.dispose(); return; } stage = s;
       const { createGods } = await F.gods(); if (land !== mine || stage !== s) return; gods = createGods({ root: s.root, S: s.S, lite: o.lite, at }); if (!page) return;
-      const [K, W, H] = await Promise.all([import('../city/speak.js'), F.talk(), F.sounds()]); if (land !== mine || stage !== s) return; const city = W.talkOf({ gods, at }); talk = K.createTalk({ ...page, gods, light: () => mine.light, city, ...(city.sky ? { sky: city.sky } : {}) }); heard = H.createVoices(page.play, at, s.gulls?.homes || [], s); } catch (e) { console.error(`[${T.id}] the city could not be drawn`, e); await new Promise((r) => setTimeout(r, 8000)); } finally { coming = null; } })();
+      const [K, W, H] = await Promise.all([import('../city/speak.js'), F.talk(), F.sounds()]); if (land !== mine || stage !== s) return; const city = W.talkOf({ gods, at }); talk = K.createTalk({ ...page, gods, light: () => mine.light, city, ...(city.sky ? { sky: city.sky } : {}) }); const { createShelf } = await import('../city/shelf.js'); if (land !== mine || stage !== s) return; talk.shelve(createShelf({ root: s.root, at: W.SHELF, home: T.id, post: talk.post, material: shelfStuff = s.S.dress(s.S.material()) })); heard = H.createVoices(page.play, at, s.gulls?.homes || [], s); } catch (e) { console.error(`[${T.id}] the city could not be drawn`, e); await new Promise((r) => setTimeout(r, 8000)); } finally { coming = null; } })();
   }
   function decorate(L, o) {
     leave(); land = L; const { update, dispose, live } = L;
